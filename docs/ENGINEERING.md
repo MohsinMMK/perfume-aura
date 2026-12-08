@@ -68,7 +68,7 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 |---|---|
 | Workspace | pnpm `12.16.1` (`packageManager`), engines Node `>=26.13.0 <27` |
 | Pins | Node `26.13.0`, npm `11.20.0` (`.nvmrc`, CI, both images, packers) |
-| Apps | Next.js `16.4.3`, React `19.3.1`, App Router, `output: "standalone"` |
+| Apps | Next.js `16.4.6`, React `19.3.1`, App Router, `output: "standalone"` |
 | TypeScript | `tsc` is `7.0.2` via `@typescript/native`. Package named `typescript` is `@typescript/typescript6@6.0.2` for eslint/Next compiler API. `strict: true` |
 | UI | Storefront: shadcn `^4.23.0`, `@base-ui/react` `^1.9.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.4`, `@stylexjs/stylex` `0.19.1`. Tailwind `4.3.3`, Hugeicons. No Radix runtime |
 | Fonts | Ops: self-hosted Figtree (Astryx neutral theme). Storefront: self-hosted Londrina Solid/Outline + Inter Tight |
@@ -314,8 +314,8 @@ contracts. Client-JS budgets are asserted by `pnpm check`, not by CI `quality`.
 
 | App | Route | Budget (bytes) |
 |---|---|---:|
-| Storefront | `/` | 226_500 |
-| Storefront | `/shop` | 220_000 |
+| Storefront | `/` | 227_000 |
+| Storefront | `/shop` | 220_500 |
 | Storefront | `/products/[slug]` | 240_000 |
 | Storefront | `/cart` | 218_000 |
 | Storefront | `/checkout` | 233_500 |
