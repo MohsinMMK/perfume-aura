@@ -71,7 +71,7 @@ outside it is still open.
 
 ## Active release locks
 
-Source dependencies are latest outside pnpm's 24h release-age quarantine: Next.js `16.4.3`, React `19.3.1`, Better
+Source dependencies are latest outside pnpm's 24h release-age quarantine: Next.js `16.4.6`, React `19.3.1`, Better
 Auth `1.7.14`, ESLint `10`, Sentry `11.10.0`, Sharp `0.35.5`, Nodemailer `10.2.1`
 and reviewed transitive overrides, PostHog `1.441.2`. `pnpm check` passes except its full-tree
 audit, which flags low advisory GHSA-gcqx-w48m-w2h4 in dev-only `deepmerge@4.3.1`
