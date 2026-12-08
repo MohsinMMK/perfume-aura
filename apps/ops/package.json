@@ -29,7 +29,7 @@
     "@stylexjs/stylex": "0.19.1",
     "better-auth": "1.7.14",
     "drizzle-orm": "0.45.4",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "nodemailer": "^10.2.1",
     "pg": "^8.23.1",
     "posthog-js": "1.441.2",
@@ -48,7 +48,7 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "dotenv": "^18.0.9",
     "eslint": "^10.13.0",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@6.0.2"
