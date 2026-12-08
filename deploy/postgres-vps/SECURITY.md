@@ -9,7 +9,6 @@ it, change production credentials, open a firewall, or alter DNS.
 VPS storefront app -- Docker-only SCRAM --> pgbouncer-storefront :6432 -+
 VPS ops app -------- Docker-only SCRAM ----> pgbouncer-ops :6432 ------+--> PostgreSQL :5432
 root-controlled VPS -- loopback-only SCRAM ----------------------------+
-pgAdmin ---------- Docker-internal connection -------------------------+
 PostgreSQL ------- encrypted pgBackRest -------------------------------> local repository volume
 ```
 
@@ -24,12 +23,8 @@ PostgreSQL ------- encrypted pgBackRest -------------------------------> local r
   `perfume-aura-ops-internal` network, and `pgbouncer-storefront` only through
   the existing `perfume-aura-storefront-internal` network. Each is aliased
   `postgres-pooler` on its app network and never has a host port. Neither app
-  network can reach raw PostgreSQL, pgAdmin or the other app's pooler.
+  network can reach raw PostgreSQL or the other app's pooler.
 - No database port is public. Port 6432 must stay closed at the firewall.
-- pgAdmin binds only to `127.0.0.1`; use a local SSH tunnel and do not proxy it
-  through Caddy or public DNS. Its publish rides a dedicated non-masquerading
-  bridge, so pgAdmin has no outbound route. That relies on Docker managing
-  iptables; verify on the VPS that pgAdmin cannot reach an outside address.
 - The container socket accepts the owner only by peer login from the
   container's `postgres` OS user (`pg_ident.conf`); every TCP client uses SCRAM.
 
@@ -57,10 +52,10 @@ PostgreSQL ------- encrypted pgBackRest -------------------------------> local r
   storefront, and payment-finalizer secret files must all contain different
   values; distinct role names do not isolate the two storefront credentials when
   their password material matches.
-- PostgreSQL, pgBackRest and pgAdmin material remain in
+- PostgreSQL and pgBackRest material remain in
   root-owned files outside Git. Compose bind-mounts file secrets with host
-  ownership, so the four files non-root services read are `root:<gid> 0640` for
-  a memberless `POSTGRES_SECRETS_GID`; only the poolers, pgAdmin and the
+  ownership, so the three files non-root services read are `root:<gid> 0640` for
+  a memberless `POSTGRES_SECRETS_GID`; only the poolers and the
   image's `postgres` user hold it. Everything else stays `root:root 0600`.
 - Rotate a runtime password by changing PostgreSQL, atomically replacing the
   matching verifier file, force-recreating only the relevant pooler in the
@@ -92,8 +87,8 @@ PostgreSQL ------- encrypted pgBackRest -------------------------------> local r
   It invokes the lockfile-installed Drizzle runner directly; it never resolves
   `pnpm` while the owner password is present.
 - Build and digest-inspect images on the VPS architecture before first use.
-- `postgres/Dockerfile` and `compose.yaml` pin PostgreSQL, both PgBouncer
-  services, and pgAdmin to immutable multi-architecture indexes. Run
+- `postgres/Dockerfile` and `compose.yaml` pin PostgreSQL and both PgBouncer
+  services to immutable multi-architecture indexes. Run
   `postgres/verify-postgres-image-lock.mjs` before a build; it fails when any
   reviewed Docker Hub tag/index or either Linux child manifest drifts. Update
   the matching source reference and lock together only through the documented

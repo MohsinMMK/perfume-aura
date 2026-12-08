@@ -14,7 +14,6 @@ Neon project, production DNS, or credentials.
 | PgBouncer for ops | private app pool | `edoburu/pgbouncer:v1.26.1-p0` pinned to the reviewed immutable index; existing ops Docker network only |
 | PgBouncer for storefront | private app pool | same pinned image; existing storefront Docker network only |
 | pgBackRest | PITR and recovery | `2.60.0`, built from the checksummed release; runs beside PostgreSQL; encrypted `repo1` on its own VPS volume |
-| pgAdmin | break-glass UI | `dpage/pgadmin4:9.18` pinned to the reviewed immutable index; `127.0.0.1` only |
 
 `compose.yaml` intentionally uses two poolers, each attached to exactly one
 app's existing Docker network under the alias `postgres-pooler`. Each pooler's
@@ -36,8 +35,8 @@ other. No database port is public.
    role-secret files must contain a different value; the bootstrap rejects a
    duplicate without printing it.
 5. Build/digest-inspect images on the actual VPS architecture, then run the
-   exact rehearsal and live acceptance gates in `RUNBOOK.md`. PostgreSQL,
-   both PgBouncer services, and pgAdmin are immutable reviewed
+   exact rehearsal and live acceptance gates in `RUNBOOK.md`. PostgreSQL and
+   both PgBouncer services are immutable reviewed
    multi-architecture indexes, checked by
    `postgres/verify-postgres-image-lock.mjs` before a VPS build.
 6. Run the root bootstrap only from a clean, root-owned normal Git checkout at

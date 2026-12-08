@@ -28,8 +28,7 @@ full pgBackRest backup `20261025-181006F`, with all three grant scripts
 reapplied without drift; the journal records `0000`–`0020`.
 
 PostgreSQL 18.6 from `deploy/postgres-vps/` listens on loopback
-`127.0.0.1:55442` (55432 belongs to another project); pgAdmin is on loopback
-5050. Each app reaches it only through its own PgBouncer
+`127.0.0.1:55442` (55432 belongs to another project); there is no pgAdmin. Each app reaches it only through its own PgBouncer
 (`postgres-pooler:6432`, no host port) on its existing Docker network, with
 distinct roles `ops_runtime`, `storefront_runtime` and
 `storefront_payment_finalizer`; the bootstrap verified their grants. Its

@@ -37,11 +37,6 @@ function parseLock(source) {
     "pgbouncer_index_digest",
     "pgbouncer_linux_amd64_digest",
     "pgbouncer_linux_arm64_digest",
-    "pgadmin_repository",
-    "pgadmin_tag",
-    "pgadmin_index_digest",
-    "pgadmin_linux_amd64_digest",
-    "pgadmin_linux_arm64_digest",
   ]) {
     if (!values.has(key)) fail(`missing ${key} in postgres-image.lock`);
   }
@@ -53,9 +48,6 @@ function parseLock(source) {
     "pgbouncer_index_digest",
     "pgbouncer_linux_amd64_digest",
     "pgbouncer_linux_arm64_digest",
-    "pgadmin_index_digest",
-    "pgadmin_linux_amd64_digest",
-    "pgadmin_linux_arm64_digest",
   ]) {
     if (!/^sha256:[a-f0-9]{64}$/.test(values.get(key))) {
       fail(`${key} is not a lowercase sha256 digest`);
@@ -139,7 +131,6 @@ const [dockerfile, composeSource, lockSource] = await Promise.all([
 const lock = parseLock(lockSource);
 const postgres = imageLock(lock, "");
 const pgbouncer = imageLock(lock, "pgbouncer");
-const pgadmin = imageLock(lock, "pgadmin");
 const expectedReference = `${postgres.repository}:${postgres.tag}@${postgres.indexDigest}`;
 
 if (!dockerfile.includes(`FROM ${expectedReference} AS postgres-base`)) {
@@ -152,11 +143,6 @@ if (pgbouncerReferenceCount !== 2) {
   fail("Compose must pin both PgBouncer services to the reviewed immutable index");
 }
 
-const pgadminReference = `${pgadmin.repository}:${pgadmin.tag}@${pgadmin.indexDigest}`;
-if (!composeSource.includes(pgadminReference)) {
-  fail("Compose must pin pgAdmin to the reviewed immutable index");
-}
+await Promise.all([verifyDockerHubImage(postgres), verifyDockerHubImage(pgbouncer)]);
 
-await Promise.all([verifyDockerHubImage(postgres), verifyDockerHubImage(pgbouncer), verifyDockerHubImage(pgadmin)]);
-
-process.stdout.write("PostgreSQL, PgBouncer, and pgAdmin image locks verified against Docker Hub indexes and linux amd64/arm64 manifests\n");
+process.stdout.write("PostgreSQL and PgBouncer image locks verified against Docker Hub indexes and linux amd64/arm64 manifests\n");
