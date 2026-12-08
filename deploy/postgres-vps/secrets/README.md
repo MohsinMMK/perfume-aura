@@ -8,8 +8,8 @@ as a Docker secret and mounts it only into the containers that need it.
 Compose bind-mounts file secrets with their host owner and mode (secret
 `uid`/`gid`/`mode` are ignored outside Swarm). Create a dedicated group with no
 members whose ID equals `POSTGRES_SECRETS_GID`. Keep the directory `0700`, the
-root-only inputs `0600 root:root`, and the four files read by non-root services
-(both userlists, `pgbackrest.conf`, `pgadmin-password`) `0640 root:<gid>`:
+root-only inputs `0600 root:root`, and the three files read by non-root services
+(both userlists, `pgbackrest.conf`) `0640 root:<gid>`:
 
 ```bash
 groupadd --system --gid 64070 perfume-aura-pg-secrets
@@ -18,7 +18,7 @@ install -o root -g root -m 0600 /path/to/source /etc/perfume-aura-postgres/secre
 install -o root -g 64070 -m 0640 /path/to/source /etc/perfume-aura-postgres/secrets/<service-read-name>
 ```
 
-Only the poolers and pgAdmin receive this group (`group_add`), and the
+Only the poolers receive this group (`group_add`), and the
 PostgreSQL image bakes it into the `postgres` user for `archive_command`.
 Each container still mounts only its own secret.
 
@@ -28,7 +28,7 @@ chain before it reads a secret, so a non-root account cannot swap a checked
 file by renaming it through a writable ancestor.
 
 Required files are listed in `../.env.example`. They are deliberately split so
-that PostgreSQL, both poolers, pgBackRest, and pgAdmin receive only the material
+that PostgreSQL, both poolers, and pgBackRest receive only the material
 they require.
 
 Create the two PgBouncer userlist source files as empty files before the first

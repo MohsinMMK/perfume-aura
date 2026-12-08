@@ -47,7 +47,7 @@ docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume
 ```bash
 node /srv/perfume-aura/deploy/postgres-vps/postgres/verify-postgres-image-lock.mjs
 docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume-aura/deploy/postgres-vps/compose.yaml build --pull postgres
-docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume-aura/deploy/postgres-vps/compose.yaml up -d postgres pgadmin
+docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume-aura/deploy/postgres-vps/compose.yaml up -d postgres
 docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume-aura/deploy/postgres-vps/compose.yaml ps
 docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume-aura/deploy/postgres-vps/compose.yaml exec -T --user postgres postgres pgbackrest --config=/run/secrets/pgbackrest_config --stanza=perfume_aura stanza-create
 docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume-aura/deploy/postgres-vps/compose.yaml exec -T --user postgres postgres pgbackrest --config=/run/secrets/pgbackrest_config --stanza=perfume_aura check
@@ -58,7 +58,7 @@ docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume
 records a few early failures. Reset the archiver statistics only after `check`
 passes; from then on `failed_count` must stay `0`.
 
-The PostgreSQL Dockerfile and the PgBouncer/pgAdmin Compose services use
+The PostgreSQL Dockerfile and the PgBouncer Compose services use
 immutable reviewed multi-architecture image indexes, so `--pull` cannot
 substitute a changed tag. The preceding verifier fails if Docker Hub's current
 reviewed tag/index or either Linux amd64/arm64 child digest differs.
@@ -72,7 +72,7 @@ and lock together with passing verifier evidence; never update only the tag or
 bypass the verifier.
 
 Do not import source data into this container-and-backup smoke target. It
-proves only the image, pgAdmin isolation, and backup wiring. The
+proves only the image and backup wiring. The
 poolers are created by the controlled role bootstrap after their exact verifier
 files exist.
 For a schema-and-data logical export, use a fresh target volume/database, not
@@ -278,9 +278,9 @@ application artifact, and re-verify. The storefront `DATABASE_URL` and
 one unit. Do not delete the VPS data volume, run destructive Docker commands,
 or alter the source database during rollback.
 
-## 7. Private pgAdmin access
+## 7. Ad-hoc database access
 
-From an administrator workstation, tunnel the loopback-only interface through
-an authenticated SSH session, then browse locally. Register `postgres:5432`
-inside pgAdmin with the direct owner role only when necessary. Do not publish
-pgAdmin, add it to Caddy, or store the owner password in `servers.json`.
+There is no database UI on the VPS. For break-glass queries, use `psql` inside
+the PostgreSQL container from a root SSH session (`docker compose ... exec
+--user postgres postgres psql`), or tunnel the loopback owner port over SSH.
+Never publish a database port or proxy one through Caddy.

@@ -630,7 +630,6 @@ compose_superuser_password_file="$(read_compose_secret_file_path POSTGRES_SUPERU
 compose_ops_userlist_file="$(read_compose_secret_file_path PGBOUNCER_OPS_USERLIST_FILE)"
 compose_storefront_userlist_file="$(read_compose_secret_file_path PGBOUNCER_STOREFRONT_USERLIST_FILE)"
 compose_pgbackrest_config_file="$(read_compose_secret_file_path PGBACKREST_CONFIG_FILE)"
-compose_pgadmin_password_file="$(read_compose_secret_file_path PGADMIN_PASSWORD_FILE)"
 
 [[ "$POSTGRES_OWNER_PASSWORD_FILE" == "$compose_superuser_password_file" ]] \
   || fail "POSTGRES_OWNER_PASSWORD_FILE must exactly match POSTGRES_SUPERUSER_PASSWORD_FILE in Compose"
@@ -643,7 +642,6 @@ require_root_owned_private_file "POSTGRES_SUPERUSER_PASSWORD_FILE" "$compose_sup
 require_root_owned_service_secret_file "PGBOUNCER_OPS_USERLIST_FILE" "$compose_ops_userlist_file" "$postgres_secrets_gid"
 require_root_owned_service_secret_file "PGBOUNCER_STOREFRONT_USERLIST_FILE" "$compose_storefront_userlist_file" "$postgres_secrets_gid"
 require_root_owned_service_secret_file "PGBACKREST_CONFIG_FILE" "$compose_pgbackrest_config_file" "$postgres_secrets_gid"
-require_root_owned_service_secret_file "PGADMIN_PASSWORD_FILE" "$compose_pgadmin_password_file" "$postgres_secrets_gid"
 group_entry="$(getent group "$postgres_secrets_gid")" || fail "POSTGRES_SECRETS_GID group does not exist on this host"
 [[ -z "${group_entry##*:}" ]] || fail "POSTGRES_SECRETS_GID group must have no host members"
 if getent passwd | awk -F: -v gid="$postgres_secrets_gid" '$4 == gid { found = 1 } END { exit !found }'; then

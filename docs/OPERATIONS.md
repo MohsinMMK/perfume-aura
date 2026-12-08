@@ -299,7 +299,7 @@ SELECT * FROM pg_auth_members;
 database: PostgreSQL 18.6 with pgBackRest, and a private per-app PgBouncer
 (`postgres-pooler:6432`) on each app's existing Docker network. Encrypted
 pgBackRest backups stay on a dedicated VPS volume (no paid storage provider).
-Never publish a database or pooler port; pgAdmin stays on loopback.
+Never publish a database or pooler port.
 
 Runtime URLs: Ops `DATABASE_URL` uses `ops_runtime`; storefront `DATABASE_URL`
 uses `storefront_runtime` and `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL` uses
