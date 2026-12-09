@@ -13,9 +13,11 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; only HTTP/HTTPS are public.
-GoDaddy owns registration. Hostinger nameservers `lunar.dns-parking.com` and
-`solar.dns-parking.com` own DNS. Apex and app A records point to the VPS;
-www CNAME points to apex. No apex AAAA remains. Hostinger CDN is disabled
+GoDaddy owns registration. Public DNS now answers from Cloudflare nameservers
+(`kanye`/`michelle.ns.cloudflare.com`), and apex, www and app are proxied by
+Cloudflare to the VPS. Cloudflare Web Analytics injects its beacon, which the
+storefront CSP allows. Confirm the Cloudflare zone before any DNS change;
+Operations still describes the Hostinger DNS procedure. www CNAME points to apex. No apex AAAA remains. Hostinger CDN is disabled
 and the storefront is opted out of automatic CDN. Preserve mail records.
 Do not create `shop` or `www.app`.
 

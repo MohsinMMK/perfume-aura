@@ -23,6 +23,11 @@ describe("storefront security headers", () => {
       policy,
       /script-src[^;]+https:\/\/accounts\.google\.com\/gsi\/client/,
     );
+    assert.match(
+      policy,
+      /script-src[^;]+https:\/\/static\.cloudflareinsights\.com/,
+    );
+    assert.match(policy, /connect-src[^;]+https:\/\/cloudflareinsights\.com/);
     assert.match(policy, /connect-src[^;]+https:\/\/api\.cashfree\.com/);
     assert.match(
       policy,

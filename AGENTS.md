@@ -29,7 +29,7 @@ truth. Do not rebuild the whole graph for a routine question.
   database roles separate; never copy Ops credentials into storefront or delete
   its data volumes. Neon is no longer used; leave the unused project alone.
 - Preserve unrelated sites, mail, DNS, databases, VPS stacks and processes.
-  GoDaddy owns registration; Hostinger nameservers own DNS.
+  GoDaddy owns registration; Cloudflare nameservers own DNS (see Current state).
 - Inspect existing signatures; keep changes minimal and strictly typed.
 - Money is server-authoritative integer INR paise. Public data excludes cost,
   raw stock, internal notes and archives.
