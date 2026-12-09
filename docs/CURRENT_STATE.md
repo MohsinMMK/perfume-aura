@@ -178,6 +178,14 @@ not to the current VPS release flow.
    denial, telemetry/maintenance, and explicit launch approval.
 6. Storefront checkout still assumes 50% oil and finished stock; align it with
    series shares and make-at-sale before any checkout release (see Engineering).
+7. Also before opening checkout, close these cart/payment gaps:
+   - A stale tab can still post a quantity counted from a paid cart once the
+     cookie has rotated; send the counted-from cart identity with each change.
+   - `setDurableCartLine` does not recheck cart status under its row lock, so a
+     change racing settlement can land in the paid cart and vanish.
+   - From minute 15 (Cashfree order expiry) until the 40-minute checkout expiry
+     and the next expire-checkouts run, replay returns the dead payment session;
+     check provider expiry during replay.
 
 ## Find the owner
 
