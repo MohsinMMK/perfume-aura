@@ -14,11 +14,12 @@ export function contentSecurityPolicy(
 ): string {
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""} https://sdk.cashfree.com https://accounts.google.com/gsi/client`,
+    // Cloudflare's proxy injects its Web Analytics beacon, which reports to cloudflareinsights.com.
+    `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""} https://sdk.cashfree.com https://accounts.google.com/gsi/client https://static.cloudflareinsights.com`,
     "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
     "img-src 'self' blob: data:",
     "font-src 'self' data:",
-    `connect-src 'self' https://api.cashfree.com https://accounts.google.com/gsi/ https://*.posthog.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${development ? " ws: wss:" : ""}`,
+    `connect-src 'self' https://api.cashfree.com https://accounts.google.com/gsi/ https://*.posthog.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://cloudflareinsights.com${development ? " ws: wss:" : ""}`,
     "frame-src https://sdk.cashfree.com https://api.cashfree.com https://sandbox.cashfree.com https://payments.cashfree.com https://payments-test.cashfree.com https://accounts.google.com/gsi/",
     "object-src 'none'",
     "base-uri 'self'",
