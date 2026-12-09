@@ -126,7 +126,12 @@ export async function claimInquiryRateLimit(input: Readonly<{
           WHEN ${storefrontRateLimit.lastRequest} < ${windowStart} THEN 1
           ELSE ${storefrontRateLimit.count} + 1
         END`,
-        lastRequest: nowMilliseconds,
+        // last_request marks the start of the current fixed window. Moving it on
+        // every claim would let steady traffic keep a key locked forever.
+        lastRequest: sql<number>`CASE
+          WHEN ${storefrontRateLimit.lastRequest} < ${windowStart} THEN ${nowMilliseconds}
+          ELSE ${storefrontRateLimit.lastRequest}
+        END`,
       },
     })
     .returning({ count: storefrontRateLimit.count });

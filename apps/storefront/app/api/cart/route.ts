@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { findStorefrontVariant } from "@/lib/catalog";
@@ -31,7 +31,38 @@ function resolveToken(request: NextRequest): Readonly<{
     return { token: existing, created: false };
   }
 
-  return { token: randomBytes(32).toString("base64url"), created: true };
+  return { token: newCartToken(), created: true };
+}
+
+function newCartToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+/**
+ * The successor of a retired cart token. It is derived, not random, so
+ * concurrent requests carrying the same retired cookie land on one new cart;
+ * it cannot be predicted without the secret old token.
+ */
+function successorCartToken(token: string): string {
+  return createHash("sha256").update(`pa-cart-successor:${token}`).digest("base64url");
+}
+
+async function unsettledDurableCartToken(
+  token: string,
+  created: boolean,
+): Promise<Readonly<{ token: string; created: boolean }>> {
+  if (created) return { token, created };
+  const { isDurableCartSettled } = await import("@/lib/durable-cart");
+  // A paid order permanently retires its cart; move the shopper to its successor
+  // (a stale tab may need to skip several already-paid successors).
+  let current = token;
+  for (let hop = 0; hop < 8; hop += 1) {
+    if (!(await isDurableCartSettled(current))) {
+      return current === token ? { token, created } : { token: current, created: true };
+    }
+    current = successorCartToken(current);
+  }
+  return { token: newCartToken(), created: true };
 }
 
 function withCartCookie(
@@ -60,14 +91,21 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (previewCatalog) {
       cart = readPreviewCart(token);
     } else if (isPublicCatalogEnabled()) {
+      const durable = await unsettledDurableCartToken(token, created);
       const { readDurableCart } = await import("@/lib/durable-cart");
-      cart = await readDurableCart(token);
+      return withCartCookie(
+        NextResponse.json(await readDurableCart(durable.token)),
+        durable.token,
+        durable.created,
+      );
     } else {
       cart = readReleaseLockedCart();
     }
     return withCartCookie(NextResponse.json(cart), token, created);
   } catch (error) {
-    console.error("[storefront cart] failed to read cart", error);
+    console.error("[storefront cart] failed to read cart", {
+      name: error instanceof Error ? error.name : "UnknownError",
+    });
     return NextResponse.json({ error: "Cart is temporarily unavailable." }, { status: 503 });
   }
 }
@@ -76,7 +114,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isTrustedStorefrontMutation(request.headers)) {
     return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403 });
   }
-  const parsedBody = cartMutationSchema.safeParse(await request.json());
+  const parsedBody = cartMutationSchema.safeParse(await request.json().catch(() => null));
   if (!parsedBody.success) {
     return NextResponse.json(
       { error: "Invalid cart request." },
@@ -95,13 +133,32 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     if (!previewCatalog) {
+      const durable = await unsettledDurableCartToken(token, created);
+      if (durable.token !== token) {
+        // The requested quantity was counted from the paid cart; do not apply it
+        // to the new one. Show the new cart and let the shopper retry. A tab
+        // that already holds the new cookie is not caught here (see Current state).
+        const { readDurableCart } = await import("@/lib/durable-cart");
+        return withCartCookie(
+          NextResponse.json(
+            {
+              code: "CART_RENEWED",
+              error: "Your last order is complete, so this is a new cart. Add your items again.",
+              cart: await readDurableCart(durable.token),
+            },
+            { status: 409 },
+          ),
+          durable.token,
+          durable.created,
+        );
+      }
       const { setDurableCartLine } = await import("@/lib/durable-cart");
       const cart = await setDurableCartLine(
-        token,
+        durable.token,
         parsedBody.data.variantId,
         parsedBody.data.quantity,
       );
-      return withCartCookie(NextResponse.json(cart), token, created);
+      return withCartCookie(NextResponse.json(cart), durable.token, durable.created);
     }
 
     const resolved = await findStorefrontVariant(parsedBody.data.variantId);
@@ -125,7 +182,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     return withCartCookie(NextResponse.json(cart), token, created);
   } catch (error) {
-    console.error("[storefront cart] failed to update cart", error);
+    console.error("[storefront cart] failed to update cart", {
+      name: error instanceof Error ? error.name : "UnknownError",
+    });
     return NextResponse.json({ error: "This cart change could not be completed." }, { status: 409 });
   }
 }

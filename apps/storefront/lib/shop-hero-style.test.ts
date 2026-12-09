@@ -85,7 +85,7 @@ test("mobile shop cards use a compact two-column catalog", async () => {
     readFile(new URL("../app/shop/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(
-      new URL("../public/images/signature-series-shop-card.webp", import.meta.url),
+      new URL("../public/images/signature-series-dark-stage-shop-card.webp", import.meta.url),
     ),
     readFile(
       new URL("../public/images/inspired-unknown-shop-card.webp", import.meta.url),
@@ -133,7 +133,7 @@ test("mobile shop cards use a compact two-column catalog", async () => {
   assert.match(card, /const inspiredByPrefix = "Inspired by ";/u);
   assert.match(
     card,
-    /const signatureSeriesCardImage = "\/images\/signature-series-shop-card\.webp";/u,
+    /const signatureSeriesCardImage = "\/images\/signature-series-dark-stage-shop-card\.webp";/u,
   );
   assert.match(
     card,

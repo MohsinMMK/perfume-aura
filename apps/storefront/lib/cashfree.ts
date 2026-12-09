@@ -64,7 +64,7 @@ export function cashfreeMajorToAmountMinor(amountMajor: number): number {
     throw new Error("Cashfree returned an invalid amount");
   }
   const amountMinor = Math.round(amountMajor * 100);
-  if (Math.abs(amountMajor * 100 - amountMinor) > Number.EPSILON * 100) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor / 100 !== amountMajor) {
     throw new Error("Cashfree returned more than two decimal places");
   }
   return amountMinor;

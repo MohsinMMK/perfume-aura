@@ -54,7 +54,7 @@ describe("cream action design contract", () => {
     assert.match(files[1], /render=\{<Link href=\{activeHref\} \/>\}/u);
     assert.match(
       files[1],
-      /aria-label=\{[\s\S]*activeProduct\.slug[\s\S]*`View scent: \$\{activeProduct\.name\}`[\s\S]*activeProduct\.href[\s\S]*`Explore collection: \$\{activeProduct\.name\}`[\s\S]*"Shop the Inspired collection"/u,
+      /aria-label=\{[\s\S]*activeCtaLabel\.includes\(activeProduct\.name\)[\s\S]*\? activeCtaLabel[\s\S]*`\$\{activeCtaLabel\}: \$\{activeProduct\.name\}`/u,
     );
     assert.match(files[2], /aura-cream-action[^"]*[\s\S]*Learn how to choose a scent/u);
     assert.match(files[3], /aura-cream-action[^"]*[\s\S]*Add to cart/u);

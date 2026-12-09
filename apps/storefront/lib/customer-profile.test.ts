@@ -27,4 +27,20 @@ describe("customer delivery profile", () => {
       postalCode: "000001",
     }));
   });
+
+  it("reports an invalid mobile number as a validation issue instead of throwing", () => {
+    const result = deliveryProfileInputSchema.safeParse({
+      recipientName: "A Customer",
+      phone: "12345",
+      addressLine1: "10 Test Road",
+      city: "Mumbai",
+      state: "Maharashtra",
+      postalCode: "400001",
+    });
+    assert.equal(result.success, false);
+    assert.deepEqual(
+      result.error?.issues.map((issue) => [issue.path.join("."), issue.message]),
+      [["phone", "Enter a valid Indian mobile number"]],
+    );
+  });
 });

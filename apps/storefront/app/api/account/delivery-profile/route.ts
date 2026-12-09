@@ -26,6 +26,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     if (error instanceof ZodError) {
       return NextResponse.json({ error: error.issues[0]?.message ?? "Invalid delivery details" }, { status: 400 });
     }
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: "Invalid delivery details" }, { status: 400 });
+    }
     console.error("[customer delivery profile] save failed", {
       name: error instanceof Error ? error.name : "UnknownError",
     });

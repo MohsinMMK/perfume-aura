@@ -41,20 +41,16 @@ describe("storefront typography contract", () => {
     assert.doesNotMatch(globals, /-webkit-text-stroke/u);
   });
 
-  it("loads a real Inter Tight italic and removes the stale Playfair token", async () => {
+  it("loads only the Inter Tight face in use and removes the stale Playfair token", async () => {
     const [layout, home] = await Promise.all([
       readStorefront("../app/layout.tsx"),
       readStorefront("../app/page.tsx"),
     ]);
 
     assert.match(layout, /inter-tight-latin-wght-normal\.woff2/u);
-    assert.match(layout, /inter-tight-latin-wght-italic\.woff2/u);
-    assert.match(layout, /weight:\s*"100 900",\s*style:\s*"italic"/u);
+    assert.doesNotMatch(layout, /inter-tight-latin-wght-italic\.woff2/u);
     assert.doesNotMatch(home, /--font-playfair/u);
-    assert.match(
-      home,
-      /word === "arrival" \? " italic text-\[var\(--aura-brass\)\]"/u,
-    );
+    assert.doesNotMatch(home, /className="[^"]*\bitalic\b/u);
   });
 
   it("self-hosts the selected Londrina filled and outline faces", async () => {

@@ -6,6 +6,7 @@ import {
   CheckoutCartChangedError,
   placeCheckoutOrder,
 } from "@/lib/checkout";
+import { CheckoutRestartError, CheckoutUserError } from "@/lib/checkout-replay";
 import { isTrustedStorefrontMutation } from "@/lib/customer-request-security";
 
 const cartCookieName = "pa_storefront_cart";
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Your cart session is unavailable." }, { status: 400 });
   }
   try {
-    const result = await placeCheckoutOrder(await request.json(), cartToken, {
+    const result = await placeCheckoutOrder(await request.json().catch(() => null), cartToken, {
       userId: session.user.id,
       email: session.user.email,
     });
@@ -35,7 +36,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (error instanceof ZodError) {
       return NextResponse.json({ error: error.issues[0]?.message ?? "Invalid checkout details." }, { status: 400 });
     }
-    if (error instanceof CheckoutCartChangedError) {
+    if (
+      error instanceof CheckoutCartChangedError ||
+      error instanceof CheckoutRestartError ||
+      error instanceof CheckoutUserError
+    ) {
       return NextResponse.json(
         { code: error.code, error: error.message },
         { status: 409 },

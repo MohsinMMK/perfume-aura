@@ -21,7 +21,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (error instanceof Error && error.message === "This order item is not eligible for review") {
       return NextResponse.json({ error: `${error.message}.` }, { status: 403 });
     }
-    console.error("[customer review] submission failed", error);
+    console.error("[customer review] submission failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+    });
     return NextResponse.json({ error: "A review already exists or could not be submitted." }, { status: 409 });
   }
 }

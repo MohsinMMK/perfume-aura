@@ -15,10 +15,10 @@ import {
 } from "@perfume-aura/ui/components/sheet";
 import { formatMoney } from "@/lib/money";
 import { CartLineImage } from "./cart-line-image";
-import { useCart } from "./cart-provider";
+import { useCart, useCartQuantityControl } from "./cart-provider";
 
 export function CartDrawer() {
-  const { cart, drawerOpen, loading, setDrawerOpen, setQuantity } = useCart();
+  const { cart, drawerOpen, setDrawerOpen } = useCart();
   const lines = cart?.lines ?? [];
   const hasLines = lines.length > 0;
 
@@ -46,81 +46,7 @@ export function CartDrawer() {
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
-          {!hasLines ? (
-            <div className="grid min-h-72 place-items-center border border-dashed border-black/25 p-8 text-center">
-              <div>
-                <p className="font-display text-3xl">Your cart is quiet.</p>
-                <p className="mt-2 text-sm text-[var(--aura-text-muted-on-ivory)]">
-                  Explore the collection and choose a scent to add here.
-                </p>
-                <Button
-                  render={<Link href="/shop" />}
-                  nativeButton={false}
-                  className="mt-6 min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
-                  onClick={() => setDrawerOpen(false)}
-                >
-                  Shop the collection
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <ul className="space-y-5">
-              {lines.map((line) => (
-                <li key={line.variantId} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-b border-dotted border-black/15 pb-5 last:border-b-0 min-[380px]:grid-cols-[8rem_minmax(0,1fr)] min-[380px]:gap-4">
-                  <CartLineImage line={line} sizes="128px" />
-                  <div className="min-w-0">
-                    <Link
-                      href={`/products/${line.productSlug}`}
-                      className="inline-flex min-h-11 max-w-full items-center break-words font-display text-2xl leading-tight hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)]"
-                      onClick={() => setDrawerOpen(false)}
-                    >
-                      {line.productName}
-                    </Link>
-                    <p className="mt-1 text-xs uppercase tracking-[0.16em] text-[#655f57]">
-                      {line.sizeMl} ml · {formatMoney(line.unitPrice)}
-                    </p>
-                    <div className="mt-4 flex flex-col items-start gap-2 min-[380px]:flex-row min-[380px]:items-center">
-                      <div className="grid grid-cols-[2.75rem_2rem_2.75rem] items-center rounded-[var(--aura-radius)] border border-black/25">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-lg"
-                          className="min-h-11 min-w-11 rounded-l-[calc(var(--aura-radius)-1px)] rounded-r-none border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
-                          aria-label={`Decrease ${line.productName} quantity`}
-                          disabled={loading}
-                          onClick={() => setQuantity(line.variantId, line.quantity - 1)}
-                        >
-                          <HugeiconsIcon icon={MinusSignIcon} strokeWidth={1.8} />
-                        </Button>
-                        <output className="grid min-h-11 place-items-center border-x border-black/15" aria-live="polite">
-                          {line.quantity}
-                        </output>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-lg"
-                          className="min-h-11 min-w-11 rounded-l-none rounded-r-[calc(var(--aura-radius)-1px)] border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
-                          aria-label={`Increase ${line.productName} quantity`}
-                          disabled={loading || line.quantity >= 10}
-                          onClick={() => setQuantity(line.variantId, line.quantity + 1)}
-                        >
-                          <HugeiconsIcon icon={Add01Icon} strokeWidth={1.8} />
-                        </Button>
-                      </div>
-                      <p className="font-medium min-[380px]:ml-auto">
-                        {formatMoney({
-                          currency: "INR",
-                          amountMinor: line.unitPrice.amountMinor * line.quantity,
-                        })}
-                      </p>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <CartDrawerLines />
 
         {hasLines ? (
           <SheetFooter className="border-t border-dotted border-black/15 px-5 py-5 sm:px-7">
@@ -152,5 +78,94 @@ export function CartDrawer() {
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Mounted only while the drawer is open, so a quantity error clears on close. */
+function CartDrawerLines() {
+  const { cart, loading, setDrawerOpen } = useCart();
+  const { changeQuantity, quantityError } = useCartQuantityControl();
+  const lines = cart?.lines ?? [];
+  const hasLines = lines.length > 0;
+
+  return (
+    <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+      {quantityError ? (
+        <p role="alert" className="mb-4 text-sm text-red-800">{quantityError}</p>
+      ) : null}
+      {!hasLines ? (
+        <div className="grid min-h-72 place-items-center border border-dashed border-black/25 p-8 text-center">
+          <div>
+            <p className="font-display text-3xl">Your cart is quiet.</p>
+            <p className="mt-2 text-sm text-[var(--aura-text-muted-on-ivory)]">
+              Explore the collection and choose a scent to add here.
+            </p>
+            <Button
+              render={<Link href="/shop" />}
+              nativeButton={false}
+              className="mt-6 min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+              onClick={() => setDrawerOpen(false)}
+            >
+              Shop the collection
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <ul className="space-y-5">
+          {lines.map((line) => (
+            <li key={line.variantId} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-b border-dotted border-black/15 pb-5 last:border-b-0 min-[380px]:grid-cols-[8rem_minmax(0,1fr)] min-[380px]:gap-4">
+              <CartLineImage line={line} sizes="128px" />
+              <div className="min-w-0">
+                <Link
+                  href={`/products/${line.productSlug}`}
+                  className="inline-flex min-h-11 max-w-full items-center break-words font-display text-2xl leading-tight hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)]"
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  {line.productName}
+                </Link>
+                <p className="mt-1 text-xs uppercase tracking-[0.16em] text-[#655f57]">
+                  {line.sizeMl} ml · {formatMoney(line.unitPrice)}
+                </p>
+                <div className="mt-4 flex flex-col items-start gap-2 min-[380px]:flex-row min-[380px]:items-center">
+                  <div className="grid grid-cols-[2.75rem_2rem_2.75rem] items-center rounded-[var(--aura-radius)] border border-black/25">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-lg"
+                      className="min-h-11 min-w-11 rounded-l-[calc(var(--aura-radius)-1px)] rounded-r-none border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+                      aria-label={`Decrease ${line.productName} quantity`}
+                      disabled={loading}
+                      onClick={() => changeQuantity(line.variantId, line.quantity - 1)}
+                    >
+                      <HugeiconsIcon icon={MinusSignIcon} strokeWidth={1.8} />
+                    </Button>
+                    <output className="grid min-h-11 place-items-center border-x border-black/15" aria-live="polite">
+                      {line.quantity}
+                    </output>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-lg"
+                      className="min-h-11 min-w-11 rounded-l-none rounded-r-[calc(var(--aura-radius)-1px)] border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+                      aria-label={`Increase ${line.productName} quantity`}
+                      disabled={loading || line.quantity >= 10}
+                      onClick={() => changeQuantity(line.variantId, line.quantity + 1)}
+                    >
+                      <HugeiconsIcon icon={Add01Icon} strokeWidth={1.8} />
+                    </Button>
+                  </div>
+                  <p className="font-medium min-[380px]:ml-auto">
+                    {formatMoney({
+                      currency: "INR",
+                      amountMinor: line.unitPrice.amountMinor * line.quantity,
+                    })}
+                  </p>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

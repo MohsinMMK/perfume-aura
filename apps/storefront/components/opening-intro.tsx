@@ -245,7 +245,14 @@ export function OpeningIntro() {
           />
         </div>
       </div>
-      <script dangerouslySetInnerHTML={{ __html: openingIntroGateScript }} />
+      {/* The gate only needs to run on full page loads. On client navigations
+          React would insert it without executing it and warn, so the client
+          render marks it as inert text (Next's documented inline-script pattern). */}
+      <script
+        type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: openingIntroGateScript }}
+      />
     </>
   );
 }

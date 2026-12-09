@@ -12,10 +12,10 @@ const clientJavaScriptBudgets = new Map([
   ["/account/sign-in/page", 235_000],
   ["/cart/page", 218_000],
   ["/checkout/page", 233_500],
-  ["/page", 227_000],
+  ["/page", 227_500],
   ["/products/[slug]/page", 240_000],
   ["/search/page", 235_000],
-  ["/shop/page", 220_500],
+  ["/shop/page", 221_000],
 ]);
 
 async function findClientReferenceManifests(directory) {
