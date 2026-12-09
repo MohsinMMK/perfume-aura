@@ -42,7 +42,7 @@ const fallbackProduct: HeroProduct = {
 const signatureSeriesProduct: HeroProduct = {
   slug: "",
   name: "Signature Series",
-  image: "/images/signature-series-100ml-floating-natural.png",
+  image: "/images/signature-series-100ml-floating-dark-stage.webp",
   imageAlt:
     "Perfume Aura Signature Series clear glass 100 ml bottle with gold details",
   floating: true,
@@ -369,11 +369,10 @@ export function HomeHero() {
               nativeButton={false}
               size="lg"
               aria-label={
-                activeProduct.slug
-                  ? `View scent: ${activeProduct.name}`
-                  : activeProduct.href
-                    ? `Explore collection: ${activeProduct.name}`
-                    : "Shop the Inspired collection"
+                // The accessible name starts with the visible text for voice control.
+                activeCtaLabel.includes(activeProduct.name)
+                  ? activeCtaLabel
+                  : `${activeCtaLabel}: ${activeProduct.name}`
               }
               className="aura-cream-action relative z-10 min-h-16 w-full max-w-xs rounded-[var(--aura-radius)] px-8 font-display text-xl tracking-[0.02em] transition-colors"
             >

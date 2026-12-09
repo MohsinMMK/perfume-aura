@@ -82,24 +82,6 @@ const proofRows: readonly Readonly<{
   },
 ];
 
-const compositionHeadlineWords = [
-  "Perfume",
-  "lives",
-  "between",
-  "arrival",
-  "and",
-  "memory.",
-  "Find",
-  "the",
-  "composition",
-  "that",
-  "feels",
-  "unmistakably",
-  "yours.",
-] as const;
-
-const compositionHeadline = compositionHeadlineWords.join(" ");
-
 export default async function HomePage() {
   const featuredProducts = await getFeaturedProducts();
   const structuredData = createHomeStructuredData();
@@ -113,29 +95,35 @@ export default async function HomePage() {
       <OpeningIntro />
       <HomeHero />
 
-      <section className="relative min-h-[86svh] overflow-hidden bg-[var(--aura-ink)] px-5 py-24 text-[var(--aura-ivory)] sm:px-8 lg:py-36">
+      <section
+        aria-labelledby="oil-concentration-heading"
+        className="relative min-h-[86svh] overflow-hidden bg-[var(--aura-ink)] px-5 py-24 text-[var(--aura-ivory)] sm:px-8 lg:py-36"
+      >
         <IngredientAtmosphere />
         <div className="relative z-10 mx-auto flex min-h-[62svh] max-w-[66rem] flex-col items-center justify-center text-center">
           <h2
+            id="oil-concentration-heading"
             data-motion-compose
-            aria-label={compositionHeadline}
-            className="max-w-[17ch] text-[clamp(2.7rem,6vw,6.5rem)] leading-[0.98] tracking-[-0.04em] text-balance"
+            className="flex flex-col items-center gap-5 sm:gap-7"
           >
-            <span aria-hidden="true">
-              {compositionHeadlineWords.map((word, index) => (
-                <span
-                  data-motion-compose-piece
-                  key={`${word}-${index}`}
-                  className={`inline-block${word === "arrival" ? " italic text-[var(--aura-brass)]" : ""}`}
-                >
-                  {word}
-                  {index < compositionHeadlineWords.length - 1 ? " " : ""}
-                </span>
-              ))}
+            <span
+              data-motion-compose-piece
+              className="block font-display text-[clamp(7rem,22vw,15rem)] leading-[0.8] text-[var(--aura-brass)]"
+            >
+              50%
+            </span>{" "}
+            <span
+              data-motion-compose-piece
+              className="block text-sm font-semibold uppercase tracking-[0.28em] text-[var(--aura-ivory)] sm:text-base"
+            >
+              Perfume oil concentration
             </span>
           </h2>
-          <p data-motion-copy className="mt-8 max-w-[34rem] text-sm leading-6 text-[color:rgb(245_228_199_/_68%)] sm:text-base">
-            Bergamot lifts. Jasmine blooms. Oud and vanilla linger.
+          <p
+            data-motion-copy
+            className="mt-6 max-w-[30rem] text-balance text-sm leading-6 text-[color:rgb(245_228_199_/_68%)] sm:mt-8 sm:text-base sm:leading-7"
+          >
+            Most perfumes stop at 15–20% oil. Ours is half perfume oil, so it sits deeper and stays longer on skin.
           </p>
         </div>
       </section>

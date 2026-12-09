@@ -130,7 +130,7 @@ describe("storefront motion contract", () => {
     assert.match(motion, /data-motion-ingredient-drift/);
     assert.match(home, /data-motion-compose/);
     assert.match(home, /data-motion-compose-piece/);
-    assert.match(home, /aria-label=\{compositionHeadline\}/u);
+    assert.match(home, /aria-labelledby="oil-concentration-heading"/u);
     assert.match(
       motion,
       /toArray<HTMLElement>\("\[data-motion-compose\]", contentRoot\)[\s\S]*scaleX: 0\.92,[\s\S]*filter: "blur\(3px\)",[\s\S]*stagger: \{ each: 0\.032, from: "center" \},[\s\S]*start: "top 84%",[\s\S]*once: true/u,
@@ -188,7 +188,7 @@ describe("storefront motion contract", () => {
     );
     assert.match(
       hero,
-      /const signatureSeriesProduct:[\s\S]*name: "Signature Series",[\s\S]*image: "\/images\/signature-series-100ml-floating-natural\.png",[\s\S]*floating: true,[\s\S]*floatingScaleClassName:[\s\S]*rotate-\[5deg\][\s\S]*href: "\/shop\?collection=signature"/u,
+      /const signatureSeriesProduct:[\s\S]*name: "Signature Series",[\s\S]*image: "\/images\/signature-series-100ml-floating-dark-stage\.webp",[\s\S]*floating: true,[\s\S]*floatingScaleClassName:[\s\S]*rotate-\[5deg\][\s\S]*href: "\/shop\?collection=signature"/u,
     );
     assert.match(
       hero,

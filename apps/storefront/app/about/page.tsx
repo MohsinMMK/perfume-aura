@@ -56,7 +56,7 @@ const seriesPanels = [
   {
     name: "Signature",
     href: "/collections/signature",
-    image: "/images/signature-series-shop-card.webp",
+    image: "/images/signature-series-dark-stage-shop-card.webp",
     imageAlt: "Clear Perfume Aura Signature Series bottle with a gold collar",
     background: "var(--aura-card-signature)",
     copy: "Our own compositions under our own names. Composition details appear as each edition is completed.",

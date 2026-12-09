@@ -14,11 +14,6 @@ const interTight = localFont({
       weight: "100 900",
       style: "normal",
     },
-    {
-      path: "../node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-italic.woff2",
-      weight: "100 900",
-      style: "italic",
-    },
   ],
   variable: "--font-inter-tight",
   display: "swap",
