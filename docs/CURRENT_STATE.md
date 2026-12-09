@@ -7,18 +7,18 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `d9b82f1524096fbc7141bc5099bd08919987af75` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `bafe535a748b51c34f7728b4ee4edce7535c9ab5` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `30a72e68225fa544bb0fd6c6ec1067b843ea4694` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `3603b49be6f56d0c36ad1bc25726e1c6192ba8e3` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
-Admin: `ssh khanect-vps`. SSH is private; only HTTP/HTTPS are public.
-GoDaddy owns registration. Public DNS now answers from Cloudflare nameservers
-(`kanye`/`michelle.ns.cloudflare.com`), and apex, www and app are proxied by
-Cloudflare to the VPS. Cloudflare Web Analytics injects its beacon, which the
-storefront CSP allows. Confirm the Cloudflare zone before any DNS change;
-Operations still describes the Hostinger DNS procedure. www CNAME points to apex. No apex AAAA remains. Hostinger CDN is disabled
-and the storefront is opted out of automatic CDN. Preserve mail records.
+Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
+Cloudflare. GoDaddy owns registration. Cloudflare nameservers
+(`kanye`/`michelle.ns.cloudflare.com`) own DNS and proxy apex, www and app to
+the VPS; UFW admits web traffic only from Cloudflare ranges. www CNAME points to
+apex; there is no origin AAAA. Cloudflare Web Analytics injects its beacon,
+which the storefront CSP allows. See Operations, Cloudflare edge. Preserve the
+null MX, SPF and verification TXT records.
 Do not create `shop` or `www.app`.
 
 Both apps use the self-hosted VPS PostgreSQL; Neon is no longer used by any
