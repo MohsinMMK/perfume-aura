@@ -7,12 +7,15 @@ or release work. This file owns procedures, not live SHAs.
 
 Only Perfume Aura is in scope. Preserve unrelated VPS stacks, Hostinger sites,
 email, DNS records, the unused Neon project, recovery artifacts and closed
-release flags. GoDaddy owns registration; Hostinger owns DNS. App auth secrets,
+release flags. GoDaddy owns registration; Cloudflare owns DNS and proxies
+apex, www and app ([Cloudflare edge](#cloudflare-edge)). App auth secrets,
 tables and cookies stay separate. Each runtime has its own database role; never
 copy Ops auth credentials or database URLs into storefront.
 
 Prefer Hostinger MCP through Docker Gateway, GitHub CLI and private SSH.
 Use hPanel only for capabilities absent from the installed MCP tool inventory.
+No Cloudflare API token exists here: DNS and zone settings change only in the
+owner's Cloudflare dashboard.
 Enable only the specific MCP write tool required, verify, then disable it.
 Never weaken branch protection, expose SSH publicly or use plan-wide process stops.
 
@@ -67,15 +70,12 @@ Provisioning and DNS rules:
    `deploy_target=storefront`. Do not deploy Ops or apply `0017`.
 4. Check candidate version, homepage, static asset, flags and production env.
    Back up Caddy configuration; add only apex/www, validate, then reload Caddy.
-5. Disable Hostinger CDN and opt this site out of automatic CDN before changing
-   its web records. CDN deactivation can restore provider A/AAAA records: remove
-   those retired web targets, then set apex A to the VPS and www CNAME to apex.
-   Change only apex/www web records. Preserve MX/TXT/CAA, app A and nameservers.
-   Check authoritative NS plus public resolvers. Do not infer a missing app A
-   from the Hostinger API: its zone response may omit that record.
-   DNS validation alone is insufficient: an existing ALIAS must be removed
-   before creating an A record. Use structured MCP arguments for record arrays;
-   Docker's direct tools-call CLI stringifies them. Verify actual DNS afterward.
+5. Change DNS in Cloudflare only. Apex and app are proxied A records to the VPS
+   and www is a proxied CNAME to apex; there is no origin AAAA. Change only the
+   records the task needs; preserve the null MX, SPF and verification TXT
+   records, other hosts and the nameservers. Proxied answers are Cloudflare
+   edge IPs, so prove the origin through `/api/health/version`, not `dig`.
+   Check `kanye`/`michelle.ns.cloudflare.com` plus public resolvers afterward.
 6. Pass [public acceptance](#production-acceptance), enable public CI verification,
    then prove a scoped GitHub release reaches the exact public SHA.
 7. Remove obsolete Perfume Aura Web Apps only after backup/acceptance. Preserve
@@ -95,6 +95,25 @@ GitHub releases target the VPS only. There is no Hostinger source-promotion job
 or deployment branch; retain accepted image/state recovery rather than a provider
 Git branch. Remove remaining off-DNS Hostinger Web Apps and their provider Git
 connections only within the separately approved site-cleanup procedure.
+
+## Cloudflare edge
+
+Public traffic reaches the VPS only through Cloudflare:
+
+- UFW allows 80/443 only from Cloudflare's published IP ranges (`# Cloudflare`
+  rules); SSH stays on Tailscale. When Cloudflare changes its ranges, back up,
+  add the new ranges, then remove retired ones. Never open 80/443 to Anywhere.
+- Caddy still terminates origin TLS with its own Let's Encrypt certificates and
+  sets `X-Forwarded-For`/`X-Real-IP` from `CF-Connecting-IP`. Trust that only
+  while the firewall restricts origin traffic to Cloudflare. Keep the zone's SSL
+  mode at Full (strict); check origin renewals in the Caddy journal, since ACME
+  now passes through the proxy.
+- The www 308 is answered by Caddy behind the proxy; keep it there.
+- Cloudflare Web Analytics injects `static.cloudflareinsights.com`, which the
+  storefront CSP allows; it reports to same-origin `/cdn-cgi/rum`. Disable the
+  injection in Cloudflare before removing it from the CSP.
+- A direct origin request from outside Cloudflare times out by design. Test the
+  origin over Tailscale SSH against `127.0.0.1` with the right SNI.
 
 ## Ops deployment and recovery
 
@@ -361,7 +380,9 @@ Cashfree TTL must remain 20 minutes; Ops refunds use the same reviewed merchant.
 ## Official references
 
 - [Hostinger website deletion](https://www.hostinger.com/support/3624731-how-to-delete-a-website-from-a-hosting-plan-in-hostinger/)
-- [Hostinger DNS editor](https://www.hostinger.com/support/how-to-use-hostingers-dns-zone-editor/)
+- [Cloudflare IP ranges](https://www.cloudflare.com/ips/)
+- [Cloudflare Full (strict) SSL](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/)
+- [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/)
 - [Docker Compose health wait](https://docs.docker.com/reference/cli/docker/compose/up/)
 - [Private GitHub runners with Tailscale](https://tailscale.com/kb/1586/secure-github-runners)
 - [PostgreSQL ALTER ROLE](https://www.postgresql.org/docs/18/sql-alterrole.html)
