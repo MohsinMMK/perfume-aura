@@ -59,7 +59,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
     return NextResponse.json({ claimed: true });
   } catch (error) {
-    console.error("[customer order claim] claim failed", error);
+    console.error("[customer order claim] claim failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+    });
     return NextResponse.json({ error: "Order could not be claimed." }, { status: 409 });
   }
 }

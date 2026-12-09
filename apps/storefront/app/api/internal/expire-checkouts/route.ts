@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { isAuthorizedMaintenanceRequest } from "@/lib/maintenance-authorization";
 import {
   and,
   asc,
@@ -15,15 +15,8 @@ import { getCashfreeOrder } from "@/lib/cashfree";
 import { recoverCashfreePaymentBinding } from "@/lib/payment-binding-recovery";
 import { cancelCashfreePaymentAttempt } from "@/lib/payment-finalizer-client";
 
-function authorized(request: NextRequest): boolean {
-  const secret = process.env.STOREFRONT_MAINTENANCE_SECRET;
-  const supplied = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!secret || secret.length < 32 || supplied.length !== secret.length) return false;
-  return timingSafeEqual(Buffer.from(supplied), Buffer.from(secret));
-}
-
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  if (!authorized(request)) {
+  if (!isAuthorizedMaintenanceRequest(request.headers)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {

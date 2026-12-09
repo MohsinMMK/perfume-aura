@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   and,
+  checkoutSessions,
   commerceCartItems,
   commerceCarts,
   commerceSettings,
@@ -53,6 +54,25 @@ async function ensureCart(token: string): Promise<string> {
     .limit(1);
   if (!raced) throw new Error("Cart could not be initialized");
   return raced.id;
+}
+
+/**
+ * A cart converts when checkout starts and returns to active if that payment is
+ * cancelled. Only a checkout that payment settlement completed retires the cart
+ * for good, so only then must the browser be issued a fresh cart token.
+ */
+export async function isDurableCartSettled(token: string): Promise<boolean> {
+  const [settled] = await db
+    .select({ id: commerceCarts.id })
+    .from(commerceCarts)
+    .innerJoin(checkoutSessions, eq(checkoutSessions.cartId, commerceCarts.id))
+    .where(and(
+      eq(commerceCarts.tokenDigest, tokenDigest(token)),
+      eq(commerceCarts.status, "converted"),
+      eq(checkoutSessions.status, "completed"),
+    ))
+    .limit(1);
+  return Boolean(settled);
 }
 
 export async function readDurableCart(token: string): Promise<CartSnapshot> {
@@ -181,10 +201,18 @@ export async function setDurableCartLine(
       .for("update")
       .limit(1);
     if (!cart) {
+      // A concurrent first write may create this cart; wait for it and lock it.
       [cart] = await transaction
         .insert(commerceCarts)
         .values({ tokenDigest: digest, status: "active", currency: "INR", expiresAt: expiresAt() })
+        .onConflictDoNothing({ target: commerceCarts.tokenDigest })
         .returning({ id: commerceCarts.id });
+      [cart] = cart ? [cart] : await transaction
+        .select({ id: commerceCarts.id })
+        .from(commerceCarts)
+        .where(eq(commerceCarts.tokenDigest, digest))
+        .for("update")
+        .limit(1);
     }
     if (!cart) throw new Error("Cart could not be initialized");
 

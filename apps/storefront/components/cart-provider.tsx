@@ -23,6 +23,9 @@ type CartContextValue = Readonly<{
 
 const CartContext = createContext<CartContextValue | null>(null);
 
+/** Set when the server replaced a paid cart and refused a change counted from it. */
+type CartRequestError = Error & { renewedCart?: CartSnapshot };
+
 async function requestCart(
   method: "GET" | "POST",
   body?: Readonly<{ variantId: string; quantity: number }>,
@@ -43,16 +46,18 @@ async function requestCart(
     });
   }
 
-  let payload: CartSnapshot & { error?: string };
+  let payload: CartSnapshot & { error?: string; cart?: CartSnapshot };
   try {
-    payload = (await response.json()) as CartSnapshot & { error?: string };
+    payload = (await response.json()) as CartSnapshot & { error?: string; cart?: CartSnapshot };
   } catch (error: unknown) {
     throw new Error("Cart returned an invalid response. Please try again.", {
       cause: error,
     });
   }
   if (!response.ok) {
-    throw new Error(payload.error ?? "Cart request failed");
+    const failure: CartRequestError = new Error(payload.error ?? "Cart request failed");
+    failure.renewedCart = payload.cart;
+    throw failure;
   }
   return payload;
 }
@@ -107,6 +112,10 @@ export function CartProvider({
     setLoading(true);
     try {
       setCart(await requestCart("POST", { variantId, quantity }));
+    } catch (error: unknown) {
+      const renewedCart = (error as CartRequestError).renewedCart;
+      if (renewedCart) setCart(renewedCart);
+      throw error;
     } finally {
       setLoading(false);
     }
@@ -144,4 +153,34 @@ export function useCart(): CartContextValue {
     throw new Error("useCart must be used inside CartProvider");
   }
   return value;
+}
+
+/**
+ * Quantity buttons fire and forget, so failures are kept here and announced.
+ * An error belongs to the cart it was raised against: any later cart change
+ * (from this control or elsewhere) retires it.
+ */
+export function useCartQuantityControl(): Readonly<{
+  changeQuantity: (variantId: string, quantity: number) => void;
+  quantityError: string | null;
+}> {
+  const { cart, setQuantity } = useCart();
+  const [failure, setFailure] = useState<
+    Readonly<{ cart: CartSnapshot | null; message: string }> | null
+  >(null);
+  const changeQuantity = useCallback(
+    (variantId: string, quantity: number) => {
+      setFailure(null);
+      // setQuantity rejects only with errors from requestCart. A renewed cart
+      // replaces the snapshot, so its notice is bound to the new one.
+      setQuantity(variantId, quantity).catch((caught: CartRequestError) => {
+        setFailure({ cart: caught.renewedCart ?? cart, message: caught.message });
+      });
+    },
+    [cart, setQuantity],
+  );
+  return {
+    changeQuantity,
+    quantityError: failure && failure.cart === cart ? failure.message : null,
+  };
 }

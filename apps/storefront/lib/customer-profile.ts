@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { db, eq, storefrontCustomerProfile } from "@perfume-aura/db";
 
-function normalizeIndianPhone(value: string): string {
+function normalizeIndianPhone(value: string, context: z.RefinementCtx): string {
   const digits = value.replace(/\D/g, "");
   const nationalNumber = digits.startsWith("91") && digits.length === 12
     ? digits.slice(2)
     : digits;
   if (!/^[6-9][0-9]{9}$/.test(nationalNumber)) {
-    throw new Error("Enter a valid Indian mobile number");
+    context.addIssue({ code: "custom", message: "Enter a valid Indian mobile number" });
+    return z.NEVER;
   }
   return `+91${nationalNumber}`;
 }

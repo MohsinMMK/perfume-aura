@@ -18,6 +18,19 @@ describe("Cashfree money conversion", () => {
     assert.equal(amountMinorToCashfreeMajor(60_001), 600.01);
     assert.equal(cashfreeMajorToAmountMinor(600.01), 60_001);
   });
+
+  it("accepts every two-decimal amount whose float product is inexact", () => {
+    assert.equal(cashfreeMajorToAmountMinor(2.01), 201);
+    assert.equal(cashfreeMajorToAmountMinor(0.29), 29);
+    assert.equal(cashfreeMajorToAmountMinor(2_499.99), 249_999);
+    assert.equal(cashfreeMajorToAmountMinor(0), 0);
+  });
+
+  it("rejects provider amounts with sub-paise precision", () => {
+    assert.throws(() => cashfreeMajorToAmountMinor(2.015), /more than two decimal places/);
+    assert.throws(() => cashfreeMajorToAmountMinor(2.001), /more than two decimal places/);
+    assert.throws(() => cashfreeMajorToAmountMinor(-1), /invalid amount/);
+  });
 });
 
 describe("verifyCashfreeWebhookSignature", () => {

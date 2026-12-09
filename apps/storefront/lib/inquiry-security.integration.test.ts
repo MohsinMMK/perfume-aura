@@ -32,6 +32,27 @@ describe("inquiry throttling and notification delivery", () => {
     assert.equal((stored?.key ?? "").includes(rawEmail), false);
   });
 
+  it("resets the fixed window even when requests keep arriving inside it", async () => {
+    const key = `inquiry:email:steady-${randomUUID()}`;
+    const windowMilliseconds = 3_600_000;
+    const start = new Date("2026-08-20T12:00:00.000Z").getTime();
+    const claim = (offsetMinutes: number) => claimInquiryRateLimit({
+      key,
+      limit: 3,
+      windowMilliseconds,
+      now: new Date(start + offsetMinutes * 60_000),
+    });
+    assert.equal(await claim(0), true);
+    assert.equal(await claim(50), true);
+    assert.equal(await claim(55), true);
+    assert.equal(await claim(59), false);
+    // Every gap above is shorter than the window, but the window opened at 0.
+    assert.equal(await claim(61), true);
+    const [stored] = await db.select({ count: storefrontRateLimit.count, lastRequest: storefrontRateLimit.lastRequest })
+      .from(storefrontRateLimit).where(eq(storefrontRateLimit.key, key));
+    assert.deepEqual(stored, { count: 1, lastRequest: start + 61 * 60_000 });
+  });
+
   it("reclaims expired leases, joins PII only for sending, and persists retry state", async () => {
     const now = new Date("2026-08-20T12:05:00.000Z");
     const [successfulInquiry, retryInquiry] = await db.insert(commerceInquiries).values([

@@ -23,7 +23,7 @@ type CheckoutResponse = Readonly<{
   accountOrderPath?: string;
   cashfreePaymentSessionId?: string;
   cashfreeMode?: "sandbox" | "production";
-  code?: "CART_CHANGED";
+  code?: "CART_CHANGED" | "CHECKOUT_RESTART" | "CHECKOUT_IN_PROGRESS" | "PIN_NOT_SERVICEABLE";
   error?: string;
 }>;
 
@@ -69,11 +69,14 @@ export function CheckoutForm({
         }),
       });
       const result = (await response.json()) as CheckoutResponse;
-      if (response.status === 409 && result.code === "CART_CHANGED") {
+      if (
+        response.status === 409 &&
+        (result.code === "CART_CHANGED" || result.code === "CHECKOUT_RESTART")
+      ) {
         requestId.current = null;
         await refreshCart();
         throw new Error(
-          result.error ?? "Your cart changed. Review the updated items before continuing.",
+          result.error ?? "Your checkout changed. Review your cart before continuing.",
         );
       }
       if (!response.ok) throw new Error(result.error ?? "Checkout failed");

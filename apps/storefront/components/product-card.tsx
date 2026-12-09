@@ -23,7 +23,7 @@ const sizeMenuSelectionCloseDelayMs = 0;
 const cardLinkReleaseDelayMs = 260;
 const inspiredByPrefix = "Inspired by ";
 const inspiredUnknownCardImage = "/images/inspired-unknown-shop-card.webp";
-const signatureSeriesCardImage = "/images/signature-series-shop-card.webp";
+const signatureSeriesCardImage = "/images/signature-series-dark-stage-shop-card.webp";
 const sizeMenuWidthPx = 224;
 const sizeMenuViewportGutterPx = 12;
 
@@ -555,7 +555,12 @@ export function ProductCard({
           </h2>
         </div>
       </div>
-      <p className="sr-only" aria-live="polite" aria-atomic="true">
+      {/* Errors stay visible; the added confirmation is announced only. */}
+      <p
+        className={actionError ? "px-1 pb-3 text-xs leading-5 text-[var(--aura-ivory)]" : "sr-only"}
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {actionError ?? (added ? `${product.name} added to cart.` : null)}
       </p>
     </article>

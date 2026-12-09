@@ -1,6 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
+  checkoutInProgressMessage,
+  checkoutPreparingMessage,
+  CheckoutUserError,
+  earlierDetailsOpenMessage,
+  replayablePaymentSession,
+} from "./checkout-replay";
+import {
   and,
   checkoutSessions,
   commerceCartItems,
@@ -112,16 +119,16 @@ async function replayCheckout(
     .where(eq(checkoutSessions.requestId, requestId))
     .limit(1);
   if (!existing) return null;
-  if (existing.payloadDigest !== expectedDigest || existing.customerUserId !== userId) {
-    throw new Error("Checkout request identifier was already used with different details");
-  }
-  if (!existing.providerSessionId || !["created", "pending"].includes(existing.paymentStatus)) {
-    throw new Error("This payment session is no longer active; start checkout again");
-  }
+  const providerSessionId = replayablePaymentSession({
+    sameCustomer: existing.customerUserId === userId,
+    sameDetails: existing.payloadDigest === expectedDigest,
+    paymentStatus: existing.paymentStatus,
+    providerSessionId: existing.providerSessionId,
+  });
   return {
     orderNumber: existing.orderNumber,
     accountOrderPath: orderPath(existing.orderNumber),
-    cashfreePaymentSessionId: existing.providerSessionId,
+    cashfreePaymentSessionId: providerSessionId,
     cashfreeMode: process.env.CASHFREE_ENV === "production" ? "production" : "sandbox",
   };
 }
@@ -176,7 +183,10 @@ export async function placeCheckoutOrder(
 
   const [cart] = await db.select({ id: commerceCarts.id, status: commerceCarts.status })
     .from(commerceCarts).where(eq(commerceCarts.tokenDigest, digest(cartToken))).limit(1);
-  if (!cart || cart.status !== "active") throw new Error("Cart is unavailable");
+  if (!cart) throw new Error("Cart is unavailable");
+  if (cart.status !== "active") {
+    throw new CheckoutUserError("CHECKOUT_IN_PROGRESS", checkoutInProgressMessage);
+  }
 
   const checkoutToken = randomBytes(32).toString("base64url");
   const legacyAccessToken = randomBytes(32).toString("base64url");
@@ -200,15 +210,20 @@ export async function placeCheckoutOrder(
     const [existingRequest] = await transaction.select({ payloadDigest: checkoutSessions.payloadDigest })
       .from(checkoutSessions).where(eq(checkoutSessions.requestId, input.requestId)).limit(1);
     if (existingRequest) {
-      if (existingRequest.payloadDigest !== requestPayloadDigest) {
-        throw new Error("Checkout request identifier was already used with different details");
-      }
-      throw new Error("Checkout request is already being processed; retry shortly");
+      // A concurrent first submit with this request id has just committed.
+      throw new CheckoutUserError(
+        "CHECKOUT_IN_PROGRESS",
+        existingRequest.payloadDigest === requestPayloadDigest
+          ? checkoutPreparingMessage
+          : earlierDetailsOpenMessage,
+      );
     }
     const [lockedCart] = await transaction
       .select({ status: commerceCarts.status }).from(commerceCarts)
       .where(eq(commerceCarts.id, cart.id)).for("update").limit(1);
-    if (lockedCart?.status !== "active") throw new Error("Cart is already being checked out");
+    if (lockedCart?.status !== "active") {
+      throw new CheckoutUserError("CHECKOUT_IN_PROGRESS", checkoutInProgressMessage);
+    }
 
     const [serviceability] = await transaction.select({
       delhiveryEnabled: shippingServiceability.delhiveryEnabled,
@@ -221,7 +236,10 @@ export async function placeCheckoutOrder(
       sql`${shippingServiceability.delhiveryEnabled} OR ${shippingServiceability.indiaPostEnabled}`,
     )).limit(1);
     if (!serviceability) {
-      throw new Error("Delivery is not available for this PIN code yet");
+      throw new CheckoutUserError(
+        "PIN_NOT_SERVICEABLE",
+        "Delivery is not available for this PIN code yet.",
+      );
     }
 
     const storedLines = await transaction

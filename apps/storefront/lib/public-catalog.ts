@@ -83,7 +83,7 @@ function isSellableSize(sizeMl: number): sizeMl is StorefrontVariant["sizeMl"] {
 export async function loadPublishedProducts(): Promise<readonly StorefrontProduct[]> {
   if (!process.env.DATABASE_URL) return [];
 
-  const [productRows, variantRows] = await Promise.all([
+  const [productRows, variantRows, seriesRows] = await Promise.all([
     db
       .select({
         id: products.id,
@@ -182,7 +182,30 @@ export async function loadPublishedProducts(): Promise<readonly StorefrontProduc
         ),
       )
       .orderBy(productVariants.sizeMl),
+    // The Signature and Inspired collections share their slug with the product series.
+    db
+      .select({
+        productId: commerceCollectionProducts.productId,
+        slug: commerceCollections.slug,
+      })
+      .from(commerceCollectionProducts)
+      .innerJoin(
+        commerceCollections,
+        eq(commerceCollections.id, commerceCollectionProducts.collectionId),
+      )
+      .where(
+        and(
+          eq(commerceCollections.status, "published"),
+          sql`${commerceCollections.slug} IN ('signature', 'inspired')`,
+        ),
+      )
+      .orderBy(commerceCollections.slug),
   ]);
+
+  const seriesByProduct = new Map<string, string>();
+  for (const row of seriesRows) {
+    if (!seriesByProduct.has(row.productId)) seriesByProduct.set(row.productId, row.slug);
+  }
 
   const variantsByProduct = new Map<string, StorefrontVariant[]>();
   for (const row of variantRows as PublicVariantRow[]) {
@@ -210,7 +233,7 @@ export async function loadPublishedProducts(): Promise<readonly StorefrontProduc
       name: row.name,
       brand: row.brand,
       eyebrow: "Perfume Aura collection",
-      collectionSlug: "all",
+      collectionSlug: seriesByProduct.get(row.id) ?? "all",
       family: row.family,
       audience: row.audience,
       season: row.season,
