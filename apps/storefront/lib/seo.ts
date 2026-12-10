@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { editorialGuideSlugs, editorialGuides } from "@/lib/editorial-guides";
+import { createStoreStructuredData } from "@/lib/public-business";
+import { perfumeAuraInstagramUrl } from "@/lib/store-location";
 
 export const siteName = "Perfume Aura";
 
@@ -17,6 +19,7 @@ export const discoveryReviewedDates = {
   fragranceGuide: "2026-09-01",
   about: "2026-10-26",
   faq: "2026-10-09",
+  contact: "2026-12-10",
 } as const;
 
 export const discoverySitemapEntries = [
@@ -29,6 +32,7 @@ export const discoverySitemapEntries = [
   },
   { path: "/about", changeFrequency: "monthly", priority: 0.7, lastModified: discoveryReviewedDates.about },
   { path: "/faq", changeFrequency: "monthly", priority: 0.6, lastModified: discoveryReviewedDates.faq },
+  { path: "/contact", changeFrequency: "monthly", priority: 0.6, lastModified: discoveryReviewedDates.contact },
   ...editorialGuideSlugs.map((slug) => ({
     path: editorialGuides[slug].path,
     changeFrequency: "monthly",
@@ -148,7 +152,7 @@ export function createHomeStructuredData(origin = getStorefrontOrigin()) {
         logo: `${origin}/brand/perfume-aura-icon-512.png`,
         image: `${origin}/images/hero-bottle-still-life.webp`,
         description: defaultSiteDescription,
-        sameAs: ["https://www.instagram.com/perfume.aura.hyd/"],
+        sameAs: [perfumeAuraInstagramUrl],
         areaServed: [
           { "@type": "City", name: "Hyderabad" },
           { "@type": "Country", name: "India" },
@@ -174,6 +178,7 @@ export function createHomeStructuredData(origin = getStorefrontOrigin()) {
         primaryImageOfPage: `${origin}/images/hero-bottle-still-life.webp`,
         inLanguage: "en-IN",
       },
+      createStoreStructuredData(origin),
     ],
   } as const;
 }

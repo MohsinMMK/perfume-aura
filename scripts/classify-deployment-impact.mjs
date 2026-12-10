@@ -21,6 +21,7 @@ const DEPLOYMENT_TOOLING_PATHS = new Set([
   "scripts/pack-storefront-standalone.sh",
   "scripts/verify-ci-workflow.mjs",
   "scripts/verify-commerce-foundation.mjs",
+  "scripts/verify-production-deploy.mjs",
 ]);
 
 function isMarkdown(changedPath) {
@@ -309,6 +310,7 @@ function runSelfTests() {
       "scripts/deploy-hostinger-storefront-archive.mjs",
       "scripts/pack-storefront-standalone.sh",
       "scripts/verify-ci-workflow.mjs",
+      "scripts/verify-production-deploy.mjs",
     ], { rootPackageRuntimeChanged: false }),
     {
       shouldValidate: true,

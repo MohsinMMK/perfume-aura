@@ -30,6 +30,7 @@ const STOREFRONT_DISCOVERY_PATHS = [
   "/fragrance-guide",
   "/about",
   "/faq",
+  "/contact",
   "/guides/perfume-for-hyderabad-weather",
   "/guides/fragrance-families",
   "/guides/perfume-for-occasions",

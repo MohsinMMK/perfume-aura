@@ -20,6 +20,7 @@ import {
   serializeJsonLd,
   shareImageFor,
 } from "./seo";
+import { perfumeAuraStoreAddress } from "./store-location";
 import robots from "../app/robots";
 
 describe("storefront SEO contracts", () => {
@@ -42,6 +43,7 @@ describe("storefront SEO contracts", () => {
         "/fragrance-guide",
         "/about",
         "/faq",
+        "/contact",
         "/guides/perfume-for-hyderabad-weather",
         "/guides/fragrance-families",
         "/guides/perfume-for-occasions",
@@ -163,22 +165,34 @@ describe("storefront SEO contracts", () => {
     assert.equal("aggregateRating" in product["@graph"][0], false);
   });
 
-  it("requires a complete verified identity before creating Store data", async () => {
-    const { createStoreStructuredData } = await import("./public-business");
-    const store = createStoreStructuredData({
-      name: "Perfume Aura",
-      canonicalUrl: "https://perfumeaura.com",
-      locationUrl: "https://perfumeaura.com/stores/kondapur-hyderabad",
-      telephone: "+91 00000 00000",
-      address: { streetAddress: "Verified address", addressLocality: "Hyderabad", addressRegion: "Telangana", postalCode: "500000", addressCountry: "IN" },
-      geo: { latitude: 17.4, longitude: 78.3 },
-      openingHours: [{ days: ["Monday"], opens: "10:00", closes: "20:00" }],
-      images: ["https://perfumeaura.com/images/store.webp"],
-      sameAs: ["https://www.instagram.com/perfume.aura.hyd/"],
-    });
+  it("describes the Kondapur store with only the facts the site shows", () => {
+    const origin = "https://perfumeaura.com";
+    const store = createHomeStructuredData(origin)["@graph"][3];
     assert.equal(store["@type"], "Store");
-    assert.equal(store.address.addressLocality, "Hyderabad");
-    assert.equal(store.telephone, "+91 00000 00000");
+    assert.equal(store["@id"], `${origin}/#store`);
+    assert.equal(store.url, origin);
+    assert.equal(store.parentOrganization["@id"], `${origin}/#organization`);
+    assert.equal(store.telephone, "+919549549060");
+    assert.equal(
+      perfumeAuraStoreAddress,
+      "Shop No. 1-57/10-A, Ground Floor, Masjid Banda Road, Sri Ram Nagar, Kondapur, Hyderabad, Telangana 500084",
+    );
+    for (const field of ["streetAddress", "addressLocality", "addressRegion", "postalCode"] as const) {
+      assert.ok(perfumeAuraStoreAddress.includes(store.address[field]), field);
+    }
+    assert.ok(store.hasMap.includes(`!3d${store.geo.latitude}!4d${store.geo.longitude}`));
+    assert.deepEqual(store.sameAs, [
+      "https://www.instagram.com/perfume.aura.hyd/",
+      "https://www.justdial.com/Hyderabad/Perfume-Aura-Store-Kondapur/040PXX40-XX40-260325044214-P8Z8_BZDET",
+    ]);
+    assert.equal("openingHoursSpecification" in store, false);
+    assert.equal("aggregateRating" in store, false);
+  });
+
+  it("lets search engines index the contact page", async () => {
+    const source = await readFile(new URL("../app/contact/page.tsx", import.meta.url), "utf8");
+    assert.doesNotMatch(source, /noIndexRobots|robots:/u);
+    assert.match(source, /createShareMetadata/u);
   });
 
   it("publishes one consistent organization identity across structured data", () => {
