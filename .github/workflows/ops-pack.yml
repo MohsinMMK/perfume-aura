@@ -32,8 +32,8 @@ permissions:
   contents: read
 
 env:
-  EXACT_NODE_VERSION: 26.13.0
-  EXACT_NPM_VERSION: 11.20.0
+  EXACT_NODE_VERSION: 26.15.0
+  EXACT_NPM_VERSION: 11.21.3
   EXACT_PNPM_VERSION: 12.28.0
 
 jobs:
@@ -241,7 +241,7 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:16.15@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
+        image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -280,7 +280,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16.15@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
+        image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: perfume_aura_phase99_ci_storefront }
         ports: ["5432:5432"]
         options: >-
@@ -311,7 +311,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16.15@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
+        image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: perfume_aura_phase99_ci_ops }
         ports: ["5432:5432"]
         options: >-
@@ -399,7 +399,7 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:16.15@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
+        image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: perfume_aura_phase99_package_ops }
         ports: ["5432:5432"]
         options: >-

@@ -42,7 +42,7 @@ flowchart LR
 
 ## Local setup
 
-Repository tooling, CI and both production images pin Node `26.13.0`; pnpm is
+Repository tooling, CI and both production images pin Node `26.15.0`; pnpm is
 `12.28.0` via `packageManager`. Use disposable
 loopback PostgreSQL for integration tests.
 

@@ -7,7 +7,7 @@ packages:
 # must land before it clears.
 
 overrides:
-  sharp: "0.35.5"
+  sharp: "0.35.6"
   postcss: "8.5.32"
   # Temporary transitive security overrides; remove when parent ranges are patched.
   brace-expansion: "5.0.12"

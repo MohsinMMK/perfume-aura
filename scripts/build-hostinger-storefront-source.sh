@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 EXPECTED_PNPM="12.28.0"
-EXPECTED_SHARP="0.35.5"
+EXPECTED_SHARP="0.35.6"
 OUTPUT_DIR="$ROOT/.hostinger/storefront"
 RUNTIME_DEPS_DIR="$ROOT/scripts/ops-runtime-deps"
 
@@ -200,7 +200,7 @@ cat > "$STAGE/package.json" <<'JSON'
 {
   "name": "perfume-aura-storefront-hostinger-source",
   "private": true,
-  "engines": { "node": ">=26.13.0 <27" },
+  "engines": { "node": ">=26.15.0 <27" },
   "scripts": { "start": "node apps/storefront/server.js" }
 }
 JSON
