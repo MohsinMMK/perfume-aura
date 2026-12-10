@@ -108,6 +108,10 @@ Public traffic reaches the VPS only through Cloudflare:
   while the firewall restricts origin traffic to Cloudflare. Keep the zone's SSL
   mode at Full (strict); check origin renewals in the Caddy journal, since ACME
   now passes through the proxy.
+- Both Perfume Aura `reverse_proxy` blocks set `lb_try_duration 10s` and
+  `lb_try_interval 250ms`, so Caddy retries refused connections while a deploy
+  recreates the container (~1s) instead of returning 502. Keep them when
+  editing those blocks.
 - The www 308 is answered by Caddy behind the proxy; keep it there.
 - Cloudflare Web Analytics injects `static.cloudflareinsights.com`, which the
   storefront CSP allows; it reports to same-origin `/cdn-cgi/rum`. Disable the
