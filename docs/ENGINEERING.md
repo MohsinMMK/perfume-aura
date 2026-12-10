@@ -68,24 +68,22 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 |---|---|
 | Workspace | pnpm `12.28.0` (`packageManager`), engines Node `>=26.15.0 <27` |
 | Pins | Node `26.15.0`, npm `11.21.3` (`.nvmrc`, CI, both images, packers) |
-| Apps | Next.js `16.4.6`, React `19.3.1`, App Router, `output: "standalone"` |
+| Apps | Next.js `16.5.1`, React `19.3.1`, App Router, `output: "standalone"` |
 | TypeScript | `tsc` is `7.0.2` via `@typescript/native`. Package named `typescript` is `@typescript/typescript6@6.0.2` for eslint/Next compiler API. `strict: true` |
-| UI | Storefront: shadcn `^4.23.0`, `@base-ui/react` `^1.9.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.4`, `@stylexjs/stylex` `0.19.1`. Tailwind `4.3.3`, Hugeicons. No Radix runtime |
+| UI | Storefront: shadcn `^4.24.1`, `@base-ui/react` `^1.9.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.21`, `@stylexjs/stylex` `0.19.2`. Tailwind `4.3.5`, Hugeicons. No Radix runtime |
 | Fonts | Ops: self-hosted Figtree (Astryx neutral theme). Storefront: self-hosted Londrina Solid/Outline + Inter Tight |
-| Auth | Better Auth `1.7.14`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
+| Auth | Better Auth `1.7.30`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
 | Database | drizzle-orm `0.45.4`, drizzle-kit `^0.31.11`, `pg` `8.23.1` Pool (`max: 10`) |
 | Validation | Zod `4.6.7` |
-| Telemetry | `posthog-js` `1.441.2`, `@sentry/nextjs` `11.10.0` |
+| Telemetry | `posthog-js` `1.458.0`, `@sentry/nextjs` `11.24.0` |
 | Lint | ESLint `10`; `peerDependencyRules` admits it for import/jsx-a11y/react plugins still capped at 9 |
 | Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes |
 
-`pnpm-workspace.yaml` overrides: `sharp@0.35.6`, `postcss@8.5.32`,
-`brace-expansion@5.0.12`, `esbuild@0.18.20 → 0.25.12`, `fast-uri@3.1.9`,
-`ip-address@10.7.5`, `nanoid@3.3.20`, `source-map-js@1.2.2`,
-`postcss-selector-parser@7.1.7`, `undici@7.30.1`, `dompurify@3.4.17`. Patch:
-`patches/minimatch@3.1.5.patch`. Change an override only with dependency-path
-evidence, then verify audit, lint, shadcn preset resolution, migrations, both
-builds, and both packages.
+`pnpm-workspace.yaml` overrides: `sharp@0.35.6`, `postcss@8.5.34`,
+`esbuild@0.18.20 → 0.25.12`, `fast-uri@3.1.9`, `ip-address@10.7.7`,
+`source-map-js@1.2.2`, `undici@7.30.5`. Change an override only with
+dependency-path evidence, then verify audit, lint, shadcn preset resolution,
+migrations, both builds, and both packages.
 
 Both production images use `node:26.15.0-trixie-slim` by digest; CI pins Node `26.15.0`
 and PostgreSQL `16.16` by digest for integration jobs.
