@@ -67,7 +67,7 @@ outside it is still open.
   desktop. Desktop/tablet/mobile browser checks pass.
 - Markdown-only changes must not deploy. Storefront-only releases must not
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
-- Source pin is Node `26.13.0` / npm `11.20.0` / pnpm `12.16.1` on
+- Source pin is Node `26.13.0` / npm `11.20.0` / pnpm `12.28.0` on
   `node:26.13.0-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39`.
   Live apps adopt this digest on their next redeploy.
 

@@ -66,7 +66,7 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 
 | Area | Choice |
 |---|---|
-| Workspace | pnpm `12.16.1` (`packageManager`), engines Node `>=26.13.0 <27` |
+| Workspace | pnpm `12.28.0` (`packageManager`), engines Node `>=26.13.0 <27` |
 | Pins | Node `26.13.0`, npm `11.20.0` (`.nvmrc`, CI, both images, packers) |
 | Apps | Next.js `16.4.6`, React `19.3.1`, App Router, `output: "standalone"` |
 | TypeScript | `tsc` is `7.0.2` via `@typescript/native`. Package named `typescript` is `@typescript/typescript6@6.0.2` for eslint/Next compiler API. `strict: true` |
@@ -297,8 +297,8 @@ without publishing. CI never creates a secondary deployment branch.
 | `verify-production-deploy.mjs` | `pnpm ops:verify-production-deploy` |
 | `verify-commerce-foundation.mjs` | `pnpm commerce:verify` |
 
-The ops packer pins Node `26.13.0`, npm `11.20.0`, and pnpm `12.16.1`. The
-storefront source build uses CI Node `26.13.0` and pins pnpm `12.16.1`.
+The ops packer pins Node `26.13.0`, npm `11.20.0`, and pnpm `12.28.0`. The
+storefront source build uses CI Node `26.13.0` and pins pnpm `12.28.0`.
 Both reject secret-shaped output, verify Linux x64/glibc Sharp, and smoke their
 materialized servers.
 
