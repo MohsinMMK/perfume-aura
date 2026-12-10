@@ -3,6 +3,10 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
+import {
+  clientChunkPath,
+  readClientReferenceManifest,
+} from "./client-reference-manifest.mjs";
 
 const repositoryRoot = process.cwd();
 const buildRoot = path.join(repositoryRoot, "apps/storefront/.next");
@@ -35,27 +39,6 @@ async function findClientReferenceManifests(directory) {
   return nested.flat();
 }
 
-function parseManifestAssignment(source, file) {
-  const assignmentPattern =
-    /globalThis\.__RSC_MANIFEST\[("(?:[^"\\]|\\.)*")\]\s*=\s*/g;
-  let assignment;
-  let match;
-  while ((match = assignmentPattern.exec(source)) !== null) {
-    assignment = match;
-  }
-  if (!assignment) {
-    throw new Error(`Unsupported client reference manifest: ${file}`);
-  }
-
-  const route = JSON.parse(assignment[1]);
-  const serializedManifest = source
-    .slice(assignment.index + assignment[0].length)
-    .trim()
-    .replace(/;$/, "");
-
-  return [route, JSON.parse(serializedManifest)];
-}
-
 async function measureRoute(route, manifest) {
   const chunks = [
     ...new Set(
@@ -67,8 +50,7 @@ async function measureRoute(route, manifest) {
 
   const measuredChunks = await Promise.all(
     chunks.map(async (chunk) => {
-      const relativePath = chunk.replace(/^\/_next\//, "");
-      const file = path.join(buildRoot, relativePath);
+      const file = path.join(buildRoot, clientChunkPath(chunk));
       return {
         file: chunk,
         bytes: (await stat(file)).size,
@@ -94,6 +76,8 @@ function assertClientJavaScriptBudgets(routes) {
     const route = routesByName.get(routeName);
     if (!route) {
       failures.push(`${routeName}: missing route measurement`);
+    } else if (route.chunks.length === 0) {
+      failures.push(`${routeName}: no client chunks found`);
     } else if (route.clientJavaScriptBytes > budget) {
       failures.push(
         `${routeName}: ${route.clientJavaScriptBytes} bytes exceeds ${budget}-byte budget`,
@@ -141,7 +125,7 @@ async function main() {
   const routes = await Promise.all(
     files.map(async (file) => {
       const source = await readFile(file, "utf8");
-      const [route, manifest] = parseManifestAssignment(source, file);
+      const [route, manifest] = readClientReferenceManifest(source, file);
       return measureRoute(route, manifest);
     }),
   );
