@@ -304,8 +304,8 @@ materialized servers.
 
 Search/discovery implementation lives in `apps/storefront/lib/seo.ts`,
 `editorial-guides.ts`, and `public-business.ts`. Product contract:
-[Product behavior](COMMERCE.md#product-behavior). Do not publish Store schema until NAP facts are
-confirmed.
+[Product behavior](COMMERCE.md#product-behavior). Keep unconfirmed facts such as opening
+hours out of the Store schema.
 
 ## Performance engineering
 

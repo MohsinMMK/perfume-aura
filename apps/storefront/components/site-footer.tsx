@@ -4,6 +4,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, CallIcon, Location01Icon } from "@hugeicons/core-free-icons";
 import {
   perfumeAuraGoogleMapsUrl,
+  perfumeAuraInstagramUrl,
+  perfumeAuraJustdialUrl,
   perfumeAuraStoreAddress,
   perfumeAuraStorePhoneDisplay,
   perfumeAuraStorePhoneUrl,
@@ -22,6 +24,11 @@ const navigation = [
   ["About", "/about"],
   ["FAQ", "/faq"],
   ["Contact", "/contact"],
+] as const;
+
+const profiles = [
+  ["Instagram", perfumeAuraInstagramUrl],
+  ["Justdial", perfumeAuraJustdialUrl],
 ] as const;
 
 const policies = [
@@ -75,6 +82,16 @@ export function SiteFooter() {
               <address className="mt-2 max-w-md not-italic text-xs leading-5 text-[color:rgb(245_228_199_/_65%)]">
                 {perfumeAuraStoreAddress}
               </address>
+              <ul className="mt-2 flex flex-wrap gap-x-5">
+                {profiles.map(([label, href]) => (
+                  <li key={href}>
+                    <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center text-xs underline decoration-dashed underline-offset-4 hover:text-[var(--aura-brass)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)]">
+                      {label}
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
             <div className="grid gap-2">
               <a

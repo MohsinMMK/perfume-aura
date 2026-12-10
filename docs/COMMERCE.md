@@ -17,7 +17,7 @@ design/evidence records belong in [`REFERENCE.md`](REFERENCE.md).
 The storefront and commerce schema are implemented and deployed fail-closed.
 Sellable catalog rows, checkout, payment, customer accounts, inquiries, and
 reviews stay closed until their release evidence passes. Brand/guide discovery
-indexing of the seven sitemap URLs is already public and does not open those
+indexing of the eight sitemap URLs is already public and does not open those
 gates. The 114-product `/shop` listing is workbook discovery, not the database
 publication.
 
@@ -513,13 +513,13 @@ origins, or recovery.
 ### Live public routes
 
 Indexable (`index, follow`, in sitemap, `en-IN`): `/`, `/fragrance-guide`,
-`/about`, `/faq`, `/guides/perfume-for-hyderabad-weather`,
+`/about`, `/faq`, `/contact`, `/guides/perfume-for-hyderabad-weather`,
 `/guides/fragrance-families`, `/guides/perfume-for-occasions`. Home JSON-LD is
-Organization + WebSite + WebPage. About is AboutPage. FAQ is FAQPage. Guides
+Organization + WebSite + WebPage + Store. About is AboutPage. FAQ is FAQPage. Guides
 are Article. `/llms.txt` is public.
 
 Reachable, `noindex`, not in sitemap: `/shop`, `/products/[slug]`,
-`/collections/[slug]`, `/search`, `/find-your-scent`, `/cart`, `/contact`,
+`/collections/[slug]`, `/search`, `/find-your-scent`, `/cart`,
 `/wholesale`, `/shipping`, `/returns`, `/privacy`, `/terms`, `/account`,
 `/account/sign-in`, `/account/orders`, `/account/settings`, `/account/delivery`.
 
@@ -539,8 +539,9 @@ after database publication and `STOREFRONT_PUBLIC_RELEASE=true`.
 Header: Shop, Scent guide, About, FAQ, Account, cart popover, WhatsApp “Get
 scent”. Mobile menu also has Search, Instagram `@perfume.aura.hyd`, and
 WhatsApp `+91 95495 49060`. `/find-your-scent` exists and is not in
-header/footer. There is no location page and no Store schema; do not invent
-NAP, hours, or an open online store.
+header/footer. There is no location page. The Store schema carries only the
+name, address, phone, map pin and profiles the site already shows; do not
+invent hours, ratings, or an open online store.
 
 ### Locked vs visible
 
@@ -554,7 +555,7 @@ sellable products.
 | `STOREFRONT_PREVIEW_CATALOG` | Add to cart disabled. Cart lines empty, subtotal zero, checkout unavailable. Also true automatically in local `development`. |
 | `STOREFRONT_CUSTOMER_AUTH_ENABLED` | `/api/customer-auth/*` returns `404` before Better Auth or the database. `/account` and `/account/sign-in` still render “not open yet”. Register/recover are `404`. |
 | `STOREFRONT_CHECKOUT_RELEASE_APPROVED` and DB `checkout_enabled` | `/checkout` is `404`. Either plane false keeps checkout locked. |
-| `STOREFRONT_INQUIRIES_ENABLED` | Contact/wholesale forms disabled. Posted inquiries return `503`. |
+| `STOREFRONT_INQUIRIES_ENABLED` | Contact form replaced by call and WhatsApp links; wholesale form disabled. Posted inquiries return `503`. |
 | `OPS_TWO_FACTOR_REQUIRED` / `OPS_STAFF_INVITES_ENABLED` | Ops login works; mandatory 2FA and staff invites stay off. |
 
 WhatsApp is the live order/contact path while checkout is closed. Product pages
@@ -669,9 +670,9 @@ and [identity reconciliation](review-packets/2026-08-29-b03-49-name-reconciliati
 Tax input: [CA review](review-packets/2026-08-20-ca-gst-commerce-review.md).
 These are current input/evidence attachments, not approvals.
 
-Deferred SEO work: confirm public NAP, hours, geo, category, accessibility,
+Deferred SEO work: confirm hours, category, accessibility,
 parking and photos; recover the existing Google Business Profile (no duplicate);
-submit the seven-URL sitemap in Search Console/Bing and inspect URLs.
+submit the eight-URL sitemap in Search Console/Bing and inspect URLs.
 Merchant Center and product indexing require the approved sellable catalog and
 truthful, accepted checkout/shipping/tax/returns. Submission never guarantees ranking.
 

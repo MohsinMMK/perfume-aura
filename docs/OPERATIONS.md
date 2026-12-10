@@ -152,7 +152,7 @@ node scripts/verify-production-deploy.mjs <ops-40-character-sha> \
   --public-base https://perfumeaura.com --timeout-ms 1200000
 ```
 
-Require exact public version, release-marked HTML, real static asset, all seven
+Require exact public version, release-marked HTML, real static asset, all eight
 discovery sitemap URLs, canonical/indexability, genuine 404s, locked commerce,
 and www 308 preserving `/shop?probe=1`. Ops also needs live, ready, version,
 unauthenticated session and a real static asset; login alone is insufficient.
