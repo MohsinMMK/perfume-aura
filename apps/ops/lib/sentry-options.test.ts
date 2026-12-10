@@ -15,7 +15,7 @@ import { createOpsSentryOptions } from "./sentry-options";
 
 // Built at runtime so captured source context lines cannot contain them.
 const privateValue = (label: string): string => `${label}-${randomUUID()}`;
-const secrets = {
+const markers = {
   body: privateValue("body"),
   cookie: privateValue("cookie"),
   email: `${privateValue("email")}@example.com`,
@@ -71,7 +71,7 @@ describe("operations Sentry collection limits", () => {
     client?.addEventProcessor((event) => {
       for (const exception of event.exception?.values ?? []) {
         for (const frame of exception.stacktrace?.frames ?? []) {
-          frame.vars = { input: secrets.variable };
+          frame.vars = { input: markers.variable };
         }
       }
       return event;
@@ -86,13 +86,13 @@ describe("operations Sentry collection limits", () => {
           normalizedRequest: {
             method: "POST",
             url: `http://127.0.0.1${request.url}`,
-            headers: { "x-request-note": secrets.header },
-            cookies: { preference: secrets.cookie },
-            data: secrets.body,
-            query_string: `q=${secrets.query}`,
+            headers: { "x-request-note": markers.header },
+            cookies: { preference: markers.cookie },
+            data: markers.body,
+            query_string: `q=${markers.query}`,
           },
         });
-        scope.setUser({ id: "user-42", email: secrets.email });
+        scope.setUser({ id: "user-42", email: markers.email });
         // Mirrors the span Next.js opens in base-server.js; Sentry does not
         // filter the raw query string in its http.target attribute.
         Sentry.startSpanManual(
@@ -102,24 +102,24 @@ describe("operations Sentry collection limits", () => {
               "next.span_type": "BaseServer.handleRequest",
               "http.method": "POST",
               "http.target": request.url,
-              "http.response.header.set_cookie": `preference=${secrets.responseCookie}`,
+              "http.response.header.set_cookie": `preference=${markers.responseCookie}`,
             },
           },
           async (span) => {
             for await (const chunk of request) received += String(chunk);
             const error = new Error(
-              `Failed query: select $1\nparams: ${secrets.queryParameter}`,
+              `Failed query: select $1\nparams: ${markers.queryParameter}`,
             );
             // recordSpanError in Next.js copies the message like this.
             span.setStatus({ code: 2, message: error.message });
             Sentry.captureException(error);
             Sentry.logger.error("test.handled_error", {
               area: "test",
-              detail: secrets.logDetail,
+              detail: markers.logDetail,
             });
             response.setHeader(
               "set-cookie",
-              `preference=${secrets.responseCookie}`,
+              `preference=${markers.responseCookie}`,
             );
             response.end(() => span.end());
           },
@@ -130,16 +130,16 @@ describe("operations Sentry collection limits", () => {
     await once(server, "listening");
     try {
       const { port } = server.address() as AddressInfo;
-      const body = JSON.stringify({ note: secrets.body });
+      const body = JSON.stringify({ note: markers.body });
       const response = await fetch(
-        `http://127.0.0.1:${port}/reset/${secrets.path}?q=${secrets.query}`,
+        `http://127.0.0.1:${port}/reset/${markers.path}?q=${markers.query}`,
         {
           method: "POST",
           headers: {
-            authorization: `Bearer ${secrets.header}`,
-            cookie: `preference=${secrets.cookie}`,
+            authorization: `Bearer ${markers.header}`,
+            cookie: `preference=${markers.cookie}`,
             // Not on the SDK's own list of sensitive header names.
-            "x-request-note": secrets.header,
+            "x-request-note": markers.header,
             "content-type": "application/json",
           },
           body,
@@ -161,8 +161,8 @@ describe("operations Sentry collection limits", () => {
     const payload = JSON.stringify(items);
     assert.match(payload, /BaseServer\.handleRequest/);
     assert.match(payload, /"area"/);
-    for (const [label, secret] of Object.entries(secrets)) {
-      assert.ok(!payload.includes(secret), `${label} reached Sentry`);
+    for (const [label, marker] of Object.entries(markers)) {
+      assert.ok(!payload.includes(marker), `${label} reached Sentry`);
     }
   });
 
