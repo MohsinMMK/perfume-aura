@@ -7,9 +7,9 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `fd8abfff63fd63cc80638c7810b8edf2a8f36273` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `00f28d02681bb193cf0c97bb19537e7e99d9bf74` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `3603b49be6f56d0c36ad1bc25726e1c6192ba8e3` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `92b49475f85a9b0fc06c84dc31aa6514594c372d` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -17,7 +17,7 @@ Cloudflare. GoDaddy owns registration. Cloudflare nameservers
 (`kanye`/`michelle.ns.cloudflare.com`) own DNS and proxy apex, www and app to
 the VPS; UFW admits web traffic only from Cloudflare ranges. www CNAME points to
 apex; there is no origin AAAA. Cloudflare Web Analytics injects its beacon,
-which the storefront CSP allows. See Operations, Cloudflare edge. Preserve the
+which both apps' CSPs allow. See Operations, Cloudflare edge. Preserve the
 null MX, SPF and verification TXT records.
 Do not create `shop` or `www.app`.
 
@@ -46,7 +46,7 @@ outside it is still open.
 
 - Storefront: protected main → scoped checks → checksummed Linux standalone →
   immutable GHCR image → Tailscale forced SSH → hardened container.
-  `VPS_STOREFRONT_AUTO_DEPLOY_ENABLED=true`. GitHub run `48457771849`
+  `VPS_STOREFRONT_AUTO_DEPLOY_ENABLED=true`. GitHub run `48470994983`
   deployed the exact live storefront source. Full public
   acceptance passes; `VPS_STOREFRONT_PUBLIC_VERIFICATION_ENABLED=true` checks
   future releases.
@@ -55,7 +55,7 @@ outside it is still open.
   unauthenticated session) and storefront checks pass. Ops sends
   `X-Robots-Tag: noindex, nofollow` on every page.
 - Storefront image digest:
-  `sha256:c18dbc83b72cfba22c1a8a795208875a6d893e9e90411f3cfab8b1625b854d21`.
+  `sha256:bb583602aec2f49ee886fb2f54804bfab8d25a1c375ee8803ee4383b2cd06684`.
   The runtime settings are root-owned mode 0600 in
   `/etc/khanect/perfume-aura-storefront.env`; app auth secrets remain separate.
   Forced SSH probe succeeds and arbitrary commands are denied.
@@ -69,7 +69,7 @@ outside it is still open.
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
 - Source pin is Node `26.15.0` / npm `11.21.3` / pnpm `12.28.0` on
   `node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818`.
-  Live apps adopt this digest on their next redeploy.
+  Both live apps run Node `26.15.0`.
 
 ## Active release locks
 
@@ -146,9 +146,9 @@ the off-DNS `app.perfumeaura.com` Web App, and
 `royalblue-dugong-614889.hostingersite.com` (auto-deployment off).
 Keep `mobitron.in`, `khanect.com`, email and the DNS zone.
 
-VPS runs Ops (1), storefront (1), Perfume Aura PostgreSQL (2), Omni Realty
-(6), Khanect Kawave PostgreSQL (1) and infrastructure (2); the Awwal stacks are
-no longer present. Preserve unrelated
+VPS runs Ops (1), storefront (1), Perfume Aura PostgreSQL (3), Omni Realty
+(6), Kalendr (3), Mobitron (1), Khanect Kawave PostgreSQL (1) and
+infrastructure (2). Preserve unrelated
 projects, volumes and images. No capacity need justifies deleting them.
 No private preview container/network remains. Its image and Compose template
 are retained as recoverable, inactive build evidence.
