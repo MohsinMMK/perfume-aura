@@ -8,7 +8,8 @@ export function contentSecurityPolicy(
 ): string {
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""}`,
+    // Cloudflare's proxy injects its Web Analytics beacon, which reports to same-origin /cdn-cgi/rum.
+    `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""} https://static.cloudflareinsights.com`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self' data:",
