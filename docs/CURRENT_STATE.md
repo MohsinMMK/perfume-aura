@@ -67,27 +67,24 @@ outside it is still open.
   desktop. Desktop/tablet/mobile browser checks pass.
 - Markdown-only changes must not deploy. Storefront-only releases must not
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
-- Source pin is Node `26.13.0` / npm `11.20.0` / pnpm `12.16.1` on
-  `node:26.13.0-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39`.
+- Source pin is Node `26.15.0` / npm `11.21.3` / pnpm `12.28.0` on
+  `node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818`.
   Live apps adopt this digest on their next redeploy.
 
 ## Active release locks
 
-Source dependencies are latest outside pnpm's 24h release-age quarantine: Next.js `16.4.6`, React `19.3.1`, Better
-Auth `1.7.14`, ESLint `10`, Sentry `11.10.0`, Sharp `0.35.5`, Nodemailer `10.2.1`
-and reviewed transitive overrides, PostHog `1.441.2`. `pnpm check` passes except its full-tree
-audit, which flags three advisories (one critical, two high) in dev-only
-`cross-spawn@7.0.6` (via eslint; fixed in 7.1.1); the production audit is clean. 126
-disposable-database integration tests pass. CI integration stays on
-PostgreSQL `16.15` to match the protected `postgresql-16-integration` check;
-production now runs 18.6, so moving CI to 18 is an open follow-up.
+Source dependencies are latest outside pnpm's 24h release-age quarantine: Next.js
+`16.5.1`, React `19.3.1`, Better Auth `1.7.30`, ESLint `10`, Sentry `11.24.0`, Sharp
+`0.35.6`, Nodemailer `10.6.5`, PostHog `1.458.0`, Astryx `0.7.21`. The full-tree
+audit is clean. 126 disposable-database integration tests pass. CI integration
+stays on PostgreSQL `16.16` to match the protected `postgresql-16-integration`
+check; production now runs 18.6, so moving CI to 18 is an open follow-up.
 
-Next dependency pass (recorded 30 Oct 2026): run `pnpm outdated -r`, which
-applies the 24h quarantine, and take what it reports. These were still in
-quarantine at the 29 Oct pass: `posthog-js` 1.442.x (pinned exactly; 1.442.1
-then), `nodemailer` 10.3.x (10.3.1 then) and `@hugeicons/core-free-icons`
-4.4.0. Also held then: `tailscale/github-action` v4.4.0 (under an hour old;
-`ops-pack.yml` pins v4.3.0 by SHA) and the `deploy/postgres-vps` production
+Next dependency pass (recorded 10 Dec 2026): run `pnpm outdated -r`, which
+applies the 24h quarantine, and take what it reports. These were one release
+behind at the 10 Dec cutoff: `posthog-js` 1.458.3 and `@sentry/nextjs` 11.25.0
+(pinned exactly), Nodemailer 10.6.6, Astryx 0.7.22, pnpm 12.29.0 and
+`github/codeql-action` v4.39.6. Also held: the `deploy/postgres-vps` production
 database images, which change only with a production verifier run (see
 Operations). Delete each item here once it lands.
 

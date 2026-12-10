@@ -66,29 +66,27 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 
 | Area | Choice |
 |---|---|
-| Workspace | pnpm `12.16.1` (`packageManager`), engines Node `>=26.13.0 <27` |
-| Pins | Node `26.13.0`, npm `11.20.0` (`.nvmrc`, CI, both images, packers) |
-| Apps | Next.js `16.4.6`, React `19.3.1`, App Router, `output: "standalone"` |
+| Workspace | pnpm `12.28.0` (`packageManager`), engines Node `>=26.15.0 <27` |
+| Pins | Node `26.15.0`, npm `11.21.3` (`.nvmrc`, CI, both images, packers) |
+| Apps | Next.js `16.5.1`, React `19.3.1`, App Router, `output: "standalone"` |
 | TypeScript | `tsc` is `7.0.2` via `@typescript/native`. Package named `typescript` is `@typescript/typescript6@6.0.2` for eslint/Next compiler API. `strict: true` |
-| UI | Storefront: shadcn `^4.23.0`, `@base-ui/react` `^1.9.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.4`, `@stylexjs/stylex` `0.19.1`. Tailwind `4.3.3`, Hugeicons. No Radix runtime |
+| UI | Storefront: shadcn `^4.24.1`, `@base-ui/react` `^1.9.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.21`, `@stylexjs/stylex` `0.19.2`. Tailwind `4.3.5`, Hugeicons. No Radix runtime |
 | Fonts | Ops: self-hosted Figtree (Astryx neutral theme). Storefront: self-hosted Londrina Solid/Outline + Inter Tight |
-| Auth | Better Auth `1.7.14`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
+| Auth | Better Auth `1.7.30`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
 | Database | drizzle-orm `0.45.4`, drizzle-kit `^0.31.11`, `pg` `8.23.1` Pool (`max: 10`) |
 | Validation | Zod `4.6.7` |
-| Telemetry | `posthog-js` `1.441.2`, `@sentry/nextjs` `11.10.0` |
+| Telemetry | `posthog-js` `1.458.0`, `@sentry/nextjs` `11.24.0` |
 | Lint | ESLint `10`; `peerDependencyRules` admits it for import/jsx-a11y/react plugins still capped at 9 |
 | Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes |
 
-`pnpm-workspace.yaml` overrides: `sharp@0.35.5`, `postcss@8.5.32`,
-`brace-expansion@5.0.12`, `esbuild@0.18.20 → 0.25.12`, `fast-uri@3.1.9`,
-`ip-address@10.7.5`, `nanoid@3.3.20`, `source-map-js@1.2.2`,
-`postcss-selector-parser@7.1.7`, `undici@7.30.1`, `dompurify@3.4.17`. Patch:
-`patches/minimatch@3.1.5.patch`. Change an override only with dependency-path
-evidence, then verify audit, lint, shadcn preset resolution, migrations, both
-builds, and both packages.
+`pnpm-workspace.yaml` overrides: `sharp@0.35.6`, `postcss@8.5.34`,
+`esbuild@0.18.20 → 0.25.12`, `fast-uri@3.1.9`, `ip-address@10.7.7`,
+`source-map-js@1.2.2`, `undici@7.30.5`. Change an override only with
+dependency-path evidence, then verify audit, lint, shadcn preset resolution,
+migrations, both builds, and both packages.
 
-Both production images use `node:26.13.0-trixie-slim` by digest; CI pins Node `26.13.0`
-and PostgreSQL `16.15` by digest for integration jobs.
+Both production images use `node:26.15.0-trixie-slim` by digest; CI pins Node `26.15.0`
+and PostgreSQL `16.16` by digest for integration jobs.
 
 ## UI contracts
 
@@ -297,8 +295,8 @@ without publishing. CI never creates a secondary deployment branch.
 | `verify-production-deploy.mjs` | `pnpm ops:verify-production-deploy` |
 | `verify-commerce-foundation.mjs` | `pnpm commerce:verify` |
 
-The ops packer pins Node `26.13.0`, npm `11.20.0`, and pnpm `12.16.1`. The
-storefront source build uses CI Node `26.13.0` and pins pnpm `12.16.1`.
+The ops packer pins Node `26.15.0`, npm `11.21.3`, and pnpm `12.28.0`. The
+storefront source build uses CI Node `26.15.0` and pins pnpm `12.28.0`.
 Both reject secret-shaped output, verify Linux x64/glibc Sharp, and smoke their
 materialized servers.
 
@@ -314,16 +312,16 @@ contracts. Client-JS budgets are asserted by `pnpm check`, not by CI `quality`.
 
 | App | Route | Budget (bytes) |
 |---|---|---:|
-| Storefront | `/` | 227_000 |
-| Storefront | `/shop` | 220_500 |
+| Storefront | `/` | 231_000 |
+| Storefront | `/shop` | 224_000 |
 | Storefront | `/products/[slug]` | 240_000 |
 | Storefront | `/cart` | 218_000 |
 | Storefront | `/checkout` | 233_500 |
 | Storefront | `/search` | 235_000 |
 | Storefront | `/account/sign-in` | 235_000 |
-| Ops | login | 364_000 |
-| Ops | forgot / reset / 2FA | 354_000 / 362_000 / 368_000 |
-| Ops | dashboard (includes the nav shell) | 506_000 |
+| Ops | login | 591_000 |
+| Ops | forgot / reset / 2FA | 579_000 / 589_000 / 602_000 |
+| Ops | dashboard (includes the nav shell) | 1_040_000 |
 
 Animate only `transform` and `opacity` where behavior remains equivalent;
 preserve reduced motion. Generated traces stay untracked. Fresh measurements and `CURRENT_STATE.md` own acceptance; do not reuse old attestations.

@@ -619,11 +619,11 @@ function writeMinimalValidTree(root, commit, surface = "ops") {
   );
   writeFileSync(
     path.join(root, `${appRoot}/node_modules/next/package.json`),
-    JSON.stringify({ name: "next", version: "16.4.6" }),
+    JSON.stringify({ name: "next", version: "16.5.1" }),
   );
   writeFileSync(
     path.join(root, `${appRoot}/node_modules/sharp/package.json`),
-    JSON.stringify({ name: "sharp", version: "0.35.5" }),
+    JSON.stringify({ name: "sharp", version: "0.35.6" }),
   );
   writeFileSync(
     path.join(root, `${appRoot}/node_modules/@img/sharp-linux-x64/index.js`),
