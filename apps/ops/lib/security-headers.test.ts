@@ -13,6 +13,10 @@ describe("security headers", () => {
     assert.match(headers.get("Content-Security-Policy") ?? "", /frame-ancestors 'none'/);
     assert.match(
       headers.get("Content-Security-Policy") ?? "",
+      /script-src 'self' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com;/,
+    );
+    assert.match(
+      headers.get("Content-Security-Policy") ?? "",
       /connect-src[^;]+https:\/\/\*\.posthog\.com/,
     );
     assert.match(
