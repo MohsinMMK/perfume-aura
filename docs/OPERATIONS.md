@@ -113,9 +113,9 @@ Public traffic reaches the VPS only through Cloudflare:
   recreates the container (~1s) instead of returning 502. Keep them when
   editing those blocks.
 - The www 308 is answered by Caddy behind the proxy; keep it there.
-- Cloudflare Web Analytics injects `static.cloudflareinsights.com`, which the
-  storefront CSP allows; it reports to same-origin `/cdn-cgi/rum`. Disable the
-  injection in Cloudflare before removing it from the CSP.
+- Cloudflare Web Analytics injects `static.cloudflareinsights.com`, which both
+  apps' CSPs allow; it reports to same-origin `/cdn-cgi/rum`. Disable the
+  injection in Cloudflare before removing it from either CSP.
 - A direct origin request from outside Cloudflare times out by design. Test the
   origin over Tailscale SSH against `127.0.0.1` with the right SNI.
 
