@@ -7,21 +7,14 @@ packages:
 # must land before it clears.
 
 overrides:
-  sharp: "0.35.5"
-  postcss: "8.5.32"
+  sharp: "0.35.6"
+  postcss: "8.5.34"
   # Temporary transitive security overrides; remove when parent ranges are patched.
-  brace-expansion: "5.0.12"
-  dompurify: "3.5.1"
   "esbuild@0.18.20": "0.25.12"
   fast-uri: "3.1.9"
-  "glob@13.0.6": "14.0.6"
-  ip-address: "10.7.5"
-  "minimatch@10.2.6": "11.0.11"
-  nanoid: "3.3.20"
+  ip-address: "10.7.7"
   source-map-js: "1.2.2"
-  postcss-selector-parser: "7.1.7"
-  undici: "7.30.1"
-  terser: "5.51.4"
+  undici: "7.30.5"
 
 peerDependencyRules:
   # Latest releases still cap their eslint peer at 9; lint rules are verified on 10.
@@ -34,12 +27,6 @@ allowBuilds:
   # Astryx's postinstalls only print an `astryx init` hint.
   '@astryxdesign/cli': false
   '@astryxdesign/core': false
-  '@sentry/cli': true
   core-js: false
   esbuild: true
-  sharp: true
   unrs-resolver: true
-patchedDependencies:
-  minimatch@3.1.5: patches/minimatch@3.1.5.patch
-minimumReleaseAgeExclude:
-  - minimatch@11.0.11
