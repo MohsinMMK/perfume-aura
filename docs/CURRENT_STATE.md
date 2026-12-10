@@ -7,7 +7,7 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `bafe535a748b51c34f7728b4ee4edce7535c9ab5` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `fd8abfff63fd63cc80638c7810b8edf2a8f36273` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `3603b49be6f56d0c36ad1bc25726e1c6192ba8e3` |
 
@@ -46,8 +46,8 @@ outside it is still open.
 
 - Storefront: protected main → scoped checks → checksummed Linux standalone →
   immutable GHCR image → Tailscale forced SSH → hardened container.
-  `VPS_STOREFRONT_AUTO_DEPLOY_ENABLED=true`. GitHub dispatch run `40220465044`
-  deployed the exact live source to both apps. Full public
+  `VPS_STOREFRONT_AUTO_DEPLOY_ENABLED=true`. GitHub run `48457771849`
+  deployed the exact live storefront source. Full public
   acceptance passes; `VPS_STOREFRONT_PUBLIC_VERIFICATION_ENABLED=true` checks
   future releases.
 - Ops uses an independent image and deploy identity.
@@ -55,11 +55,11 @@ outside it is still open.
   unauthenticated session) and storefront checks pass. Ops sends
   `X-Robots-Tag: noindex, nofollow` on every page.
 - Storefront image digest:
-  `sha256:ad8b8d26823d81652d9096a802780adf8932a62813166f006fa802088e50fb97`.
+  `sha256:c18dbc83b72cfba22c1a8a795208875a6d893e9e90411f3cfab8b1625b854d21`.
   The runtime settings are root-owned mode 0600 in
   `/etc/khanect/perfume-aura-storefront.env`; app auth secrets remain separate.
   Forced SSH probe succeeds and arbitrary commands are denied.
-- Private and public acceptance pass: seven discovery URLs, exact source, real
+- Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
 - The homepage hero cycles only through Inspired Series and Signature Series.
@@ -76,8 +76,8 @@ outside it is still open.
 Source dependencies are latest outside pnpm's 24h release-age quarantine: Next.js `16.4.6`, React `19.3.1`, Better
 Auth `1.7.14`, ESLint `10`, Sentry `11.10.0`, Sharp `0.35.5`, Nodemailer `10.2.1`
 and reviewed transitive overrides, PostHog `1.441.2`. `pnpm check` passes except its full-tree
-audit, which flags low advisory GHSA-gcqx-w48m-w2h4 in dev-only `deepmerge@4.3.1`
-(via shadcn; no patched release); the production audit is clean. 122
+audit, which flags three advisories (one critical, two high) in dev-only
+`cross-spawn@7.0.6` (via eslint; fixed in 7.1.1); the production audit is clean. 126
 disposable-database integration tests pass. CI integration stays on
 PostgreSQL `16.15` to match the protected `postgresql-16-integration` check;
 production now runs 18.6, so moving CI to 18 is an open follow-up.
