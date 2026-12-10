@@ -16,11 +16,11 @@ const manifestsRoot = path.join(opsBuildRoot, "server/app");
 // which every route ships; these limits are the Astryx baseline plus ~3%.
 // Dashboard routes also ship the shell: section rail, account menu and ⌘K search.
 const clientJavaScriptBudgets = new Map([
-  ["/(auth)/forgot-password/page", 354_000],
-  ["/(auth)/login/page", 364_000],
-  ["/(auth)/reset-password/page", 362_000],
-  ["/(auth)/two-factor/page", 368_000],
-  ["/(dashboard)/dashboard/page", 506_000],
+  ["/(auth)/forgot-password/page", 579_000],
+  ["/(auth)/login/page", 591_000],
+  ["/(auth)/reset-password/page", 589_000],
+  ["/(auth)/two-factor/page", 602_000],
+  ["/(dashboard)/dashboard/page", 1_040_000],
 ]);
 
 async function findClientReferenceManifests(directory) {

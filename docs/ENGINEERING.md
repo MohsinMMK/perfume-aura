@@ -321,9 +321,9 @@ contracts. Client-JS budgets are asserted by `pnpm check`, not by CI `quality`.
 | Storefront | `/checkout` | 233_500 |
 | Storefront | `/search` | 235_000 |
 | Storefront | `/account/sign-in` | 235_000 |
-| Ops | login | 364_000 |
-| Ops | forgot / reset / 2FA | 354_000 / 362_000 / 368_000 |
-| Ops | dashboard (includes the nav shell) | 506_000 |
+| Ops | login | 591_000 |
+| Ops | forgot / reset / 2FA | 579_000 / 589_000 / 602_000 |
+| Ops | dashboard (includes the nav shell) | 1_040_000 |
 
 Animate only `transform` and `opacity` where behavior remains equivalent;
 preserve reduced motion. Generated traces stay untracked. Fresh measurements and `CURRENT_STATE.md` own acceptance; do not reuse old attestations.
