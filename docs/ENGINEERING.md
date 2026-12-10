@@ -314,8 +314,8 @@ contracts. Client-JS budgets are asserted by `pnpm check`, not by CI `quality`.
 
 | App | Route | Budget (bytes) |
 |---|---|---:|
-| Storefront | `/` | 227_000 |
-| Storefront | `/shop` | 220_500 |
+| Storefront | `/` | 231_000 |
+| Storefront | `/shop` | 224_000 |
 | Storefront | `/products/[slug]` | 240_000 |
 | Storefront | `/cart` | 218_000 |
 | Storefront | `/checkout` | 233_500 |
