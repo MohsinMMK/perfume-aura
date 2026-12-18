@@ -148,6 +148,12 @@ projects, volumes and images. No capacity need justifies deleting them.
 No private preview container/network remains. Its image and Compose template
 are retained as recoverable, inactive build evidence.
 
+Container logs rotate only through Docker's `json-file` driver (daemon default
+10 MB × 3, compressed). Do not add a host logrotate rule for
+`/var/lib/docker/containers`: `copytruncate` desynchronises Docker's file
+offset and makes `docker logs --tail` hang. The former rule is disabled and kept
+as `/root/logrotate.d-docker-containers.disabled-20261218`.
+
 Keep `dist/`, credentials, catalog source evidence, migrations and accepted
 recovery artifacts. Retired Hostinger Web Apps are off the public routing path;
 their remaining provider Git connections/unused credentials belong to site cleanup,
