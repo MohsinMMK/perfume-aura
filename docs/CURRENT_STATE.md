@@ -46,17 +46,15 @@ outside it is still open.
 
 - Storefront: protected main → scoped checks → checksummed Linux standalone →
   immutable GHCR image → Tailscale forced SSH → hardened container.
-  `VPS_STOREFRONT_AUTO_DEPLOY_ENABLED=true`. GitHub run `48470994983`
-  deployed the exact live storefront source. Full public
-  acceptance passes; `VPS_STOREFRONT_PUBLIC_VERIFICATION_ENABLED=true` checks
+  `VPS_STOREFRONT_AUTO_DEPLOY_ENABLED=true`. Each main merge that touches the
+  storefront deploys it; full public acceptance passes; `VPS_STOREFRONT_PUBLIC_VERIFICATION_ENABLED=true` checks
   future releases.
 - Ops uses an independent image and deploy identity.
   `VPS_OPS_AUTO_DEPLOY_ENABLED=true`. Ops acceptance (live, ready, version,
   unauthenticated session) and storefront checks pass. Ops sends
   `X-Robots-Tag: noindex, nofollow` on every page.
-- Storefront image digest:
-  `sha256:bb583602aec2f49ee886fb2f54804bfab8d25a1c375ee8803ee4383b2cd06684`.
-  The runtime settings are root-owned mode 0600 in
+- Live SHAs come from each surface's `/api/health/version`; the image digest
+  changes on every deploy, so read it from the deploy run. The runtime settings are root-owned mode 0600 in
   `/etc/khanect/perfume-aura-storefront.env`; app auth secrets remain separate.
   Forced SSH probe succeeds and arbitrary commands are denied.
 - Private and public acceptance pass: eight discovery URLs, exact source, real

@@ -10,7 +10,7 @@ PostgreSQL database on the same VPS:
 
 Storefront customer auth and operations auth are separate. Sellable catalog
 publication, checkout, customer auth, inquiries, and staff 2FA/invites remain
-disabled until their release gates pass. Seven discovery URLs are already
+disabled until their release gates pass. Eight discovery URLs are already
 indexable; shop/product pages stay `noindex`.
 
 ```mermaid
