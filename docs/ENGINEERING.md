@@ -4,8 +4,11 @@
 
 Start with Current state. Use Graphify's current lessons and a small vocabulary-
 expanded query for code relationships, then verify the returned paths with `rg`.
-The graph does not currently cover VPS/provider deployment; go directly to
-[Operations](OPERATIONS.md) for that work. Do not rebuild the graph for routine questions.
+The graph covers apps, packages, scripts, deploy, workflows and owner docs, not
+live VPS/provider state; use [Operations](OPERATIONS.md) for that. Build excludes
+(`.agents`, images, data, generated memory) live in ignored
+`graphify-out/.graphify_build.json`: editing tracked `.graphifyignore` selects
+both deployments. Do not rebuild the graph for routine questions.
 
 | Need | Source |
 |---|---|
