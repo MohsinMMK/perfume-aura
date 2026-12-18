@@ -6,9 +6,11 @@ Start with Current state. Use Graphify's current lessons and a small vocabulary-
 expanded query for code relationships, then verify the returned paths with `rg`.
 The graph covers apps, packages, scripts, deploy, workflows and owner docs, not
 live VPS/provider state; use [Operations](OPERATIONS.md) for that. Build excludes
-(`.agents`, images, data, generated memory) live in ignored
+(`.agents`, images, data, the IndexNow key) live in ignored
 `graphify-out/.graphify_build.json`: editing tracked `.graphifyignore` selects
-both deployments. Do not rebuild the graph for routine questions.
+both deployments. Graphify always re-reads `graphify-out/memory/`; prune stale
+notes there rather than excluding them. Do not rebuild the graph for routine
+questions.
 
 | Need | Source |
 |---|---|
