@@ -112,6 +112,7 @@ async function replayCheckout(
       orderNumber: commerceOrders.orderNumber,
       providerSessionId: paymentAttempts.providerSessionId,
       paymentStatus: paymentAttempts.status,
+      providerOrderExpiresAt: paymentAttempts.providerOrderExpiresAt,
     })
     .from(checkoutSessions)
     .innerJoin(commerceOrders, eq(commerceOrders.checkoutSessionId, checkoutSessions.id))
@@ -124,6 +125,7 @@ async function replayCheckout(
     sameDetails: existing.payloadDigest === expectedDigest,
     paymentStatus: existing.paymentStatus,
     providerSessionId: existing.providerSessionId,
+    providerOrderExpiresAt: existing.providerOrderExpiresAt,
   });
   return {
     orderNumber: existing.orderNumber,

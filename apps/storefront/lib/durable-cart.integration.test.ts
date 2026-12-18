@@ -3,7 +3,12 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import { checkoutSessions, commerceCarts, db } from "@perfume-aura/db";
-import { isDurableCartSettled, setDurableCartLine } from "./durable-cart";
+import {
+  DurableCartClosedError,
+  durableCartReference,
+  isDurableCartSettled,
+  setDurableCartLine,
+} from "./durable-cart";
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
@@ -62,5 +67,57 @@ describe("durable cart creation", () => {
         .where(eq(commerceCarts.tokenDigest, createHash("sha256").update(token).digest("hex")));
       assert.equal(rows.length, 1);
     }
+  });
+});
+
+describe("durable cart changes during checkout", () => {
+  async function seedActiveCart(): Promise<Readonly<{ token: string; cartId: string }>> {
+    const token = randomBytes(32).toString("base64url");
+    const [cart] = await db.insert(commerceCarts).values({
+      tokenDigest: createHash("sha256").update(token).digest("hex"),
+      status: "active",
+      expiresAt: new Date(Date.now() + 3_600_000),
+    }).returning({ id: commerceCarts.id });
+    assert.ok(cart);
+    return { token, cartId: cart.id };
+  }
+
+  it("refuses a change to a cart that checkout has converted", async () => {
+    const token = await seedCart("converted", "payment_pending");
+    await assert.rejects(setDurableCartLine(token, randomUUID(), 0), DurableCartClosedError);
+  });
+
+  it("refuses a change that waited on the lock while checkout converted the cart", async () => {
+    const { token, cartId } = await seedActiveCart();
+    let releaseLock!: () => void;
+    const lockHeld = new Promise<void>((resolve) => { releaseLock = resolve; });
+    let lockTaken!: () => void;
+    const locked = new Promise<void>((resolve) => { lockTaken = resolve; });
+    const converting = db.transaction(async (transaction) => {
+      await transaction.select({ id: commerceCarts.id }).from(commerceCarts)
+        .where(eq(commerceCarts.id, cartId)).for("update");
+      lockTaken();
+      await lockHeld;
+      await transaction.update(commerceCarts).set({ status: "converted" })
+        .where(eq(commerceCarts.id, cartId));
+    });
+    await locked;
+    const change = setDurableCartLine(token, randomUUID(), 0);
+    const outcome = change.then(() => "applied", (error: unknown) => error);
+    // Give the change time to queue on the row lock before checkout commits.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    releaseLock();
+    await converting;
+    assert.ok((await outcome) instanceof DurableCartClosedError);
+  });
+
+  it("still accepts changes to an active cart and names it by a one-way reference", async () => {
+    const { token } = await seedActiveCart();
+    const cart = await setDurableCartLine(token, randomUUID(), 0);
+    assert.deepEqual(cart.lines, []);
+    assert.equal(cart.cartRef, durableCartReference(token));
+    assert.match(cart.cartRef ?? "", /^[A-Za-z0-9_-]{43}$/);
+    assert.notEqual(cart.cartRef, token);
+    assert.notEqual(cart.cartRef, durableCartReference(randomBytes(32).toString("base64url")));
   });
 });
