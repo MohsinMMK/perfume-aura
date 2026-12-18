@@ -29,6 +29,8 @@ export const earlierDetailsOpenMessage =
   "A payment with your earlier details is still open. Submit those details to finish it. If you left it, it is released within an hour; try again then.";
 export const checkoutPreparingMessage =
   "This checkout is still being prepared. Wait a moment, then try again.";
+export const paymentWindowClosedMessage =
+  "The payment window for this checkout has closed. If you paid, the order appears in your account orders shortly. Otherwise the cart is released within an hour; try again then.";
 
 /**
  * Decides what a repeated checkout request id may do. While its payment attempt
@@ -40,9 +42,19 @@ export function replayablePaymentSession(existing: Readonly<{
   sameDetails: boolean;
   paymentStatus: "created" | "pending" | "succeeded" | "failed" | "cancelled";
   providerSessionId: string | null;
-}>): string {
+  providerOrderExpiresAt: Date | null;
+}>, now: Date = new Date()): string {
   const attemptOpen = existing.paymentStatus === "created" || existing.paymentStatus === "pending";
   if (!existing.sameCustomer) throw new CheckoutRestartError(changedDetailsMessage);
+  // Past the provider's order expiry the session cannot take a payment, but a
+  // payment begun before it may still settle until the checkout itself expires.
+  if (
+    attemptOpen &&
+    existing.providerOrderExpiresAt !== null &&
+    existing.providerOrderExpiresAt.getTime() <= now.getTime()
+  ) {
+    throw new CheckoutUserError("CHECKOUT_IN_PROGRESS", paymentWindowClosedMessage);
+  }
   if (!existing.sameDetails) {
     if (attemptOpen) throw new CheckoutUserError("CHECKOUT_IN_PROGRESS", earlierDetailsOpenMessage);
     throw new CheckoutRestartError(changedDetailsMessage);

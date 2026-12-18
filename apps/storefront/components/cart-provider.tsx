@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -23,12 +24,12 @@ type CartContextValue = Readonly<{
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-/** Set when the server replaced a paid cart and refused a change counted from it. */
+/** Set when the server refused a change and returned the cart it holds now. */
 type CartRequestError = Error & { renewedCart?: CartSnapshot };
 
 async function requestCart(
   method: "GET" | "POST",
-  body?: Readonly<{ variantId: string; quantity: number }>,
+  body?: Readonly<{ variantId: string; quantity: number; cartRef?: string }>,
   signal?: AbortSignal,
 ): Promise<CartSnapshot> {
   let response: Response;
@@ -72,6 +73,11 @@ export function CartProvider({
   loadRemoteCart: boolean;
 }>) {
   const [cart, setCart] = useState<CartSnapshot | null>(initialCart);
+  // The cart this tab last showed: changes are counted from it.
+  const shownCartRef = useRef<string | undefined>(initialCart?.cartRef);
+  useEffect(() => {
+    shownCartRef.current = cart?.cartRef;
+  }, [cart]);
   const [loading, setLoading] = useState(loadRemoteCart);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -111,7 +117,9 @@ export function CartProvider({
   const setQuantity = useCallback(async (variantId: string, quantity: number) => {
     setLoading(true);
     try {
-      setCart(await requestCart("POST", { variantId, quantity }));
+      setCart(
+        await requestCart("POST", { variantId, quantity, cartRef: shownCartRef.current }),
+      );
     } catch (error: unknown) {
       const renewedCart = (error as CartRequestError).renewedCart;
       if (renewedCart) setCart(renewedCart);

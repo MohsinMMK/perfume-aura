@@ -20,6 +20,8 @@ const cartCookieName = "pa_storefront_cart";
 const cartMutationSchema = z.object({
   variantId: z.string().min(1).max(120),
   quantity: z.number().int().min(0).max(10),
+  // Optional so tabs loaded before this field existed keep working.
+  cartRef: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
 });
 
 function resolveToken(request: NextRequest): Readonly<{
@@ -133,32 +135,61 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     if (!previewCatalog) {
-      const durable = await unsettledDurableCartToken(token, created);
-      if (durable.token !== token) {
-        // The requested quantity was counted from the paid cart; do not apply it
-        // to the new one. Show the new cart and let the shopper retry. A tab
-        // that already holds the new cookie is not caught here (see Current state).
-        const { readDurableCart } = await import("@/lib/durable-cart");
-        return withCartCookie(
+      const {
+        DurableCartClosedError,
+        durableCartReference,
+        readDurableCart,
+        setDurableCartLine,
+      } = await import("@/lib/durable-cart");
+      const refuse = async (
+        durable: Readonly<{ token: string; created: boolean }>,
+        code: "CART_RENEWED" | "CART_STALE" | "CART_CHECKOUT_OPEN",
+        error: string,
+      ): Promise<NextResponse> =>
+        withCartCookie(
           NextResponse.json(
-            {
-              code: "CART_RENEWED",
-              error: "Your last order is complete, so this is a new cart. Add your items again.",
-              cart: await readDurableCart(durable.token),
-            },
+            { code, error, cart: await readDurableCart(durable.token) },
             { status: 409 },
           ),
           durable.token,
           durable.created,
         );
+      const renewedMessage =
+        "Your last order is complete, so this is a new cart. Add your items again.";
+
+      const durable = await unsettledDurableCartToken(token, created);
+      if (durable.token !== token) {
+        // The requested quantity was counted from the paid cart; do not apply it
+        // to the new one. Show the new cart and let the shopper retry.
+        return refuse(durable, "CART_RENEWED", renewedMessage);
       }
-      const { setDurableCartLine } = await import("@/lib/durable-cart");
-      const cart = await setDurableCartLine(
-        durable.token,
-        parsedBody.data.variantId,
-        parsedBody.data.quantity,
-      );
-      return withCartCookie(NextResponse.json(cart), durable.token, durable.created);
+      const countedFrom = parsedBody.data.cartRef;
+      if (countedFrom && countedFrom !== durableCartReference(durable.token)) {
+        // A tab counted this quantity from a cart this cookie no longer names.
+        return refuse(
+          durable,
+          "CART_STALE",
+          "Your cart changed in another tab. Check it, then try again.",
+        );
+      }
+      try {
+        const cart = await setDurableCartLine(
+          durable.token,
+          parsedBody.data.variantId,
+          parsedBody.data.quantity,
+        );
+        return withCartCookie(NextResponse.json(cart), durable.token, durable.created);
+      } catch (error: unknown) {
+        if (!(error instanceof DurableCartClosedError)) throw error;
+        // Checkout holds this cart. If its payment settled meanwhile, move on.
+        const settled = await unsettledDurableCartToken(token, created);
+        if (settled.token !== token) return refuse(settled, "CART_RENEWED", renewedMessage);
+        return refuse(
+          durable,
+          "CART_CHECKOUT_OPEN",
+          "A payment for this cart is open. Finish it, or wait until it is released, then change your cart.",
+        );
+      }
     }
 
     const resolved = await findStorefrontVariant(parsedBody.data.variantId);

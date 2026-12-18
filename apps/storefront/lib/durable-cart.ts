@@ -31,6 +31,24 @@ function publicMediaPath(storageKey: string): string {
   return `/media/${encodeURI(storageKey).replaceAll("%2F", "/")}`;
 }
 
+/**
+ * A browser-safe reference to the cart a snapshot was read from. Browsers send
+ * it back with each change so a quantity counted from an older cart (another
+ * tab, a rotated cookie) is not applied to the current one. It is one-way and
+ * domain-separated from the stored digest and the successor token.
+ */
+export function durableCartReference(token: string): string {
+  return createHash("sha256").update(`pa-cart-ref:${token}`).digest("base64url");
+}
+
+/** The cart is not active (checkout converted it), so its lines are frozen. */
+export class DurableCartClosedError extends Error {
+  constructor() {
+    super("This cart is held by an open checkout");
+    this.name = "DurableCartClosedError";
+  }
+}
+
 async function ensureCart(token: string): Promise<string> {
   const digest = tokenDigest(token);
   const [existing] = await db
@@ -170,6 +188,7 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
     process.env.STOREFRONT_CHECKOUT_RELEASE_APPROVED === "true";
 
   return {
+    cartRef: durableCartReference(token),
     lines,
     subtotal: {
       currency: "INR",
@@ -194,8 +213,9 @@ export async function setDurableCartLine(
   const digest = tokenDigest(token);
 
   await db.transaction(async (transaction) => {
+    const lockedCart = { id: commerceCarts.id, status: commerceCarts.status };
     let [cart] = await transaction
-      .select({ id: commerceCarts.id })
+      .select(lockedCart)
       .from(commerceCarts)
       .where(eq(commerceCarts.tokenDigest, digest))
       .for("update")
@@ -206,15 +226,18 @@ export async function setDurableCartLine(
         .insert(commerceCarts)
         .values({ tokenDigest: digest, status: "active", currency: "INR", expiresAt: expiresAt() })
         .onConflictDoNothing({ target: commerceCarts.tokenDigest })
-        .returning({ id: commerceCarts.id });
+        .returning(lockedCart);
       [cart] = cart ? [cart] : await transaction
-        .select({ id: commerceCarts.id })
+        .select(lockedCart)
         .from(commerceCarts)
         .where(eq(commerceCarts.tokenDigest, digest))
         .for("update")
         .limit(1);
     }
     if (!cart) throw new Error("Cart could not be initialized");
+    // Checkout converts the cart under this same row lock, so this read is
+    // current: a change that waited on checkout must not land in its cart.
+    if (cart.status !== "active") throw new DurableCartClosedError();
 
     if (quantity === 0) {
       await transaction

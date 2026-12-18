@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   CheckoutRestartError,
   CheckoutUserError,
+  paymentWindowClosedMessage,
   replayablePaymentSession,
 } from "./checkout-replay";
 
@@ -11,6 +12,7 @@ const open = {
   sameDetails: true,
   paymentStatus: "pending",
   providerSessionId: "session_1",
+  providerOrderExpiresAt: null,
 } as const;
 
 function refusal(input: Parameters<typeof replayablePaymentSession>[0]): string {
@@ -52,6 +54,29 @@ describe("checkout request replay", () => {
       assert.equal(refusal({ ...open, paymentStatus }), "CHECKOUT_RESTART");
       assert.equal(refusal({ ...open, paymentStatus, sameDetails: false }), "CHECKOUT_RESTART");
     }
+  });
+
+  it("does not replay a payment session past its provider expiry", () => {
+    const now = new Date("2026-12-18T10:15:00Z");
+    const expired = { ...open, providerOrderExpiresAt: new Date("2026-12-18T10:15:00Z") };
+    const live = { ...open, providerOrderExpiresAt: new Date("2026-12-18T10:15:01Z") };
+    assert.equal(replayablePaymentSession(live, now), "session_1");
+    for (const input of [
+      expired,
+      { ...expired, paymentStatus: "created" as const },
+      { ...expired, sameDetails: false },
+      { ...expired, providerSessionId: null },
+    ]) {
+      assert.throws(
+        () => replayablePaymentSession(input, now),
+        (error: unknown) =>
+          error instanceof CheckoutUserError &&
+          error.code === "CHECKOUT_IN_PROGRESS" &&
+          error.message === paymentWindowClosedMessage,
+      );
+    }
+    assert.equal(refusal({ ...expired, paymentStatus: "succeeded" }), "CHECKOUT_RESTART");
+    assert.equal(refusal({ ...expired, sameCustomer: false }), "CHECKOUT_RESTART");
   });
 
   it("never replays another customer's request", () => {

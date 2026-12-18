@@ -14,6 +14,8 @@ export type CartLine = Readonly<{
 }>;
 
 export type CartSnapshot = Readonly<{
+  /** Durable carts only: see durableCartReference. */
+  cartRef?: string;
   lines: readonly CartLine[];
   subtotal: Money;
   quantity: number;
