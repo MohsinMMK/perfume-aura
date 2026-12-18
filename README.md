@@ -43,12 +43,12 @@ flowchart LR
 ## Local setup
 
 Repository tooling, CI and both production images pin Node `26.15.0`; pnpm is
-`12.28.0` via `packageManager`. Use disposable
+`12.30.1` via `packageManager`. Use disposable
 loopback PostgreSQL for integration tests.
 
 ```bash
 nvm use
-npm install --global pnpm@12.28.0
+npm install --global pnpm@12.30.1
 pnpm install --frozen-lockfile
 pnpm check
 ```

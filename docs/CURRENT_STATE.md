@@ -67,27 +67,23 @@ outside it is still open.
   desktop. Desktop/tablet/mobile browser checks pass.
 - Markdown-only changes must not deploy. Storefront-only releases must not
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
-- Source pin is Node `26.15.0` / npm `11.21.3` / pnpm `12.28.0` on
+- Source pin is Node `26.15.0` / npm `11.21.3` / pnpm `12.30.1` on
   `node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818`.
   Both live apps run Node `26.15.0`.
 
 ## Active release locks
 
-Source runs Next.js `16.5.1`, React `19.3.1`, Better Auth `1.7.30`, ESLint `10`,
-Sentry `11.24.0`, Sharp `0.35.6`, Nodemailer `10.6.5`, PostHog `1.458.0` and Astryx
-`0.7.21`. `semver` is overridden to 6.3.2/5.7.3 (GHSA-rfgr-cjwv-66j6) and both
-audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
+Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.30`, ESLint `10.17`,
+Sentry `11.28.0`, Sharp `0.35.6`, Nodemailer `10.6.7`, PostHog `1.466.1`, Astryx
+`0.7.27` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
+(GHSA-rfgr-cjwv-66j6) and both audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
 the protected context keeps its `postgresql-16-integration` name. Docker Hub has
 since republished that tag under a new digest: review the image lock deliberately.
 
-Next dependency pass (recorded 18 Dec 2026): run `pnpm outdated -r`, which
-applies the 24h quarantine, take what it reports and clear the audit. At 18 Dec
-it reported Next.js and `eslint-config-next` 16.5.3, `@sentry/nextjs` 11.28.0
-and `posthog-js` 1.466.0 (both pinned exactly), Astryx 0.7.27, Nodemailer
-10.6.7, pnpm 12.30.1, ESLint 10.17.0, `tw-animate-css` 1.5.0, Hugeicons, Lenis,
-tsx and `@types/*` patches. Check `github/codeql-action` too. Also held: the
-`deploy/postgres-vps` production database images, which change only with a
-production verifier run (see Operations). Delete each item here once it lands.
+Next dependency pass: run `pnpm outdated -r`, which applies the 24h quarantine,
+and keep `pnpm check` and both audits green. Held: the `deploy/postgres-vps`
+production database images, which change only with a production verifier run
+(see Operations).
 
 All remain false: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,

@@ -71,16 +71,16 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 
 | Area | Choice |
 |---|---|
-| Workspace | pnpm `12.28.0` (`packageManager`), engines Node `>=26.15.0 <27` |
+| Workspace | pnpm `12.30.1` (`packageManager`), engines Node `>=26.15.0 <27` |
 | Pins | Node `26.15.0`, npm `11.21.3` (`.nvmrc`, CI, both images, packers) |
-| Apps | Next.js `16.5.1`, React `19.3.1`, App Router, `output: "standalone"` |
+| Apps | Next.js `16.5.3`, React `19.3.1`, App Router, `output: "standalone"` |
 | TypeScript | `tsc` is `7.0.2` via `@typescript/native`. Package named `typescript` is `@typescript/typescript6@6.0.2` for eslint/Next compiler API. `strict: true` |
-| UI | Storefront: shadcn `^4.24.1`, `@base-ui/react` `^1.9.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.21`, `@stylexjs/stylex` `0.19.2`. Tailwind `4.3.5`, Hugeicons. No Radix runtime |
+| UI | Storefront: shadcn `^4.24.1`, `@base-ui/react` `^1.9.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.27`, `@stylexjs/stylex` `0.19.2`. Tailwind `4.3.5`, Hugeicons. No Radix runtime |
 | Fonts | Ops: self-hosted Figtree (Astryx neutral theme). Storefront: self-hosted Londrina Solid/Outline + Inter Tight |
 | Auth | Better Auth `1.7.30`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
 | Database | drizzle-orm `0.45.4`, drizzle-kit `^0.31.11`, `pg` `8.23.1` Pool (`max: 10`) |
 | Validation | Zod `4.6.7` |
-| Telemetry | `posthog-js` `1.458.0`, `@sentry/nextjs` `11.24.0` |
+| Telemetry | `posthog-js` `1.466.1`, `@sentry/nextjs` `11.28.0` |
 | Lint | ESLint `10`; `peerDependencyRules` admits it for import/jsx-a11y/react plugins still capped at 9 |
 | Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes |
 
@@ -300,8 +300,8 @@ without publishing. CI never creates a secondary deployment branch.
 | `verify-production-deploy.mjs` | `pnpm ops:verify-production-deploy` |
 | `verify-commerce-foundation.mjs` | `pnpm commerce:verify` |
 
-The ops packer pins Node `26.15.0`, npm `11.21.3`, and pnpm `12.28.0`. The
-storefront source build uses CI Node `26.15.0` and pins pnpm `12.28.0`.
+The ops packer pins Node `26.15.0`, npm `11.21.3`, and pnpm `12.30.1`. The
+storefront source build uses CI Node `26.15.0` and pins pnpm `12.30.1`.
 Both reject secret-shaped output, verify Linux x64/glibc Sharp, and smoke their
 materialized servers.
 
