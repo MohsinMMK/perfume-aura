@@ -88,13 +88,14 @@ A failed container startup restores the recorded healthy storefront image.
 Public verification failure requires diagnosis; it does not authorize arbitrary
 DNS rollback. For an authorized application rollback, read the previous
 root-owned SHA/digest and call the same restricted deploy command, then verify.
-DNS rollback additionally requires the retained hosting app and its original
-web records. Never delete recovery material before accepting its replacement.
+No Hostinger hosting app is retained, so DNS rollback to shared hosting is not
+available; recover on the VPS. Never delete recovery material before accepting
+its replacement.
 
 GitHub releases target the VPS only. There is no Hostinger source-promotion job
 or deployment branch; retain accepted image/state recovery rather than a provider
-Git branch. Remove remaining off-DNS Hostinger Web Apps and their provider Git
-connections only within the separately approved site-cleanup procedure.
+Git branch. The Perfume Aura Hostinger Web Apps and their provider Git
+connections are deleted.
 
 ## Cloudflare edge
 
