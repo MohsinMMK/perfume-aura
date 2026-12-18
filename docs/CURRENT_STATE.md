@@ -73,20 +73,23 @@ outside it is still open.
 
 ## Active release locks
 
-Source dependencies are latest outside pnpm's 24h release-age quarantine: Next.js
-`16.5.1`, React `19.3.1`, Better Auth `1.7.30`, ESLint `10`, Sentry `11.24.0`, Sharp
-`0.35.6`, Nodemailer `10.6.5`, PostHog `1.458.0`, Astryx `0.7.21`. The full-tree
-audit is clean. 126 disposable-database integration tests pass. CI integration
-stays on PostgreSQL `16.16` to match the protected `postgresql-16-integration`
-check; production now runs 18.6, so moving CI to 18 is an open follow-up.
+Source runs Next.js `16.5.1`, React `19.3.1`, Better Auth `1.7.30`, ESLint `10`,
+Sentry `11.24.0`, Sharp `0.35.6`, Nodemailer `10.6.5`, PostHog `1.458.0` and Astryx
+`0.7.21`. `pnpm security:audit` fails on two moderate `semver` ReDoS advisories
+(GHSA-rfgr-cjwv-66j6) reached only through dev tooling: `packages/ui` → shadcn →
+`@babel/core` and Ops → `@astryxdesign/cli` → jscodeshift. 126 disposable-database
+integration tests pass. CI integration stays on PostgreSQL `16.16` to match the
+protected `postgresql-16-integration` check; production now runs 18.6, so moving
+CI to 18 is an open follow-up.
 
-Next dependency pass (recorded 10 Dec 2026): run `pnpm outdated -r`, which
-applies the 24h quarantine, and take what it reports. These were one release
-behind at the 10 Dec cutoff: `posthog-js` 1.458.3 and `@sentry/nextjs` 11.25.0
-(pinned exactly), Nodemailer 10.6.6, Astryx 0.7.22, pnpm 12.29.0 and
-`github/codeql-action` v4.39.6. Also held: the `deploy/postgres-vps` production
-database images, which change only with a production verifier run (see
-Operations). Delete each item here once it lands.
+Next dependency pass (recorded 18 Dec 2026): run `pnpm outdated -r`, which
+applies the 24h quarantine, take what it reports and clear the audit. At 18 Dec
+it reported Next.js and `eslint-config-next` 16.5.3, `@sentry/nextjs` 11.28.0
+and `posthog-js` 1.466.0 (both pinned exactly), Astryx 0.7.27, Nodemailer
+10.6.7, pnpm 12.30.1, ESLint 10.17.0, `tw-animate-css` 1.5.0, Hugeicons, Lenis,
+tsx and `@types/*` patches. Check `github/codeql-action` too. Also held: the
+`deploy/postgres-vps` production database images, which change only with a
+production verifier run (see Operations). Delete each item here once it lands.
 
 All remain false: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
@@ -109,8 +112,7 @@ of migration changes meanwhile.
 ## Credential state
 
 Both root-owned application env files point only at their VPS poolers with
-their own roles; the pre-cutover copies (`*.pre-vps-postgres-*`, root:root 0600)
-still hold the retired Neon URLs and should be removed after acceptance. Storefront
+their own roles; no pre-cutover `*.pre-vps-postgres-*` copies remain. Storefront
 auth and maintenance secrets are independently generated; customer accounts and
 sessions are empty and auth remains disabled. Ignored local env files may still
 reference Neon; local work must use disposable loopback PostgreSQL. The owner
@@ -121,11 +123,11 @@ for recovery: their credentials are stale; current VPS envs own recovery.
 
 Google OAuth project `perfume-aura-signin` has the `Perfume Aura Storefront`
 web client for apex origin and `/api/customer-auth/callback/google`. Google
-remains in testing mode. Its client ID/secret are staged in the ignored local
-storefront env and root-owned VPS storefront env; the running container has not
-been recreated to load them. SMTP host/user/password/from are absent from that
-VPS env. Customer auth stays disabled pending provider testing, email delivery,
-privacy/deletion acceptance and the existing activation gates.
+remains in testing mode. Its client ID/secret are in the ignored local storefront
+env and the root-owned VPS storefront env, and the running container has them
+loaded; customer auth stays off by flag. SMTP host/user/password/from are absent
+from that VPS env. Customer auth stays disabled pending provider testing, email
+delivery, privacy/deletion acceptance and the existing activation gates.
 
 ## Cleanup boundaries
 
@@ -160,9 +162,8 @@ not to the current VPS release flow.
 
 ## Next actions
 
-1. Owner: sign in to Ops and enroll TOTP. Remove the `*.pre-vps-postgres-*` env
-   copies. Optionally delete the unused
-   Neon project. Make a free backup copy and the pgBackRest cipher passphrase
+1. Owner: sign in to Ops and enroll TOTP. Optionally delete the unused Neon
+   project. Make a free backup copy and the pgBackRest cipher passphrase
    available outside the VPS.
 2. Verify apex/www resolve only to the VPS, with no retired A/AAAA targets,
    before removing recovery hosting.
