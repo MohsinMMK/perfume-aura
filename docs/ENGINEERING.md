@@ -48,7 +48,7 @@ packages/validators/  Zod schemas used by ops
 scripts/          pack, deploy, verify, commerce, client-JS budgets
 deploy/ops-vps/   ops image/compose
 deploy/storefront-vps/  isolated storefront image, Compose and forced SSH deployment
-deploy/postgres-vps/  approved self-hosted PG 18.6 target (not cut over)
+deploy/postgres-vps/  production self-hosted PG 18.6 (Compose, PgBouncer, pgBackRest)
 ```
 
 No static marketing app, generated storefront branch, root `tsconfig.json`, or
@@ -91,7 +91,7 @@ dependency-path evidence, then verify audit, lint, shadcn preset resolution,
 migrations, both builds, and both packages.
 
 Both production images use `node:26.15.0-trixie-slim` by digest; CI pins Node `26.15.0`
-and PostgreSQL `16.16` by digest for integration jobs.
+and PostgreSQL `18.6-trixie` by digest for integration jobs (matching production).
 
 ## UI contracts
 

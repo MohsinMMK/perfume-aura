@@ -131,9 +131,11 @@ Loopback port 3020; 1 CPU, 768 MiB, read-only, UID/GID 10001, no Docker socket.
 CI gates: `VPS_OPS_AUTO_DEPLOY_ENABLED` and
 `VPS_OPS_PUBLIC_VERIFICATION_ENABLED`. Recovery:
 `sudo khanect rollback perfume-aura-ops` only after authorization.
-Do not deploy main while the pending migration owner gate is incomplete.
-Keep `VPS_OPS_AUTO_DEPLOY_ENABLED=false` until that gate passes; this does not
-stop the accepted Ops container. Main publishes run in order: the
+`VPS_OPS_AUTO_DEPLOY_ENABLED=true`. A main change that touches migrations is
+refused by `block-runtime-deploy-on-database-migration` until the automated
+database release is enabled; apply those migrations manually first. Setting the
+variable to `false` stops new Ops deploys, not the running container. Main
+publishes run in order: the
 [database release](#automated-database-release) (when enabled) → Ops → storefront.
 A shared change deploys the storefront only after Ops succeeds, so with Ops
 auto-deploy off it stays undeployed. After review, dispatch only
