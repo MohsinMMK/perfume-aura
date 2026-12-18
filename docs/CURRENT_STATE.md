@@ -39,7 +39,8 @@ root-owned checkout is `/srv/perfume-aura`, settings and secrets are in
 `/opt/perfume-aura-node/bin/node`. pgBackRest keeps encrypted backups in the
 `perfume-aura-pgbackrest-repo` volume; a full backup after cutover, WAL
 archiving with `failed_count = 0`, an isolated restore drill and the backup
-timers pass. These backups do not survive loss of the VPS; a free second copy
+timers pass. The container healthcheck runs `pg_isready` as the `postgres` OS
+user, so probes no longer log peer-auth failures. These backups do not survive loss of the VPS; a free second copy
 outside it is still open.
 
 ## Deployment status
@@ -162,16 +163,13 @@ not to the current VPS release flow.
 3. Confirm and remove the three obsolete Perfume Aura Web Apps preserving
    email/DNS; disconnect retired provider Git triggers and remove their unused
    credentials, then verify live routing and hosting slot counts again.
-4. Apply the Postgres healthcheck fix (`gosu postgres pg_isready`): the root-run
-   probe fails peer auth every 15s and floods the log. Applying it recreates the
-   database container, so it needs an owner-approved window and a fresh backup.
-5. Autonomous main releases: `database-release` (migrate → Ops → storefront) is
+4. Autonomous main releases: `database-release` (migrate → Ops → storefront) is
    built but disabled. Roles and history are ready; it still needs the VPS admin
    install and `VPS_DATABASE_AUTO_RELEASE_ENABLED`; see Operations.
-6. Keep commerce/security gates closed. Owner gates: India counsel, catalog
+5. Keep commerce/security gates closed. Owner gates: India counsel, catalog
    facts/media, CA/tax/delivery policies, Google/SMTP/Cashfree, owner TOTP/staff
    denial, telemetry/maintenance, and explicit launch approval.
-7. Storefront checkout still assumes 50% oil and finished stock; align it with
+6. Storefront checkout still assumes 50% oil and finished stock; align it with
    series shares and make-at-sale before any checkout release (see Engineering).
 
 ## Find the owner
