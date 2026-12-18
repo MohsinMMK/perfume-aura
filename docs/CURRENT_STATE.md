@@ -7,9 +7,9 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `00f28d02681bb193cf0c97bb19537e7e99d9bf74` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `fa64b1fb328038dfecf61b18e77d78025822251e` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `92b49475f85a9b0fc06c84dc31aa6514594c372d` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `fa64b1fb328038dfecf61b18e77d78025822251e` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -137,6 +137,9 @@ No Perfume Aura Web App remains on Hostinger: the `perfumeaura.com` and
 still holds `mobitron.in`, `khanect.com` and `alarifgeneralhospital.com`; keep
 them, email and DNS. That plan has expired and its sites are offline; Hostinger
 deletes them and their data unless it is renewed by 2027-01-01.
+The owner holds an offline files-only plan backup (2026-12-11 snapshot, no
+databases or mail). It includes the retired Perfume Aura Web App env files,
+so keep it private and never reuse its credentials.
 
 VPS runs Ops (1), storefront (1), Perfume Aura PostgreSQL (3), Omni Realty
 (6), Kalendr (3), Mobitron (1), Khanect Kawave PostgreSQL (1) and
