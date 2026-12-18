@@ -131,15 +131,12 @@ and CodeQL own PR checks. Integrate useful changes through
 protected PRs, then remove their branches. GitHub deploys accepted images to the
 VPS; no workflow creates or advances a Hostinger source branch.
 
-The retired storefront Web App still displays failed Git builds against
-`hostinger-storefront-production`. That deleted branch is not part of the
-current GitHub-to-VPS deployment path.
-
-Hostinger has five Web App slots occupied. Pending removal after DNS cache
-expiry and explicit irreversible-deletion confirmation: `perfumeaura.com`,
-the off-DNS `app.perfumeaura.com` Web App, and
-`royalblue-dugong-614889.hostingersite.com` (auto-deployment off).
-Keep `mobitron.in`, `khanect.com`, email and the DNS zone.
+No Perfume Aura Web App remains on Hostinger: the `perfumeaura.com` and
+`app.perfumeaura.com` Web Apps, their provider Git connections and the
+`HOSTINGER_*` repository variables are removed. The Hostinger Business plan
+still holds `mobitron.in`, `khanect.com` and `alarifgeneralhospital.com`; keep
+them, email and DNS. That plan has expired and its sites are offline; Hostinger
+deletes them and their data unless it is renewed by 2027-01-01.
 
 VPS runs Ops (1), storefront (1), Perfume Aura PostgreSQL (3), Omni Realty
 (6), Kalendr (3), Mobitron (1), Khanect Kawave PostgreSQL (1) and
@@ -155,27 +152,22 @@ offset and makes `docker logs --tail` hang. The former rule is disabled and kept
 as `/root/logrotate.d-docker-containers.disabled-20261218`.
 
 Keep `dist/`, credentials, catalog source evidence, migrations and accepted
-recovery artifacts. Retired Hostinger Web Apps are off the public routing path;
-their remaining provider Git connections/unused credentials belong to site cleanup,
-not to the current VPS release flow.
+recovery artifacts.
 
 ## Next actions
 
 1. Owner: sign in to Ops and enroll TOTP. Optionally delete the unused Neon
    project. Make a free backup copy and the pgBackRest cipher passphrase
    available outside the VPS.
-2. Verify apex/www resolve only to the VPS, with no retired A/AAAA targets,
-   before removing recovery hosting.
-3. Confirm and remove the three obsolete Perfume Aura Web Apps preserving
-   email/DNS; disconnect retired provider Git triggers and remove their unused
-   credentials, then verify live routing and hosting slot counts again.
-4. Autonomous main releases: `database-release` (migrate → Ops → storefront) is
+2. Owner: renew or retire the expired Hostinger Business plan (unrelated
+   sites) before 2027-01-01; Perfume Aura no longer depends on it.
+3. Autonomous main releases: `database-release` (migrate → Ops → storefront) is
    built but disabled. Roles and history are ready; it still needs the VPS admin
    install and `VPS_DATABASE_AUTO_RELEASE_ENABLED`; see Operations.
-5. Keep commerce/security gates closed. Owner gates: India counsel, catalog
+4. Keep commerce/security gates closed. Owner gates: India counsel, catalog
    facts/media, CA/tax/delivery policies, Google/SMTP/Cashfree, owner TOTP/staff
    denial, telemetry/maintenance, and explicit launch approval.
-6. Storefront checkout still assumes 50% oil and finished stock; align it with
+5. Storefront checkout still assumes 50% oil and finished stock; align it with
    series shares and make-at-sale before any checkout release (see Engineering).
 
 ## Find the owner
