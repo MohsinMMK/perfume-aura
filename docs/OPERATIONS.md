@@ -219,7 +219,9 @@ migrate as a deployment side effect: confirm the journal, prove the intended
 changes on disposable loopback PostgreSQL, take a pgBackRest backup, then obtain
 owner apply approval.
 
-Use `pnpm db:prove-isolated-migration` with the reviewed migration tag and roles.
+Prove a reviewed migration on a disposable loopback database migrated to the
+production journal (`pnpm db:migrate`, then the integration suite per
+[Engineering](ENGINEERING.md)); the Neon-only isolated-proof script is retired.
 After apply, reapply `packages/db/sql/ops-runtime-grants.sql`,
 `storefront-runtime-grants.sql` and the finalizer grants where applicable.
 Unexpected effective privileges fail acceptance: no runtime DDL, TEMP, role

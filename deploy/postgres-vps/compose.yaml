@@ -68,7 +68,9 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - pg_isready --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"
+        # Healthchecks run as root; pg_ident maps only the postgres OS user to
+        # the owner role, so drop to it or every probe logs a peer failure.
+        - gosu postgres pg_isready --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"
       interval: 15s
       timeout: 5s
       retries: 8

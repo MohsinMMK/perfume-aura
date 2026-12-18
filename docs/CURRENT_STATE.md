@@ -75,12 +75,10 @@ outside it is still open.
 
 Source runs Next.js `16.5.1`, React `19.3.1`, Better Auth `1.7.30`, ESLint `10`,
 Sentry `11.24.0`, Sharp `0.35.6`, Nodemailer `10.6.5`, PostHog `1.458.0` and Astryx
-`0.7.21`. `pnpm security:audit` fails on two moderate `semver` ReDoS advisories
-(GHSA-rfgr-cjwv-66j6) reached only through dev tooling: `packages/ui` → shadcn →
-`@babel/core` and Ops → `@astryxdesign/cli` → jscodeshift. 126 disposable-database
-integration tests pass. CI integration stays on PostgreSQL `16.16` to match the
-protected `postgresql-16-integration` check; production now runs 18.6, so moving
-CI to 18 is an open follow-up.
+`0.7.21`. `semver` is overridden to 6.3.2/5.7.3 (GHSA-rfgr-cjwv-66j6) and both
+audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
+the protected context keeps its `postgresql-16-integration` name. Docker Hub has
+since republished that tag under a new digest: review the image lock deliberately.
 
 Next dependency pass (recorded 18 Dec 2026): run `pnpm outdated -r`, which
 applies the 24h quarantine, take what it reports and clear the audit. At 18 Dec
@@ -170,13 +168,16 @@ not to the current VPS release flow.
 3. Confirm and remove the three obsolete Perfume Aura Web Apps preserving
    email/DNS; disconnect retired provider Git triggers and remove their unused
    credentials, then verify live routing and hosting slot counts again.
-4. Autonomous main releases: `database-release` (migrate → Ops → storefront) is
+4. Apply the Postgres healthcheck fix (`gosu postgres pg_isready`): the root-run
+   probe fails peer auth every 15s and floods the log. Applying it recreates the
+   database container, so it needs an owner-approved window and a fresh backup.
+5. Autonomous main releases: `database-release` (migrate → Ops → storefront) is
    built but disabled. Roles and history are ready; it still needs the VPS admin
    install and `VPS_DATABASE_AUTO_RELEASE_ENABLED`; see Operations.
-5. Keep commerce/security gates closed. Owner gates: India counsel, catalog
+6. Keep commerce/security gates closed. Owner gates: India counsel, catalog
    facts/media, CA/tax/delivery policies, Google/SMTP/Cashfree, owner TOTP/staff
    denial, telemetry/maintenance, and explicit launch approval.
-6. Storefront checkout still assumes 50% oil and finished stock; align it with
+7. Storefront checkout still assumes 50% oil and finished stock; align it with
    series shares and make-at-sale before any checkout release (see Engineering).
 
 ## Find the owner
