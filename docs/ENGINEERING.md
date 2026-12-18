@@ -248,8 +248,8 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 `pnpm check`.
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
-guard: `scripts/check-test-inventory.mjs`. 77 unit files (329
-cases) and 20 integration files (122 cases). DB integration uses
+guard: `scripts/check-test-inventory.mjs`. 81 unit files (360
+cases) and 21 integration files (126 cases). DB integration uses
 `--test-concurrency=1`.
 
 Ops local bootstrap:
