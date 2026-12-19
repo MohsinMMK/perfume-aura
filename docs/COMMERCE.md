@@ -644,7 +644,10 @@ and RTO need both values. Refusals return their reason to the form. Each change
 writes an `ops_audit_events` row (`target_type` `commerce_shipment`) in the
 same transaction: `commerce.shipment.status_updated`, `.cancelled`,
 `.tracking_updated` or `.tracking_cleared`, with order number, statuses and the
-previous and new courier/AWB. A save that changes nothing writes nothing.
+previous and new courier/AWB. A save that leaves the shipment unchanged
+writes no shipment row or audit row. Order history hides payment and refund
+events from viewers without `commerce.refunds.manage`; one that changed the
+order status shows as "Status changed".
 
 Ops flow: receive oil (1 kg/1 L bottles), base and packaging; each series sets
 its oil share and per-size bottle/box; a local sale makes missing bottles from

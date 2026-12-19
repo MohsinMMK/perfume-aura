@@ -81,8 +81,12 @@ export default async function CommerceOrdersPage() {
                     </TableCell>
                   ) : null}
                   <TableCell>
-                    {row.shipmentStatus ? humanizeCode(row.shipmentStatus) : "Not created"}
-                    <Text as="p" type="supporting">{[row.courier, row.trackingNumber].filter(Boolean).join(" · ")}</Text>
+                    <VStack gap={0.5}>
+                      <Text>{row.shipmentStatus ? humanizeCode(row.shipmentStatus) : "Not created"}</Text>
+                      {row.courier || row.trackingNumber ? (
+                        <Text type="supporting">{[row.courier, row.trackingNumber].filter(Boolean).join(" · ")}</Text>
+                      ) : null}
+                    </VStack>
                     <ShipmentUpdateForm
                       shipment={{
                         orderId: row.id,

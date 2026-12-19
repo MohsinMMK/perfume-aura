@@ -8,6 +8,7 @@ import {
   missingTrackingFields,
   readShippingAddressSnapshot,
   SHIPMENT_STATUSES,
+  visibleOrderEvents,
 } from "./commerce-fulfilment";
 
 const saved = { courier: "Delhivery", trackingNumber: "AWB123" };
@@ -92,5 +93,26 @@ describe("order display helpers", () => {
     assert.equal(readShippingAddressSnapshot(null).city, null);
     assert.equal(readShippingAddressSnapshot(["x"]).city, null);
     assert.equal(readShippingAddressSnapshot({ city: 42 }).city, null);
+  });
+});
+
+describe("order history visibility", () => {
+  const events = [
+    { eventType: "order_placed", fromStatus: null, toStatus: "pending" },
+    { eventType: "payment_confirmed", fromStatus: "pending", toStatus: "confirmed" },
+    { eventType: "shipment_booked", fromStatus: "confirmed", toStatus: "processing" },
+    { eventType: "refund_processing", fromStatus: null, toStatus: null },
+    { eventType: "refund_succeeded", fromStatus: null, toStatus: null },
+  ];
+
+  it("shows every event to payment managers", () => {
+    assert.deepEqual(visibleOrderEvents(events, true), events);
+  });
+
+  it("never names payment or refund events for other viewers", () => {
+    assert.deepEqual(
+      visibleOrderEvents(events, false).map((event) => event.eventType),
+      ["order_placed", "status_changed", "shipment_booked"],
+    );
   });
 });

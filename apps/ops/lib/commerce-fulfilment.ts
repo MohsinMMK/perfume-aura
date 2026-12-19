@@ -121,6 +121,26 @@ export function readShippingAddressSnapshot(snapshot: unknown): ShippingAddressV
   };
 }
 
+const PAYMENT_EVENT_TYPE = /^(payment|refund)_/;
+
+/**
+ * Order history for viewers without `commerce.refunds.manage`: payment and
+ * refund events never show as such. One that moved the order status stays as
+ * a neutral status change; any other is hidden.
+ */
+export function visibleOrderEvents<T extends { eventType: string; fromStatus: string | null; toStatus: string | null }>(
+  events: readonly T[],
+  canManagePayments: boolean,
+): T[] {
+  if (canManagePayments) return [...events];
+  return events.flatMap((event) => {
+    if (!PAYMENT_EVENT_TYPE.test(event.eventType)) return [event];
+    return event.toStatus && event.toStatus !== event.fromStatus
+      ? [{ ...event, eventType: "status_changed" }]
+      : [];
+  });
+}
+
 export function humanizeCode(value: string | null | undefined): string {
   if (!value) return "—";
   const words = value.replace(/[_.]+/g, " ").trim();

@@ -44,6 +44,7 @@ import { requestCashfreeRefund } from "@/lib/cashfree-refunds";
 import {
   maskPhone,
   readShippingAddressSnapshot,
+  visibleOrderEvents,
   type ShipmentStatus,
   type ShippingAddressView,
 } from "@/lib/commerce-fulfilment";
@@ -876,14 +877,14 @@ export async function getCommerceOrderDetail(orderNumber: string): Promise<Comme
       }
       : null,
     items,
-    events,
+    events: visibleOrderEvents(events, canManagePayments),
     shipment: shipmentRows[0] ?? null,
   };
 }
 
 function revalidateOrderScreens() {
   revalidatePath("/commerce/orders");
-  revalidatePath("/commerce/orders/[orderNumber]", "page");
+  revalidatePath("/(dashboard)/commerce/orders/[orderNumber]", "page");
   revalidatePath("/commerce");
 }
 
