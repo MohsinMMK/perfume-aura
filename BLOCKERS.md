@@ -6,6 +6,15 @@ blockers when you find them. Fresh provider, endpoint and repository evidence
 outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases.
 
+## 0. Owner decision: Telangana first (2026-12-19)
+
+Deliver only within Telangana for now, through Shiprocket, with no GST
+registration and Cashfree UPI settling to the owner's own bank account. No
+order may ship outside Telangana until GST registration exists: a sale to
+another state needs GST from the first sale. The rules and the owner setup
+checklists for Shiprocket and Cashfree are in
+[the plan](docs/plans/customer-accounts-and-delivery.md).
+
 ## 1. Next engineering work: Wave 2 (accounts and delivery)
 
 Wave 1 has shipped: migration `0021` (applied to production on 2026-12-19),
@@ -13,11 +22,18 @@ Google sign-in hardening, the Ops order page, the courier/AWB fix and the
 shipment audit. Wave 2 builds on it. The plan
 and the schema contracts are in
 [docs/plans/customer-accounts-and-delivery.md](docs/plans/customer-accounts-and-delivery.md).
-Run Wave 2 as two parallel sessions that touch no shared files:
+Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
+`lib/checkout.ts`):
 
+- **W2-C telangana-delivery (first):** migration `0022` turns serviceability
+  into one courier value plus per-PIN delivery days, removing India Post. Ops
+  gets a bulk PIN import that refuses non-Telangana PINs. The storefront shows
+  "We deliver within Telangana" and a PIN check on product and cart pages.
+  Record the decision as `COM-ADR-035`. Production has no serviceable PINs yet,
+  so checkout cannot deliver anywhere until the Telangana list is loaded.
 - **W2-A addresses-checkout:** the address book on `/account/delivery`, a
   saved-address picker at checkout, landmark, state code and alternate phone in
-  the order snapshot, and India Post removed from checkout serviceability.
+  the order snapshot.
   - **Must re-sync addresses:** the storefront still writes
     `storefront_customer_profile`, and the `0021` backfill copied it only once.
     Re-sync, or move the backfill, in the same change that switches reads to
@@ -55,11 +71,18 @@ Run Wave 2 as two parallel sessions that touch no shared files:
   It is still in testing mode. No real Google sign-in has been tested yet.
 - **SMTP:** provide `CUSTOMER_SMTP_*` in the root-owned VPS storefront env.
   It is needed for verification, reset and order emails.
-- **Courier:** get written confirmation from Delhivery or one aggregator
-  (Shiprocket) that it carries alcohol-based perfume by surface. India Post is
-  dropped. That confirmation unlocks Wave 3: webhooks, PIN autofill
-  (migration `0022`) and status emails.
-- **Payments, legal and catalog:** Cashfree, India counsel, CA/tax/delivery
+- **Shiprocket:** sign up, finish individual KYC, add the pickup address and
+  fund the wallet (checklist in the plan). Get written confirmation of which
+  courier partners carry alcohol-based perfume by road within Telangana. That
+  confirmation unlocks Wave 3: the Shiprocket API, webhooks, PIN autofill
+  (migration `0023`) and status emails.
+- **Cashfree:** sign up as an individual without GST, with PAN, Aadhaar and
+  the settlement bank account (checklist in the plan). Confirm that a personal
+  savings account is accepted.
+- **Delivery-area list:** approve the Telangana PIN list (from the India Post
+  directory) and the pickup PIN before it is loaded.
+- **Payments, legal and catalog:** Cashfree approval, India counsel, a CA's
+  confirmation of Telangana-only selling without GST, delivery
   policies, catalog facts and media, telemetry and maintenance settings, and
   acceptance of privacy and account deletion. DPDP Rules phase in around
   May 2027.
@@ -82,4 +105,8 @@ Run Wave 2 as two parallel sessions that touch no shared files:
 
 DPDP breach-report timing, India Post's handling of flammables and the exact
 marketplace address fields came from memory, not fetched sources. Courier
-perfume policies are unpublished. Confirm them before relying on them.
+perfume policies are unpublished. From 2026-12-19 web searches (snippets, not
+full pages): Shiprocket individual KYC by Aadhaar OTP, its API endpoints and
+token lifetime (sources disagree), Cashfree onboarding without GST and its
+savings-account rule, Telangana's ₹20 lakh goods threshold, and Shiprocket
+Quick and TGSRTC coverage in Hyderabad. Confirm them before relying on them.

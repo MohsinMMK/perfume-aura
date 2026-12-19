@@ -12,8 +12,12 @@ docs (Engineering, Commerce, Operations, Current state) carry these contracts.
   (`user.validateUserInfo`).
 - The address book replaces the single delivery profile: up to 10 addresses
   per customer, one of them the default.
-- India Post is dropped for perfume. Ship with Delhivery or one aggregator, by
-  surface, after the courier accepts perfume in writing.
+- **Telangana first.** Deliver only to Telangana PIN codes until the owner
+  registers for GST and approves a wider area. Ship through Shiprocket (its
+  courier partners, by road) after it confirms alcohol-based perfume in
+  writing. India Post is dropped.
+- No GST registration for now. Payments go through Cashfree as an individual
+  (or sole proprietor) into the owner's own bank account.
 - Manual fulfilment comes first and an aggregator later. Courier webhooks are
   only hints: confirm each one through the tracking API before changing state.
 - Every commerce and staff flag stays false. Sessions open PRs; the owner
@@ -114,28 +118,92 @@ New columns:
 - **Event types:** new event types that staff should see by name must be added
   to the allow-list.
 
-## Wave 2: two parallel sessions
+## Wave 2: three sessions
 
 | Session | Owns |
 |---|---|
-| **W2-A addresses-checkout** | `app/account/delivery/**`, the addresses API (replacing `app/api/account/delivery-profile/**`), `lib/customer-profile.ts`, the Indian state list and validators, `app/checkout/**`, `components/checkout-form*`, and the address input and snapshot parts of `lib/checkout.ts`. Also: a PIN-first form, the saved-address picker, and `landmark`, `state_code` and `alternate_phone` in the snapshot. Account deletion removes saved addresses. The `/checkout` budget is 233,500 bytes. Update the Commerce docs and drop India Post. |
-| **W2-B fulfilment-tracking** | The Ops buttons for packed, booked (AWB and tracking URL), shipped, out for delivery, delivery failed (with a reason), delivered and RTO. Each writes `shipment_events` and the order event. It also adds the new statuses to the transitions and to the Ops select. On the customer side: the order detail page and the `/order/[token]` timeline (`lib/customer-orders.ts`, `app/account/orders/[orderNumber]/**`, `app/order/**`). Shipped and delivered emails wait for SMTP. |
+| **W2-C telangana-delivery** (first) | Migration `0022` on `shipping_serviceability`: replace the `delhivery_enabled`/`india_post_enabled` booleans with one courier/provider value, and replace the fixed 3–7 day check with per-PIN minimum and maximum days. Ops bulk import of approved PINs from a CSV, which refuses any PIN whose state is not Telangana. The checkout serviceability query in `lib/checkout.ts`, a "We deliver within Telangana" notice, and a PIN check on the product and cart pages. Record the decision as `COM-ADR-035` and update the decision count in `scripts/verify-commerce-foundation.mjs`. Apply `0022` by hand on its own, like `0021`. |
+| **W2-B fulfilment-tracking** (parallel with W2-C) | The Ops buttons for packed, booked (AWB and tracking URL), shipped, out for delivery, delivery failed (with a reason), delivered and RTO. Each writes `shipment_events` and the order event. It also adds the new statuses to the transitions and to the Ops select. On the customer side: the order detail page and the `/order/[token]` timeline (`lib/customer-orders.ts`, `app/account/orders/[orderNumber]/**`, `app/order/**`). Shipped and delivered emails wait for SMTP. |
+| **W2-A addresses-checkout** (after W2-C merges; both edit `lib/checkout.ts`) | `app/account/delivery/**`, the addresses API (replacing `app/api/account/delivery-profile/**`), `lib/customer-profile.ts`, the Indian state list and validators, `app/checkout/**`, `components/checkout-form*`, and the address input and snapshot parts of `lib/checkout.ts`. Also: a PIN-first form, the saved-address picker, and `landmark`, `state_code` and `alternate_phone` in the snapshot. Addresses outside Telangana may be saved but show "not deliverable yet" at checkout. Account deletion removes saved addresses. The `/checkout` budget is 233,500 bytes. |
 
-Neither session needs a migration. Each uses its own disposable loopback test
+Only W2-C needs a migration. Each session uses its own disposable loopback test
 database, runs `pnpm check`, `pnpm test:integration` on a fresh database and
 `git diff --check`, and stops at a PR.
 
-## Wave 3: courier integration (after written courier acceptance)
+## Telangana first: why and the rules
 
-- **Aggregator adapter** (Shiprocket, or Delhivery direct): serviceability,
-  create shipment and AWB, label, pickup and tracking poll.
+- **GST:** selling goods to another state requires GST registration from the
+  first sale. Within Telangana the goods threshold is ₹20 lakh a year. So no
+  order may ship outside Telangana until GST registration exists. A CA must
+  confirm this for sales from our own website.
+- **Transport:** deliveries within the state go by road, so the airline
+  dangerous-goods limits on alcohol-based perfume do not apply. Couriers still
+  set their own rules, so written acceptance is still required.
+- **Serviceability source:** build the PIN list from the India Post All India
+  Pincode Directory filtered by state = Telangana, not by the `50` prefix. Some
+  border PINs changed state in 2014.
+- **Widening later:** add PINs for the new area once GST is registered. No code
+  change is needed after W2-C.
+
+## Owner setup: Shiprocket
+
+The owner signs up and fills every form. Agents never enter passwords, Aadhaar,
+PAN or bank numbers.
+
+1. Sign up at shiprocket.in with the business email and phone, and verify both.
+2. **KYC as an individual (no GST):** Aadhaar OTP, or upload two documents
+   (Aadhaar, PAN, passport, voter ID or driving licence) plus a selfie in the
+   app. Manual review takes 2–3 business days.
+3. **Pickup address:** the exact place parcels leave from, with its PIN and a
+   contact phone (verified by OTP).
+4. **Wallet:** shipping is prepaid from a Shiprocket wallet, recharged by UPI,
+   card or net banking. No COD, so no COD remittance bank account is needed.
+5. **Perfume confirmation:** ask Shiprocket support in writing which courier
+   partners accept alcohol-based perfume by surface within Telangana, and what
+   packaging and dangerous-goods declaration they require. Keep the reply as
+   evidence.
+6. **Hyperlocal (optional):** ask whether Shiprocket Quick serves your pickup
+   PIN for same-day Hyderabad delivery.
+7. **API user (Wave 3):** in Settings → API, create an API user with an email
+   that is not already a Shiprocket login. Its email and password become
+   `SHIPROCKET_API_EMAIL` and `SHIPROCKET_API_PASSWORD` in the root-owned VPS
+   env only.
+
+## Owner setup: Cashfree (receiving payments)
+
+1. Sign up at cashfree.com and choose the business type **Individual** (or Sole
+   proprietor). GSTIN is optional. Cashfree may charge a one-time ₹199 KYC fee
+   without GST.
+2. **KYC:** PAN, Aadhaar, and settlement bank account number with IFSC. Confirm
+   with Cashfree that a personal savings account in the owner's name is
+   accepted for settlement.
+3. **Website details:** `https://perfumeaura.com`, with the policy pages
+   (terms, privacy, shipping, returns and refunds, contact) live and showing
+   Telangana-only delivery, the ₹99 / free over ₹999 shipping, and
+   `support@perfumeaura.com`.
+4. **Products:** request UPI (intent and QR). COD stays off.
+5. After approval: sandbox keys first, then live keys and the webhook secret,
+   stored only in the root-owned VPS storefront env.
+
+## Wave 3: Shiprocket integration (after written perfume acceptance)
+
+- **Adapter:** log in with the API user (`POST /v1/external/auth/login` on
+  `apiv2.shiprocket.in`; Bearer token, cached and renewed before it expires),
+  check serviceability (`GET /v1/external/courier/serviceability/` with pickup
+  PIN, delivery PIN, weight and `cod=0`), create the order
+  (`POST /v1/external/orders/create/adhoc`), assign the AWB, generate the
+  label, request pickup and poll tracking. Confirm every endpoint and the token
+  lifetime against apidocs.shiprocket.in before building.
 - **Webhook endpoint:** store the raw payload, then re-check status through the
   tracking API.
 - **Env names:** set `SHIPPING_PROVIDER`, `SHIPPING_WEBHOOK_TOKEN`, and either
-  `SHIPROCKET_API_EMAIL` + `SHIPROCKET_API_PASSWORD` or `DELHIVERY_API_TOKEN`.
+  `SHIPROCKET_API_EMAIL` + `SHIPROCKET_API_PASSWORD`.
   Values go only in the root-owned VPS env.
+- **Webhook setup:** Shiprocket Settings → API → Webhooks, pointing at our
+  endpoint with `SHIPPING_WEBHOOK_TOKEN`.
 - **PIN autofill:** suggestions from the India Post All India Pincode Directory
-  (data.gov.in, GODL-India), in a lookup table (migration `0022`).
+  (data.gov.in, GODL-India), in a lookup table (migration `0023`, applied on
+  its own).
 - **Customer emails:** notify customers on status changes once SMTP exists.
 
 ## Wave 4: owner activation gates
