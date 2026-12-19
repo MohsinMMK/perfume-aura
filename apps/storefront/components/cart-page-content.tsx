@@ -6,6 +6,7 @@ import { Add01Icon, MinusSignIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@perfume-aura/ui/components/button";
 import { formatMoney } from "@/lib/money";
 import { CartLineImage } from "./cart-line-image";
+import { DeliveryPinCheck } from "./delivery-pin-check";
 import { useCart, useCartQuantityControl } from "./cart-provider";
 
 export function CartPageContent() {
@@ -75,6 +76,7 @@ export function CartPageContent() {
             <li><strong className="text-[var(--aura-ink)]">3.</strong> Complete prepaid UPI in Cashfree.</li>
           </ol>
         </div>
+        {cart.checkoutEnabled ? <DeliveryPinCheck className="mt-5" /> : null}
         <Button
           render={cart.checkoutEnabled ? <Link href="/checkout" /> : undefined}
           className="mt-6 min-h-12 w-full rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"

@@ -10,6 +10,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@perfume-aura/ui/components/accordion";
+import { DeliveryPinCheck } from "@/components/delivery-pin-check";
 import { AddToCart } from "@/components/add-to-cart";
 import { ProductCard } from "@/components/product-card";
 import { findStorefrontProduct, getStorefrontProducts } from "@/lib/catalog";
@@ -58,7 +59,7 @@ const galleryColors = {
 const productAssurances = [
   [PackageIcon, "Product details"],
   [Shield01Icon, "Availability checked"],
-  [DeliveryTruck01Icon, "India-first"],
+  [DeliveryTruck01Icon, "Telangana delivery"],
 ] as const satisfies readonly (readonly [IconSvgElement, string])[];
 
 export default async function ProductPage({ params }: Readonly<{ params: Promise<{ slug: string }> }>) {
@@ -207,9 +208,10 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
             </AccordionItem>
             <AccordionItem value="delivery" className="data-open:bg-black/5">
               <AccordionTrigger className="min-h-16 px-5 font-display text-2xl hover:no-underline">Delivery and returns</AccordionTrigger>
-              <AccordionContent className="px-5 text-black/62">{commercePolicy ? `Delivery to approved Indian PIN codes takes ${commercePolicy.deliveryEstimate}. ${commercePolicy.cancellationSummary} ${commercePolicy.returnsSummary}` : "Shipping, cancellation, and return details are not available yet."}</AccordionContent>
+              <AccordionContent className="px-5 text-black/62">{commercePolicy ? `${commercePolicy.deliveryArea} ${commercePolicy.deliveryEstimate} ${commercePolicy.cancellationSummary} ${commercePolicy.returnsSummary}` : "Shipping, cancellation, and return details are not available yet."}</AccordionContent>
             </AccordionItem>
           </Accordion>
+          {commercePolicy ? <DeliveryPinCheck className="mx-auto mt-8 max-w-4xl" /> : null}
         </div>
       </section>
 

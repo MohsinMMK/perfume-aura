@@ -25,7 +25,7 @@ import {
   products,
   productVariants,
   reserveCheckoutStock,
-  shippingServiceability,
+  resolveDeliverableState,
   sql,
   storefrontCustomerProfile,
   variantPrices,
@@ -41,6 +41,11 @@ import {
   compareCheckoutCartSet,
 } from "./checkout-cart-eligibility";
 import { deliveryProfileInputSchema } from "./customer-profile";
+import {
+  courierLabel,
+  findServiceablePin,
+  outsideDeliveryAreaCustomerMessage,
+} from "./delivery-serviceability";
 import { isCustomerAuthEnabled } from "./customer-auth-policy";
 
 const checkoutInputSchema = deliveryProfileInputSchema.extend({
@@ -227,21 +232,11 @@ export async function placeCheckoutOrder(
       throw new CheckoutUserError("CHECKOUT_IN_PROGRESS", checkoutInProgressMessage);
     }
 
-    const [serviceability] = await transaction.select({
-      delhiveryEnabled: shippingServiceability.delhiveryEnabled,
-      indiaPostEnabled: shippingServiceability.indiaPostEnabled,
-      deliveryMinBusinessDays: shippingServiceability.deliveryMinBusinessDays,
-      deliveryMaxBusinessDays: shippingServiceability.deliveryMaxBusinessDays,
-    }).from(shippingServiceability).where(and(
-      eq(shippingServiceability.postalCode, input.postalCode),
-      eq(shippingServiceability.active, true),
-      sql`${shippingServiceability.delhiveryEnabled} OR ${shippingServiceability.indiaPostEnabled}`,
-    )).limit(1);
-    if (!serviceability) {
-      throw new CheckoutUserError(
-        "PIN_NOT_SERVICEABLE",
-        "Delivery is not available for this PIN code yet.",
-      );
+    // COM-ADR-035: an active Telangana PIN with a courier, and an address
+    // in the same state (no inter-state supply before GST registration).
+    const serviceability = await findServiceablePin(transaction, input.postalCode);
+    if (!serviceability || resolveDeliverableState(input.state) !== serviceability.stateCode) {
+      throw new CheckoutUserError("PIN_NOT_SERVICEABLE", outsideDeliveryAreaCustomerMessage);
     }
 
     const storedLines = await transaction
@@ -321,10 +316,7 @@ export async function placeCheckoutOrder(
     const totalAmountMinor = subtotalAmountMinor + shippingAmountMinor;
     if (totalAmountMinor <= 0) throw new Error("Order total must be positive");
 
-    const availableCouriers = [
-      serviceability.delhiveryEnabled ? "Delhivery" : null,
-      serviceability.indiaPostEnabled ? "India Post" : null,
-    ].filter((courier): courier is string => courier !== null);
+    const availableCouriers = [courierLabel(serviceability.courier)];
     const approvedShippingAddress = {
       ...shippingAddress,
       availableCouriers,
