@@ -25,9 +25,10 @@ flowchart LR
 
 ## Start here
 
-1. Read [the current state](docs/CURRENT_STATE.md).
-2. Open only the owning document for the task.
-3. Follow [the repository rules](AGENTS.md) before changing code or production.
+1. Read [the open blockers and next work](BLOCKERS.md).
+2. Read [the current state](docs/CURRENT_STATE.md).
+3. Open only the owning document for the task.
+4. Follow [the repository rules](AGENTS.md) before changing code or production.
 
 | Need | Owner |
 |---|---|
