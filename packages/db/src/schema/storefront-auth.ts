@@ -5,10 +5,12 @@ import {
   check,
   index,
   integer,
+  pgEnum,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 
 /** Better Auth tables isolated from the owner application's auth boundary. */
@@ -99,6 +101,79 @@ export const storefrontCustomerProfile = pgTable("storefront_customer_profile", 
   check("storefront_customer_profile_phone_check", sql`${table.phone} ~ '^\\+91[6-9][0-9]{9}$'`),
 ]);
 
+/**
+ * The 36 ISO 3166-2:IN state and union territory subdivision codes, stored
+ * without the `IN-` prefix (`country` is a separate column). Display names
+ * live in application code. Source: ISO 3166-2:IN including the 2023-11-23
+ * newsletter (CT→CG, OR→OD, TG→TS, UT→UK) and the 2020 DH merger.
+ */
+export const indianStateCodes = [
+  "AN", "AP", "AR", "AS", "BR", "CG", "CH", "DH", "DL", "GA", "GJ", "HP",
+  "HR", "JH", "JK", "KA", "KL", "LA", "LD", "MH", "ML", "MN", "MP", "MZ",
+  "NL", "OD", "PB", "PY", "RJ", "SK", "TN", "TR", "TS", "UK", "UP", "WB",
+] as const;
+
+export type IndianStateCode = (typeof indianStateCodes)[number];
+
+/** Application limit; a database trigger also refuses the eleventh row. */
+export const storefrontCustomerAddressLimit = 10;
+
+export const storefrontAddressTypeEnum = pgEnum("storefront_address_type", ["home", "work", "other"]);
+
+const indianStateCodeList = sql.raw(indianStateCodes.map((code) => `'${code}'`).join(", "));
+
+/**
+ * Customer address book: up to 10 editable delivery addresses, at most one
+ * default. Orders keep their own immutable `shipping_address_snapshot`, so a
+ * saved address can be edited or erased without touching order records.
+ */
+export const storefrontCustomerAddresses = pgTable("storefront_customer_addresses", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => storefrontUser.id, { onDelete: "cascade" }),
+  addressType: storefrontAddressTypeEnum("address_type").notNull().default("home"),
+  recipientName: text("recipient_name").notNull(),
+  phone: text("phone").notNull(),
+  alternatePhone: text("alternate_phone"),
+  /** House, flat or building. */
+  addressLine1: text("address_line_1").notNull(),
+  /** Area, street or locality. */
+  addressLine2: text("address_line_2").notNull(),
+  landmark: text("landmark"),
+  city: text("city").notNull(),
+  stateCode: text("state_code").$type<IndianStateCode>().notNull(),
+  postalCode: text("postal_code").notNull(),
+  country: text("country").notNull().default("IN"),
+  isDefault: boolean("is_default").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+}, (table) => [
+  index("storefront_customer_addresses_user_created_idx").on(table.userId, table.createdAt),
+  uniqueIndex("storefront_customer_addresses_one_default_unique")
+    .on(table.userId)
+    .where(sql`${table.isDefault}`),
+  check("storefront_customer_addresses_country_check", sql`${table.country} = 'IN'`),
+  check("storefront_customer_addresses_postal_check", sql`${table.postalCode} ~ '^[1-9][0-9]{5}$'`),
+  check("storefront_customer_addresses_phone_check", sql`${table.phone} ~ '^\\+91[6-9][0-9]{9}$'`),
+  check(
+    "storefront_customer_addresses_alternate_phone_check",
+    sql`${table.alternatePhone} IS NULL OR (${table.alternatePhone} ~ '^\\+91[6-9][0-9]{9}$' AND ${table.alternatePhone} <> ${table.phone})`,
+  ),
+  check("storefront_customer_addresses_state_check", sql`${table.stateCode} IN (${indianStateCodeList})`),
+  check(
+    "storefront_customer_addresses_text_check",
+    sql`btrim(${table.recipientName}) <> '' AND char_length(${table.recipientName}) <= 160
+        AND btrim(${table.addressLine1}) <> '' AND char_length(${table.addressLine1}) <= 240
+        AND btrim(${table.addressLine2}) <> '' AND char_length(${table.addressLine2}) <= 240
+        AND (${table.landmark} IS NULL OR (btrim(${table.landmark}) <> '' AND char_length(${table.landmark}) <= 160))
+        AND btrim(${table.city}) <> '' AND char_length(${table.city}) <= 120`,
+  ),
+]);
+
 export const storefrontVerification = pgTable("storefront_verification", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull(),
@@ -121,6 +196,14 @@ export const storefrontRateLimit = pgTable("storefront_rate_limit", {
 export const storefrontUserRelations = relations(storefrontUser, ({ many }) => ({
   sessions: many(storefrontSession),
   accounts: many(storefrontAccount),
+  addresses: many(storefrontCustomerAddresses),
+}));
+
+export const storefrontCustomerAddressRelations = relations(storefrontCustomerAddresses, ({ one }) => ({
+  user: one(storefrontUser, {
+    fields: [storefrontCustomerAddresses.userId],
+    references: [storefrontUser.id],
+  }),
 }));
 
 export const storefrontSessionRelations = relations(storefrontSession, ({ one }) => ({

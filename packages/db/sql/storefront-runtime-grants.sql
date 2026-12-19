@@ -11,6 +11,7 @@ BEGIN;
 REVOKE ALL PRIVILEGES ON TABLE
   "storefront_account", "storefront_rate_limit", "storefront_session",
   "storefront_user", "storefront_verification", "storefront_customer_profile",
+  "storefront_customer_addresses", "shipment_events",
   "products", "product_variants", "locations", "stock_movements",
   "oil_lots", "oil_movements", "oil_reservations", "stock_reservations",
   "product_series", "series_sizes", "supply_items", "supply_movements",
@@ -29,6 +30,7 @@ FROM :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   "storefront_account", "storefront_rate_limit", "storefront_session",
   "storefront_user", "storefront_verification", "storefront_customer_profile",
+  "storefront_customer_addresses",
   "commerce_cart_items", "commerce_carts",
   "commerce_inquiries", "commerce_return_items", "commerce_returns"
 TO :"runtime_role";
@@ -185,6 +187,7 @@ WITH matrix(table_name, allowed) AS (
     ('storefront_user', ARRAY['SELECT','INSERT','UPDATE','DELETE']),
     ('storefront_verification', ARRAY['SELECT','INSERT','UPDATE','DELETE']),
     ('storefront_customer_profile', ARRAY['SELECT','INSERT','UPDATE','DELETE']),
+    ('storefront_customer_addresses', ARRAY['SELECT','INSERT','UPDATE','DELETE']),
     ('commerce_bundle_items', ARRAY['SELECT']),
     ('commerce_bundles', ARRAY['SELECT']),
     ('checkout_sessions', ARRAY['SELECT']),
@@ -201,6 +204,7 @@ WITH matrix(table_name, allowed) AS (
     ('promotions', ARRAY['SELECT']),
     ('commerce_reviews', ARRAY['SELECT']),
     ('shipments', ARRAY['SELECT']),
+    ('shipment_events', ARRAY[]::text[]),
     ('variant_prices', ARRAY['SELECT']),
     ('commerce_orders', ARRAY['SELECT']),
     ('commerce_refunds', ARRAY['SELECT','INSERT','UPDATE']),

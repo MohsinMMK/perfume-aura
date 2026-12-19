@@ -12,7 +12,8 @@ REVOKE ALL PRIVILEGES ON TABLE
   "two_factor", "staff_invitation_events", "ops_audit_events",
   "inquiry_notification_outbox", "notification_outbox", "shipping_serviceability",
   "oil_lots", "oil_movements", "oil_reservations", "ops_sales", "runtime_capability_roles",
-  "product_series", "series_sizes", "supply_items", "supply_movements"
+  "product_series", "series_sizes", "supply_items", "supply_movements",
+  "storefront_customer_addresses", "shipment_events"
 FROM :"runtime_role";
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
@@ -39,7 +40,13 @@ TO :"runtime_role";
 
 GRANT SELECT, INSERT ON TABLE
   "staff_invitation_events", "ops_audit_events", "oil_movements", "ops_sales",
-  "supply_movements"
+  "supply_movements", "shipment_events"
+TO :"runtime_role";
+
+-- Ops reads saved customer addresses for support; only the customer surface
+-- creates, edits or erases them.
+GRANT SELECT ON TABLE
+  "storefront_customer_addresses"
 TO :"runtime_role";
 
 COMMIT;
@@ -61,7 +68,9 @@ WITH matrix(table_name, allowed) AS (
     ('product_series', ARRAY['SELECT','INSERT','UPDATE']),
     ('series_sizes', ARRAY['SELECT','INSERT','UPDATE']),
     ('supply_items', ARRAY['SELECT','INSERT','UPDATE']),
-    ('supply_movements', ARRAY['SELECT','INSERT'])
+    ('supply_movements', ARRAY['SELECT','INSERT']),
+    ('shipment_events', ARRAY['SELECT','INSERT']),
+    ('storefront_customer_addresses', ARRAY['SELECT'])
 ), privileges(privilege) AS (
   VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'),
          ('REFERENCES'), ('TRIGGER')

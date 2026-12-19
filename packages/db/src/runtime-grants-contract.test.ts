@@ -47,6 +47,29 @@ describe("customer commerce runtime grant matrices", () => {
       assert.match(storefront, new RegExp(`\\('${table}', ARRAY\\[\\]::text\\[\\]\\)`));
     }
 
+    // 0021: customers own their address book; the shipment audit trail
+    // (staff actor, raw courier payloads) is Ops-only and append-only.
+    assert.match(
+      storefront,
+      /\('storefront_customer_addresses', ARRAY\['SELECT','INSERT','UPDATE','DELETE'\]\)/,
+    );
+    assert.match(storefront, /\('shipment_events', ARRAY\[\]::text\[\]\)/);
+    assert.match(
+      storefront,
+      /REVOKE ALL PRIVILEGES ON TABLE[\s\S]*?"storefront_customer_addresses", "shipment_events",[\s\S]*?FROM :"runtime_role";/,
+    );
+    assert.doesNotMatch(storefront, /GRANT [^;]*"shipment_events"[^;]*TO :"runtime_role"/);
+    assert.match(ops, /\('storefront_customer_addresses', ARRAY\['SELECT'\]\)/);
+    assert.match(ops, /\('shipment_events', ARRAY\['SELECT','INSERT'\]\)/);
+    assert.match(
+      ops,
+      /REVOKE ALL PRIVILEGES ON TABLE[\s\S]*?"storefront_customer_addresses", "shipment_events"\s*FROM :"runtime_role";/,
+    );
+    assert.doesNotMatch(
+      ops,
+      /GRANT [^;]*(?:UPDATE|DELETE)[^;]*ON TABLE[^;]*"(?:shipment_events|storefront_customer_addresses)"/,
+    );
+
     assert.match(
       storefront,
       /REVOKE ALL PRIVILEGES ON TABLE[\s\S]*?"oil_lots", "oil_movements", "oil_reservations", "stock_reservations"/,

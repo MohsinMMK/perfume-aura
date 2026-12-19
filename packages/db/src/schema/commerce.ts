@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -9,9 +10,11 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth";
 import { invoices } from "./invoices";
 import { productVariants, products } from "./products";
 import { storefrontUser } from "./storefront-auth";
@@ -34,7 +37,23 @@ export const paymentAttemptStatusEnum = pgEnum("payment_attempt_status", ["creat
 export const paymentEventProcessingStatusEnum = pgEnum("payment_event_processing_status", ["received", "processing", "processed", "failed"]);
 export const refundStatusEnum = pgEnum("commerce_refund_status", ["requested", "processing", "succeeded", "failed", "cancelled"]);
 export const notificationOutboxStatusEnum = pgEnum("notification_outbox_status", ["pending", "processing", "sent", "failed"]);
-export const shipmentStatusEnum = pgEnum("shipment_status", ["pending", "booked", "shipped", "delivered", "rto", "cancelled"]);
+/**
+ * Values added by 0021 (`packed`, `out_for_delivery`, `delivery_failed`) are
+ * referenced by no constraint, default or predicate in 0021 itself: PostgreSQL
+ * refuses a new enum value until the adding transaction commits.
+ */
+export const shipmentStatusEnum = pgEnum("shipment_status", [
+  "pending",
+  "packed",
+  "booked",
+  "shipped",
+  "out_for_delivery",
+  "delivery_failed",
+  "delivered",
+  "rto",
+  "cancelled",
+]);
+export const shipmentEventSourceEnum = pgEnum("shipment_event_source", ["manual", "webhook", "poll"]);
 export const reviewStatusEnum = pgEnum("review_status", ["pending", "approved", "rejected"]);
 export const returnStatusEnum = pgEnum("return_status", ["requested", "approved", "received", "refunded", "rejected", "cancelled"]);
 export const inquiryKindEnum = pgEnum("commerce_inquiry_kind", ["contact", "wholesale"]);
@@ -397,11 +416,83 @@ export const shipments = pgTable("shipments", {
   shippedAt: timestamp("shipped_at", { withTimezone: true }),
   deliveredAt: timestamp("delivered_at", { withTimezone: true }),
   rtoAt: timestamp("rto_at", { withTimezone: true }),
+  /** Courier tracking page shown to the customer; https only. */
+  trackingUrl: text("tracking_url"),
+  packedAt: timestamp("packed_at", { withTimezone: true }),
+  outForDeliveryAt: timestamp("out_for_delivery_at", { withTimezone: true }),
+  lastDeliveryFailureAt: timestamp("last_delivery_failure_at", { withTimezone: true }),
+  /** Customer-safe explanation of the last failed attempt; never a raw courier code. */
+  deliveryFailureReason: text("delivery_failure_reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (table) => [
   index("shipments_order_status_idx").on(table.orderId, table.status),
+  unique("shipments_id_order_unique").on(table.id, table.orderId),
   check("shipments_cod_amount_check", sql`${table.codAmountMinor} IS NULL OR ${table.codAmountMinor} >= 0`),
+  check(
+    "shipments_tracking_url_check",
+    sql`${table.trackingUrl} IS NULL OR (${table.trackingUrl} ~ '^https://[^[:space:]/?#@]+([/?#][^[:space:]]*)?$' AND char_length(${table.trackingUrl}) <= 2048)`,
+  ),
+  check(
+    "shipments_delivery_failure_check",
+    sql`${table.deliveryFailureReason} IS NULL OR (${table.lastDeliveryFailureAt} IS NOT NULL AND btrim(${table.deliveryFailureReason}) <> '' AND char_length(${table.deliveryFailureReason}) <= 280)`,
+  ),
+]);
+
+/**
+ * Append-only shipment audit trail (a trigger rejects UPDATE and DELETE).
+ * Ops-only: carries the staff actor and raw courier payloads, so the
+ * storefront role has no access and customers read `shipments` columns.
+ * `idempotency_key` is the only uniqueness so repeated statuses stay recordable.
+ */
+export const shipmentEvents = pgTable("shipment_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  shipmentId: uuid("shipment_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  source: shipmentEventSourceEnum("source").notNull(),
+  fromStatus: shipmentStatusEnum("from_status"),
+  toStatus: shipmentStatusEnum("to_status").notNull(),
+  courier: text("courier"),
+  trackingNumber: text("tracking_number"),
+  carrierStatusCode: text("carrier_status_code"),
+  carrierStatusText: text("carrier_status_text"),
+  location: text("location"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  actorId: text("actor_id").references(() => user.id, { onDelete: "restrict" }),
+  metadata: jsonb("metadata").$type<Record<string, string | number | boolean | null>>().notNull().default(sql`'{}'::jsonb`),
+  rawPayload: jsonb("raw_payload"),
+  idempotencyKey: text("idempotency_key").notNull(),
+}, (table) => [
+  foreignKey({
+    name: "shipment_events_shipment_order_fk",
+    columns: [table.shipmentId, table.orderId],
+    foreignColumns: [shipments.id, shipments.orderId],
+  }).onDelete("restrict"),
+  uniqueIndex("shipment_events_idempotency_key_unique").on(table.idempotencyKey),
+  index("shipment_events_shipment_occurred_idx").on(table.shipmentId, table.occurredAt),
+  index("shipment_events_order_occurred_idx").on(table.orderId, table.occurredAt),
+  check(
+    "shipment_events_idempotency_key_check",
+    sql`btrim(${table.idempotencyKey}) <> '' AND char_length(${table.idempotencyKey}) <= 200`,
+  ),
+  check(
+    "shipment_events_actor_source_check",
+    sql`(${table.source} = 'manual') = (${table.actorId} IS NOT NULL)`,
+  ),
+  check(
+    "shipment_events_raw_payload_check",
+    sql`${table.rawPayload} IS NULL OR ${table.source} <> 'manual'`,
+  ),
+  check("shipment_events_metadata_check", sql`jsonb_typeof(${table.metadata}) = 'object'`),
+  check(
+    "shipment_events_text_check",
+    sql`(${table.courier} IS NULL OR char_length(${table.courier}) <= 100)
+        AND (${table.trackingNumber} IS NULL OR char_length(${table.trackingNumber}) <= 100)
+        AND (${table.carrierStatusCode} IS NULL OR char_length(${table.carrierStatusCode}) <= 100)
+        AND (${table.carrierStatusText} IS NULL OR char_length(${table.carrierStatusText}) <= 500)
+        AND (${table.location} IS NULL OR char_length(${table.location}) <= 200)`,
+  ),
 ]);
 
 export const promotions = pgTable("promotions", {
