@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { GatedInquiryForm } from "@/components/gated-inquiry-form";
 import { StoreVisitSection } from "@/components/store-visit-section";
+import { resolvePolicyOperator } from "@/lib/policy-publication";
 import { resolvePublicSupportConfig } from "@/lib/support-config";
 import { createShareMetadata } from "@/lib/seo";
 import { perfumeAuraStorePhoneDisplay, perfumeAuraStorePhoneUrl } from "@/lib/store-location";
 import { whatsappContactUrl } from "@/lib/whatsapp-contact";
+
+export const dynamic = "force-dynamic";
 
 const title = "Contact the Kondapur store";
 const description =
@@ -23,6 +26,7 @@ const contactActionClassName =
 export default function ContactPage() {
   const enabled = process.env.STOREFRONT_INQUIRIES_ENABLED === "true";
   const support = enabled ? resolvePublicSupportConfig() : null;
+  const operator = resolvePolicyOperator();
   return (
     <>
     <section className="bg-[var(--aura-ink)] px-[var(--aura-gutter)] pb-24 pt-28 text-[var(--aura-ivory)] lg:px-[var(--aura-gutter-lg)] lg:pt-32">
@@ -44,6 +48,13 @@ export default function ContactPage() {
             </a>
           </div>
         )}
+        {operator ? (
+          <dl className="mx-auto mt-12 grid max-w-3xl gap-4 border-t border-dashed border-[color:var(--aura-rule)] pt-6 text-left text-sm leading-6 text-[color:rgb(245_228_199_/_72%)] sm:grid-cols-3">
+            <div><dt className="text-xs uppercase tracking-[0.14em] text-[var(--aura-text-muted-on-ink)]">Operated by</dt><dd className="mt-1">{operator.legalName}, trading as {operator.tradeName}</dd></div>
+            <div><dt className="text-xs uppercase tracking-[0.14em] text-[var(--aura-text-muted-on-ink)]">Email</dt><dd className="mt-1"><a className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)]" href={`mailto:${operator.supportEmail}`}>{operator.supportEmail}</a></dd></div>
+            <div><dt className="text-xs uppercase tracking-[0.14em] text-[var(--aura-text-muted-on-ink)]">Grievance Officer</dt><dd className="mt-1">{operator.legalName} · {operator.phone}</dd></div>
+          </dl>
+        ) : null}
       </div>
     </section>
     <StoreVisitSection />
