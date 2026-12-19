@@ -1,1 +1,1 @@
-postal_code,delhivery_enabled,india_post_enabled,min_business_days,max_business_days,active
+postal_code,state,district,courier,min_days,max_days,active

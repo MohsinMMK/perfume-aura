@@ -17,7 +17,7 @@ const headers = {
   products: "product_key,internal_name,internal_slug,brand,category,internal_description,public_name,public_slug,scent_family,audience,season,concentration,top_notes,heart_notes,base_notes,intensity,occasion,longevity_guidance,sillage,ingredients,usage_instructions,short_description,long_description,seo_title,seo_description,publication_status,legal_approval_reference,content_approval_reference,media_approval_reference,featured_rank",
   variants: "product_key,sku,size_ml,cost_amount_minor,retail_amount_minor,opening_stock,reorder_level,price_approval_reference,active",
   media: "product_key,kind,storage_key,alt_text,width,height,position,approval_reference",
-  serviceability: "postal_code,delhivery_enabled,india_post_enabled,min_business_days,max_business_days,active",
+  serviceability: "postal_code,state,district,courier,min_days,max_days,active",
 } as const;
 
 function csv(values: readonly string[]): string {
@@ -44,7 +44,7 @@ async function writeTemplates(
     writeFile(join(templateRoot, "catalog-media-review.csv"), `${headers.media}\n${csv([
       "launch-one", "pack", "catalog/launch-one-pack.webp", "Launch One perfume bottle", "1200", "1600", "0", "MEDIA-ASSET-TEST-2026",
     ])}\n`),
-    writeFile(join(templateRoot, "shipping-serviceability-review.csv"), `${headers.serviceability}\n400001,true,true,3,7,true\n`),
+    writeFile(join(templateRoot, "shipping-serviceability-review.csv"), `${headers.serviceability}\n500001,Telangana,Hyderabad,shiprocket,2,4,true\n`),
   ]);
 }
 
@@ -64,7 +64,7 @@ async function writeIdentityConflictTemplates(internalSlug: string): Promise<voi
     writeFile(join(templateRoot, "catalog-media-review.csv"), `${headers.media}\n${csv([
       "different-product-key", "pack", "catalog/identity-conflict.webp", "Identity conflict perfume bottle", "1200", "1600", "0", "MEDIA-CONFLICT-2026",
     ])}\n`),
-    writeFile(join(templateRoot, "shipping-serviceability-review.csv"), `${headers.serviceability}\n400001,true,true,3,7,true\n`),
+    writeFile(join(templateRoot, "shipping-serviceability-review.csv"), `${headers.serviceability}\n500001,Telangana,Hyderabad,shiprocket,2,4,true\n`),
   ]);
 }
 
@@ -156,6 +156,29 @@ describe("reviewed catalog importer", () => {
       season: "all seasons",
       sillage: "moderate",
     });
+    const pin = await pool.query(`
+      SELECT state_code, district, courier, delivery_min_business_days, delivery_max_business_days, active
+      FROM shipping_serviceability WHERE postal_code='500001'
+    `);
+    assert.deepEqual(pin.rows[0], {
+      state_code: "TS",
+      district: "Hyderabad",
+      courier: "shiprocket",
+      delivery_min_business_days: 2,
+      delivery_max_business_days: 4,
+      active: true,
+    });
+  });
+
+  it("refuses a serviceability row outside Telangana", async () => {
+    await writeFile(join(templateRoot, "shipping-serviceability-review.csv"), `${headers.serviceability}\n400001,Maharashtra,Mumbai,shiprocket,2,4,true\n`);
+    try {
+      const invalid = await runImporter(["--dry-run"]);
+      assert.notEqual(invalid.code, 0);
+      assert.match(invalid.stderr, /PIN 400001: Only Telangana PIN codes can be added/);
+    } finally {
+      await writeTemplates();
+    }
   });
 
   it("rejects an approved product with an incomplete public scent profile", async () => {

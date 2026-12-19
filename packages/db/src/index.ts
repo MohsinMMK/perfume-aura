@@ -4,6 +4,17 @@ export { resolveRuntimeDatabaseTlsOptions } from "./database-tls";
 export * from "./schema";
 
 export {
+  outsideDeliveryAreaMessage,
+  resolveDeliverableState,
+  resolveServiceabilityCourier,
+  serviceablePostalCodePattern,
+  validateServiceabilityRow,
+  type ServiceabilityRow,
+  type ServiceabilityRowInput,
+  type ServiceabilityRowResult,
+} from "./serviceability-rules";
+
+export {
   applyMovement,
   applyMovementInTransaction,
   InventoryError,

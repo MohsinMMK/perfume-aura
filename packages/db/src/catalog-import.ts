@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Pool, type PoolClient } from "pg";
+import { validateServiceabilityRow, type ServiceabilityRowInput } from "./serviceability-rules";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const templateRoot = process.env.CATALOG_TEMPLATE_ROOT
@@ -35,7 +36,7 @@ const inputs = {
   },
   serviceability: {
     path: resolve(templateRoot, "shipping-serviceability-review.csv"),
-    headers: ["postal_code", "delhivery_enabled", "india_post_enabled", "min_business_days", "max_business_days", "active"],
+    headers: ["postal_code", "state", "district", "courier", "min_days", "max_days", "active"],
   },
 } as const;
 
@@ -208,12 +209,9 @@ async function validate() {
   for (const row of serviceability) {
     const postalCode = required(row, "postal_code"); assert.match(postalCode, /^[1-9][0-9]{5}$/);
     assert.ok(!postalCodes.has(postalCode), `duplicate postal_code ${postalCode}`); postalCodes.add(postalCode);
-    const delhivery = boolean(row, "delhivery_enabled"); const indiaPost = boolean(row, "india_post_enabled");
-    const active = boolean(row, "active");
-    if (active) assert.ok(delhivery || indiaPost, `active PIN ${postalCode} requires a courier`);
-    const min = integer(row, "min_business_days", 1); const max = integer(row, "max_business_days", 1);
-    assert.equal(min, 3, `PIN ${postalCode} minimum must remain 3 business days`);
-    assert.equal(max, 7, `PIN ${postalCode} maximum must remain 7 business days`);
+    boolean(row, "active");
+    const checked = validateServiceabilityRow(serviceabilityRowInput(row));
+    assert.ok(checked.ok, `PIN ${postalCode}: ${checked.ok ? "" : checked.errors.join(" ")}`);
   }
   const canonical = { products, variants, media, serviceability };
   const digest = createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
@@ -363,10 +361,24 @@ async function upsertMedia(client: PoolClient, productIds: Map<string, string>, 
     ]);
 }
 
+function serviceabilityRowInput(row: CsvRow): ServiceabilityRowInput {
+  return {
+    postalCode: row.postal_code ?? "",
+    state: row.state ?? "",
+    district: row.district ?? "",
+    courier: row.courier ?? "",
+    minDays: row.min_days ?? "",
+    maxDays: row.max_days ?? "",
+  };
+}
+
 async function upsertServiceability(client: PoolClient, row: CsvRow): Promise<void> {
-  await client.query(`INSERT INTO shipping_serviceability (postal_code, delhivery_enabled, india_post_enabled, delivery_min_business_days, delivery_max_business_days, active)
-    VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (postal_code) DO UPDATE SET delhivery_enabled=excluded.delhivery_enabled, india_post_enabled=excluded.india_post_enabled, delivery_min_business_days=excluded.delivery_min_business_days, delivery_max_business_days=excluded.delivery_max_business_days, active=excluded.active, updated_at=now()`, [
-      required(row, "postal_code"), boolean(row, "delhivery_enabled"), boolean(row, "india_post_enabled"), integer(row, "min_business_days", 1), integer(row, "max_business_days", 1), boolean(row, "active"),
+  const checked = validateServiceabilityRow(serviceabilityRowInput(row));
+  assert.ok(checked.ok, "serviceability rows are validated before apply");
+  const pin = checked.row;
+  await client.query(`INSERT INTO shipping_serviceability (postal_code, state_code, district, courier, delivery_min_business_days, delivery_max_business_days, active)
+    VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (postal_code) DO UPDATE SET state_code=excluded.state_code, district=excluded.district, courier=excluded.courier, delivery_min_business_days=excluded.delivery_min_business_days, delivery_max_business_days=excluded.delivery_max_business_days, active=excluded.active, updated_at=now()`, [
+      pin.postalCode, pin.stateCode, pin.district, pin.courier, pin.deliveryMinBusinessDays, pin.deliveryMaxBusinessDays, boolean(row, "active"),
     ]);
 }
 
