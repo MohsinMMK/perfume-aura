@@ -66,12 +66,26 @@ For publication use conventional commits, scoped staging, protected PR checks,
 conversation resolution and merge, then owning deployment and public acceptance.
 Preserve strict checks, linear history, admin enforcement and force-push denial.
 
-## Finish
+## Finish: every change
 
-Run relevant checks; full gate is `pnpm check`, `pnpm test:integration` with all
-three database URL variables set to the same disposable loopback database, and
-`git diff --check`. Report exact commands, release status and new env names.
+Do all of these before reporting work as done; say which ran and why any was
+skipped.
 
-Update Current state when topology, risk or next work changes. Keep docs concise
-and current-only: no session narratives or completed incident/release ledgers.
-Preserve active requirements and approval evidence; do not confuse them with logs.
+1. Checks: run the relevant ones; the full gate is `pnpm check`,
+   `pnpm test:integration` with all three database URL variables set to the
+   same disposable loopback database, and `git diff --check`.
+2. Documentation: update the owning doc in the same change whenever its
+   contract changes (Engineering, Operations, Commerce, Reference), and Current
+   state when topology, risk, releases or next work change. Keep docs concise
+   and current-only: no session narratives or completed incident/release
+   ledgers. Preserve active requirements and approval evidence; do not confuse
+   them with logs.
+3. Graphify: after source or doc changes land, refresh the local graph with the
+   Graphify skill's update (`/graphify . --update`) and check its health
+   report. Output in `graphify-out/` stays untracked; keep a healthy graph if
+   extraction is incomplete.
+4. Release: after a deploy, record the live SHAs read from
+   `/api/health/version` in Current state through a markdown-only PR, which
+   does not deploy.
+5. Report: exact commands, release status, new env names, and the docs and
+   Graphify updates made.
