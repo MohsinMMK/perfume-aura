@@ -2,7 +2,11 @@
 
 ## Read only the owner you need
 
-Start with `docs/CURRENT_STATE.md`: actual topology, releases, locks and next work.
+Every session starts with [BLOCKERS.md](BLOCKERS.md): open blockers, the next
+engineering wave and owner-only gates. Pick work from it, and update it in the
+same change that closes or adds a blocker.
+
+Then read `docs/CURRENT_STATE.md`: actual topology, releases, locks and live SHAs.
 Fresh source/provider/DNS/endpoint evidence outranks documentation.
 
 | Task | Owner |
@@ -75,8 +79,9 @@ skipped.
    `pnpm test:integration` with all three database URL variables set to the
    same disposable loopback database, and `git diff --check`.
 2. Documentation: update the owning doc in the same change whenever its
-   contract changes (Engineering, Operations, Commerce, Reference), and Current
-   state when topology, risk, releases or next work change. Keep docs concise
+   contract changes (Engineering, Operations, Commerce, Reference), Current
+   state when topology, risk or releases change, and `BLOCKERS.md` when a
+   blocker or the next work changes. Keep docs concise
    and current-only: no session narratives or completed incident/release
    ledgers. Preserve active requirements and approval evidence; do not confuse
    them with logs.

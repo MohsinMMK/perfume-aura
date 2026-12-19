@@ -25,9 +25,11 @@ Both apps use the self-hosted VPS PostgreSQL; Neon is no longer used by any
 runtime. The Neon project still exists unused; it was not copied (quota-locked),
 so production started from a fresh schema: migrations `0000`–`0019` applied and
 recorded, the `MAIN` location seeded and one Ops owner seeded; no products or
-customers yet. `0020_series_supplies` was applied manually on 2026-10-25 after
-full pgBackRest backup `20261025-181006F`, with all three grant scripts
-reapplied without drift; the journal records `0000`–`0020`.
+customers yet. `0020_series_supplies` (2026-10-25, after full pgBackRest backup
+`20261025-181006F`) and `0021_customer_addresses_shipment_tracking`
+(2026-12-19, after full backup `20261219-144127F`) were applied manually, each
+with all three grant scripts reapplied without drift; the journal records
+`0000`–`0021`.
 
 PostgreSQL 18.6 from `deploy/postgres-vps/` listens on loopback
 `127.0.0.1:55442` (55432 belongs to another project); there is no pgAdmin. Each app reaches it only through its own PgBouncer
@@ -162,24 +164,9 @@ recovery artifacts.
 
 ## Next actions
 
-1. Owner: sign in to Ops and enroll TOTP. Optionally delete the unused Neon
-   project. Make a free backup copy and the pgBackRest cipher passphrase
-   available outside the VPS.
-2. Owner: renew or retire the expired Hostinger Business plan (unrelated
-   sites) before 2027-01-01; Perfume Aura no longer depends on it.
-3. Autonomous main releases: `database-release` (migrate → Ops → storefront) is
-   built but disabled. Roles and history are ready; it still needs the VPS admin
-   install and `VPS_DATABASE_AUTO_RELEASE_ENABLED`; see Operations.
-4. Keep commerce/security gates closed. Owner gates: India counsel, catalog
-   facts/media, CA/tax/delivery policies, Google/SMTP/Cashfree, owner TOTP/staff
-   denial, telemetry/maintenance, and explicit launch approval.
-5. Storefront checkout still assumes 50% oil and finished stock; align it with
-   series shares and make-at-sale before any checkout release (see Engineering).
-6. Owner: review the live scent tags. Wearer (`lib/scent-audience.ts`) and
-   guide family/weather/time-of-day tags (`lib/scent-profile.ts`) describe each
-   Inspired reference perfume from public sources; 44 scents have no wearer
-   and 43 have no guide tags (all Signature and Unknown, plus held Inspired
-   rows). Owner-curated occasions (office, party, wedding) are not modelled.
+Open blockers, the next engineering wave (Wave 2: address book, checkout
+picker and fulfilment tracking) and owner-only gates live in
+[BLOCKERS.md](../BLOCKERS.md).
 
 ## Find the owner
 
