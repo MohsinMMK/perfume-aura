@@ -1,4 +1,5 @@
 import { listingCollections } from "./listing-catalog";
+import type { ScentAudience } from "./scent-audience";
 
 export const shopListingSizes = [30, 50, 100, 105] as const;
 export const shopListingSegments = [
@@ -7,10 +8,12 @@ export const shopListingSegments = [
   "inspired",
   "unknown",
 ] as const;
+export const shopListingWearers = ["all", "men", "women", "unisex"] as const;
 export const shopListingSorts = ["catalog", "name-asc", "name-desc"] as const;
 
 export type ShopListingSize = (typeof shopListingSizes)[number];
 export type ShopListingSegment = (typeof shopListingSegments)[number];
+export type ShopListingWearer = (typeof shopListingWearers)[number];
 export type ShopListingSort = (typeof shopListingSorts)[number];
 export type ShopListingBrandOption = Readonly<{
   value: string;
@@ -21,6 +24,7 @@ export type ShopListingBrandOption = Readonly<{
 export type ShopListingQuery = Readonly<{
   q: string;
   collection: ShopListingSegment;
+  wearer: ShopListingWearer;
   brand: string;
   sizes: readonly ShopListingSize[];
   sort: ShopListingSort;
@@ -33,11 +37,15 @@ export type ShopListingRecord = Readonly<{
   eyebrow: string;
   collectionSlug: string;
   variants: readonly Readonly<{ sizeMl: number }>[];
+  // Resolved on the server from the wearer lookup, so the lookup itself never
+  // ships to the browser. Unclassified scents have none.
+  wearer?: ScentAudience | null;
 }>;
 
 export const emptyShopListingQuery: ShopListingQuery = {
   q: "",
   collection: "all",
+  wearer: "all",
   brand: "",
   sizes: [],
   sort: "catalog",
@@ -45,6 +53,7 @@ export const emptyShopListingQuery: ShopListingQuery = {
 
 const shopListingSizeSet = new Set<number>(shopListingSizes);
 const shopListingSegmentSet = new Set<string>(shopListingSegments);
+const shopListingWearerSet = new Set<string>(shopListingWearers);
 const shopListingSortSet = new Set<string>(shopListingSorts);
 const shopListingSizesBySegment: Readonly<
   Record<ShopListingSegment, readonly ShopListingSize[]>
@@ -74,6 +83,10 @@ export function isShopListingSegment(
   return shopListingSegmentSet.has(value);
 }
 
+export function isShopListingWearer(value: string): value is ShopListingWearer {
+  return shopListingWearerSet.has(value);
+}
+
 export function isShopListingSort(value: string): value is ShopListingSort {
   return shopListingSortSet.has(value);
 }
@@ -88,6 +101,7 @@ export function isShopListingQueryActive(query: ShopListingQuery): boolean {
   return (
     query.q.length > 0 ||
     query.collection !== "all" ||
+    query.wearer !== "all" ||
     query.brand.length > 0 ||
     query.sizes.length > 0 ||
     query.sort !== "catalog"
@@ -140,6 +154,8 @@ export function parseShopListingQuery(
   const collection = isShopListingSegment(collectionValue)
     ? collectionValue
     : "all";
+  const wearerValue = params.get("wearer")?.trim() ?? "all";
+  const wearer = isShopListingWearer(wearerValue) ? wearerValue : "all";
   const brand = parseBrandToken(params.get("brand") ?? "");
   const sortValue = params.get("sort")?.trim() ?? "catalog";
   const sort = isShopListingSort(sortValue) ? sortValue : "catalog";
@@ -153,7 +169,7 @@ export function parseShopListingQuery(
       }),
   );
 
-  return { q, collection, brand, sizes, sort };
+  return { q, collection, wearer, brand, sizes, sort };
 }
 
 export function serializeShopListingQuery(
@@ -162,6 +178,7 @@ export function serializeShopListingQuery(
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
   if (query.collection !== "all") params.set("collection", query.collection);
+  if (query.wearer !== "all") params.set("wearer", query.wearer);
   if (query.brand) params.set("brand", query.brand);
   for (const size of uniqueSortedSizes(query.sizes)) {
     params.append("size", String(size));
@@ -221,6 +238,9 @@ export function applyShopListingQuery<T extends ShopListingRecord>(
       query.collection !== "all" &&
       product.collectionSlug !== query.collection
     ) {
+      return false;
+    }
+    if (query.wearer !== "all" && product.wearer !== query.wearer) {
       return false;
     }
     if (
@@ -311,6 +331,27 @@ export function listShopListingBrands(
     .sort((left, right) => left.label.localeCompare(right.label, "en"));
 }
 
+// Each option counts what choosing it would show, after the collection reset
+// that choosing a wearer applies.
+export function countShopListingWearers(
+  products: readonly ShopListingRecord[],
+  query: ShopListingQuery,
+): Record<ShopListingWearer, number> {
+  const counts: Record<ShopListingWearer, number> = {
+    all: 0,
+    men: 0,
+    women: 0,
+    unisex: 0,
+  };
+  for (const wearer of shopListingWearers) {
+    counts[wearer] = applyShopListingQuery(products, {
+      ...withShopListingWearer(query, wearer),
+      sort: "catalog",
+    }).length;
+  }
+  return counts;
+}
+
 export function withShopListingSize(
   query: ShopListingQuery,
   size?: ShopListingSize,
@@ -329,6 +370,9 @@ export function withShopListingSegment(
   return {
     ...query,
     collection,
+    // Signature and Unknown scents have no wearer grouping.
+    wearer:
+      collection === "all" || collection === "inspired" ? query.wearer : "all",
     brand:
       collection === "all" || collection === "inspired" ? query.brand : "",
     sizes: query.sizes.filter((size) => allowedSizes.has(size)),
@@ -343,6 +387,18 @@ export function withShopListingBrand(
     ...query,
     collection: brand ? "all" : query.collection,
     brand,
+  };
+}
+
+export function withShopListingWearer(
+  query: ShopListingQuery,
+  wearer: ShopListingWearer,
+): ShopListingQuery {
+  return {
+    ...query,
+    wearer,
+    collection:
+      wearer !== "all" && query.collection !== "inspired" ? "all" : query.collection,
   };
 }
 

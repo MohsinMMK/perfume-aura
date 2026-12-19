@@ -14,7 +14,8 @@ import { IngredientAtmosphere } from "@/components/ingredient-atmosphere";
 import { OpeningIntro } from "@/components/opening-intro";
 import { StackAtmosphere } from "@/components/stack-atmosphere";
 import { ProductCard } from "@/components/product-card";
-import { getFeaturedProducts } from "@/lib/catalog";
+import { ScentAudienceSection } from "@/components/scent-audience-section";
+import { getFeaturedProducts, getStorefrontProducts } from "@/lib/catalog";
 import {
   createHomeStructuredData,
   createShareMetadata,
@@ -83,7 +84,10 @@ const proofRows: readonly Readonly<{
 ];
 
 export default async function HomePage() {
-  const featuredProducts = await getFeaturedProducts();
+  const [featuredProducts, products] = await Promise.all([
+    getFeaturedProducts(),
+    getStorefrontProducts(),
+  ]);
   const structuredData = createHomeStructuredData();
 
   return (
@@ -171,7 +175,7 @@ export default async function HomePage() {
           </h2>
           <p className="mx-auto mb-10 max-w-2xl text-center text-base leading-8 text-[color:rgb(245_228_199_/_74%)]">
             Perfume Aura is a fragrance store in Kondapur, Hyderabad. Explore the Inspired Series and Signature Series, then compare the mood, notes, and intensity that suit you.
-            {" "}<Link href="/fragrance-guide" className="underline underline-offset-4 hover:text-[var(--aura-ivory)]">Read our perfume selection guide</Link>
+            {" "}<Link href="/fragrance-guide" className="underline underline-offset-4 hover:text-[var(--aura-ivory)]">Browse scents by family, weather and time of day</Link>
             {" "}or <Link href="/about" className="underline underline-offset-4 hover:text-[var(--aura-ivory)]">find the Kondapur store</Link>.
             Contact us on WhatsApp to confirm product details; online checkout is not available.
           </p>
@@ -186,6 +190,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <ScentAudienceSection products={products} />
 
       <section
         data-motion-arc

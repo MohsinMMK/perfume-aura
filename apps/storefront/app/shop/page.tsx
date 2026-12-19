@@ -8,6 +8,7 @@ import {
   parseShopListingQuery,
 } from "@/lib/shop-listing-query";
 import { isPublicCatalogEnabled } from "@/lib/catalog-policy";
+import { scentAudienceBySlug } from "@/lib/scent-audience";
 import { createShareMetadata } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -36,7 +37,10 @@ export default async function ShopPage({
 }: Readonly<{
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }>) {
-  const products = await getStorefrontProducts();
+  const products = (await getStorefrontProducts()).map((product) => ({
+    ...product,
+    wearer: scentAudienceBySlug[product.slug] ?? null,
+  }));
   const query = parseShopListingQuery(await searchParams);
   const visible = applyShopListingQuery(products, query);
   const facetProducts = products.map((product) => ({
@@ -45,6 +49,7 @@ export default async function ShopPage({
     brand: product.brand,
     eyebrow: product.eyebrow,
     collectionSlug: product.collectionSlug,
+    wearer: product.wearer,
     variants: product.variants.map((variant) => ({ sizeMl: variant.sizeMl })),
   }));
 

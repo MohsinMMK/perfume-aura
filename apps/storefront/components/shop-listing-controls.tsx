@@ -2,6 +2,7 @@ import { ShopFilterPopovers } from "@/components/shop-filter-popovers";
 import { ShopMobileToolbar } from "@/components/shop-mobile-toolbar";
 import {
   countShopListingSizes,
+  countShopListingWearers,
   listShopListingBrands,
   type ShopListingQuery,
   type ShopListingRecord,
@@ -18,6 +19,7 @@ export function ShopListingControls({
 }>) {
   const sizeCounts = countShopListingSizes(products, query);
   const brandOptions = listShopListingBrands(products, query);
+  const wearerCounts = countShopListingWearers(products, query);
   const countLabel = `${resultCount} ${resultCount === 1 ? "scent" : "scents"}${
     query.q ? ` for “${query.q}”` : ""
   }`;
@@ -32,6 +34,7 @@ export function ShopListingControls({
           query={query}
           sizeCounts={sizeCounts}
           brandOptions={brandOptions}
+          wearerCounts={wearerCounts}
         />
       </div>
 
@@ -53,6 +56,9 @@ export function ShopListingControls({
           />
           {query.collection !== "all" ? (
             <input type="hidden" name="collection" value={query.collection} />
+          ) : null}
+          {query.wearer !== "all" ? (
+            <input type="hidden" name="wearer" value={query.wearer} />
           ) : null}
           {query.brand ? (
             <input type="hidden" name="brand" value={query.brand} />
@@ -87,6 +93,7 @@ export function ShopListingControls({
           query={query}
           sizeCounts={sizeCounts}
           brandOptions={brandOptions}
+          wearerCounts={wearerCounts}
         />
       </div>
 

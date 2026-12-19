@@ -172,6 +172,11 @@ recovery artifacts.
    denial, telemetry/maintenance, and explicit launch approval.
 5. Storefront checkout still assumes 50% oil and finished stock; align it with
    series shares and make-at-sale before any checkout release (see Engineering).
+6. Owner: review the live scent tags. Wearer (`lib/scent-audience.ts`) and
+   guide family/weather/time-of-day tags (`lib/scent-profile.ts`) describe each
+   Inspired reference perfume from public sources; 44 scents have no wearer
+   and 43 have no guide tags (all Signature and Unknown, plus held Inspired
+   rows). Owner-curated occasions (office, party, wedding) are not modelled.
 
 ## Find the owner
 

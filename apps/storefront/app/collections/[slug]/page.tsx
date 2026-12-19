@@ -104,9 +104,9 @@ export default async function CollectionPage({ params }: Readonly<{ params: Prom
       <section aria-label="Choosing from this collection" className="bg-[var(--aura-ink)] px-[var(--aura-gutter)] pb-20 text-[var(--aura-ivory)] lg:px-[var(--aura-gutter-lg)] lg:pb-28">
         <div className="mx-auto grid max-w-[94rem] gap-[var(--aura-gap)] lg:grid-cols-[1.2fr_0.8fr] lg:gap-[var(--aura-gap-lg)]">
           <Link href="/fragrance-guide" className="group flex min-h-80 flex-col justify-between rounded-[var(--aura-radius)] bg-[var(--aura-ivory)] p-7 text-[var(--aura-ink)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)] sm:p-10">
-            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--aura-text-muted-on-ivory)]">Not sure where to start?</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--aura-text-muted-on-ivory)]">Want something woody or fresh?</span>
             <span className="flex items-end justify-between gap-6">
-              <span className="font-display max-w-[11ch] text-[clamp(3rem,6vw,6rem)] leading-[0.8]">Narrow it by feeling first</span>
+              <span className="font-display max-w-[11ch] text-[clamp(3rem,6vw,6rem)] leading-[0.8]">Browse by scent family</span>
               <span className="grid size-16 shrink-0 place-items-center rounded-full border border-[var(--aura-ink)] transition-colors group-hover:bg-[var(--aura-ink)] group-hover:text-[var(--aura-ivory)]" aria-hidden="true">
                 <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.6} className="size-7" />
               </span>

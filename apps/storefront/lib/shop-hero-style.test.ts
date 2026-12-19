@@ -32,7 +32,7 @@ test("shop filters use compact accessible popovers", async () => {
   assert.match(controls, /<ShopFilterPopovers[\s\S]*brandOptions=\{brandOptions\}/u);
   assert.doesNotMatch(popovers, /Featured/u);
   assert.doesNotMatch(popovers, />Catalog</u);
-  assert.match(popovers, /type FilterMenu = "collection" \| "brand" \| "size" \| "sort"/u);
+  assert.match(popovers, /type FilterMenu = "collection" \| "wearer" \| "brand" \| "size" \| "sort"/u);
   assert.match(popovers, /label=\{`Choose a brand from \$\{brandOptions\.length\} available brands`\}/u);
   assert.match(popovers, /query\.sizes\.length > 1/u);
   assert.match(popovers, /aria-controls=\{sizeMenuId\}/u);
@@ -54,6 +54,7 @@ test("shop filters use compact accessible popovers", async () => {
   assert.match(popovers, /open && "rotate-180"/u);
   assert.match(popovers, /size-2\.5 shrink-0 opacity-70[^\n]*motion-reduce:transition-none/u);
   assert.match(popovers, /<FilterChevron open=\{openMenu === "collection"\} \/>/u);
+  assert.match(popovers, /<FilterChevron open=\{openMenu === "wearer"\} \/>/u);
   assert.match(popovers, /<FilterChevron open=\{openMenu === "brand"\} \/>/u);
   assert.match(popovers, /<FilterChevron open=\{openMenu === "size"\} \/>/u);
   assert.match(popovers, /<FilterChevron open=\{openMenu === "sort"\} \/>/u);
@@ -63,7 +64,7 @@ test("shop filters use compact accessible popovers", async () => {
   assert.match(mobileToolbar, /aria-label="Close search"/u);
   assert.match(mobileToolbar, /data-pinned=\{pinned \? "true" : "false"\}/u);
   assert.match(mobileToolbar, /fixed inset-x-0 top-0 z-0 h-\[8\.75rem\] border-b/u);
-  assert.match(mobileToolbar, /grid-cols-\[1\.35fr_\.9fr_\.78fr_\.77fr_2\.75rem\]/u);
+  assert.match(mobileToolbar, /grid-cols-\[repeat\(5,minmax\(2\.75rem,auto\)\)_2\.75rem\][^"]*max-\[359px\]:gap-1/u);
   assert.match(popovers, /restoreTriggerFocus[\s\S]*activeTriggerRef\.current\?\.focus\(\{ preventScroll: true \}\)/u);
   assert.match(mobileToolbar, /motion-reduce:transition-none/u);
   assert.match(mobileToolbar, /data-search-open=\{searchOpen \? "true" : "false"\}/u);

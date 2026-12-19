@@ -234,10 +234,10 @@ describe("storefront motion contract", () => {
     assert.match(globals, /@media \(max-height: 34rem\) \{\s*\.aura-stack__item \{\s*position: static;/u);
     assert.match(globals, /\.aura-arc\[data-arc-ready="true"\] \.aura-arc__stage/u);
     assert.match(home, /<HomeReviews \/>/u);
-    assert.match(reviews, /render=\{<Link href="\/fragrance-guide" \/>\}[\s\S]*aura-cream-action[\s\S]*Learn how to choose a scent/u);
-    assert.doesNotMatch(reviews, /Learn how to choose a scent[\s\S]*underline underline-offset-8/u);
+    assert.match(reviews, /render=\{<Link href="\/fragrance-guide" \/>\}[\s\S]*aura-cream-action[\s\S]*Browse the scent guide/u);
+    assert.doesNotMatch(reviews, /Browse the scent guide[\s\S]*underline underline-offset-8/u);
     assert.doesNotMatch(reviews, /setInterval|autoplay/i);
-    assert.match(reviews, /aria-label="Previous review"[\s\S]*aria-label="Next review"/u);
+    assert.match(reviews, /previousLabel="Previous review"[\s\S]*nextLabel="Next review"/u);
     assert.match(motion, /\[data-motion-letters\][\s\S]*\[data-motion-letter\]/u);
     assert.match(globals, /\[data-motion-stack-card\],\s*\[data-motion-float-loop\] \{\s*transform: none !important;/u);
 

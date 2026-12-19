@@ -516,7 +516,9 @@ Indexable (`index, follow`, in sitemap, `en-IN`): `/`, `/fragrance-guide`,
 `/about`, `/faq`, `/contact`, `/guides/perfume-for-hyderabad-weather`,
 `/guides/fragrance-families`, `/guides/perfume-for-occasions`. Home JSON-LD is
 Organization + WebSite + WebPage + Store. About is AboutPage. FAQ is FAQPage. Guides
-are Article. `/llms.txt` is public.
+are Article. `/fragrance-guide` is a CollectionPage; its filtered views
+(`?family=`, `?weather=`, `?moment=`) are `noindex, follow` with the canonical
+`/fragrance-guide`. `/llms.txt` is public.
 
 Reachable, `noindex`, not in sitemap: `/shop`, `/products/[slug]`,
 `/collections/[slug]`, `/search`, `/find-your-scent`, `/cart`,
@@ -601,6 +603,14 @@ slides plus editorial studies.
 - “Inspired by” uses Londrina Outline; the reference name stays solid.
 - Filters expose labeled dropdowns. Horizontal carousels must not steal
   vertical page scrolling. Closed menus restore focus.
+- `/shop` filters are Collection, Wearer (all or Inspired only), Brand, Sizes
+  and Sort. On phones they stay one row and their menus open from that row.
+- The homepage Men/Women/Unisex rails and the Shop Wearer filter read
+  `apps/storefront/lib/scent-audience.ts`. The Scent guide's family, warm/cool
+  weather and day/evening tags read `lib/scent-profile.ts`. Both describe each
+  Inspired reference perfume from public sources and resolve on the server.
+  Signature, Unknown and held slugs stay untagged until the owner decides; never
+  add these tags to the catalog CSV.
 - Persistent labels, visible focus, inert closed drawers, 44px targets.
 - Cart cookie `pa_storefront_cart`. Quantity 0–10. Browser mutations require
   the exact storefront `Origin`; cross-site Fetch Metadata is `403`.
