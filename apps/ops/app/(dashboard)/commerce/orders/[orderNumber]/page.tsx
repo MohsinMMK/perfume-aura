@@ -83,6 +83,7 @@ function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
             shipmentStatus: shipment?.status ?? null,
             courier: shipment?.courier ?? null,
             trackingNumber: shipment?.trackingNumber ?? null,
+            updatedAt: shipment?.updatedAt.toISOString() ?? null,
           }}
         />
       </VStack>

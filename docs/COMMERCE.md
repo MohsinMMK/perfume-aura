@@ -636,18 +636,23 @@ Inventory: `/dashboard`, `/products`, `/series`, `/stock`, `/stock/oil`,
 
 Orders: the list links each order to its detail page and shows only the last
 four phone digits. The detail page shows items, the order's address snapshot,
-order history and the shipment card; payment state, prices and totals appear
+order history and the shipment card; payment state, prices and totals are read
 only with `commerce.refunds.manage`. Shipment saves (`commerce.shipments.update`):
 a blank courier or AWB field keeps the saved value; "Clear courier and AWB" is
 the only way to remove them and is refused once shipped. Shipped, delivered
-and RTO need both values. Refusals return their reason to the form. Each change
-writes an `ops_audit_events` row (`target_type` `commerce_shipment`) in the
-same transaction: `commerce.shipment.status_updated`, `.cancelled`,
+and RTO need both values. Each save or clear sends the shipment's `updated_at`
+as rendered; if the row changed since, it is refused and staff refresh. Payment
+and order-status rules apply only when the status changes: booked and shipped
+need `paid`; delivered and RTO also accept `partially_refunded`; correcting the
+courier or AWB is always possible. Refusals return their reason to the form.
+Each change writes an `ops_audit_events` row (`target_type` `commerce_shipment`)
+in the same transaction: `commerce.shipment.status_updated`, `.cancelled`,
 `.tracking_updated` or `.tracking_cleared`, with order number, statuses and the
-previous and new courier/AWB. A save that leaves the shipment unchanged
-writes no shipment row or audit row. Order history hides payment and refund
-events from viewers without `commerce.refunds.manage`; one that changed the
-order status shows as "Status changed".
+previous and new courier/AWB. A save that leaves the shipment unchanged writes
+no shipment row or audit row. Without `commerce.refunds.manage`, order history
+names only order and fulfilment milestones (placed, cancelled, booked, shipped,
+delivered, returned); any other event that changed the order status shows as
+"Status changed", and the rest are hidden.
 
 Ops flow: receive oil (1 kg/1 L bottles), base and packaging; each series sets
 its oil share and per-size bottle/box; a local sale makes missing bottles from

@@ -7,7 +7,6 @@ import {
   inquiryNotificationOutbox,
   commerceOrders,
   commerceOrderEvents,
-  commerceOrderItems,
   commerceRefunds,
   commerceReturns,
   commerceReturnItems,
@@ -29,7 +28,6 @@ import {
   shippingServiceability,
   shipments,
   sql,
-  user,
   variantPrices,
 } from "@perfume-aura/db";
 import { revalidatePath } from "next/cache";
@@ -43,17 +41,16 @@ import {
 import { requestCashfreeRefund } from "@/lib/cashfree-refunds";
 import {
   maskPhone,
-  readShippingAddressSnapshot,
-  visibleOrderEvents,
   type ShipmentStatus,
-  type ShippingAddressView,
 } from "@/lib/commerce-fulfilment";
 import { canTransitionCommerceReturn } from "@/lib/commerce-lifecycle";
+import { readCommerceOrderDetail, type CommerceOrderDetail } from "@/lib/commerce-order-detail";
 import {
   applyShipmentUpdate,
   clearShipmentTracking,
+  readShipmentTrackingClearForm,
   readShipmentUpdateForm,
-  ShipmentUpdateError,
+  runShipmentChange,
   shipmentTrackingClearSchema,
   shipmentUpdateSchema,
 } from "@/lib/commerce-shipments";
@@ -699,6 +696,8 @@ export type CommerceOrderRow = {
   phoneMasked: string | null;
   placedAt: Date;
   shipmentStatus: ShipmentStatus | null;
+  /** Sent back with a shipment save so a stale form is refused. */
+  shipmentUpdatedAt: Date | null;
   courier: string | null;
   trackingNumber: string | null;
 };
@@ -724,6 +723,7 @@ export async function listCommerceOrders(): Promise<CommerceOrderRow[]> {
       phone: sql<string | null>`${commerceOrders.shippingAddressSnapshot}->>'phone'`,
       placedAt: commerceOrders.placedAt,
       shipmentStatus: shipments.status,
+      shipmentUpdatedAt: shipments.updatedAt,
       courier: shipments.courier,
       trackingNumber: shipments.trackingNumber,
     })
@@ -734,152 +734,13 @@ export async function listCommerceOrders(): Promise<CommerceOrderRow[]> {
   return rows.map(({ phone, ...row }) => ({ ...row, phoneMasked: maskPhone(phone) }));
 }
 
-export type CommerceOrderDetail = {
-  order: {
-    id: string;
-    orderNumber: string;
-    status: string;
-    isAccountOrder: boolean;
-    guestEmail: string | null;
-    placedAt: Date;
-    cancelledAt: Date | null;
-    shippingAddress: ShippingAddressView;
-  };
-  /** Present only for `commerce.refunds.manage`; integer INR paise. */
-  payment: {
-    paymentState: string | null;
-    subtotalAmountMinor: number;
-    shippingAmountMinor: number;
-    taxAmountMinor: number;
-    discountAmountMinor: number;
-    totalAmountMinor: number;
-  } | null;
-  items: Array<{
-    id: string;
-    productName: string;
-    sku: string;
-    sizeMl: number;
-    quantity: number;
-    fulfilledQuantity: number;
-    /** Null unless the viewer can manage payments. */
-    unitPriceAmountMinor: number | null;
-    lineTotalAmountMinor: number | null;
-  }>;
-  events: Array<{
-    id: string;
-    eventType: string;
-    fromStatus: string | null;
-    toStatus: string | null;
-    actorName: string | null;
-    createdAt: Date;
-  }>;
-  shipment: {
-    status: ShipmentStatus;
-    courier: string | null;
-    trackingNumber: string | null;
-    shippedAt: Date | null;
-    deliveredAt: Date | null;
-    rtoAt: Date | null;
-    createdAt: Date;
-    updatedAt: Date;
-  } | null;
-};
-
-const orderNumberSchema = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9-]+$/);
+export type { CommerceOrderDetail } from "@/lib/commerce-order-detail";
 
 export async function getCommerceOrderDetail(orderNumber: string): Promise<CommerceOrderDetail | null> {
   const session = await requireCapability("commerce.view");
-  const canManagePayments = hasOpsCapability(
-    session.user.role,
-    "commerce.refunds.manage",
-  );
-  const parsedOrderNumber = orderNumberSchema.safeParse(orderNumber);
-  if (!parsedOrderNumber.success) return null;
-
-  const [order] = await db.select({
-    id: commerceOrders.id,
-    orderNumber: commerceOrders.orderNumber,
-    status: commerceOrders.status,
-    customerUserId: commerceOrders.customerUserId,
-    guestEmail: commerceOrders.guestEmail,
-    placedAt: commerceOrders.placedAt,
-    cancelledAt: commerceOrders.cancelledAt,
-    shippingAddressSnapshot: commerceOrders.shippingAddressSnapshot,
-    paymentState: sql<string | null>`CASE WHEN ${commerceOrders.paymentState} IN ('cod_due', 'cod_collected') THEN NULL ELSE ${commerceOrders.paymentState}::text END`,
-    subtotalAmountMinor: commerceOrders.subtotalAmountMinor,
-    shippingAmountMinor: commerceOrders.shippingAmountMinor,
-    taxAmountMinor: commerceOrders.taxAmountMinor,
-    discountAmountMinor: commerceOrders.discountAmountMinor,
-    totalAmountMinor: commerceOrders.totalAmountMinor,
-  }).from(commerceOrders).where(eq(commerceOrders.orderNumber, parsedOrderNumber.data)).limit(1);
-  if (!order) return null;
-
-  const [items, events, shipmentRows] = await Promise.all([
-    db.select({
-      id: commerceOrderItems.id,
-      productName: commerceOrderItems.productNameSnapshot,
-      sku: commerceOrderItems.skuSnapshot,
-      sizeMl: commerceOrderItems.sizeMlSnapshot,
-      quantity: commerceOrderItems.quantity,
-      fulfilledQuantity: commerceOrderItems.fulfilledQuantity,
-      unitPriceAmountMinor: canManagePayments
-        ? commerceOrderItems.unitPriceAmountMinor
-        : sql<number | null>`null::integer`,
-      lineTotalAmountMinor: canManagePayments
-        ? commerceOrderItems.lineTotalAmountMinor
-        : sql<number | null>`null::integer`,
-    }).from(commerceOrderItems)
-      .where(eq(commerceOrderItems.orderId, order.id))
-      .orderBy(commerceOrderItems.createdAt, commerceOrderItems.id),
-    db.select({
-      id: commerceOrderEvents.id,
-      eventType: commerceOrderEvents.eventType,
-      fromStatus: commerceOrderEvents.fromStatus,
-      toStatus: commerceOrderEvents.toStatus,
-      actorName: user.name,
-      createdAt: commerceOrderEvents.createdAt,
-    }).from(commerceOrderEvents)
-      .leftJoin(user, eq(user.id, commerceOrderEvents.actorId))
-      .where(eq(commerceOrderEvents.orderId, order.id))
-      .orderBy(commerceOrderEvents.createdAt, commerceOrderEvents.id)
-      .limit(200),
-    db.select({
-      status: shipments.status,
-      courier: shipments.courier,
-      trackingNumber: shipments.trackingNumber,
-      shippedAt: shipments.shippedAt,
-      deliveredAt: shipments.deliveredAt,
-      rtoAt: shipments.rtoAt,
-      createdAt: shipments.createdAt,
-      updatedAt: shipments.updatedAt,
-    }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1),
-  ]);
-
-  return {
-    order: {
-      id: order.id,
-      orderNumber: order.orderNumber,
-      status: order.status,
-      isAccountOrder: order.customerUserId !== null,
-      guestEmail: order.guestEmail,
-      placedAt: order.placedAt,
-      cancelledAt: order.cancelledAt,
-      shippingAddress: readShippingAddressSnapshot(order.shippingAddressSnapshot),
-    },
-    payment: canManagePayments
-      ? {
-        paymentState: order.paymentState,
-        subtotalAmountMinor: order.subtotalAmountMinor,
-        shippingAmountMinor: order.shippingAmountMinor,
-        taxAmountMinor: order.taxAmountMinor,
-        discountAmountMinor: order.discountAmountMinor,
-        totalAmountMinor: order.totalAmountMinor,
-      }
-      : null,
-    items,
-    events: visibleOrderEvents(events, canManagePayments),
-    shipment: shipmentRows[0] ?? null,
-  };
+  return readCommerceOrderDetail(orderNumber, {
+    canManagePayments: hasOpsCapability(session.user.role, "commerce.refunds.manage"),
+  });
 }
 
 function revalidateOrderScreens() {
@@ -888,41 +749,24 @@ function revalidateOrderScreens() {
   revalidatePath("/commerce");
 }
 
-function shipmentRefusal(error: ShipmentUpdateError): ActionResult<never> {
-  const fieldErrors = error.fields.length > 0
-    ? Object.fromEntries(error.fields.map((field) => [field, [error.fieldMessage]]))
-    : undefined;
-  return actionError(error.message, fieldErrors);
-}
-
 export async function updateShipmentAction(formData: FormData): Promise<ActionResult> {
   const session = await requireCapability("commerce.shipments.update");
   const parsed = shipmentUpdateSchema.safeParse(readShipmentUpdateForm(formData));
   if (!parsed.success) return actionError("Shipment was not updated.", zodFieldErrors(parsed.error));
 
-  try {
-    await applyShipmentUpdate(parsed.data, session.user.id);
-  } catch (error) {
-    if (error instanceof ShipmentUpdateError) return shipmentRefusal(error);
-    throw error;
-  }
-  revalidateOrderScreens();
-  return actionOk();
+  const result = await runShipmentChange(() => applyShipmentUpdate(parsed.data, session.user.id));
+  if (result.ok) revalidateOrderScreens();
+  return result;
 }
 
 export async function clearShipmentTrackingAction(formData: FormData): Promise<ActionResult> {
   const session = await requireCapability("commerce.shipments.update");
-  const parsed = shipmentTrackingClearSchema.safeParse({ orderId: formData.get("orderId") });
+  const parsed = shipmentTrackingClearSchema.safeParse(readShipmentTrackingClearForm(formData));
   if (!parsed.success) return actionError("Courier and tracking number were not cleared.", zodFieldErrors(parsed.error));
 
-  try {
-    await clearShipmentTracking(parsed.data, session.user.id);
-  } catch (error) {
-    if (error instanceof ShipmentUpdateError) return shipmentRefusal(error);
-    throw error;
-  }
-  revalidateOrderScreens();
-  return actionOk();
+  const result = await runShipmentChange(() => clearShipmentTracking(parsed.data, session.user.id));
+  if (result.ok) revalidateOrderScreens();
+  return result;
 }
 
 const refundRequestSchema = z.object({

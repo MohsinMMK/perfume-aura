@@ -115,4 +115,17 @@ describe("order history visibility", () => {
       ["order_placed", "status_changed", "shipment_booked"],
     );
   });
+
+  it("names only allow-listed events for other viewers", () => {
+    const unknown = [
+      { eventType: "cod_collected", fromStatus: "delivered", toStatus: "delivered" },
+      { eventType: "invoice_issued", fromStatus: null, toStatus: null },
+      { eventType: "chargeback_opened", fromStatus: "delivered", toStatus: "returned" },
+      { eventType: "delivered", fromStatus: "shipped", toStatus: "delivered" },
+    ];
+    assert.deepEqual(
+      visibleOrderEvents(unknown, false).map((event) => event.eventType),
+      ["status_changed", "delivered"],
+    );
+  });
 });

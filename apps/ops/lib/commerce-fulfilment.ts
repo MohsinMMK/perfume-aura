@@ -121,12 +121,25 @@ export function readShippingAddressSnapshot(snapshot: unknown): ShippingAddressV
   };
 }
 
-const PAYMENT_EVENT_TYPE = /^(payment|refund)_/;
+/**
+ * Order events staff without `commerce.refunds.manage` may see by name: the
+ * order and fulfilment milestones written by checkout, expiry and the shipment
+ * write path. Anything else (payment, refund or an event type added later) is
+ * never named for them.
+ */
+export const STAFF_VISIBLE_ORDER_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "order_placed",
+  "cancelled",
+  "shipment_booked",
+  "shipped",
+  "delivered",
+  "returned",
+]);
 
 /**
- * Order history for viewers without `commerce.refunds.manage`: payment and
- * refund events never show as such. One that moved the order status stays as
- * a neutral status change; any other is hidden.
+ * Order history for viewers without `commerce.refunds.manage`: only allow-listed
+ * events keep their name. Any other event that moved the order status stays as
+ * a neutral status change; the rest are hidden.
  */
 export function visibleOrderEvents<T extends { eventType: string; fromStatus: string | null; toStatus: string | null }>(
   events: readonly T[],
@@ -134,7 +147,7 @@ export function visibleOrderEvents<T extends { eventType: string; fromStatus: st
 ): T[] {
   if (canManagePayments) return [...events];
   return events.flatMap((event) => {
-    if (!PAYMENT_EVENT_TYPE.test(event.eventType)) return [event];
+    if (STAFF_VISIBLE_ORDER_EVENT_TYPES.has(event.eventType)) return [event];
     return event.toStatus && event.toStatus !== event.fromStatus
       ? [{ ...event, eventType: "status_changed" }]
       : [];

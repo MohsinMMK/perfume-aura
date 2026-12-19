@@ -17,6 +17,7 @@ import {
   sql,
 } from "@perfume-aura/db";
 import { z } from "zod";
+import { actionError, actionOk, type ActionResult } from "./action-result";
 import {
   canClearShipmentTracking,
   canTransitionShipment,
@@ -30,17 +31,26 @@ import { safeAuditMetadata } from "./ops-audit";
 
 const optionalText = z.string().trim().max(160).optional();
 
+/**
+ * The saved shipment's `updated_at` when the form was rendered (ISO 8601), or
+ * absent when there was no shipment yet. A save from an older render is
+ * refused so it cannot restore values a colleague has since changed.
+ */
+const expectedUpdatedAt = z.string().datetime().optional();
+
 export const shipmentUpdateSchema = z.object({
   orderId: z.string().uuid(),
   status: z.enum(SHIPMENT_STATUSES),
   courier: optionalText,
   trackingNumber: optionalText,
+  expectedUpdatedAt,
 });
 
 export type ShipmentUpdateInput = z.infer<typeof shipmentUpdateSchema>;
 
 export const shipmentTrackingClearSchema = z.object({
   orderId: z.string().uuid(),
+  expectedUpdatedAt,
 });
 
 export type ShipmentTrackingClearInput = z.infer<typeof shipmentTrackingClearSchema>;
@@ -51,7 +61,19 @@ export function readShipmentUpdateForm(formData: FormData) {
     status: formData.get("status"),
     courier: String(formData.get("courier") ?? "").trim() || undefined,
     trackingNumber: String(formData.get("trackingNumber") ?? "").trim() || undefined,
+    expectedUpdatedAt: readExpectedUpdatedAt(formData),
   };
+}
+
+export function readShipmentTrackingClearForm(formData: FormData) {
+  return {
+    orderId: formData.get("orderId"),
+    expectedUpdatedAt: readExpectedUpdatedAt(formData),
+  };
+}
+
+function readExpectedUpdatedAt(formData: FormData) {
+  return String(formData.get("expectedUpdatedAt") ?? "").trim() || undefined;
 }
 
 type ShipmentField = "courier" | "trackingNumber" | "status";
@@ -74,7 +96,49 @@ export class ShipmentUpdateError extends Error {
 
 export type ShipmentChangeOutcome = { changed: boolean };
 
+/**
+ * Runs an authorized shipment change for a server action: a refusal becomes a
+ * form result with its field errors; any other error still throws.
+ */
+export async function runShipmentChange(change: () => Promise<ShipmentChangeOutcome>): Promise<ActionResult> {
+  try {
+    await change();
+    return actionOk();
+  } catch (error) {
+    if (!(error instanceof ShipmentUpdateError)) throw error;
+    const fieldErrors = error.fields.length > 0
+      ? Object.fromEntries(error.fields.map((field) => [field, [error.fieldMessage]]))
+      : undefined;
+    return actionError(error.message, fieldErrors);
+  }
+}
+
 const SHIPMENT_TARGET = "commerce_shipment";
+
+export const STALE_SHIPMENT_MESSAGE =
+  "This shipment changed since you opened it. Refresh the page to see the saved values, then try again.";
+
+/** Refuses a save or clear made from a render older than the locked row. */
+function assertShipmentUnchanged(
+  shipment: { updatedAt: Date } | undefined,
+  expected: string | undefined,
+) {
+  const saved = shipment ? shipment.updatedAt.toISOString() : undefined;
+  const seen = expected === undefined ? undefined : new Date(expected).toISOString();
+  if (saved !== seen) {
+    throw new ShipmentUpdateError(STALE_SHIPMENT_MESSAGE, ["status"], "Changed since you opened it; refresh.");
+  }
+}
+
+/** Payment states that allow a shipment to enter each status. */
+const paymentStatesForShipment = {
+  booked: ["paid"],
+  shipped: ["paid"],
+  // A partial refund (one item, a goodwill credit) must not strand an order
+  // that is already with the courier.
+  delivered: ["paid", "partially_refunded"],
+  rto: ["paid", "partially_refunded"],
+} as const;
 
 const orderTransitionSources = {
   booked: ["confirmed", "processing"],
@@ -116,7 +180,9 @@ export async function applyShipmentUpdate(
       status: shipments.status,
       courier: shipments.courier,
       trackingNumber: shipments.trackingNumber,
+      updatedAt: shipments.updatedAt,
     }).from(shipments).where(eq(shipments.orderId, order.id)).for("update").limit(1);
+    assertShipmentUnchanged(shipment, input.expectedUpdatedAt);
 
     const fromStatus: ShipmentStatus | null = shipment?.status ?? null;
     if (fromStatus && !canTransitionShipment(fromStatus, input.status)) {
@@ -132,9 +198,18 @@ export async function applyShipmentUpdate(
       throw new ShipmentUpdateError(TRACKING_REQUIRED_MESSAGE, missing, "Required once shipped, delivered or returned.");
     }
 
-    if (hasKey(orderTransitionSources, input.status)) {
-      if (order.paymentState !== "paid") {
-        throw new ShipmentUpdateError("Only a paid order can enter fulfilment.", ["status"]);
+    const statusChanged = fromStatus !== input.status;
+    // Payment and order-status rules guard a status change only: correcting the
+    // courier or AWB of a shipment already in a status stays possible.
+    if (statusChanged && hasKey(orderTransitionSources, input.status)) {
+      const allowedPaymentStates: readonly string[] = paymentStatesForShipment[input.status];
+      if (!allowedPaymentStates.includes(order.paymentState)) {
+        throw new ShipmentUpdateError(
+          input.status === "booked" || input.status === "shipped"
+            ? "Only a paid order can enter fulfilment."
+            : `Payment state ${order.paymentState} does not permit a ${input.status} shipment.`,
+          ["status"],
+        );
       }
       const allowedSources: readonly string[] = orderTransitionSources[input.status];
       if (!allowedSources.includes(order.status)) {
@@ -145,7 +220,6 @@ export async function applyShipmentUpdate(
       }
     }
 
-    const statusChanged = fromStatus !== input.status;
     const courierChanged = (shipment?.courier ?? null) !== tracking.courier;
     const trackingNumberChanged = (shipment?.trackingNumber ?? null) !== tracking.trackingNumber;
     const shipmentChanged = !shipment || statusChanged || courierChanged || trackingNumberChanged;
@@ -209,7 +283,7 @@ export async function applyShipmentUpdate(
     }
 
     const transition = hasKey(orderTransition, input.status) ? orderTransition[input.status] : null;
-    if (transition && order.status !== transition.status) {
+    if (transition && statusChanged && order.status !== transition.status) {
       await transaction.update(commerceOrders).set({ status: transition.status, updatedAt: now }).where(eq(commerceOrders.id, order.id));
       const [orderEvent] = await transaction.insert(commerceOrderEvents).values({
         orderId: order.id,
@@ -255,8 +329,10 @@ export async function clearShipmentTracking(
       status: shipments.status,
       courier: shipments.courier,
       trackingNumber: shipments.trackingNumber,
+      updatedAt: shipments.updatedAt,
     }).from(shipments).where(eq(shipments.orderId, order.id)).for("update").limit(1);
     if (!shipment) throw new ShipmentUpdateError("This order has no shipment yet.");
+    assertShipmentUnchanged(shipment, input.expectedUpdatedAt);
     if (!canClearShipmentTracking(shipment.status)) {
       throw new ShipmentUpdateError(
         "Courier and tracking number cannot be cleared once the shipment has shipped.",

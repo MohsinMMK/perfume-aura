@@ -94,6 +94,7 @@ export default async function CommerceOrdersPage() {
                         shipmentStatus: row.shipmentStatus,
                         courier: row.courier,
                         trackingNumber: row.trackingNumber,
+                        updatedAt: row.shipmentUpdatedAt?.toISOString() ?? null,
                       }}
                     />
                   </TableCell>

@@ -21,6 +21,8 @@ export type ShipmentFormValue = {
   shipmentStatus: ShipmentStatus | null;
   courier: string | null;
   trackingNumber: string | null;
+  /** The saved shipment's `updated_at` (ISO 8601); null before one exists. */
+  updatedAt: string | null;
 };
 
 type FieldErrors = Partial<Record<"status" | "courier" | "trackingNumber", string>>;
@@ -46,7 +48,14 @@ export function ShipmentUpdateForm({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const savedVersion = `${shipment.shipmentStatus ?? ""}\u0000${shipment.updatedAt ?? ""}`;
   const [status, setStatus] = useState<ShipmentStatus>(shipment.shipmentStatus ?? "pending");
+  const [statusVersion, setStatusVersion] = useState(savedVersion);
+  // After a refresh the select follows the saved status, not the last choice.
+  if (statusVersion !== savedVersion) {
+    setStatusVersion(savedVersion);
+    setStatus(shipment.shipmentStatus ?? "pending");
+  }
   const [isClearOpen, setClearOpen] = useState(false);
   const [clearPending, setClearPending] = useState(false);
   const [savedRevision, setSavedRevision] = useState(0);
@@ -57,7 +66,7 @@ export function ShipmentUpdateForm({
   // Remount the inputs after each save and whenever the saved values change,
   // so they show what is stored: a field left blank shows the kept value
   // again, and a cleared value is not resubmitted from the previous render.
-  const fieldsKey = `${savedRevision}\u0000${shipment.courier ?? ""}\u0000${shipment.trackingNumber ?? ""}`;
+  const fieldsKey = `${savedRevision}\u0000${shipment.updatedAt ?? ""}\u0000${shipment.courier ?? ""}\u0000${shipment.trackingNumber ?? ""}`;
 
   async function updateShipment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -82,8 +91,10 @@ export function ShipmentUpdateForm({
     setFieldErrors({});
     const formData = new FormData();
     formData.set("orderId", shipment.orderId);
+    if (shipment.updatedAt) formData.set("expectedUpdatedAt", shipment.updatedAt);
     try {
       const result = await clearShipmentTrackingAction(formData);
+      setFieldErrors(firstFieldErrors(result));
       setMessage(result.ok ? "Courier and tracking number cleared" : result.error);
     } catch {
       setMessage("Courier and tracking number were not cleared. Reload the page and try again.");
@@ -97,6 +108,7 @@ export function ShipmentUpdateForm({
     <div className="grid min-w-[18rem] gap-4 rounded-md border border-border bg-surface p-3">
       <form onSubmit={updateShipment} className="grid gap-3">
         <input type="hidden" name="orderId" value={shipment.orderId} />
+        <input type="hidden" name="expectedUpdatedAt" value={shipment.updatedAt ?? ""} />
         <Selector
           id={`status-${shipment.orderId}`}
           label="Shipment status"
