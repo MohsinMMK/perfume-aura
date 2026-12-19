@@ -8,13 +8,23 @@ type CustomerAuthHandlers = Readonly<{
 
 let customerAuthHandlers: Promise<CustomerAuthHandlers> | undefined;
 
+/**
+ * Loads Better Auth once per process. A failed load (for example a missing
+ * secret) is not cached, so the next request retries instead of returning
+ * 503 until the server restarts.
+ */
 function handlers(): Promise<CustomerAuthHandlers> {
   customerAuthHandlers ??= Promise.all([
     import("better-auth/next-js"),
     import("@/lib/customer-auth"),
-  ]).then(([{ toNextJsHandler }, { createCustomerAuth }]) =>
-    toNextJsHandler(createCustomerAuth()),
-  );
+  ])
+    .then(([{ toNextJsHandler }, { createCustomerAuth }]) =>
+      toNextJsHandler(createCustomerAuth()),
+    )
+    .catch((error: unknown) => {
+      customerAuthHandlers = undefined;
+      throw error;
+    });
   return customerAuthHandlers;
 }
 

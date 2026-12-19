@@ -16,8 +16,8 @@ const accountDestinations = [
   },
   {
     href: "/account/delivery",
-    title: "Delivery details",
-    description: "Save one address for a faster verified checkout.",
+    title: "Delivery addresses",
+    description: "Save where your orders go for a faster verified checkout.",
   },
   {
     href: "/account/settings",
@@ -41,8 +41,18 @@ export default async function AccountPage() {
         <p className="text-sm font-semibold text-[var(--aura-text-muted-on-ivory)]">Customer account</p>
         <h1 className="mt-4 text-balance font-display text-5xl leading-[0.92] sm:text-6xl">Welcome, {firstName}</h1>
         <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--aura-text-muted-on-ivory)]">
-          Signed in as {session.user.email}. Your orders, delivery details, and account security are kept together here.
+          Your orders, delivery details, and account security are kept together here.
         </p>
+        <dl className="mt-8 grid max-w-2xl gap-4 border-y border-black/20 py-5 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="font-semibold text-[var(--aura-text-muted-on-ivory)]">Name</dt>
+            <dd className="mt-1 break-words text-base">{session.user.name.trim() || "Not provided"}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-[var(--aura-text-muted-on-ivory)]">Email</dt>
+            <dd className="mt-1 break-all text-base">{session.user.email}</dd>
+          </div>
+        </dl>
         <nav aria-label="Customer account" className="mt-10 border-y border-black/20">
           {accountDestinations.map((destination) => (
             <Link

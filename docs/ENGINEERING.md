@@ -174,8 +174,32 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
 - Ops: `apps/ops/lib/auth.ts`. Public sign-up disabled. Roles exact `owner` /
   `staff` / `user`. Admin + 2FA plugins. Flags default off.
 - Customer: `apps/storefront/lib/customer-auth.ts`. Enabled only when
-  `STOREFRONT_CUSTOMER_AUTH_ENABLED === "true"`.
-- `/api/customer-auth/[...all]` lazy-imports Better Auth after the 404 gate.
+  `STOREFRONT_CUSTOMER_AUTH_ENABLED === "true"`. `createCustomerAuth()`
+  builds Better Auth once per process (a failed build is not cached).
+- Customer Google: `user.validateUserInfo` (`validateCustomerUserInfo`)
+  refuses any Google identity Google has not verified (403
+  `google_email_not_verified`) before a user or account row is written, on
+  create, link and returning sign-in; this closes the unverified-email
+  takeover (integration test `customer-google-takeover`).
+  `requireEmailVerification` and `prompt: "select_account"` stay on the
+  provider. One Tap may create accounts (owner decision; no `disableSignUp`);
+  the sign-in page and One Tap fallback say so and link Terms and Privacy.
+  Implicit linking stays off and Google is not a trusted provider, so a
+  customer whose email already has a password account is sent to password
+  sign-in (keeping the normalized `callbackURL`; the notice also covers an
+  unverified account), then Settings → Connect Google (`linkSocial` with
+  `errorCallbackURL` back to Settings; error codes map to fixed copy). Every
+  Google button and prompt passes `fetchOptions.onError`, which treats only the
+  `EMAIL_NOT_VERIFIED` / `google_email_not_verified` codes as an email problem.
+  The shell's One Tap prompt loads its fallback and error copy on demand
+  (client-JS budgets). Sign-out goes through `signOutCustomer()`, which calls
+  `preventSilentAccess()` so FedCM cannot silently sign back in.
+- `/account/settings` (`resolveCustomerSettingsState`) redirects signed-out
+  visitors to sign-in with `callbackURL`; sign-in links keep the requested
+  destination. Auth pages ignore repeated query parameters.
+- `/api/customer-auth/[...all]` returns 404 before importing Better Auth; it
+  caches the loaded handlers, but a failed load is cleared so the next request
+  retries instead of returning 503 until restart.
 - Checkout, reviews, returns, claim-order, and delivery-profile **statically
   import** customer auth (claim-order also imports `@perfume-aura/db`) and then
   404. Do not “fix” that without review.

@@ -1,5 +1,11 @@
 import { createAuthClient } from "better-auth/react";
 import { oneTapClient } from "better-auth/client/plugins";
+import {
+  currentCustomerSilentSignInBrowser,
+  signOutCustomerWith,
+} from "./customer-auth-sign-out";
+
+export { customerGoogleAuthFetchOptions } from "./customer-auth-google-errors";
 
 export const customerAuthClient = createAuthClient({
   basePath: "/api/customer-auth",
@@ -26,4 +32,12 @@ export function createCustomerGoogleAuthClient(clientId: string) {
       }),
     ],
   });
+}
+
+/** Signs the customer out and blocks silent Google re-sign-in. */
+export function signOutCustomer(): Promise<{ error: unknown }> {
+  return signOutCustomerWith(
+    () => customerAuthClient.signOut(),
+    currentCustomerSilentSignInBrowser(),
+  );
 }

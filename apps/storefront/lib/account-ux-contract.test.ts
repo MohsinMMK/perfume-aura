@@ -60,4 +60,96 @@ describe("customer account experience", () => {
     assert.match(shell, /<SiteFooter \/>/u);
     assert.match(shell, /<WhatsAppContactAction \/>/u);
   });
+
+  it("tells customers that continuing with Google creates an account", async () => {
+    const [accountForm, oneTapPrompt] = await Promise.all([
+      readFile(new URL("../components/account-form.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/google-one-tap-fallback.tsx", import.meta.url), "utf8"),
+    ]);
+
+    // Only beside a live Google button, never the flags-off preview.
+    assert.match(accountForm, /mode === "sign-in" && showGoogle \? \(/u);
+    assert.match(accountForm, /Continuing with Google creates your account/u);
+    for (const source of [accountForm, oneTapPrompt]) {
+      assert.match(source, /href="\/terms"/u);
+      assert.match(source, /href="\/privacy"/u);
+    }
+    assert.match(oneTapPrompt, /Continuing creates a Perfume Aura account/u);
+  });
+
+  it("handles Google sign-in errors instead of failing silently", async () => {
+    const [button, oneTapPrompt, fallback, client, signInPage] = await Promise.all([
+      readFile(new URL("../components/google-sign-in-button.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/google-one-tap-prompt.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/google-one-tap-fallback.tsx", import.meta.url), "utf8"),
+      readFile(new URL("./customer-auth-client.ts", import.meta.url), "utf8"),
+      readFile(new URL("../app/account/sign-in/page.tsx", import.meta.url), "utf8"),
+    ]);
+
+    for (const source of [button, oneTapPrompt]) {
+      assert.match(source, /fetchOptions: customerGoogleAuthFetchOptions\(\{/u);
+      assert.match(source, /onLinkRequired: \(href\) => router\.push\(href\)/u);
+      assert.match(source, /isActive: \(\) => active,\s*callbackURL,/u);
+    }
+    assert.match(button, /role="alert"/u);
+    assert.match(fallback, /role="alert"/u);
+    assert.match(client, /export \{ customerGoogleAuthFetchOptions \} from "\.\/customer-auth-google-errors"/u);
+    // The shell imports the prompt statically; its fallback and error copy load on demand.
+    assert.match(oneTapPrompt, /dynamic\(\(\) =>\s*import\("\.\/google-one-tap-fallback"\)/u);
+    assert.doesNotMatch(oneTapPrompt, /^import .*(google-sign-in-button|customer-auth-google-errors|customer-auth-client)/mu);
+    assert.match(signInPage, /singleSearchParam\(params\.google\) === customerGoogleLinkRequiredNotice/u);
+    // Also right for a password account that is not verified yet.
+    assert.match(signInPage, /Not verified yet\? Use the link in your verification email, or reset your password\./u);
+    assert.match(signInPage, /choose Connect Google in Settings/u);
+  });
+
+  // Guard and sign-out behaviour is tested in customer-auth-policy.test.ts;
+  // these only pin the wiring the pages and controls depend on.
+  it("wires Settings through the tested access resolver", async () => {
+    const [settingsPage, controls] = await Promise.all([
+      readFile(new URL("../app/account/settings/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/account-settings-controls.tsx", import.meta.url), "utf8"),
+    ]);
+
+    assert.match(settingsPage, /export const dynamic = "force-dynamic"/u);
+    assert.doesNotMatch(settingsPage, /^import .*@\/lib\/customer-auth["'];?$/mu);
+    assert.match(settingsPage, /await resolveCustomerSettingsState\(\{/u);
+    assert.match(settingsPage, /if \(state\.kind === "redirect"\) redirect\(state\.href\)/u);
+    assert.match(controls, /errorCallbackURL: customerGoogleLinkErrorCallbackURL/u);
+    assert.match(controls, /callbackURL: customerGoogleLinkedCallbackURL/u);
+    assert.match(controls, /Connect Google/u);
+  });
+
+  it("signs out everywhere through the tested sign-out helper", async () => {
+    const [client, controls, header] = await Promise.all([
+      readFile(new URL("./customer-auth-client.ts", import.meta.url), "utf8"),
+      readFile(new URL("../components/account-settings-controls.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/customer-header-navigation.tsx", import.meta.url), "utf8"),
+    ]);
+
+    assert.match(client, /signOutCustomerWith\(\s*\(\) => customerAuthClient\.signOut\(\),\s*currentCustomerSilentSignInBrowser\(\),/u);
+    for (const source of [controls, header]) {
+      assert.match(source, /signOutCustomer\(\)/u);
+      assert.doesNotMatch(source, /customerAuthClient\.signOut\(/u);
+    }
+  });
+
+  it("shows the account owner and links to orders, addresses and settings", async () => {
+    const [accountPage, ordersPage, header] = await Promise.all([
+      readFile(new URL("../app/account/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../app/account/orders/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/customer-header-navigation.tsx", import.meta.url), "utf8"),
+    ]);
+
+    assert.match(accountPage, /session\.user\.name/u);
+    assert.match(accountPage, /\{session\.user\.email\}/u);
+    for (const href of ["/account/orders", "/account/delivery", "/account/settings"]) {
+      assert.match(accountPage, new RegExp(`href: "${href}"`, "u"));
+    }
+    assert.match(accountPage, /min-h-24/u);
+    assert.match(accountPage, /motion-reduce:transition-none/u);
+    assert.match(ordersPage, /href="\/account\/sign-in\?callbackURL=%2Faccount%2Forders"/u);
+    assert.match(header, /href=\{signInHref\}/u);
+    assert.doesNotMatch(header, /href="\/account\/sign-in"/u);
+  });
 });

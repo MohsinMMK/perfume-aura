@@ -31,3 +31,20 @@ export function googleOneTapCallbackURL(
     return "/account";
   }
 }
+
+const signInEntryPaths = new Set([
+  "/",
+  "/account",
+  "/account/sign-in",
+  "/account/register",
+  "/account/recover",
+]);
+
+/** Header sign-in link that returns the customer to the page they were on. */
+export function customerSignInHrefFromPath(pathname: string): string {
+  if (signInEntryPaths.has(pathname)) return "/account/sign-in";
+  const callbackURL = googleOneTapCallbackURL(pathname, "");
+  return callbackURL === "/account"
+    ? "/account/sign-in"
+    : `/account/sign-in?callbackURL=${encodeURIComponent(callbackURL)}`;
+}

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { customerGoogleEmailNotVerifiedCode } from "./customer-auth-google-errors";
 
 type CustomerAuthEnvironment = Record<string, string | undefined> & {
   CUSTOMER_AUTH_SECRET?: string;
@@ -100,4 +101,84 @@ export function normalizeCustomerCallbackURL(value: string | undefined): string 
   } catch {
     return "/account";
   }
+}
+
+/**
+ * Google provider settings. `select_account` lets a customer pick the right
+ * Google account when connecting it. `requireEmailVerification` is a second
+ * line behind `validateCustomerUserInfo`, which refuses an unverified Google
+ * identity before Better Auth writes any user or account row.
+ */
+export function resolveCustomerGoogleProviderOptions(
+  environment: CustomerAuthEnvironment = process.env,
+) {
+  if (!customerAuthProviderReadiness(environment).google) return null;
+  return {
+    clientId: (environment.CUSTOMER_GOOGLE_CLIENT_ID as string).trim(),
+    clientSecret: (environment.CUSTOMER_GOOGLE_CLIENT_SECRET as string).trim(),
+    prompt: "select_account",
+    requireEmailVerification: true,
+  } as const;
+}
+
+type CustomerUserInfoValidation = Readonly<{
+  user: Readonly<{ emailVerified?: unknown }>;
+  source: Readonly<{
+    method: string;
+    action?: string;
+    oauth?: Readonly<{ providerId: string }> | undefined;
+  }>;
+}>;
+
+/**
+ * Better Auth `user.validateUserInfo` gate. It runs before a user is created,
+ * before an account is linked, and on every returning Google sign-in.
+ *
+ * Without it, an unverified Google identity for someone else's email creates
+ * an unverified user and account and sends that person a verification email;
+ * once they click it, the attacker's Google account signs in as them. Only an
+ * identity Google itself marks verified gets past this gate.
+ */
+export function validateCustomerUserInfo({
+  user,
+  source,
+}: CustomerUserInfoValidation): { error: string; errorDescription: string } | undefined {
+  if (source.method !== "oauth" || source.oauth?.providerId !== "google") return undefined;
+  if (user.emailVerified === true || user.emailVerified === "true") return undefined;
+  return {
+    error: customerGoogleEmailNotVerifiedCode,
+    errorDescription: "Google has not verified this email address.",
+  };
+}
+
+/**
+ * Google is deliberately not a trusted provider. Implicit linking is off, so
+ * trust would only let an unverified Google email be connected explicitly.
+ */
+export const customerAccountLinkingPolicy = {
+  enabled: true,
+  disableImplicitLinking: true,
+  requireLocalEmailVerified: true,
+  allowDifferentEmails: false,
+  allowUnlinkingAll: false,
+  updateUserInfoOnLink: false,
+} as const;
+
+/**
+ * Returns a lazily built singleton. A factory that throws (for example a
+ * missing secret) is not cached, so the next request retries.
+ */
+export function createLazyCustomerAuthSingleton<T>(factory: () => T): () => T {
+  let instance: { value: T } | undefined;
+  return () => {
+    instance ??= { value: factory() };
+    return instance.value;
+  };
+}
+
+export function customerSignInHref(callbackURL: string): string {
+  const normalized = normalizeCustomerCallbackURL(callbackURL);
+  return normalized === "/account"
+    ? "/account/sign-in"
+    : `/account/sign-in?callbackURL=${encodeURIComponent(normalized)}`;
 }

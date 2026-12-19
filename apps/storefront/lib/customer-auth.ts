@@ -11,25 +11,21 @@ import {
   storefrontVerification,
 } from "@perfume-aura/db";
 import {
+  createLazyCustomerAuthSingleton,
+  customerAccountLinkingPolicy,
   customerAuthProviderReadiness,
   resolveCustomerAuthBaseUrl,
   resolveCustomerAuthSecret,
   resolveCustomerAuthTrustedOrigins,
+  resolveCustomerGoogleProviderOptions,
+  validateCustomerUserInfo,
 } from "./customer-auth-policy";
 import { sendCustomerAuthEmail } from "./customer-mail";
 
-export function createCustomerAuth() {
+function buildCustomerAuth() {
   const providerReadiness = customerAuthProviderReadiness();
-  const socialProviders = {
-    ...(providerReadiness.google
-      ? {
-          google: {
-            clientId: process.env.CUSTOMER_GOOGLE_CLIENT_ID as string,
-            clientSecret: process.env.CUSTOMER_GOOGLE_CLIENT_SECRET as string,
-          },
-        }
-      : {}),
-  };
+  const google = resolveCustomerGoogleProviderOptions();
+  const socialProviders = google ? { google } : {};
 
   return betterAuth({
     appName: "Perfume Aura Customer",
@@ -70,17 +66,15 @@ export function createCustomerAuth() {
     socialProviders,
     account: {
       encryptOAuthTokens: true,
+      // Google is not a trusted provider: see customerAccountLinkingPolicy.
       accountLinking: {
-        enabled: true,
+        ...customerAccountLinkingPolicy,
         disableImplicitLinking: true,
-        requireLocalEmailVerified: true,
-        trustedProviders: ["google"],
-        allowDifferentEmails: false,
-        allowUnlinkingAll: false,
-        updateUserInfoOnLink: false,
       },
     },
     user: {
+      // Refuses an unverified Google identity before any row is written.
+      validateUserInfo: validateCustomerUserInfo,
       deleteUser: {
         enabled: true,
         deleteTokenExpiresIn: 60 * 60,
@@ -122,4 +116,15 @@ export function createCustomerAuth() {
       nextCookies(),
     ],
   });
+}
+
+/**
+ * Better Auth is built once per server process on first use. Callers keep
+ * calling `createCustomerAuth()`; the disabled API route still returns 404
+ * before importing this module.
+ */
+const customerAuth = createLazyCustomerAuthSingleton(buildCustomerAuth);
+
+export function createCustomerAuth() {
+  return customerAuth();
 }
