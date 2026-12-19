@@ -13,6 +13,7 @@ import {
   eq,
   notificationOutbox,
   opsAuditEvents,
+  shipmentEvents,
   shipments,
   sql,
 } from "@perfume-aura/db";
@@ -21,15 +22,21 @@ import { actionError, actionOk, type ActionResult } from "./action-result";
 import {
   canClearShipmentTracking,
   canStaffSetShipmentStatus,
+  DELIVERY_FAILURE_REASON_MAX_LENGTH,
   mergeShipmentTracking,
+  mergeTrackingUrl,
   missingTrackingFields,
+  parseTrackingUrl,
   SHIPMENT_STATUSES,
+  SHIPMENT_TEXT_MAX_LENGTH,
   TRACKING_REQUIRED_MESSAGE,
+  TRACKING_URL_MAX_LENGTH,
   type ShipmentStatus,
 } from "./commerce-fulfilment";
 import { safeAuditMetadata } from "./ops-audit";
 
-const optionalText = z.string().trim().max(160).optional();
+// `shipment_events` caps courier and AWB at 100 characters.
+const optionalText = z.string().trim().max(SHIPMENT_TEXT_MAX_LENGTH).optional();
 
 /**
  * The saved shipment's `updated_at` when the form was rendered (ISO 8601), or
@@ -43,6 +50,10 @@ export const shipmentUpdateSchema = z.object({
   status: z.enum(SHIPMENT_STATUSES),
   courier: optionalText,
   trackingNumber: optionalText,
+  /** Checked again by `parseTrackingUrl` in the write path. */
+  trackingUrl: z.string().trim().max(TRACKING_URL_MAX_LENGTH).optional(),
+  /** Required when the shipment moves to `delivery_failed`. */
+  deliveryFailureReason: z.string().trim().max(DELIVERY_FAILURE_REASON_MAX_LENGTH).optional(),
   expectedUpdatedAt,
 });
 
@@ -61,6 +72,8 @@ export function readShipmentUpdateForm(formData: FormData) {
     status: formData.get("status"),
     courier: String(formData.get("courier") ?? "").trim() || undefined,
     trackingNumber: String(formData.get("trackingNumber") ?? "").trim() || undefined,
+    trackingUrl: String(formData.get("trackingUrl") ?? "").trim() || undefined,
+    deliveryFailureReason: String(formData.get("deliveryFailureReason") ?? "").trim() || undefined,
     expectedUpdatedAt: readExpectedUpdatedAt(formData),
   };
 }
@@ -76,7 +89,7 @@ function readExpectedUpdatedAt(formData: FormData) {
   return String(formData.get("expectedUpdatedAt") ?? "").trim() || undefined;
 }
 
-type ShipmentField = "courier" | "trackingNumber" | "status";
+type ShipmentField = "courier" | "trackingNumber" | "trackingUrl" | "deliveryFailureReason" | "status";
 
 /**
  * A refusal staff can act on. Its message is safe to show in the form; any
@@ -132,24 +145,40 @@ function assertShipmentUnchanged(
 
 /** Payment states that allow a shipment to enter each status. */
 const paymentStatesForShipment = {
+  packed: ["paid"],
   booked: ["paid"],
   shipped: ["paid"],
   // A partial refund (one item, a goodwill credit) must not strand an order
   // that is already with the courier.
+  out_for_delivery: ["paid", "partially_refunded"],
+  delivery_failed: ["paid", "partially_refunded"],
   delivered: ["paid", "partially_refunded"],
   rto: ["paid", "partially_refunded"],
 } as const;
 
 const orderTransitionSources = {
+  packed: ["confirmed", "processing"],
   booked: ["confirmed", "processing"],
   shipped: ["confirmed", "processing", "shipped"],
+  // Delivery attempts happen while the order is shipped; the `0017` trigger
+  // has no order move for them, so the order status stays.
+  out_for_delivery: ["shipped"],
+  delivery_failed: ["shipped"],
   delivered: ["shipped", "delivered"],
   rto: ["shipped", "delivered", "returned"],
 } as const;
 
+/**
+ * The order event each shipment step writes. `status` is the order status it
+ * moves to, or null when the order stays where it is. Only moves the `0017`
+ * trigger admits for Ops are listed.
+ */
 const orderTransition = {
+  packed: { status: "processing", eventType: "packed" },
   booked: { status: "processing", eventType: "shipment_booked" },
   shipped: { status: "shipped", eventType: "shipped" },
+  out_for_delivery: { status: null, eventType: "out_for_delivery" },
+  delivery_failed: { status: null, eventType: "delivery_failed" },
   delivered: { status: "delivered", eventType: "delivered" },
   rto: { status: "returned", eventType: "returned" },
 } as const;
@@ -158,10 +187,23 @@ function hasKey<T extends object>(record: T, key: PropertyKey): key is keyof T {
   return Object.hasOwn(record, key);
 }
 
+/** Host of a tracking link for the audit trail, which never stores URLs. */
+function linkHost(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Saves a shipment status and courier/AWB. A blank courier or AWB keeps the
- * saved value; shipped, delivered and RTO need both. Every change writes an
- * `ops_audit_events` row in the same transaction.
+ * Saves a shipment status, courier, AWB and tracking link. A blank courier,
+ * AWB or link keeps the saved value; once shipped, courier and AWB are
+ * required (own rider needs only the courier); `delivery_failed` needs a
+ * reason. In one transaction, with the order row locked first, every change
+ * writes a `shipment_events` row and an `ops_audit_events` row, and every
+ * fulfilment step writes its order event.
  */
 export async function applyShipmentUpdate(
   input: ShipmentUpdateInput,
@@ -180,6 +222,8 @@ export async function applyShipmentUpdate(
       status: shipments.status,
       courier: shipments.courier,
       trackingNumber: shipments.trackingNumber,
+      trackingUrl: shipments.trackingUrl,
+      deliveryFailureReason: shipments.deliveryFailureReason,
       updatedAt: shipments.updatedAt,
     }).from(shipments).where(eq(shipments.orderId, order.id)).for("update").limit(1);
     assertShipmentUnchanged(shipment, input.expectedUpdatedAt);
@@ -194,20 +238,37 @@ export async function applyShipmentUpdate(
       );
     }
 
+    let submittedUrl: string | undefined;
+    if (input.trackingUrl) {
+      const checked = parseTrackingUrl(input.trackingUrl);
+      if (!checked.ok) throw new ShipmentUpdateError(checked.message, ["trackingUrl"]);
+      submittedUrl = checked.url;
+    }
+
     const tracking = mergeShipmentTracking(shipment ?? null, input);
     const missing = missingTrackingFields(input.status, tracking);
     if (missing.length > 0) {
-      throw new ShipmentUpdateError(TRACKING_REQUIRED_MESSAGE, missing, "Required once shipped, delivered or returned.");
+      throw new ShipmentUpdateError(TRACKING_REQUIRED_MESSAGE, missing, "Required once the parcel has shipped.");
     }
+    const trackingUrl = mergeTrackingUrl(shipment ?? null, submittedUrl, tracking);
 
     const statusChanged = fromStatus !== input.status;
+    const failureReason = input.status === "delivery_failed" ? input.deliveryFailureReason || null : null;
+    if (statusChanged && input.status === "delivery_failed" && !failureReason) {
+      throw new ShipmentUpdateError(
+        "Say why the delivery failed.",
+        ["deliveryFailureReason"],
+        "Required for a failed delivery.",
+      );
+    }
+
     // Payment and order-status rules guard a status change only: correcting the
     // courier or AWB of a shipment already in a status stays possible.
     if (statusChanged && hasKey(orderTransitionSources, input.status)) {
       const allowedPaymentStates: readonly string[] = paymentStatesForShipment[input.status];
       if (!allowedPaymentStates.includes(order.paymentState)) {
         throw new ShipmentUpdateError(
-          input.status === "booked" || input.status === "shipped"
+          input.status === "packed" || input.status === "booked" || input.status === "shipped"
             ? "Only a paid order can enter fulfilment."
             : `Payment state ${order.paymentState} does not permit a ${input.status} shipment.`,
           ["status"],
@@ -224,33 +285,67 @@ export async function applyShipmentUpdate(
 
     const courierChanged = (shipment?.courier ?? null) !== tracking.courier;
     const trackingNumberChanged = (shipment?.trackingNumber ?? null) !== tracking.trackingNumber;
-    const shipmentChanged = !shipment || statusChanged || courierChanged || trackingNumberChanged;
+    const trackingUrlChanged = (shipment?.trackingUrl ?? null) !== trackingUrl;
+    const reasonChanged = failureReason !== null && (shipment?.deliveryFailureReason ?? null) !== failureReason;
+    const trackingChanged = courierChanged || trackingNumberChanged || trackingUrlChanged;
+    const shipmentChanged = !shipment || statusChanged || trackingChanged || reasonChanged;
+    if (!shipmentChanged) return { changed: false };
     const now = new Date();
+    const entered = (status: ShipmentStatus) => statusChanged && input.status === status;
 
-    let shipmentId = shipment?.id ?? null;
-    if (shipmentChanged) {
-      const values = {
-        status: input.status,
-        courier: tracking.courier,
-        trackingNumber: tracking.trackingNumber,
-        // Milestone times record the transition, not a later correction.
-        shippedAt: statusChanged && input.status === "shipped" ? now : undefined,
-        deliveredAt: statusChanged && input.status === "delivered" ? now : undefined,
-        rtoAt: statusChanged && input.status === "rto" ? now : undefined,
-        updatedAt: now,
-      };
-      if (shipment) {
-        await transaction.update(shipments).set(values).where(eq(shipments.id, shipment.id));
-      } else {
-        const [created] = await transaction.insert(shipments)
-          .values({ orderId: order.id, ...values })
-          .returning({ id: shipments.id });
-        if (!created) throw new Error("Shipment could not be created");
-        shipmentId = created.id;
-      }
+    const values = {
+      status: input.status,
+      courier: tracking.courier,
+      trackingNumber: tracking.trackingNumber,
+      trackingUrl,
+      // Milestone times record the transition, not a later correction.
+      packedAt: entered("packed") ? now : undefined,
+      shippedAt: entered("shipped") ? now : undefined,
+      outForDeliveryAt: entered("out_for_delivery") ? now : undefined,
+      // A corrected reason on a row without a failure time still satisfies
+      // `shipments_delivery_failure_check`.
+      lastDeliveryFailureAt: entered("delivery_failed")
+        ? now
+        : failureReason
+          ? sql`coalesce(${shipments.lastDeliveryFailureAt}, ${now})`
+          : undefined,
+      deliveryFailureReason: failureReason ?? undefined,
+      deliveredAt: entered("delivered") ? now : undefined,
+      rtoAt: entered("rto") ? now : undefined,
+      updatedAt: now,
+    };
+    let shipmentId: string;
+    if (shipment) {
+      await transaction.update(shipments).set(values).where(eq(shipments.id, shipment.id));
+      shipmentId = shipment.id;
+    } else {
+      const [created] = await transaction.insert(shipments)
+        .values({ orderId: order.id, ...values })
+        .returning({ id: shipments.id });
+      if (!created) throw new Error("Shipment could not be created");
+      shipmentId = created.id;
     }
 
-    if (shipmentId && (statusChanged || !shipment)) {
+    const shipmentEventId = randomUUID();
+    await transaction.insert(shipmentEvents).values({
+      id: shipmentEventId,
+      shipmentId,
+      orderId: order.id,
+      source: "manual",
+      actorId: actorUserId,
+      fromStatus,
+      toStatus: input.status,
+      courier: tracking.courier,
+      trackingNumber: tracking.trackingNumber,
+      occurredAt: now,
+      metadata: {
+        tracking_link: trackingUrl,
+        ...(failureReason ? { delivery_failure_reason: failureReason } : {}),
+      },
+      idempotencyKey: `ops:${shipmentId}:${shipmentEventId}`,
+    });
+
+    if (statusChanged || !shipment) {
       await transaction.insert(opsAuditEvents).values({
         id: randomUUID(),
         actorUserId,
@@ -263,10 +358,11 @@ export async function applyShipmentUpdate(
           order_number: order.orderNumber,
           from_status: fromStatus,
           to_status: input.status,
+          ...(failureReason && statusChanged ? { delivery_failure_reason: failureReason } : {}),
         }),
       });
     }
-    if (shipmentId && (courierChanged || trackingNumberChanged)) {
+    if (trackingChanged) {
       await transaction.insert(opsAuditEvents).values({
         id: randomUUID(),
         actorUserId,
@@ -280,41 +376,55 @@ export async function applyShipmentUpdate(
           to_courier: tracking.courier,
           from_tracking_number: shipment?.trackingNumber ?? null,
           to_tracking_number: tracking.trackingNumber,
+          // The audit trail never stores URLs; the host is enough to review.
+          tracking_link_changed: trackingUrlChanged,
+          to_tracking_link_host: linkHost(trackingUrl),
         }),
       });
     }
 
     const transition = hasKey(orderTransition, input.status) ? orderTransition[input.status] : null;
-    if (transition && statusChanged && order.status !== transition.status) {
-      await transaction.update(commerceOrders).set({ status: transition.status, updatedAt: now }).where(eq(commerceOrders.id, order.id));
+    if (transition && statusChanged) {
+      const toOrderStatus = transition.status ?? order.status;
+      const orderMoves = toOrderStatus !== order.status;
+      if (orderMoves) {
+        await transaction.update(commerceOrders).set({ status: toOrderStatus, updatedAt: now }).where(eq(commerceOrders.id, order.id));
+      }
       const [orderEvent] = await transaction.insert(commerceOrderEvents).values({
         orderId: order.id,
         eventType: transition.eventType,
         fromStatus: order.status,
-        toStatus: transition.status,
-        idempotencyKey: `shipment:${order.id}:${input.status}`,
+        toStatus: toOrderStatus,
+        // A move happens once per order, so its key stays stable and the
+        // shipped and delivered emails are queued once. Steps that leave the
+        // order where it is (another attempt, a re-booking) are each recorded.
+        idempotencyKey: orderMoves
+          ? `shipment:${order.id}:${input.status}`
+          : `shipment:${order.id}:${input.status}:${shipmentEventId}`,
         actorId: actorUserId,
       }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });
-      if (orderEvent && (input.status === "shipped" || input.status === "delivered")) {
+      // Email seam: the storefront outbox drain sends these once SMTP is
+      // configured (`CUSTOMER_SMTP_*`); until then they wait and nothing is sent.
+      if (orderEvent && orderMoves && (input.status === "shipped" || input.status === "delivered")) {
         await transaction.insert(notificationOutbox).values({
           orderEventId: orderEvent.id,
           kind: input.status === "shipped" ? "order_shipped" : "order_delivered",
         }).onConflictDoNothing();
       }
     }
-    if (input.status === "delivered" && statusChanged) {
+    if (entered("delivered")) {
       await transaction
         .update(commerceOrderItems)
         .set({ fulfilledQuantity: sql`${commerceOrderItems.quantity}` })
         .where(eq(commerceOrderItems.orderId, order.id));
     }
-    return { changed: shipmentChanged };
+    return { changed: true };
   });
 }
 
 /**
- * Deliberately removes courier and AWB, only before the parcel has shipped.
- * The removed values are kept in the audit row.
+ * Deliberately removes courier, AWB and tracking link, only before the parcel
+ * has shipped. The removed values are kept in the shipment event and audit row.
  */
 export async function clearShipmentTracking(
   input: ShipmentTrackingClearInput,
@@ -331,6 +441,7 @@ export async function clearShipmentTracking(
       status: shipments.status,
       courier: shipments.courier,
       trackingNumber: shipments.trackingNumber,
+      trackingUrl: shipments.trackingUrl,
       updatedAt: shipments.updatedAt,
     }).from(shipments).where(eq(shipments.orderId, order.id)).for("update").limit(1);
     if (!shipment) throw new ShipmentUpdateError("This order has no shipment yet.");
@@ -342,15 +453,36 @@ export async function clearShipmentTracking(
         "Can no longer be cleared.",
       );
     }
-    if (!shipment.courier && !shipment.trackingNumber) {
+    if (!shipment.courier && !shipment.trackingNumber && !shipment.trackingUrl) {
       throw new ShipmentUpdateError("No courier or tracking number is saved.");
     }
 
+    const now = new Date();
     await transaction.update(shipments).set({
       courier: null,
       trackingNumber: null,
-      updatedAt: new Date(),
+      trackingUrl: null,
+      updatedAt: now,
     }).where(eq(shipments.id, shipment.id));
+    const shipmentEventId = randomUUID();
+    await transaction.insert(shipmentEvents).values({
+      id: shipmentEventId,
+      shipmentId: shipment.id,
+      orderId: order.id,
+      source: "manual",
+      actorId: actorUserId,
+      fromStatus: shipment.status,
+      toStatus: shipment.status,
+      courier: null,
+      trackingNumber: null,
+      occurredAt: now,
+      metadata: {
+        tracking_cleared: true,
+        cleared_courier: shipment.courier,
+        cleared_tracking_number: shipment.trackingNumber,
+      },
+      idempotencyKey: `ops:${shipment.id}:${shipmentEventId}`,
+    });
     await transaction.insert(opsAuditEvents).values({
       id: randomUUID(),
       actorUserId,
@@ -362,6 +494,7 @@ export async function clearShipmentTracking(
         status: shipment.status,
         from_courier: shipment.courier,
         from_tracking_number: shipment.trackingNumber,
+        tracking_link_cleared: shipment.trackingUrl !== null,
       }),
     });
     return { changed: true };

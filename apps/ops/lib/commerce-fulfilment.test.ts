@@ -4,13 +4,18 @@ import {
   canClearShipmentTracking,
   canStaffSetShipmentStatus,
   canTransitionShipment,
+  isOwnRiderCourier,
   maskPhone,
   mergeShipmentTracking,
+  mergeTrackingUrl,
   missingTrackingFields,
+  nextShipmentSteps,
+  parseTrackingUrl,
   readShippingAddressSnapshot,
   SHIPMENT_STATUSES,
   SHIPMENT_TRANSITIONS,
   staffShipmentStatusOptions,
+  STAFF_VISIBLE_ORDER_EVENT_TYPES,
   visibleOrderEvents,
 } from "./commerce-fulfilment";
 
@@ -70,33 +75,142 @@ describe("shipment tracking requirements", () => {
   });
 });
 
-describe("0021 shipment statuses before their Ops flow", () => {
-  const unreleased = ["packed", "out_for_delivery", "delivery_failed"] as const;
-
-  it("has no way in from another status, and only a save in place", () => {
-    for (const status of unreleased) {
-      assert.deepEqual(SHIPMENT_TRANSITIONS[status], [status]);
-      for (const from of SHIPMENT_STATUSES) {
-        if (from !== status) assert.equal(canTransitionShipment(from, status), false, `${from} -> ${status}`);
-      }
+describe("fulfilment steps", () => {
+  it("follows the normal path packed → booked → shipped → out for delivery → delivered", () => {
+    const path = ["pending", "packed", "booked", "shipped", "out_for_delivery", "delivered"] as const;
+    for (let index = 1; index < path.length; index += 1) {
+      const from = path[index - 1];
+      const to = path[index];
+      assert.ok(from && to);
+      assert.equal(canTransitionShipment(from, to), true, `${from} -> ${to}`);
     }
   });
 
-  it("never starts a new shipment in one", () => {
-    for (const status of unreleased) assert.equal(canStaffSetShipmentStatus(null, status), false);
-    assert.equal(canStaffSetShipmentStatus(null, "booked"), true);
-    assert.equal(canStaffSetShipmentStatus("packed", "packed"), true);
-    assert.equal(canStaffSetShipmentStatus("packed", "booked"), false);
+  it("lets a failed attempt go out again, be delivered or return to origin", () => {
+    assert.deepEqual(
+      SHIPMENT_TRANSITIONS.delivery_failed,
+      ["delivery_failed", "out_for_delivery", "delivered", "rto"],
+    );
+    assert.equal(canTransitionShipment("out_for_delivery", "delivery_failed"), true);
+    assert.equal(canTransitionShipment("shipped", "delivery_failed"), true);
   });
 
-  it("is not offered in the status select unless already saved", () => {
-    const offered = ["pending", "booked", "shipped", "delivered", "rto", "cancelled"];
-    assert.deepEqual(staffShipmentStatusOptions(null), offered);
-    assert.deepEqual(staffShipmentStatusOptions("shipped"), offered);
+  it("refuses illegal moves", () => {
+    const illegal: Array<[(typeof SHIPMENT_STATUSES)[number], (typeof SHIPMENT_STATUSES)[number]]> = [
+      ["pending", "shipped"],
+      ["packed", "shipped"],
+      ["booked", "out_for_delivery"],
+      ["booked", "delivered"],
+      ["shipped", "packed"],
+      ["out_for_delivery", "shipped"],
+      ["delivery_failed", "booked"],
+      ["delivered", "out_for_delivery"],
+      ["delivered", "delivery_failed"],
+      ["rto", "delivered"],
+      ["shipped", "cancelled"],
+      ["delivered", "cancelled"],
+      ["cancelled", "shipped"],
+    ];
+    for (const [from, to] of illegal) {
+      assert.equal(canTransitionShipment(from, to), false, `${from} -> ${to}`);
+    }
+  });
+
+  it("always allows a save in place, so details stay correctable", () => {
+    for (const status of SHIPMENT_STATUSES) assert.equal(canTransitionShipment(status, status), true, status);
+  });
+
+  it("never starts a new shipment mid-delivery", () => {
+    for (const status of ["pending", "packed", "booked", "cancelled"] as const) {
+      assert.equal(canStaffSetShipmentStatus(null, status), true, status);
+    }
+    for (const status of ["shipped", "out_for_delivery", "delivery_failed", "delivered", "rto"] as const) {
+      assert.equal(canStaffSetShipmentStatus(null, status), false, status);
+    }
+  });
+
+  it("offers only legal moves in the status select", () => {
+    assert.deepEqual(staffShipmentStatusOptions(null), ["pending", "packed", "booked", "cancelled"]);
     assert.deepEqual(
-      staffShipmentStatusOptions("out_for_delivery"),
-      ["pending", "booked", "shipped", "out_for_delivery", "delivered", "rto", "cancelled"],
+      staffShipmentStatusOptions("shipped"),
+      ["shipped", "out_for_delivery", "delivery_failed", "delivered", "rto"],
     );
+    assert.deepEqual(staffShipmentStatusOptions("rto"), ["rto"]);
+  });
+
+  it("offers a step button for each legal next step, never the saved status or cancel", () => {
+    assert.deepEqual(nextShipmentSteps(null), ["packed", "booked"]);
+    assert.deepEqual(nextShipmentSteps("packed"), ["booked"]);
+    assert.deepEqual(nextShipmentSteps("booked"), ["shipped"]);
+    assert.deepEqual(nextShipmentSteps("shipped"), ["out_for_delivery", "delivery_failed", "delivered", "rto"]);
+    assert.deepEqual(nextShipmentSteps("delivery_failed"), ["out_for_delivery", "delivered", "rto"]);
+    assert.deepEqual(nextShipmentSteps("delivered"), ["rto"]);
+    assert.deepEqual(nextShipmentSteps("rto"), []);
+  });
+
+  it("names every fulfilment step in staff order history", () => {
+    for (const eventType of ["packed", "shipment_booked", "shipped", "out_for_delivery", "delivery_failed", "delivered", "returned"]) {
+      assert.ok(STAFF_VISIBLE_ORDER_EVENT_TYPES.has(eventType), eventType);
+    }
+  });
+});
+
+describe("own rider", () => {
+  it("needs only the courier once shipped", () => {
+    assert.equal(isOwnRiderCourier(" own RIDER "), true);
+    assert.equal(isOwnRiderCourier("Delhivery"), false);
+    assert.deepEqual(missingTrackingFields("shipped", { courier: "Own rider", trackingNumber: null }), []);
+    assert.deepEqual(missingTrackingFields("delivered", { courier: null, trackingNumber: null }), ["courier", "trackingNumber"]);
+  });
+});
+
+describe("tracking link validation", () => {
+  it("accepts a public https courier page and normalizes it", () => {
+    assert.deepEqual(
+      parseTrackingUrl(" https://www.delhivery.com/track/package/1234567890 "),
+      { ok: true, url: "https://www.delhivery.com/track/package/1234567890" },
+    );
+    assert.deepEqual(parseTrackingUrl("https://shiprocket.co"), { ok: true, url: "https://shiprocket.co/" });
+    assert.equal(parseTrackingUrl("https://track.example.in/awb?id=AB12#top").ok, true);
+  });
+
+  it("refuses scripts, data, other schemes and unsafe hosts", () => {
+    for (const value of [
+      "javascript:alert(1)",
+      "JAVASCRIPT:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "http://www.delhivery.com/track",
+      "//www.delhivery.com/track",
+      "ftp://courier.example.com/x",
+      "https://user:secret@courier.example.com/x",
+      "https://courier.example.com@evil.example/x",
+      "https://courier.example.com:8443/x",
+      "https://127.0.0.1/track",
+      "https://[::1]/track",
+      "https://localhost/track",
+      "https://intranet/track",
+      "https://shop.local/track",
+      "https://courier.example.com/a b",
+      "https://courier.example.com/\u0000",
+      "https://-bad.example.com/",
+      `https://courier.example.com/${"a".repeat(2048)}`,
+      "",
+      "   ",
+    ]) {
+      assert.equal(parseTrackingUrl(value).ok, false, value);
+    }
+  });
+
+  it("keeps a saved link only while it belongs to the saved AWB", () => {
+    const saved = { courier: "Delhivery", trackingNumber: "AWB1", trackingUrl: "https://www.delhivery.com/t/AWB1" };
+    assert.equal(mergeTrackingUrl(saved, undefined, { courier: "Delhivery", trackingNumber: "AWB1" }), saved.trackingUrl);
+    assert.equal(mergeTrackingUrl(saved, undefined, { courier: "Delhivery", trackingNumber: "AWB2" }), null);
+    assert.equal(
+      mergeTrackingUrl(saved, "https://www.delhivery.com/t/AWB2", { courier: "Delhivery", trackingNumber: "AWB2" }),
+      "https://www.delhivery.com/t/AWB2",
+    );
+    assert.equal(mergeTrackingUrl(saved, "https://www.delhivery.com/t/AWB1", { courier: "Own rider", trackingNumber: "AWB1" }), null);
+    assert.equal(mergeTrackingUrl(null, undefined, { courier: null, trackingNumber: null }), null);
   });
 });
 

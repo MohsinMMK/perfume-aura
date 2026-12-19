@@ -18,22 +18,7 @@ export const SHIPMENT_STATUSES = [
 
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
-/**
- * Statuses staff may choose. `packed`, `out_for_delivery` and
- * `delivery_failed` (migration 0021) are not offered until their Ops flow
- * ships: nothing moves into them, and a shipment already in one can only be
- * saved in place.
- */
-export const STAFF_SELECTABLE_SHIPMENT_STATUSES = [
-  "pending",
-  "booked",
-  "shipped",
-  "delivered",
-  "rto",
-  "cancelled",
-] as const satisfies readonly ShipmentStatus[];
-
-/** States that mean the parcel has left with a courier: both values stay required. */
+/** States that mean the parcel has left: courier (and AWB, unless own rider) stay required. */
 export const TRACKED_SHIPMENT_STATUSES = [
   "shipped",
   "out_for_delivery",
@@ -45,20 +30,66 @@ export const TRACKED_SHIPMENT_STATUSES = [
 /** Courier and AWB may be deliberately cleared only before the parcel ships. */
 export const CLEARABLE_SHIPMENT_STATUSES = ["pending", "packed", "booked", "cancelled"] as const satisfies readonly ShipmentStatus[];
 
+/**
+ * Where staff may move a shipment from each status. The status itself is
+ * always listed so courier, AWB and link stay correctable in place. A parcel
+ * never moves back before dispatch once it has shipped; a failed attempt may
+ * go out for delivery again.
+ */
 export const SHIPMENT_TRANSITIONS: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> = {
-  pending: ["pending", "booked", "cancelled"],
-  packed: ["packed"],
+  pending: ["pending", "packed", "booked", "cancelled"],
+  packed: ["packed", "booked", "cancelled"],
   booked: ["booked", "shipped", "cancelled"],
-  shipped: ["shipped", "delivered", "rto"],
-  out_for_delivery: ["out_for_delivery"],
-  delivery_failed: ["delivery_failed"],
+  shipped: ["shipped", "out_for_delivery", "delivery_failed", "delivered", "rto"],
+  out_for_delivery: ["out_for_delivery", "delivery_failed", "delivered", "rto"],
+  delivery_failed: ["delivery_failed", "out_for_delivery", "delivered", "rto"],
   delivered: ["delivered", "rto"],
   rto: ["rto"],
-  cancelled: ["cancelled", "booked"],
+  cancelled: ["cancelled", "packed", "booked"],
 };
 
+/**
+ * The step buttons on the order page, in lifecycle order. Each posts the same
+ * shipment save as the form, with the status preset. Cancel stays in the form.
+ */
+export const SHIPMENT_STEP_STATUSES = [
+  "packed",
+  "booked",
+  "shipped",
+  "out_for_delivery",
+  "delivery_failed",
+  "delivered",
+  "rto",
+] as const satisfies readonly ShipmentStatus[];
+
+export type ShipmentStepStatus = (typeof SHIPMENT_STEP_STATUSES)[number];
+
+export const SHIPMENT_STEP_LABELS: Readonly<Record<ShipmentStepStatus, string>> = {
+  packed: "Mark packed",
+  booked: "Mark booked",
+  shipped: "Mark shipped",
+  out_for_delivery: "Out for delivery",
+  delivery_failed: "Delivery failed",
+  delivered: "Mark delivered",
+  rto: "Returning to origin (RTO)",
+};
+
+/**
+ * Courier value for parcels carried by our own rider. They have no AWB or
+ * courier tracking page, so only the courier is required once shipped.
+ */
+export const OWN_RIDER_COURIER = "Own rider";
+
+export function isOwnRiderCourier(courier: string | null | undefined): boolean {
+  return (courier ?? "").trim().toLowerCase() === OWN_RIDER_COURIER.toLowerCase();
+}
+
 export const TRACKING_REQUIRED_MESSAGE =
-  "Courier and tracking number are required once a shipment is shipped, delivered or returned.";
+  "Courier and tracking number are required once a shipment has shipped. Own rider needs only the courier.";
+
+export const DELIVERY_FAILURE_REASON_MAX_LENGTH = 280;
+export const SHIPMENT_TEXT_MAX_LENGTH = 100;
+export const TRACKING_URL_MAX_LENGTH = 2048;
 
 export function isTrackedShipmentStatus(status: ShipmentStatus): boolean {
   return (TRACKED_SHIPMENT_STATUSES as readonly ShipmentStatus[]).includes(status);
@@ -72,23 +103,71 @@ export function canTransitionShipment(from: ShipmentStatus, to: ShipmentStatus):
   return SHIPMENT_TRANSITIONS[from].includes(to);
 }
 
-export function isStaffSelectableShipmentStatus(status: ShipmentStatus): boolean {
-  return (STAFF_SELECTABLE_SHIPMENT_STATUSES as readonly ShipmentStatus[]).includes(status);
+/**
+ * Staff may set a status: a new shipment starts only where a pending one may
+ * go (pending, packed, booked or cancelled), never mid-delivery.
+ */
+export function canStaffSetShipmentStatus(from: ShipmentStatus | null, to: ShipmentStatus): boolean {
+  return canTransitionShipment(from ?? "pending", to);
 }
 
-/** Staff may set a status: a new shipment starts in a selectable one. */
-export function canStaffSetShipmentStatus(from: ShipmentStatus | null, to: ShipmentStatus): boolean {
-  return from === null ? isStaffSelectableShipmentStatus(to) : canTransitionShipment(from, to);
+/** Status choices for the shipment form: the saved status and its legal moves. */
+export function staffShipmentStatusOptions(saved: ShipmentStatus | null): ShipmentStatus[] {
+  return SHIPMENT_STATUSES.filter((status) => canStaffSetShipmentStatus(saved, status));
 }
+
+/** Step buttons to offer: legal moves away from the saved status. */
+export function nextShipmentSteps(saved: ShipmentStatus | null): ShipmentStepStatus[] {
+  return SHIPMENT_STEP_STATUSES.filter((status) => status !== saved && canStaffSetShipmentStatus(saved, status));
+}
+
+export type TrackingUrlCheck =
+  | { ok: true; url: string }
+  | { ok: false; message: string };
+
+const TRACKING_URL_SHAPE = /^https:\/\/[^\s/?#@]+([/?#]\S*)?$/;
+const HOST_LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 
 /**
- * Status choices for the shipment form: the staff-selectable statuses, plus
- * the saved one when it is not among them, so the select still shows it.
+ * Accepts only a public https courier tracking page: no `javascript:`, `data:`
+ * or other scheme, no user:password, no IP address, localhost or custom port.
+ * At least as strict as the `shipments_tracking_url_check` constraint, so a
+ * bad link is a field error rather than a database error. Returns the
+ * normalized URL to store.
  */
-export function staffShipmentStatusOptions(saved: ShipmentStatus | null): ShipmentStatus[] {
-  const options: ShipmentStatus[] = [...STAFF_SELECTABLE_SHIPMENT_STATUSES];
-  if (saved !== null && !options.includes(saved)) options.push(saved);
-  return SHIPMENT_STATUSES.filter((status) => options.includes(status));
+export function parseTrackingUrl(value: string): TrackingUrlCheck {
+  const trimmed = value.trim();
+  const refuse = (message: string): TrackingUrlCheck => ({ ok: false, message });
+  if (!trimmed) return refuse("Enter the courier's tracking link.");
+  if (trimmed.length > TRACKING_URL_MAX_LENGTH) return refuse("The tracking link is too long.");
+  // Reject control characters, spaces and anything the DB constraint refuses.
+  if (/[\u0000-\u001f\u007f\s]/.test(trimmed) || !TRACKING_URL_SHAPE.test(trimmed)) {
+    return refuse("Use the full https:// tracking link from the courier.");
+  }
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return refuse("Use the full https:// tracking link from the courier.");
+  }
+  if (url.protocol !== "https:") return refuse("The tracking link must start with https://.");
+  if (url.username || url.password) return refuse("The tracking link must not contain a user name or password.");
+  if (url.port) return refuse("The tracking link must not name a port.");
+  const host = url.hostname.toLowerCase();
+  const labels = host.split(".");
+  const isPublicName = labels.length >= 2
+    && labels.every((label) => HOST_LABEL.test(label))
+    && /^[a-z]{2,63}$/.test(labels.at(-1) ?? "")
+    && host !== "localhost"
+    && !host.endsWith(".localhost")
+    && !host.endsWith(".local")
+    && !host.endsWith(".internal");
+  if (!isPublicName) return refuse("The tracking link must be a public courier website.");
+  const normalized = url.href;
+  if (normalized.length > TRACKING_URL_MAX_LENGTH || !TRACKING_URL_SHAPE.test(normalized)) {
+    return refuse("Use the full https:// tracking link from the courier.");
+  }
+  return { ok: true, url: normalized };
 }
 
 export type ShipmentTracking = {
@@ -117,8 +196,25 @@ export function missingTrackingFields(
   if (!isTrackedShipmentStatus(status)) return [];
   const missing: Array<"courier" | "trackingNumber"> = [];
   if (!tracking.courier) missing.push("courier");
-  if (!tracking.trackingNumber) missing.push("trackingNumber");
+  if (!tracking.trackingNumber && !isOwnRiderCourier(tracking.courier)) missing.push("trackingNumber");
   return missing;
+}
+
+/**
+ * The tracking link to keep after a save. A submitted link wins. A blank field
+ * keeps the saved link only while it still belongs to the saved AWB: a new
+ * AWB, or an own-rider parcel, drops it, so a customer is never sent to
+ * another parcel's page.
+ */
+export function mergeTrackingUrl(
+  saved: (ShipmentTracking & { trackingUrl: string | null }) | null,
+  submittedUrl: string | undefined,
+  merged: ShipmentTracking,
+): string | null {
+  if (isOwnRiderCourier(merged.courier)) return null;
+  if (submittedUrl) return submittedUrl;
+  if (!saved?.trackingUrl) return null;
+  return saved.trackingNumber === merged.trackingNumber ? saved.trackingUrl : null;
 }
 
 /** Shows only the last four digits, for lists that do not need the full number. */
@@ -177,8 +273,11 @@ export function readShippingAddressSnapshot(snapshot: unknown): ShippingAddressV
 export const STAFF_VISIBLE_ORDER_EVENT_TYPES: ReadonlySet<string> = new Set([
   "order_placed",
   "cancelled",
+  "packed",
   "shipment_booked",
   "shipped",
+  "out_for_delivery",
+  "delivery_failed",
   "delivered",
   "returned",
 ]);
