@@ -19,19 +19,15 @@ checklists for Shiprocket and Cashfree are in
 
 Wave 1 has shipped: migration `0021` (applied to production on 2026-12-19),
 Google sign-in hardening, the Ops order page, the courier/AWB fix and the
-shipment audit. Wave 2 builds on it. The plan
+shipment audit. From Wave 2, W2-B (Ops shipment steps and customer tracking)
+and W2-C (migration `0022`, applied 2026-12-20: Telangana-only PIN
+serviceability, the Ops PIN import and the storefront PIN check) have shipped.
+Production has no delivery PINs yet, so checkout delivers nowhere until the
+Telangana list is imported (§3). The plan
 and the schema contracts are in
 [docs/plans/customer-accounts-and-delivery.md](docs/plans/customer-accounts-and-delivery.md).
-Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
-`lib/checkout.ts`):
+Remaining:
 
-- **W2-C telangana-delivery (first): in review, PR open.** Migration `0022`
-  (courier `shiprocket`/`manual`, `state_code`, `district`, per-PIN 1–15
-  days; India Post and Delhivery removed), the Ops CSV import and single-PIN
-  form (Telangana only), the storefront PIN check and Telangana checkout gate,
-  and `COM-ADR-035`. After merge the owner applies `0022` by hand and
-  redeploys together (Operations). Production has no serviceable PINs, so
-  checkout delivers nowhere until the Telangana list is imported.
 - **W2-A addresses-checkout:** the address book on `/account/delivery`, a
   saved-address picker at checkout, landmark, state code and alternate phone in
   the order snapshot.
@@ -39,14 +35,10 @@ Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
     `storefront_customer_profile`, and the `0021` backfill copied it only once.
     Re-sync, or move the backfill, in the same change that switches reads to
     `storefront_customer_addresses`.
-- **W2-B fulfilment-tracking (built, in review; no migration):** Ops step
-  buttons for packed, booked (AWB and https tracking link), shipped, out for
-  delivery, delivery failed (with a reason), delivered and RTO, plus "Own
-  rider". Each step writes `shipment_events`, the audit row and the order event
-  in one transaction and refuses stale `expectedUpdatedAt`. Customers see a
-  timeline and courier link on their order page and on `/order/[token]`.
-  - **Emails wait for SMTP:** shipped and delivered emails are only queued in
-    `notification_outbox` until customer SMTP exists.
+- **Shipment emails:** shipped and delivered emails are only queued in
+  `notification_outbox` until customer SMTP exists, and the sender uses only
+  the guest email, so account orders without one are marked invalid. Send to
+  the account email before SMTP opens.
 
 ## 2. Engineering defects to fix before accounts or checkout open
 
@@ -80,10 +72,12 @@ Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
 - **Cashfree:** sign up as an individual without GST, with PAN, Aadhaar and
   the settlement bank account (checklist in the plan). Confirm that a personal
   savings account is accepted.
-- **Policy pages before Cashfree KYC:** drafts of terms, shipping, returns and
-  privacy (Telangana-only) await the owner's review in the policy-pages PR.
-  To publish them:
-  - approve the text, and the open choices listed in that PR;
+- **Policy pages before Cashfree KYC:** the Telangana-only terms, shipping,
+  returns and privacy text is merged (`lib/policy-content.ts`) but hidden. To
+  publish it:
+  - match the shipping page's fixed 3–7 business days to the per-PIN 1–15 day
+    ranges approved in the PIN list (shorten the list's ranges or reword the
+    page);
   - put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
     storefront env;
   - flip `STOREFRONT_POLICIES_PUBLISHED` to `true` in the compose file and
@@ -103,7 +97,7 @@ Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
 - **Delivery-area list:** build the Telangana PIN list with
   `pnpm --filter @perfume-aura/ops pincodes:telangana` from the India Post
   directory CSV, set each PIN's courier and day range, approve it and the
-  pickup PIN, then import it in Ops → Commerce → Settings after `0022`.
+  pickup PIN, then import it in Ops → Commerce → Settings.
 - **Payments, legal and catalog:** Cashfree approval, India counsel, a CA's
   confirmation of Telangana-only selling without GST, delivery
   policies, catalog facts and media, telemetry and maintenance settings, and

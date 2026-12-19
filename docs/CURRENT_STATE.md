@@ -26,10 +26,12 @@ runtime. The Neon project still exists unused; it was not copied (quota-locked),
 so production started from a fresh schema: migrations `0000`–`0019` applied and
 recorded, the `MAIN` location seeded and one Ops owner seeded; no products or
 customers yet. `0020_series_supplies` (2026-10-25, after full pgBackRest backup
-`20261025-181006F`) and `0021_customer_addresses_shipment_tracking`
-(2026-12-19, after full backup `20261219-144127F`) were applied manually, each
-with all three grant scripts reapplied without drift; the journal records
-`0000`–`0021`.
+`20261025-181006F`), `0021_customer_addresses_shipment_tracking`
+(2026-12-19, after full backup `20261219-144127F`) and
+`0022_telangana_serviceability` (2026-12-20, after full backup
+`20261219-210913F`) were applied manually, each with all three grant scripts
+reapplied without drift; the journal records `0000`–`0022`. No delivery PINs
+are loaded yet, so nothing is deliverable.
 
 PostgreSQL 18.6 from `deploy/postgres-vps/` listens on loopback
 `127.0.0.1:55442` (55432 belongs to another project); there is no pgAdmin. Each app reaches it only through its own PgBouncer
