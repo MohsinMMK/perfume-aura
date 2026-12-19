@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   canClearShipmentTracking,
+  canStaffSetShipmentStatus,
   canTransitionShipment,
   maskPhone,
   mergeShipmentTracking,
   missingTrackingFields,
   readShippingAddressSnapshot,
   SHIPMENT_STATUSES,
+  SHIPMENT_TRANSITIONS,
+  staffShipmentStatusOptions,
   visibleOrderEvents,
 } from "./commerce-fulfilment";
 
@@ -39,7 +42,7 @@ describe("shipment courier and AWB merge", () => {
 
 describe("shipment tracking requirements", () => {
   it("requires both values once shipped, delivered or returned", () => {
-    for (const status of ["shipped", "delivered", "rto"] as const) {
+    for (const status of ["shipped", "out_for_delivery", "delivery_failed", "delivered", "rto"] as const) {
       assert.deepEqual(
         missingTrackingFields(status, { courier: null, trackingNumber: null }),
         ["courier", "trackingNumber"],
@@ -49,14 +52,14 @@ describe("shipment tracking requirements", () => {
   });
 
   it("does not require them before the parcel ships", () => {
-    for (const status of ["pending", "booked", "cancelled"] as const) {
+    for (const status of ["pending", "packed", "booked", "cancelled"] as const) {
       assert.deepEqual(missingTrackingFields(status, { courier: null, trackingNumber: null }), []);
     }
   });
 
   it("allows a deliberate clear only before the parcel ships", () => {
     const clearable = SHIPMENT_STATUSES.filter(canClearShipmentTracking);
-    assert.deepEqual(clearable, ["pending", "booked", "cancelled"]);
+    assert.deepEqual(clearable, ["pending", "packed", "booked", "cancelled"]);
   });
 
   it("never moves a shipment backwards", () => {
@@ -64,6 +67,36 @@ describe("shipment tracking requirements", () => {
     assert.equal(canTransitionShipment("delivered", "shipped"), false);
     assert.equal(canTransitionShipment("booked", "shipped"), true);
     assert.equal(canTransitionShipment("cancelled", "booked"), true);
+  });
+});
+
+describe("0021 shipment statuses before their Ops flow", () => {
+  const unreleased = ["packed", "out_for_delivery", "delivery_failed"] as const;
+
+  it("has no way in from another status, and only a save in place", () => {
+    for (const status of unreleased) {
+      assert.deepEqual(SHIPMENT_TRANSITIONS[status], [status]);
+      for (const from of SHIPMENT_STATUSES) {
+        if (from !== status) assert.equal(canTransitionShipment(from, status), false, `${from} -> ${status}`);
+      }
+    }
+  });
+
+  it("never starts a new shipment in one", () => {
+    for (const status of unreleased) assert.equal(canStaffSetShipmentStatus(null, status), false);
+    assert.equal(canStaffSetShipmentStatus(null, "booked"), true);
+    assert.equal(canStaffSetShipmentStatus("packed", "packed"), true);
+    assert.equal(canStaffSetShipmentStatus("packed", "booked"), false);
+  });
+
+  it("is not offered in the status select unless already saved", () => {
+    const offered = ["pending", "booked", "shipped", "delivered", "rto", "cancelled"];
+    assert.deepEqual(staffShipmentStatusOptions(null), offered);
+    assert.deepEqual(staffShipmentStatusOptions("shipped"), offered);
+    assert.deepEqual(
+      staffShipmentStatusOptions("out_for_delivery"),
+      ["pending", "booked", "shipped", "out_for_delivery", "delivered", "rto", "cancelled"],
+    );
   });
 });
 

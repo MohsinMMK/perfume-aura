@@ -11,7 +11,7 @@ import { clearShipmentTrackingAction, updateShipmentAction } from "@/lib/commerc
 import {
   canClearShipmentTracking,
   humanizeCode,
-  SHIPMENT_STATUSES,
+  staffShipmentStatusOptions,
   type ShipmentStatus,
 } from "@/lib/commerce-fulfilment";
 
@@ -115,7 +115,7 @@ export function ShipmentUpdateForm({
           htmlName="status"
           value={status}
           onChange={(next) => setStatus(next as ShipmentStatus)}
-          options={SHIPMENT_STATUSES.map((value) => ({ value, label: humanizeCode(value) }))}
+          options={staffShipmentStatusOptions(savedStatus).map((value) => ({ value, label: humanizeCode(value) }))}
           status={fieldErrors.status ? { type: "error", message: fieldErrors.status } : undefined}
           width="100%"
         />

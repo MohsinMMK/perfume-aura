@@ -20,7 +20,7 @@ import { z } from "zod";
 import { actionError, actionOk, type ActionResult } from "./action-result";
 import {
   canClearShipmentTracking,
-  canTransitionShipment,
+  canStaffSetShipmentStatus,
   mergeShipmentTracking,
   missingTrackingFields,
   SHIPMENT_STATUSES,
@@ -185,9 +185,11 @@ export async function applyShipmentUpdate(
     assertShipmentUnchanged(shipment, input.expectedUpdatedAt);
 
     const fromStatus: ShipmentStatus | null = shipment?.status ?? null;
-    if (fromStatus && !canTransitionShipment(fromStatus, input.status)) {
+    if (!canStaffSetShipmentStatus(fromStatus, input.status)) {
       throw new ShipmentUpdateError(
-        `Shipment cannot move from ${fromStatus} to ${input.status}.`,
+        fromStatus
+          ? `Shipment cannot move from ${fromStatus} to ${input.status}.`
+          : `A new shipment cannot start as ${input.status}.`,
         ["status"],
       );
     }

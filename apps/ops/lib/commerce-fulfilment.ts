@@ -3,10 +3,14 @@
  * shipment write path (server). No database or framework imports belong here.
  */
 
+/** Every `shipment_status` database value, in lifecycle order. */
 export const SHIPMENT_STATUSES = [
   "pending",
+  "packed",
   "booked",
   "shipped",
+  "out_for_delivery",
+  "delivery_failed",
   "delivered",
   "rto",
   "cancelled",
@@ -14,16 +18,40 @@ export const SHIPMENT_STATUSES = [
 
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
+/**
+ * Statuses staff may choose. `packed`, `out_for_delivery` and
+ * `delivery_failed` (migration 0021) are not offered until their Ops flow
+ * ships: nothing moves into them, and a shipment already in one can only be
+ * saved in place.
+ */
+export const STAFF_SELECTABLE_SHIPMENT_STATUSES = [
+  "pending",
+  "booked",
+  "shipped",
+  "delivered",
+  "rto",
+  "cancelled",
+] as const satisfies readonly ShipmentStatus[];
+
 /** States that mean the parcel has left with a courier: both values stay required. */
-export const TRACKED_SHIPMENT_STATUSES = ["shipped", "delivered", "rto"] as const satisfies readonly ShipmentStatus[];
+export const TRACKED_SHIPMENT_STATUSES = [
+  "shipped",
+  "out_for_delivery",
+  "delivery_failed",
+  "delivered",
+  "rto",
+] as const satisfies readonly ShipmentStatus[];
 
 /** Courier and AWB may be deliberately cleared only before the parcel ships. */
-export const CLEARABLE_SHIPMENT_STATUSES = ["pending", "booked", "cancelled"] as const satisfies readonly ShipmentStatus[];
+export const CLEARABLE_SHIPMENT_STATUSES = ["pending", "packed", "booked", "cancelled"] as const satisfies readonly ShipmentStatus[];
 
 export const SHIPMENT_TRANSITIONS: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> = {
   pending: ["pending", "booked", "cancelled"],
+  packed: ["packed"],
   booked: ["booked", "shipped", "cancelled"],
   shipped: ["shipped", "delivered", "rto"],
+  out_for_delivery: ["out_for_delivery"],
+  delivery_failed: ["delivery_failed"],
   delivered: ["delivered", "rto"],
   rto: ["rto"],
   cancelled: ["cancelled", "booked"],
@@ -42,6 +70,25 @@ export function canClearShipmentTracking(status: ShipmentStatus): boolean {
 
 export function canTransitionShipment(from: ShipmentStatus, to: ShipmentStatus): boolean {
   return SHIPMENT_TRANSITIONS[from].includes(to);
+}
+
+export function isStaffSelectableShipmentStatus(status: ShipmentStatus): boolean {
+  return (STAFF_SELECTABLE_SHIPMENT_STATUSES as readonly ShipmentStatus[]).includes(status);
+}
+
+/** Staff may set a status: a new shipment starts in a selectable one. */
+export function canStaffSetShipmentStatus(from: ShipmentStatus | null, to: ShipmentStatus): boolean {
+  return from === null ? isStaffSelectableShipmentStatus(to) : canTransitionShipment(from, to);
+}
+
+/**
+ * Status choices for the shipment form: the staff-selectable statuses, plus
+ * the saved one when it is not among them, so the select still shows it.
+ */
+export function staffShipmentStatusOptions(saved: ShipmentStatus | null): ShipmentStatus[] {
+  const options: ShipmentStatus[] = [...STAFF_SELECTABLE_SHIPMENT_STATUSES];
+  if (saved !== null && !options.includes(saved)) options.push(saved);
+  return SHIPMENT_STATUSES.filter((status) => options.includes(status));
 }
 
 export type ShipmentTracking = {

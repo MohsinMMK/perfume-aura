@@ -236,6 +236,36 @@ Migrations `0000`–`0020` are applied and recorded in the production journal.
 provider identities; `0019` revokes PUBLIC EXECUTE from the `0010` trigger
 functions. `0020` adds series, supplies and the append-only supply ledger.
 
+`0021_customer_addresses_shipment_tracking` is pending (not applied). It adds
+the customer address book (`storefront_customer_addresses`: ISO 3166-2:IN state
+codes without the `IN-` prefix, one default and at most 10 per customer), the
+`shipment_status` values `packed`, `out_for_delivery` and `delivery_failed`,
+shipment tracking columns (https-only `tracking_url`, `packed_at`,
+`out_for_delivery_at`, `last_delivery_failure_at`, customer-safe
+`delivery_failure_reason`) and the append-only, Ops-only `shipment_events`. It
+backfills each `storefront_customer_profile` row whose state maps to a code and
+that has an area/street line as that customer's default address, skips the
+rest, and keeps the old table. Storefront gets full DML on addresses and no
+`shipment_events` access; Ops gets read on addresses and select/insert on
+`shipment_events`. State matching accepts names, common aliases, current and
+pre-2023 ISO codes (bare or `IN-`) and `&` for "and". Code that reads the new schema waits until the apply completes. After the
+owner approves the merge (its push is held by
+`block-runtime-deploy-on-database-migration`), the owner:
+
+1. takes a pgBackRest backup;
+2. confirms the journal ends at `0020`, then applies `0021` manually over the
+   loopback owner connection;
+3. reapplies `ops-runtime-grants.sql`, `storefront-runtime-grants.sql` and
+   `storefront-payment-finalizer-grants.sql`, each of which must return no drift
+   rows;
+4. approves the runtime redeploy and runs public acceptance.
+
+Batched-migration guard: the new `shipment_status` values are usable only after
+`0021` commits, and the migrator applies all pending files in one transaction.
+A later migration that uses `packed`, `out_for_delivery` or `delivery_failed`
+must not be applied in the same transaction as `0021`: apply and commit `0021`
+on its own run first.
+
 ### Automated database release
 
 Disabled until every prerequisite below passes. Gate:

@@ -1495,4 +1495,66 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       oil_sale_count: "1",
     });
   });
+
+  it("lets the storefront manage saved addresses but never read the shipment audit trail", async () => {
+    assert.ok(storefrontPool);
+    const customerId = `address-role-test-${randomUUID()}`;
+    await ownerPool.query(
+      "INSERT INTO public.storefront_user (id, name, email) VALUES ($1, 'Address Test', $2)",
+      [customerId, `${customerId}@example.com`],
+    );
+    try {
+      const inserted = await storefrontPool.query<IdRow>(
+        `
+          INSERT INTO public.storefront_customer_addresses (
+            user_id, address_type, recipient_name, phone, address_line_1,
+            address_line_2, landmark, city, state_code, postal_code, is_default
+          )
+          VALUES ($1, 'home', 'Address Test', '+919876543210', 'Flat 2, Rose Court',
+            'MG Road', 'Near the clock tower', 'Bengaluru', 'KA', '560001', true)
+          RETURNING id
+        `,
+        [customerId],
+      );
+      const addressId = inserted.rows[0]?.id;
+      assert.ok(addressId);
+      await storefrontPool.query(
+        "UPDATE public.storefront_customer_addresses SET landmark = NULL WHERE id = $1::uuid",
+        [addressId],
+      );
+      const read = await storefrontPool.query<QueryResultRow & { state_code: string; landmark: string | null }>(
+        "SELECT state_code, landmark FROM public.storefront_customer_addresses WHERE id = $1::uuid",
+        [addressId],
+      );
+      assert.deepEqual(read.rows, [{ state_code: "KA", landmark: null }]);
+      await storefrontPool.query(
+        "DELETE FROM public.storefront_customer_addresses WHERE id = $1::uuid",
+        [addressId],
+      );
+
+      // Customers see tracking through the safe shipment columns only.
+      await storefrontPool.query(`
+        SELECT tracking_url, packed_at, out_for_delivery_at,
+          last_delivery_failure_at, delivery_failure_reason
+        FROM public.shipments
+        LIMIT 1
+      `);
+      await expectPermissionDenied(() => storefrontPool.query(
+        "SELECT * FROM public.shipment_events LIMIT 1",
+      ));
+      await expectPermissionDenied(() => storefrontPool.query(
+        `
+          INSERT INTO public.shipment_events (
+            shipment_id, order_id, source, to_status, occurred_at, idempotency_key
+          )
+          VALUES (gen_random_uuid(), gen_random_uuid(), 'webhook', 'shipped', now(), 'forged')
+        `,
+      ));
+      await expectPermissionDenied(() => storefrontPool.query(
+        "UPDATE public.shipments SET tracking_url = 'https://example.com/forged'",
+      ));
+    } finally {
+      await ownerPool.query("DELETE FROM public.storefront_user WHERE id = $1", [customerId]);
+    }
+  });
 });

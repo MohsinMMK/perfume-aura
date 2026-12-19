@@ -64,7 +64,13 @@ export {
   storefrontVerification,
   storefrontRateLimit,
   storefrontCustomerProfile,
+  storefrontCustomerAddresses,
+  storefrontCustomerAddressLimit,
+  storefrontAddressTypeEnum,
+  indianStateCodes,
+  type IndianStateCode,
   storefrontUserRelations,
+  storefrontCustomerAddressRelations,
   storefrontSessionRelations,
   storefrontAccountRelations,
 } from "./storefront-auth";

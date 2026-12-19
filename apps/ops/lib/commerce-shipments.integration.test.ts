@@ -42,7 +42,9 @@ describe("Ops shipment updates", { concurrency: false }, () => {
   });
 
   async function seedPaidOrder(shipment?: {
-    status: "pending" | "booked" | "shipped" | "delivered" | "rto" | "cancelled";
+    status:
+      | "pending" | "packed" | "booked" | "shipped" | "out_for_delivery"
+      | "delivery_failed" | "delivered" | "rto" | "cancelled";
     courier: string | null;
     trackingNumber: string | null;
   }, options: { paymentState?: "paid" | "partially_refunded" } = {}) {
@@ -279,6 +281,30 @@ describe("Ops shipment updates", { concurrency: false }, () => {
         error.message === "Shipment cannot move from shipped to booked." &&
         error.fields.includes("status"),
     );
+  });
+
+  it("keeps staff out of the 0021 statuses until their Ops flow ships", async () => {
+    const fresh = await seedPaidOrder();
+    await assert.rejects(
+      shipmentsModule.applyShipmentUpdate({ orderId: fresh.orderId, expectedUpdatedAt: await version(fresh.orderId), status: "packed" }, actorUserId),
+      (error: unknown) =>
+        error instanceof shipmentsModule.ShipmentUpdateError &&
+        error.message === "A new shipment cannot start as packed." &&
+        error.fields.includes("status"),
+    );
+    const shipped = await seedPaidOrder({ status: "shipped", courier: "Delhivery", trackingNumber: "AWB-1" });
+    await assert.rejects(
+      shipmentsModule.applyShipmentUpdate({ orderId: shipped.orderId, expectedUpdatedAt: await version(shipped.orderId), status: "out_for_delivery" }, actorUserId),
+      (error: unknown) =>
+        error instanceof shipmentsModule.ShipmentUpdateError &&
+        error.message === "Shipment cannot move from shipped to out_for_delivery.",
+    );
+    // A shipment already in one (written by a later flow) can still be corrected in place.
+    const failed = await seedPaidOrder({ status: "delivery_failed", courier: "Delhivery", trackingNumber: "AWB-1" });
+    await shipmentsModule.applyShipmentUpdate({ orderId: failed.orderId, expectedUpdatedAt: await version(failed.orderId), status: "delivery_failed", trackingNumber: "AWB-2" }, actorUserId);
+    const corrected = await savedShipment(failed.orderId);
+    assert.equal(corrected.status, "delivery_failed");
+    assert.equal(corrected.trackingNumber, "AWB-2");
   });
 
   it("refuses a save from a form opened before a colleague's change", async () => {
