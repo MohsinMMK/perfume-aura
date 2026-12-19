@@ -1,0 +1,143 @@
+/**
+ * The customer's view of order progress and delivery. Pure functions: the
+ * database reads in `customer-orders.ts` select only the columns passed in
+ * here, and these return only friendly labels, times, the courier name, the
+ * AWB and a checked tracking link. Staff identities, internal notes, raw
+ * courier payloads, costs and stock never reach the customer; the storefront
+ * role cannot read `shipment_events` at all.
+ */
+
+export type CustomerShipmentStatus =
+  | "pending"
+  | "packed"
+  | "booked"
+  | "shipped"
+  | "out_for_delivery"
+  | "delivery_failed"
+  | "delivered"
+  | "rto"
+  | "cancelled";
+
+/** What a customer sees for each shipment status (never courier codes). */
+export const customerShipmentStatusLabels: Readonly<Record<CustomerShipmentStatus, string>> = {
+  pending: "Order placed",
+  packed: "Packed",
+  booked: "Packed",
+  shipped: "Shipped",
+  out_for_delivery: "Out for delivery",
+  delivery_failed: "Delivery attempt failed",
+  delivered: "Delivered",
+  rto: "Returning to us",
+  cancelled: "Cancelled",
+};
+
+const customerOrderStatusLabels: Readonly<Record<string, string>> = {
+  pending: "Awaiting payment",
+  confirmed: "Confirmed",
+  processing: "Preparing your order",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  returned: "Returned",
+};
+
+export function customerOrderStatusLabel(status: string): string {
+  return customerOrderStatusLabels[status] ?? "In progress";
+}
+
+/** Order events a customer may see, with their wording. Anything else is hidden. */
+const customerEventLabels: Readonly<Record<string, string>> = {
+  order_placed: "Order placed",
+  payment_confirmed: "Payment confirmed",
+  order_confirmed: "Order confirmed",
+  processing: "Preparing your order",
+  packed: "Packed",
+  shipment_booked: "Packed",
+  shipped: "Shipped",
+  out_for_delivery: "Out for delivery",
+  delivery_failed: "Delivery attempt failed",
+  delivered: "Delivered",
+  cancelled: "Order cancelled",
+  returned: "Returning to us",
+  refund_requested: "Refund requested",
+  refund_processing: "Refund processing",
+  refund_succeeded: "Refund completed",
+  refund_failed: "Refund needs review",
+};
+
+export type CustomerTimelineEntry = Readonly<{ label: string; at: Date }>;
+
+/**
+ * Allow-listed order events, oldest first. A step that repeats the label just
+ * before it (packed, then booked) is shown once, at its first time; a second
+ * delivery attempt after a failure is shown again.
+ */
+export function customerOrderTimeline(
+  events: ReadonlyArray<Readonly<{ eventType: string; createdAt: Date }>>,
+): CustomerTimelineEntry[] {
+  const timeline: CustomerTimelineEntry[] = [];
+  const sorted = [...events].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+  for (const event of sorted) {
+    if (!Object.hasOwn(customerEventLabels, event.eventType)) continue;
+    const label = customerEventLabels[event.eventType] as string;
+    if (timeline.at(-1)?.label === label) continue;
+    timeline.push({ label, at: event.createdAt });
+  }
+  return timeline;
+}
+
+const TRACKING_URL_SHAPE = /^https:\/\/[^\s/?#@]+([/?#]\S*)?$/;
+
+/**
+ * Re-checks a stored tracking link before it becomes an `href`: https only,
+ * no user name or password, no custom port, a public host name. Anything else
+ * renders as no link. Ops validates on save and the database refuses
+ * non-https values; this is the last line before the browser.
+ */
+export function safeCustomerTrackingUrl(value: string | null | undefined): string | null {
+  if (!value || value.length > 2048 || !TRACKING_URL_SHAPE.test(value)) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  const host = url.hostname.toLowerCase();
+  if (!/^([a-z0-9-]+\.)+[a-z]{2,63}$/.test(host) || host.endsWith(".localhost") || host.endsWith(".local")) {
+    return null;
+  }
+  return url.href;
+}
+
+/** Shown instead of the internal "Own rider" courier value. */
+const OWN_RIDER_LABEL = "Perfume Aura delivery rider";
+
+export type CustomerShipmentView = Readonly<{
+  status: CustomerShipmentStatus;
+  statusLabel: string;
+  courier: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+}>;
+
+/** The delivery card: label, courier, AWB and a safe tracking link only. */
+export function customerShipmentView(
+  shipment: Readonly<{
+    status: CustomerShipmentStatus;
+    courier: string | null;
+    trackingNumber: string | null;
+    trackingUrl: string | null;
+  }> | null | undefined,
+): CustomerShipmentView | null {
+  if (!shipment) return null;
+  const courier = shipment.courier?.trim() || null;
+  const isOwnRider = courier?.toLowerCase() === "own rider";
+  return {
+    status: shipment.status,
+    statusLabel: customerShipmentStatusLabels[shipment.status],
+    courier: isOwnRider ? OWN_RIDER_LABEL : courier,
+    trackingNumber: shipment.trackingNumber?.trim() || null,
+    trackingUrl: isOwnRider ? null : safeCustomerTrackingUrl(shipment.trackingUrl),
+  };
+}

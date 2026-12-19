@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
 import {
   Table,
   TableBody,
@@ -14,7 +15,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
 import { RefundRequestForm } from "@/components/commerce/refund-request-form";
-import { ShipmentUpdateForm } from "@/components/commerce/shipment-update-form";
+import { ShipmentStepActions } from "@/components/commerce/shipment-step-actions";
+import { ShipmentUpdateForm, type ShipmentFormValue } from "@/components/commerce/shipment-update-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { formatBusinessDateTime } from "@/lib/business-date";
@@ -51,12 +53,24 @@ function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
   const milestones = shipment
     ? [
       { label: "Created", at: shipment.createdAt },
+      { label: "Packed", at: shipment.packedAt },
       { label: "Shipped", at: shipment.shippedAt },
+      { label: "Out for delivery", at: shipment.outForDeliveryAt },
+      { label: "Last failed attempt", at: shipment.lastDeliveryFailureAt },
       { label: "Delivered", at: shipment.deliveredAt },
       { label: "Returned to origin", at: shipment.rtoAt },
       { label: "Last updated", at: shipment.updatedAt },
     ].filter((milestone): milestone is { label: string; at: Date } => milestone.at !== null)
     : [];
+  const formValue: ShipmentFormValue = {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    shipmentStatus: shipment?.status ?? null,
+    courier: shipment?.courier ?? null,
+    trackingNumber: shipment?.trackingNumber ?? null,
+    trackingUrl: shipment?.trackingUrl ?? null,
+    updatedAt: shipment?.updatedAt.toISOString() ?? null,
+  };
   return (
     <Card>
       <VStack gap={3}>
@@ -68,6 +82,19 @@ function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
           <VStack gap={1}>
             <DetailRow label="Courier" value={shipment.courier ?? "Not entered"} />
             <DetailRow label="Tracking number (AWB)" value={shipment.trackingNumber ?? "Not entered"} />
+            <HStack justify="between" gap={4} wrap="wrap">
+              <Text type="supporting">Tracking link</Text>
+              {shipment.trackingUrl ? (
+                <Link href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all">
+                  {new URL(shipment.trackingUrl).hostname}
+                </Link>
+              ) : (
+                <Text>Not entered</Text>
+              )}
+            </HStack>
+            {shipment.status === "delivery_failed" && shipment.deliveryFailureReason ? (
+              <DetailRow label="Why delivery failed" value={shipment.deliveryFailureReason} />
+            ) : null}
             {milestones.map((milestone) => (
               <DetailRow key={milestone.label} label={milestone.label} value={formatBusinessDateTime(milestone.at)} />
             ))}
@@ -75,17 +102,9 @@ function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
         ) : (
           <Text as="p" color="secondary">No shipment has been recorded for this order yet.</Text>
         )}
-        <ShipmentUpdateForm
-          isCollapsible={false}
-          shipment={{
-            orderId: order.id,
-            orderNumber: order.orderNumber,
-            shipmentStatus: shipment?.status ?? null,
-            courier: shipment?.courier ?? null,
-            trackingNumber: shipment?.trackingNumber ?? null,
-            updatedAt: shipment?.updatedAt.toISOString() ?? null,
-          }}
-        />
+        <ShipmentStepActions shipment={formValue} />
+        <Heading level={3}>Correct or cancel</Heading>
+        <ShipmentUpdateForm isCollapsible={false} shipment={formValue} />
       </VStack>
     </Card>
   );
@@ -100,7 +119,7 @@ export default async function CommerceOrderDetailPage({
   if (result.error) return <DbUnavailableState message={result.error} />;
   if (!result.data) notFound();
   const detail = result.data;
-  const { order, payment, items, events } = detail;
+  const { order, payment, items, events, shipmentHistory } = detail;
   const address = order.shippingAddress;
 
   return (
@@ -230,6 +249,40 @@ export default async function CommerceOrderDetailPage({
                         : "—"}
                     </TableCell>
                     <TableCell>{event.actorName ?? "Customer or system"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </VStack>
+      </Card>
+
+      <Card padding={0} className="overflow-hidden">
+        <VStack gap={0}>
+          <Heading level={2} className="p-4">Shipment history</Heading>
+          {shipmentHistory.length === 0 ? (
+            <Text as="p" color="secondary" className="px-4 pb-4">No shipment changes are recorded yet.</Text>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHeaderCell>When</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Courier · AWB</TableHeaderCell>
+                  <TableHeaderCell>By</TableHeaderCell>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shipmentHistory.map((event) => (
+                  <TableRow key={event.id}>
+                    <TableCell className="tabular-nums">{formatBusinessDateTime(event.occurredAt)}</TableCell>
+                    <TableCell>
+                      {event.fromStatus && event.fromStatus !== event.toStatus
+                        ? `${humanizeCode(event.fromStatus)} → ${humanizeCode(event.toStatus)}`
+                        : humanizeCode(event.toStatus)}
+                    </TableCell>
+                    <TableCell>{[event.courier, event.trackingNumber].filter(Boolean).join(" · ") || "—"}</TableCell>
+                    <TableCell>{event.actorName ?? (event.source === "manual" ? "Staff" : "Courier update")}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

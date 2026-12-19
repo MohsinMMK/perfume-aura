@@ -8,7 +8,9 @@ import {
   commerceOrderItems,
   commerceOrders,
   db,
+  desc,
   eq,
+  shipmentEvents,
   shipments,
   sql,
   user,
@@ -64,12 +66,28 @@ export type CommerceOrderDetail = {
     status: ShipmentStatus;
     courier: string | null;
     trackingNumber: string | null;
+    trackingUrl: string | null;
+    packedAt: Date | null;
     shippedAt: Date | null;
+    outForDeliveryAt: Date | null;
+    lastDeliveryFailureAt: Date | null;
+    deliveryFailureReason: string | null;
     deliveredAt: Date | null;
     rtoAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
   } | null;
+  /** Newest first: every recorded shipment change, from `shipment_events`. */
+  shipmentHistory: Array<{
+    id: string;
+    source: "manual" | "webhook" | "poll";
+    fromStatus: ShipmentStatus | null;
+    toStatus: ShipmentStatus;
+    courier: string | null;
+    trackingNumber: string | null;
+    actorName: string | null;
+    occurredAt: Date;
+  }>;
 };
 
 const orderNumberSchema = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9-]+$/);
@@ -100,7 +118,7 @@ export async function readCommerceOrderDetail(
   }).from(commerceOrders).where(eq(commerceOrders.orderNumber, parsedOrderNumber.data)).limit(1);
   if (!order) return null;
 
-  const [paymentRows, items, events, shipmentRows] = await Promise.all([
+  const [paymentRows, items, events, shipmentRows, shipmentHistory] = await Promise.all([
     // Payment state and totals are read only for payment managers, as the list does.
     canManagePayments
       ? db.select({
@@ -144,12 +162,32 @@ export async function readCommerceOrderDetail(
       status: shipments.status,
       courier: shipments.courier,
       trackingNumber: shipments.trackingNumber,
+      trackingUrl: shipments.trackingUrl,
+      packedAt: shipments.packedAt,
       shippedAt: shipments.shippedAt,
+      outForDeliveryAt: shipments.outForDeliveryAt,
+      lastDeliveryFailureAt: shipments.lastDeliveryFailureAt,
+      deliveryFailureReason: shipments.deliveryFailureReason,
       deliveredAt: shipments.deliveredAt,
       rtoAt: shipments.rtoAt,
       createdAt: shipments.createdAt,
       updatedAt: shipments.updatedAt,
     }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1),
+    // Raw courier payloads and free-form metadata are never read here.
+    db.select({
+      id: shipmentEvents.id,
+      source: shipmentEvents.source,
+      fromStatus: shipmentEvents.fromStatus,
+      toStatus: shipmentEvents.toStatus,
+      courier: shipmentEvents.courier,
+      trackingNumber: shipmentEvents.trackingNumber,
+      actorName: user.name,
+      occurredAt: shipmentEvents.occurredAt,
+    }).from(shipmentEvents)
+      .leftJoin(user, eq(user.id, shipmentEvents.actorId))
+      .where(eq(shipmentEvents.orderId, order.id))
+      .orderBy(desc(shipmentEvents.occurredAt), desc(shipmentEvents.recordedAt))
+      .limit(100),
   ]);
 
   return {
@@ -167,5 +205,6 @@ export async function readCommerceOrderDetail(
     items,
     events: visibleOrderEvents(events, canManagePayments),
     shipment: shipmentRows[0] ?? null,
+    shipmentHistory,
   };
 }

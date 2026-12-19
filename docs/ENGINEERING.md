@@ -254,6 +254,17 @@ Inventory rules that remain in force:
    append-only `supply_movements` ledger, and seeds Inspired and Signature at
    50% with their sizes.
 
+Shipment rules: `applyShipmentUpdate` and `clearShipmentTracking`
+(`apps/ops/lib/commerce-shipments.ts`) are the only shipment writers; legal
+moves and tracking-link validation live in `commerce-fulfilment.ts`. Each call
+locks the order row, then the shipment, refuses a stale `expectedUpdatedAt`,
+and writes `shipment_events`, `ops_audit_events` and any order event in the
+same pooled transaction. Audit metadata keeps only the tracking link's host.
+The storefront reads shipments only through `lib/customer-orders.ts`, whose
+projection (`lib/customer-order-tracking.ts`) returns status label, courier,
+AWB and a re-validated link and an allow-listed event timeline, never notes,
+actors, payloads or the failure reason.
+
 ## Local development and validation
 
 ```bash
@@ -277,8 +288,8 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 `pnpm check`.
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
-guard: `scripts/check-test-inventory.mjs`. 84 unit files (422
-cases) and 24 integration files (152 cases). DB integration uses
+guard: `scripts/check-test-inventory.mjs`. 85 unit files (440
+cases) and 24 integration files (157 cases). DB integration uses
 `--test-concurrency=1`.
 
 Ops local bootstrap:

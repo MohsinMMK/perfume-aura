@@ -38,14 +38,14 @@ Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
     `storefront_customer_profile`, and the `0021` backfill copied it only once.
     Re-sync, or move the backfill, in the same change that switches reads to
     `storefront_customer_addresses`.
-- **W2-B fulfilment-tracking:** Ops actions for packed, booked (with AWB and
-  tracking link), shipped, out for delivery, delivery failed, delivered and RTO.
-  Each one writes `shipment_events`. Customers get a timeline and a courier link
-  on their order page and on `/order/[token]`.
-  - **New statuses:** `packed`, `out_for_delivery` and `delivery_failed` exist,
-    but only as self-only transitions, and Ops does not offer them yet.
-  - **Stale saves:** every caller of the write path must pass
-    `expectedUpdatedAt`.
+- **W2-B fulfilment-tracking (built, in review; no migration):** Ops step
+  buttons for packed, booked (AWB and https tracking link), shipped, out for
+  delivery, delivery failed (with a reason), delivered and RTO, plus "Own
+  rider". Each step writes `shipment_events`, the audit row and the order event
+  in one transaction and refuses stale `expectedUpdatedAt`. Customers see a
+  timeline and courier link on their order page and on `/order/[token]`.
+  - **Emails wait for SMTP:** shipped and delivered emails are only queued in
+    `notification_outbox` until customer SMTP exists.
 
 ## 2. Engineering defects to fix before accounts or checkout open
 

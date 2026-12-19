@@ -636,26 +636,48 @@ Inventory: `/dashboard`, `/products`, `/series`, `/stock`, `/stock/oil`,
 
 Orders: the list links each order to its detail page and shows only the last
 four phone digits. The detail page shows items, the order's address snapshot,
-order history and the shipment card; payment state, prices and totals are read
-only with `commerce.refunds.manage`. Shipment saves (`commerce.shipments.update`):
-a blank courier or AWB field keeps the saved value; "Clear courier and AWB" is
-the only way to remove them and is refused once shipped. Shipped, out for
-delivery, delivery failed, delivered and RTO need both values. The `0021`
-statuses `packed`, `out_for_delivery` and `delivery_failed` are not offered or
-accepted as a new status until their Ops flow ships; a shipment already in one
-can only be saved in place. Each save or clear sends the shipment's `updated_at`
-as rendered; if the row changed since, it is refused and staff refresh. Payment
-and order-status rules apply only when the status changes: booked and shipped
-need `paid`; delivered and RTO also accept `partially_refunded`; correcting the
-courier or AWB is always possible. Refusals return their reason to the form.
-Each change writes an `ops_audit_events` row (`target_type` `commerce_shipment`)
-in the same transaction: `commerce.shipment.status_updated`, `.cancelled`,
-`.tracking_updated` or `.tracking_cleared`, with order number, statuses and the
-previous and new courier/AWB. A save that leaves the shipment unchanged writes
-no shipment row or audit row. Without `commerce.refunds.manage`, order history
-names only order and fulfilment milestones (placed, cancelled, booked, shipped,
-delivered, returned); any other event that changed the order status shows as
-"Status changed", and the rest are hidden.
+order history, shipment history and the shipment card; payment state, prices
+and totals are read only with `commerce.refunds.manage`. Fulfilment
+(`commerce.shipments.update`) is one write path: "Next step" buttons offer only
+the legal next steps, and "Correct or cancel" saves in place. Steps: pending →
+packed → booked → shipped → out for delivery ⇄ delivery failed → delivered,
+with RTO from shipped onwards (and after delivery) and cancel only before
+shipping; a new shipment starts as pending, packed, booked or cancelled. Any
+other move is refused. The courier is a partner name or "Own rider". Shipped
+and later need courier and AWB; own rider needs only the courier and keeps no
+tracking link. The tracking link is optional and must be a public `https` URL
+(no credentials, port, IP address or local host; 2048 characters at most); a new
+AWB without a new link drops the old link. Delivery failed needs a reason (280
+characters at most). A blank courier or AWB field keeps the saved value; "Clear
+courier and AWB" (also clears the link) is the only way to remove them and is
+refused once shipped. Each save or clear sends the shipment's `updated_at` as
+rendered; if the row changed since, it is refused and staff refresh. Payment
+and order-status rules apply only when the status changes: packed, booked and
+shipped need `paid`; later steps also accept `partially_refunded`. Packed moves
+a confirmed order to processing, shipped to shipped, delivered to delivered and
+RTO to returned; out for delivery and delivery failed leave the order status as
+is. Correcting courier, AWB, link or failure reason is always possible.
+Refusals return their reason to the form. Each change, in one transaction
+after locking the order row, writes a `shipment_events` row (`source`
+`manual`, staff actor, from/to status, courier, AWB), an `ops_audit_events`
+row (`target_type` `commerce_shipment`: `commerce.shipment.status_updated`,
+`.cancelled`, `.tracking_updated` or `.tracking_cleared`, with order number,
+statuses, previous and new courier/AWB and the link's host only), and, for a
+step, an order event named after the step. A save that leaves the shipment
+unchanged writes nothing. When the order moves to shipped or delivered the same
+transaction queues an `order_shipped`/`order_delivered` email in
+`notification_outbox`; nothing is sent until customer SMTP exists. Without
+`commerce.refunds.manage`, order history names only order and fulfilment
+milestones (placed, cancelled, packed, booked, shipped, out for delivery,
+delivery failed, delivered, returned); any other event that changed the order
+status shows as "Status changed", and the rest are hidden.
+
+Customers (`/account/orders/[orderNumber]` and `/order/[token]`) see a
+friendly status, a timeline of allow-listed order events with times, and the
+courier, AWB and tracking link (re-validated before it is shown; own rider shows
+as "Perfume Aura delivery rider" with no link). They never see the failure
+reason, internal notes, staff identities, cost, stock or raw payloads; the
+storefront role cannot read `shipment_events`.
 
 Ops flow: receive oil (1 kg/1 L bottles), base and packaging; each series sets
 its oil share and per-size bottle/box; a local sale makes missing bottles from

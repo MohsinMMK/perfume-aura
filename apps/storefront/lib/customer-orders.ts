@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   and,
   commerceOrderEvents,
@@ -13,28 +14,11 @@ import {
   shipments,
   sql,
 } from "@perfume-aura/db";
-
-const customerEventLabels = {
-  order_placed: "Order placed",
-  payment_confirmed: "Payment confirmed",
-  order_confirmed: "Order confirmed",
-  processing: "Preparing your order",
-  shipment_booked: "Shipment booked",
-  shipped: "Shipped",
-  delivered: "Delivered",
-  cancelled: "Order cancelled",
-  returned: "Returned to sender",
-  refund_requested: "Refund requested",
-  refund_processing: "Refund processing",
-  refund_succeeded: "Refund completed",
-  refund_failed: "Refund needs review",
-} as const;
-
-type CustomerEventType = keyof typeof customerEventLabels;
-
-function isCustomerEventType(value: string): value is CustomerEventType {
-  return Object.hasOwn(customerEventLabels, value);
-}
+import {
+  customerOrderStatusLabel,
+  customerOrderTimeline,
+  customerShipmentView,
+} from "./customer-order-tracking";
 
 export async function listCustomerOrders(userId: string) {
   return db.select({
@@ -83,15 +67,9 @@ export async function getCustomerOrder(userId: string, orderNumber: string) {
     }).from(commerceOrderItems)
       .leftJoin(reviews, eq(reviews.orderItemId, commerceOrderItems.id))
       .where(eq(commerceOrderItems.orderId, order.id)),
-    db.select({ eventType: commerceOrderEvents.eventType, createdAt: commerceOrderEvents.createdAt })
-      .from(commerceOrderEvents).where(eq(commerceOrderEvents.orderId, order.id))
-      .orderBy(commerceOrderEvents.createdAt),
+    orderTimelineEvents(order.id),
     db.select({
-      courier: shipments.courier,
-      trackingNumber: shipments.trackingNumber,
-      status: shipments.status,
-      shippedAt: shipments.shippedAt,
-      deliveredAt: shipments.deliveredAt,
+      ...customerShipmentColumns,
       returnWindowOpen: sql<boolean>`${shipments.deliveredAt} is not null and ${shipments.deliveredAt} >= now() - interval '7 days'`,
     }).from(shipments).where(eq(shipments.orderId, order.id)).orderBy(desc(shipments.createdAt)).limit(1),
     db.select({
@@ -112,15 +90,80 @@ export async function getCustomerOrder(userId: string, orderNumber: string) {
       .where(eq(commerceReturns.orderId, order.id))
       .orderBy(desc(commerceReturns.requestedAt)),
   ]);
+  const shipmentRow = shipmentRows[0];
   return {
     ...order,
+    statusLabel: customerOrderStatusLabel(order.status),
     paymentMethod: "UPI" as const,
     items,
-    shipment: shipmentRows[0] ?? null,
+    shipment: customerShipmentView(shipmentRow),
+    returnWindowOpen: shipmentRow?.returnWindowOpen === true,
     refunds: refundRows,
     returns: returnRows,
-    timeline: eventRows.flatMap((event) => isCustomerEventType(event.eventType)
-      ? [{ type: event.eventType, label: customerEventLabels[event.eventType], createdAt: event.createdAt }]
-      : []),
+    timeline: customerOrderTimeline(eventRows),
+  };
+}
+
+/**
+ * Shipment columns a customer may see. Milestone times come from order
+ * events; `delivery_failure_reason` and `shipment_events` stay staff-only.
+ */
+const customerShipmentColumns = {
+  status: shipments.status,
+  courier: shipments.courier,
+  trackingNumber: shipments.trackingNumber,
+  trackingUrl: shipments.trackingUrl,
+};
+
+function orderTimelineEvents(orderId: string) {
+  // Only the type and time: actor ids, metadata and idempotency keys stay unread.
+  return db.select({ eventType: commerceOrderEvents.eventType, createdAt: commerceOrderEvents.createdAt })
+    .from(commerceOrderEvents).where(eq(commerceOrderEvents.orderId, orderId))
+    .orderBy(commerceOrderEvents.createdAt, commerceOrderEvents.id)
+    .limit(200);
+}
+
+const ORDER_ACCESS_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * The private `/order/[token]` status page: order number, status, totals,
+ * lines, the delivery card and the timeline, found by the access token's
+ * SHA-256 digest. Returns null for a malformed or unknown token.
+ */
+export async function getOrderStatusByAccessToken(token: string) {
+  if (!ORDER_ACCESS_TOKEN.test(token)) return null;
+  const digest = createHash("sha256").update(token).digest("hex");
+  const [order] = await db.select({
+    id: commerceOrders.id,
+    orderNumber: commerceOrders.orderNumber,
+    status: commerceOrders.status,
+    paymentState: commerceOrders.paymentState,
+    totalAmountMinor: commerceOrders.totalAmountMinor,
+    placedAt: commerceOrders.placedAt,
+  }).from(commerceOrders).where(eq(commerceOrders.accessTokenDigest, digest)).limit(1);
+  if (!order) return null;
+
+  const [lines, eventRows, shipmentRows] = await Promise.all([
+    db.select({
+      id: commerceOrderItems.id,
+      productName: commerceOrderItems.productNameSnapshot,
+      sizeMl: commerceOrderItems.sizeMlSnapshot,
+      quantity: commerceOrderItems.quantity,
+      lineTotalAmountMinor: commerceOrderItems.lineTotalAmountMinor,
+    }).from(commerceOrderItems).where(eq(commerceOrderItems.orderId, order.id)),
+    orderTimelineEvents(order.id),
+    db.select(customerShipmentColumns).from(shipments)
+      .where(eq(shipments.orderId, order.id)).orderBy(desc(shipments.createdAt)).limit(1),
+  ]);
+  return {
+    orderNumber: order.orderNumber,
+    status: order.status,
+    statusLabel: customerOrderStatusLabel(order.status),
+    paymentState: order.paymentState,
+    totalAmountMinor: order.totalAmountMinor,
+    placedAt: order.placedAt,
+    lines,
+    shipment: customerShipmentView(shipmentRows[0]),
+    timeline: customerOrderTimeline(eventRows),
   };
 }

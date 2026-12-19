@@ -5,12 +5,14 @@ import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Button } from "@astryxdesign/core/Button";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
-import { FormField } from "@/components/form-field";
+import { FormField, TextAreaField } from "@/components/form-field";
 import type { ActionResult } from "@/lib/action-result";
 import { clearShipmentTrackingAction, updateShipmentAction } from "@/lib/commerce";
 import {
   canClearShipmentTracking,
+  DELIVERY_FAILURE_REASON_MAX_LENGTH,
   humanizeCode,
+  OWN_RIDER_COURIER,
   staffShipmentStatusOptions,
   type ShipmentStatus,
 } from "@/lib/commerce-fulfilment";
@@ -21,16 +23,20 @@ export type ShipmentFormValue = {
   shipmentStatus: ShipmentStatus | null;
   courier: string | null;
   trackingNumber: string | null;
+  /** The courier's https tracking page; the orders list does not load it. */
+  trackingUrl?: string | null;
   /** The saved shipment's `updated_at` (ISO 8601); null before one exists. */
   updatedAt: string | null;
 };
 
-type FieldErrors = Partial<Record<"status" | "courier" | "trackingNumber", string>>;
+const FORM_FIELDS = ["status", "courier", "trackingNumber", "trackingUrl", "deliveryFailureReason"] as const;
+
+type FieldErrors = Partial<Record<(typeof FORM_FIELDS)[number], string>>;
 
 function firstFieldErrors(result: ActionResult): FieldErrors {
   if (result.ok) return {};
   const errors: FieldErrors = {};
-  for (const field of ["status", "courier", "trackingNumber"] as const) {
+  for (const field of FORM_FIELDS) {
     const message = result.fieldErrors?.[field]?.[0];
     if (message) errors[field] = message;
   }
@@ -61,12 +67,12 @@ export function ShipmentUpdateForm({
   const [savedRevision, setSavedRevision] = useState(0);
 
   const savedStatus = shipment.shipmentStatus;
-  const hasSavedTracking = Boolean(shipment.courier || shipment.trackingNumber);
+  const hasSavedTracking = Boolean(shipment.courier || shipment.trackingNumber || shipment.trackingUrl);
   const canClear = savedStatus !== null && canClearShipmentTracking(savedStatus) && hasSavedTracking;
   // Remount the inputs after each save and whenever the saved values change,
   // so they show what is stored: a field left blank shows the kept value
   // again, and a cleared value is not resubmitted from the previous render.
-  const fieldsKey = `${savedRevision}\u0000${shipment.updatedAt ?? ""}\u0000${shipment.courier ?? ""}\u0000${shipment.trackingNumber ?? ""}`;
+  const fieldsKey = `${savedRevision}\u0000${shipment.updatedAt ?? ""}\u0000${shipment.courier ?? ""}\u0000${shipment.trackingNumber ?? ""}\u0000${shipment.trackingUrl ?? ""}`;
 
   async function updateShipment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,6 +124,7 @@ export function ShipmentUpdateForm({
           options={staffShipmentStatusOptions(savedStatus).map((value) => ({ value, label: humanizeCode(value) }))}
           status={fieldErrors.status ? { type: "error", message: fieldErrors.status } : undefined}
           width="100%"
+          controlClassName="min-h-11"
         />
         <FormField
           key={`courier-${fieldsKey}`}
@@ -126,7 +133,8 @@ export function ShipmentUpdateForm({
           name="courier"
           defaultValue={shipment.courier ?? ""}
           error={fieldErrors.courier}
-          hint="Leaving this blank keeps the saved courier."
+          hint={`A Shiprocket partner's name, or "${OWN_RIDER_COURIER}". Leaving this blank keeps the saved courier.`}
+          inputClassName="min-h-11"
         />
         <FormField
           key={`tracking-${fieldsKey}`}
@@ -135,13 +143,39 @@ export function ShipmentUpdateForm({
           name="trackingNumber"
           defaultValue={shipment.trackingNumber ?? ""}
           error={fieldErrors.trackingNumber}
-          hint="Leaving this blank keeps the saved tracking number."
+          hint={`Not needed for ${OWN_RIDER_COURIER}. Leaving this blank keeps the saved tracking number.`}
+          inputClassName="min-h-11"
         />
+        {shipment.trackingUrl !== undefined ? (
+          <FormField
+            key={`tracking-url-${fieldsKey}`}
+            id={`tracking-url-${shipment.orderId}`}
+            label="Tracking link"
+            name="trackingUrl"
+            defaultValue={shipment.trackingUrl ?? ""}
+            placeholder="https://"
+            error={fieldErrors.trackingUrl}
+            hint="The courier's https tracking page. Leaving this blank keeps the saved link while the AWB is unchanged."
+            inputClassName="min-h-11"
+          />
+        ) : null}
+        {status === "delivery_failed" ? (
+          <TextAreaField
+            key={`reason-${fieldsKey}`}
+            id={`reason-${shipment.orderId}`}
+            label="Why delivery failed"
+            name="deliveryFailureReason"
+            required={savedStatus !== "delivery_failed"}
+            error={fieldErrors.deliveryFailureReason}
+            hint={`Up to ${DELIVERY_FAILURE_REASON_MAX_LENGTH} characters. Staff only: customers do not see it.`}
+          />
+        ) : null}
         <Button
           type="submit"
           size="sm"
           variant="primary"
           label={pending ? "Saving…" : "Save shipment"}
+          className="min-h-11"
           isLoading={pending}
         />
       </form>
@@ -150,6 +184,7 @@ export function ShipmentUpdateForm({
           size="sm"
           variant="secondary"
           label="Clear courier and AWB"
+          className="min-h-11"
           onClick={() => setClearOpen(true)}
         />
       ) : null}
@@ -163,7 +198,7 @@ export function ShipmentUpdateForm({
           setClearOpen(nextOpen);
         }}
         title={`Clear courier and AWB for ${shipment.orderNumber}?`}
-        description={`This removes ${[shipment.courier, shipment.trackingNumber].filter(Boolean).join(" · ")} from the shipment. The change is recorded in the audit trail.`}
+        description={`This removes ${[shipment.courier, shipment.trackingNumber, shipment.trackingUrl ? "the tracking link" : null].filter(Boolean).join(" · ")} from the shipment. The change is recorded in the audit trail.`}
         cancelLabel="Keep them"
         actionLabel={clearPending ? "Clearing…" : "Clear courier and AWB"}
         actionVariant="destructive"
