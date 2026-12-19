@@ -497,6 +497,7 @@ async function runSelfTests() {
     ["data/catalog", "data/catalog"],
     ["README.md", "README.md"],
     ["AGENTS.md", "AGENTS.md"],
+    ["BLOCKERS.md", "BLOCKERS.md"],
   ];
 
   const materializeCaseRoot = async () => {
