@@ -7,7 +7,7 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `fa64b1fb328038dfecf61b18e77d78025822251e` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `2bcd3f1d821b8f05ff6ae7b3df176a8c17ca217e` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `fa64b1fb328038dfecf61b18e77d78025822251e` |
 
@@ -61,6 +61,9 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
+- Storefront `2bcd3f1d` adds homepage Men/Women/Unisex rails, the Shop Wearer
+  filter and the product-led Scent guide; storefront and Ops acceptance pass
+  and IndexNow accepted the 8 sitemap URLs.
 - The homepage hero cycles only through Inspired Series and Signature Series.
   The cream guide section is removed; the two featured cards are centered on
   desktop. Desktop/tablet/mobile browser checks pass.
