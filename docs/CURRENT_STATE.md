@@ -7,9 +7,9 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `2bcd3f1d821b8f05ff6ae7b3df176a8c17ca217e` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `08c7839b8b7c6408edb2d1f254a724f07c5c24d7` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `fa64b1fb328038dfecf61b18e77d78025822251e` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `08c7839b8b7c6408edb2d1f254a724f07c5c24d7` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -63,9 +63,12 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Storefront `2bcd3f1d` adds homepage Men/Women/Unisex rails, the Shop Wearer
-  filter and the product-led Scent guide; storefront and Ops acceptance pass
-  and IndexNow accepted the 8 sitemap URLs.
+- Both apps run `08c7839b`, deployed after migration `0021` from dispatch run
+  `50502110021`: Wave 1 (hardened Google sign-in and account pages behind the
+  closed customer-auth flag, the Ops order detail page, courier/AWB kept on a
+  blank save, and the shipment audit). Storefront and Ops acceptance pass, and
+  www redirects to the apex preserving path and query. The storefront also
+  carries the Men/Women/Unisex rails, the Shop Wearer filter and the Scent guide.
 - The homepage hero cycles only through Inspired Series and Signature Series.
   The cream guide section is removed; the two featured cards are centered on
   desktop. Desktop/tablet/mobile browser checks pass.
