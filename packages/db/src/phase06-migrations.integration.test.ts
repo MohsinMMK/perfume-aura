@@ -53,9 +53,13 @@ async function folderThrough(index: number): Promise<string> {
 describe("production commerce hardening migration", () => {
   const adminPool = new Pool({ connectionString: adminUrl, max: 1, application_name: "perfume-aura-phase06-admin" });
   let through0011 = "";
+  // The 0012 serviceability shape (Delhivery/India Post, fixed 3–7 days) is
+  // proved before 0022 replaced it; phase25 proves the current shape.
+  let through0021 = "";
 
   before(async () => {
     through0011 = await folderThrough(11);
+    through0021 = await folderThrough(21);
     for (const name of databaseNames) {
       await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)} WITH (FORCE)`);
       await adminPool.query(`CREATE DATABASE ${quoted(name)}`);
@@ -68,10 +72,11 @@ describe("production commerce hardening migration", () => {
     }
     await adminPool.end();
     await rm(through0011, { recursive: true, force: true });
+    await rm(through0021, { recursive: true, force: true });
   });
 
   it("creates reconciliation, inquiry outbox, approval, and serviceability gates", async () => {
-    await migrateAt(urlFor(databaseNames[0]));
+    await migrateAt(urlFor(databaseNames[0]), through0021);
     const pool = new Pool({ connectionString: urlFor(databaseNames[0]), max: 1 });
     try {
       const result = await pool.query<{

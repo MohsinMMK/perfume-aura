@@ -29,6 +29,7 @@ import {
   shipments,
   sql,
   variantPrices,
+  type ServiceabilityRow,
 } from "@perfume-aura/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -44,6 +45,17 @@ import {
   type ShipmentStatus,
 } from "@/lib/commerce-fulfilment";
 import { canTransitionCommerceReturn } from "@/lib/commerce-lifecycle";
+import {
+  applyServiceabilityImport,
+  applyServiceabilityUpdate,
+  countServiceabilityImport,
+  deliverableServiceabilityCondition,
+  readServiceabilityPage,
+  readShippingServiceabilityForm,
+  ServiceabilityUpdateError,
+  shippingServiceabilityFormSchema,
+  type ServiceabilityImportCounts,
+} from "@/lib/commerce-serviceability";
 import { readCommerceOrderDetail, type CommerceOrderDetail } from "@/lib/commerce-order-detail";
 import {
   applyShipmentUpdate,
@@ -55,6 +67,12 @@ import {
   shipmentUpdateSchema,
 } from "@/lib/commerce-shipments";
 import { hasOpsCapability } from "@/lib/ops-access";
+import {
+  SERVICEABILITY_IMPORT_ERROR_LIMIT,
+  SERVICEABILITY_IMPORT_MAX_CHARACTERS,
+  validateServiceabilityImport,
+  type ServiceabilityImportRowError,
+} from "@/lib/serviceability-import";
 import { safeAuditMetadata } from "@/lib/ops-audit";
 import { requireCapability } from "@/lib/session";
 
@@ -1140,94 +1158,100 @@ export async function getCommerceSettings() {
   return row ?? null;
 }
 
-export async function listShippingServiceability() {
+export async function listShippingServiceability(pinPrefix?: string) {
   await requireCapability("commerce.release-gates.manage");
-  return db.select().from(shippingServiceability).orderBy(shippingServiceability.postalCode);
+  return readServiceabilityPage(pinPrefix);
 }
-
-const shippingServiceabilitySchema = z.object({
-  postalCode: z.string().regex(/^[1-9][0-9]{5}$/),
-  expectedUpdatedAt: z.union([z.literal("missing"), z.string().datetime({ offset: true })]),
-  delhiveryEnabled: z.boolean(),
-  indiaPostEnabled: z.boolean(),
-  deliveryMinBusinessDays: z.literal(3),
-  deliveryMaxBusinessDays: z.literal(7),
-  active: z.boolean(),
-}).superRefine((value, context) => {
-  if (value.active && !value.delhiveryEnabled && !value.indiaPostEnabled) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["active"], message: "Select at least one approved courier for an active PIN code." });
-  }
-});
 
 export async function updateShippingServiceabilityAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const session = await requireCapability("commerce.release-gates.manage");
-  const parsed = shippingServiceabilitySchema.safeParse({
-    postalCode: formData.get("postalCode"),
-    expectedUpdatedAt: formData.get("expectedUpdatedAt") ?? "missing",
-    delhiveryEnabled: formData.get("delhiveryEnabled") === "on",
-    indiaPostEnabled: formData.get("indiaPostEnabled") === "on",
-    deliveryMinBusinessDays: Number(formData.get("deliveryMinBusinessDays")),
-    deliveryMaxBusinessDays: Number(formData.get("deliveryMaxBusinessDays")),
-    active: formData.get("active") === "on",
-  });
+  const parsed = shippingServiceabilityFormSchema.safeParse(readShippingServiceabilityForm(formData));
   if (!parsed.success) {
     return actionError("Delivery serviceability was not saved.", zodFieldErrors(parsed.error));
   }
-  await db.transaction(async (transaction) => {
-    const [current] = await transaction.select({
-      updatedAt: shippingServiceability.updatedAt,
-      active: shippingServiceability.active,
-    }).from(shippingServiceability)
-      .where(eq(shippingServiceability.postalCode, parsed.data.postalCode))
-      .for("update").limit(1);
-    if (
-      (current && parsed.data.expectedUpdatedAt !== current.updatedAt.toISOString()) ||
-      (!current && parsed.data.expectedUpdatedAt !== "missing")
-    ) {
-      throw new Error("This PIN-code record changed after the page loaded. Reload and try again.");
-    }
-    const now = new Date();
-    await transaction.insert(shippingServiceability).values({
-      postalCode: parsed.data.postalCode,
-      delhiveryEnabled: parsed.data.delhiveryEnabled,
-      indiaPostEnabled: parsed.data.indiaPostEnabled,
-      deliveryMinBusinessDays: parsed.data.deliveryMinBusinessDays,
-      deliveryMaxBusinessDays: parsed.data.deliveryMaxBusinessDays,
-      active: parsed.data.active,
-      updatedBy: session.user.id,
-      updatedAt: now,
-    }).onConflictDoUpdate({
-      target: shippingServiceability.postalCode,
-      set: {
-        delhiveryEnabled: parsed.data.delhiveryEnabled,
-        indiaPostEnabled: parsed.data.indiaPostEnabled,
-        deliveryMinBusinessDays: parsed.data.deliveryMinBusinessDays,
-        deliveryMaxBusinessDays: parsed.data.deliveryMaxBusinessDays,
-        active: parsed.data.active,
-        updatedBy: session.user.id,
-        updatedAt: now,
-      },
-    });
-    await transaction.insert(opsAuditEvents).values({
-      id: randomUUID(),
-      actorUserId: session.user.id,
-      action: "commerce.shipping.serviceability_updated",
-      targetType: "shipping_postal_code",
-      targetId: parsed.data.postalCode,
-      metadata: safeAuditMetadata({
-        from_active: current?.active ?? false,
-        to_active: parsed.data.active,
-        delhivery_enabled: parsed.data.delhiveryEnabled,
-        india_post_enabled: parsed.data.indiaPostEnabled,
-        min_business_days: parsed.data.deliveryMinBusinessDays,
-        max_business_days: parsed.data.deliveryMaxBusinessDays,
-      }),
-    });
-  });
+  try {
+    await applyServiceabilityUpdate(parsed.data, session.user.id);
+  } catch (error) {
+    if (!(error instanceof ServiceabilityUpdateError)) throw error;
+    return actionError(error.message, error.fieldErrors);
+  }
   revalidatePath("/commerce/settings");
   return actionOk();
+}
+
+const serviceabilityImportSchema = z.object({
+  csv: z.string().min(1).max(SERVICEABILITY_IMPORT_MAX_CHARACTERS),
+  confirmedDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+});
+
+function readServiceabilityImportForm(formData: FormData) {
+  return {
+    csv: String(formData.get("csv") ?? ""),
+    confirmedDigest: String(formData.get("confirmedDigest") ?? "") || undefined,
+  };
+}
+
+export type ServiceabilityImportPreview = Readonly<{
+  fileError: string | null;
+  rowCount: number;
+  insertCount: number;
+  updateCount: number;
+  errorCount: number;
+  errors: readonly ServiceabilityImportRowError[];
+  sample: readonly ServiceabilityRow[];
+  digest: string;
+}>;
+
+/** Checks a pasted or uploaded CSV and reports what an import would do. Writes nothing. */
+export async function previewShippingServiceabilityImportAction(
+  formData: FormData,
+): Promise<ActionResult<ServiceabilityImportPreview>> {
+  await requireCapability("commerce.release-gates.manage");
+  const parsed = serviceabilityImportSchema.safeParse(readServiceabilityImportForm(formData));
+  if (!parsed.success) {
+    return actionError("Paste or upload a CSV of at most 512 KB.", zodFieldErrors(parsed.error));
+  }
+  const checked = validateServiceabilityImport(parsed.data.csv);
+  const counts = checked.fileError || checked.errors.length > 0
+    ? { inserted: 0, updated: 0 }
+    : await countServiceabilityImport(checked.rows);
+  return actionOk({
+    fileError: checked.fileError,
+    rowCount: checked.rows.length,
+    insertCount: counts.inserted,
+    updateCount: counts.updated,
+    errorCount: checked.errors.length,
+    errors: checked.errors.slice(0, SERVICEABILITY_IMPORT_ERROR_LIMIT),
+    sample: checked.rows.slice(0, 20),
+    digest: checked.digest,
+  });
+}
+
+/**
+ * Imports a previewed CSV in one transaction. The file is validated again on
+ * the server and must match the previewed digest; any row error refuses the
+ * whole import.
+ */
+export async function importShippingServiceabilityAction(
+  formData: FormData,
+): Promise<ActionResult<ServiceabilityImportCounts>> {
+  const session = await requireCapability("commerce.release-gates.manage");
+  const parsed = serviceabilityImportSchema.safeParse(readServiceabilityImportForm(formData));
+  if (!parsed.success || !parsed.data.confirmedDigest) {
+    return actionError("Preview the file before importing it.");
+  }
+  const checked = validateServiceabilityImport(parsed.data.csv);
+  if (checked.fileError || checked.errors.length > 0) {
+    return actionError("The file has errors. Fix them, then preview it again.");
+  }
+  if (checked.digest !== parsed.data.confirmedDigest) {
+    return actionError("The file changed after the preview. Preview it again before importing.");
+  }
+  const counts = await applyServiceabilityImport(checked.rows, checked.digest, session.user.id);
+  revalidatePath("/commerce/settings");
+  return actionOk(counts);
 }
 
 const settingsSchema = z
@@ -1349,10 +1373,7 @@ export async function updateCommerceSettingsAction(
         ));
       const [deliveryReadiness] = await transaction.select({ total: count(shippingServiceability.postalCode) })
         .from(shippingServiceability)
-        .where(and(
-          eq(shippingServiceability.active, true),
-          sql`${shippingServiceability.delhiveryEnabled} OR ${shippingServiceability.indiaPostEnabled}`,
-        ));
+        .where(deliverableServiceabilityCondition());
       if (Number(catalogReadiness?.total ?? 0) < 1 || Number(deliveryReadiness?.total ?? 0) < 1) {
         throw new Error("Checkout requires a published, stocked, fully approved product and an approved delivery PIN code");
       }

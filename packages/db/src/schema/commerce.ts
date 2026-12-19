@@ -17,7 +17,7 @@ import {
 import { user } from "./auth";
 import { invoices } from "./invoices";
 import { productVariants, products } from "./products";
-import { storefrontUser } from "./storefront-auth";
+import { indianStateCodes, storefrontUser, type IndianStateCode } from "./storefront-auth";
 
 export const publicationStatusEnum = pgEnum("publication_status", [
   "draft",
@@ -169,20 +169,52 @@ export const commerceSettings = pgTable("commerce_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (table) => [check("commerce_settings_money_check", sql`${table.currency} = 'INR' AND (${table.flatShippingAmountMinor} IS NULL OR ${table.flatShippingAmountMinor} >= 0) AND (${table.freeShippingThresholdMinor} IS NULL OR ${table.freeShippingThresholdMinor} >= 0)`)]);
 
+/**
+ * Couriers a serviceable PIN code can be fulfilled through: Shiprocket's
+ * courier partners by road, or manual delivery by our own rider. India Post
+ * and the direct Delhivery flag were retired by COM-ADR-035 (migration 0022).
+ */
+export const serviceabilityCouriers = ["shiprocket", "manual"] as const;
+export type ServiceabilityCourier = (typeof serviceabilityCouriers)[number];
+
+/**
+ * States checkout may deliver to. COM-ADR-035: Telangana only (ISO 3166-2:IN
+ * `TS`) until GST registration exists. Ops import, the single-PIN form and the
+ * storefront serviceability query all read this list; widening it needs a new
+ * COM-ADR row, not a migration.
+ */
+export const deliverableStateCodes = ["TS"] as const satisfies readonly IndianStateCode[];
+export type DeliverableStateCode = (typeof deliverableStateCodes)[number];
+
+/** Per-PIN delivery estimates must fall within 1..15 business days. */
+export const serviceabilityDeliveryDayLimits = { minimum: 1, maximum: 15 } as const;
+
+const serviceabilityStateCodeList = sql.raw(indianStateCodes.map((code) => `'${code}'`).join(", "));
+const serviceabilityCourierList = sql.raw(serviceabilityCouriers.map((courier) => `'${courier}'`).join(", "));
+
+/**
+ * The checkout PIN allow-list. A row is deliverable only when it is active,
+ * names a courier and a state, and that state is in `deliverableStateCodes`.
+ * Rows from before 0022 have no known state, so 0022 deactivates them.
+ */
 export const shippingServiceability = pgTable("shipping_serviceability", {
   postalCode: text("postal_code").primaryKey(),
-  delhiveryEnabled: boolean("delhivery_enabled").notNull().default(false),
-  indiaPostEnabled: boolean("india_post_enabled").notNull().default(false),
-  deliveryMinBusinessDays: integer("delivery_min_business_days").notNull().default(3),
-  deliveryMaxBusinessDays: integer("delivery_max_business_days").notNull().default(7),
+  courier: text("courier").$type<ServiceabilityCourier>(),
+  stateCode: text("state_code").$type<IndianStateCode>(),
+  district: text("district"),
+  deliveryMinBusinessDays: integer("delivery_min_business_days").notNull(),
+  deliveryMaxBusinessDays: integer("delivery_max_business_days").notNull(),
   active: boolean("active").notNull().default(true),
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (table) => [
   index("shipping_serviceability_active_postal_idx").on(table.active, table.postalCode),
   check("shipping_serviceability_postal_check", sql`${table.postalCode} ~ '^[1-9][0-9]{5}$'`),
-  check("shipping_serviceability_courier_check", sql`NOT ${table.active} OR ${table.delhiveryEnabled} OR ${table.indiaPostEnabled}`),
-  check("shipping_serviceability_delivery_check", sql`${table.deliveryMinBusinessDays} = 3 AND ${table.deliveryMaxBusinessDays} = 7`),
+  check("shipping_serviceability_courier_check", sql`${table.courier} IS NULL OR ${table.courier} IN (${serviceabilityCourierList})`),
+  check("shipping_serviceability_state_check", sql`${table.stateCode} IS NULL OR ${table.stateCode} IN (${serviceabilityStateCodeList})`),
+  check("shipping_serviceability_district_check", sql`${table.district} IS NULL OR (btrim(${table.district}) <> '' AND char_length(${table.district}) <= 120)`),
+  check("shipping_serviceability_active_check", sql`NOT ${table.active} OR (${table.courier} IS NOT NULL AND ${table.stateCode} IS NOT NULL)`),
+  check("shipping_serviceability_delivery_check", sql`${table.deliveryMinBusinessDays} >= 1 AND ${table.deliveryMinBusinessDays} <= ${table.deliveryMaxBusinessDays} AND ${table.deliveryMaxBusinessDays} <= 15`),
 ]);
 
 export const commerceCarts = pgTable("commerce_carts", {
