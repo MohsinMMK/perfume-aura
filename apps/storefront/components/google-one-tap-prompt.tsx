@@ -1,15 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
-import { Button } from "@perfume-aura/ui/components/button";
+import { usePathname, useRouter } from "next/navigation";
 import {
   googleOneTapCallbackURL,
   shouldOfferGoogleOneTap,
 } from "@/lib/google-one-tap-policy";
-import { GoogleSignInButton } from "./google-sign-in-button";
+
+const GoogleOneTapFallback = dynamic(() =>
+  import("./google-one-tap-fallback").then(
+    (module) => module.GoogleOneTapFallback,
+  ),
+);
 
 const promptAttemptedKey = "pa_customer_google_prompt_attempted";
 
@@ -19,11 +22,13 @@ export function GoogleOneTapPrompt({
   clientId: string;
 }>) {
   const pathname = usePathname();
+  const router = useRouter();
   const offerGoogleSignIn = shouldOfferGoogleOneTap(pathname);
   const attempted = useRef(false);
   const [showFallback, setShowFallback] = useState(false);
   const [fallbackCallbackURL, setFallbackCallbackURL] = useState(pathname);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [promptError, setPromptError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!offerGoogleSignIn) return;
@@ -71,13 +76,21 @@ export function GoogleOneTapPrompt({
       window.location.search,
     );
     void import("@/lib/customer-auth-client")
-      .then(({ createCustomerGoogleAuthClient }) => {
+      .then(({ createCustomerGoogleAuthClient, customerGoogleAuthFetchOptions }) => {
         if (!active) return;
         setFallbackCallbackURL(callbackURL);
         return createCustomerGoogleAuthClient(clientId).oneTap({
           callbackURL,
           autoSelect: false,
           cancelOnTapOutside: true,
+          fetchOptions: customerGoogleAuthFetchOptions({
+            isActive: () => active,
+            onLinkRequired: (href) => router.push(href),
+            onFailure: (message) => {
+              setPromptError(message);
+              setShowFallback(true);
+            },
+          }),
           onPromptNotification: () => {
             if (active) setShowFallback(true);
           },
@@ -93,32 +106,16 @@ export function GoogleOneTapPrompt({
     return () => {
       active = false;
     };
-  }, [clientId, offerGoogleSignIn, pathname, signedIn]);
+  }, [clientId, offerGoogleSignIn, pathname, router, signedIn]);
 
   if (!offerGoogleSignIn || !showFallback || signedIn !== false) return null;
 
   return (
-    <aside
-      aria-label="Customer sign-in"
-      className="fixed right-[var(--aura-gutter)] top-24 z-[45] w-[calc(100vw-2rem)] max-w-[21rem] rounded-[var(--aura-radius)] border border-[color:rgb(245_228_199_/_55%)] bg-[var(--aura-ink)] p-4 text-[var(--aura-ivory)] shadow-2xl lg:right-[var(--aura-gutter-lg)]"
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-lg"
-        aria-label="Dismiss Google sign-in"
-        className="absolute right-2 top-2 min-h-11 min-w-11 rounded-full text-[var(--aura-ivory)] hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)]"
-        onClick={() => setShowFallback(false)}
-      >
-        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.7} />
-      </Button>
-      <p className="pr-12 font-display text-2xl">Keep your order close.</p>
-      <p className="mt-1 pr-8 text-sm leading-5 text-[color:rgb(245_228_199_/_72%)]">
-        Continue with Google to view orders and return to checkout faster.
-      </p>
-      <div className="mt-4 overflow-hidden rounded-sm">
-        <GoogleSignInButton clientId={clientId} callbackURL={fallbackCallbackURL} />
-      </div>
-    </aside>
+    <GoogleOneTapFallback
+      clientId={clientId}
+      callbackURL={fallbackCallbackURL}
+      error={promptError}
+      onDismiss={() => setShowFallback(false)}
+    />
   );
 }

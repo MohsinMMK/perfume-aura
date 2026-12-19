@@ -101,3 +101,52 @@ export function normalizeCustomerCallbackURL(value: string | undefined): string 
     return "/account";
   }
 }
+
+/**
+ * Google provider settings. `requireEmailVerification` refuses a session to
+ * a Google identity whose email Google has not verified; `select_account`
+ * lets a customer pick the right Google account when connecting it.
+ */
+export function resolveCustomerGoogleProviderOptions(
+  environment: CustomerAuthEnvironment = process.env,
+) {
+  if (!customerAuthProviderReadiness(environment).google) return null;
+  return {
+    clientId: (environment.CUSTOMER_GOOGLE_CLIENT_ID as string).trim(),
+    clientSecret: (environment.CUSTOMER_GOOGLE_CLIENT_SECRET as string).trim(),
+    prompt: "select_account",
+    requireEmailVerification: true,
+  } as const;
+}
+
+/**
+ * Google is deliberately not a trusted provider. Implicit linking is off, so
+ * trust would only let an unverified Google email be connected explicitly.
+ */
+export const customerAccountLinkingPolicy = {
+  enabled: true,
+  disableImplicitLinking: true,
+  requireLocalEmailVerified: true,
+  allowDifferentEmails: false,
+  allowUnlinkingAll: false,
+  updateUserInfoOnLink: false,
+} as const;
+
+/**
+ * Returns a lazily built singleton. A factory that throws (for example a
+ * missing secret) is not cached, so the next request retries.
+ */
+export function createLazyCustomerAuthSingleton<T>(factory: () => T): () => T {
+  let instance: { value: T } | undefined;
+  return () => {
+    instance ??= { value: factory() };
+    return instance.value;
+  };
+}
+
+export function customerSignInHref(callbackURL: string): string {
+  const normalized = normalizeCustomerCallbackURL(callbackURL);
+  return normalized === "/account"
+    ? "/account/sign-in"
+    : `/account/sign-in?callbackURL=${encodeURIComponent(normalized)}`;
+}

@@ -251,6 +251,12 @@ export function AccountForm({
           />
         ) : null}
 
+        {mode === "sign-in" && showGoogle ? (
+          <p className="text-xs leading-5 text-[var(--aura-text-muted-on-ivory)]">
+            New to Perfume Aura? Continuing with Google creates your account. By continuing, you agree to the <Link href="/terms" className="font-semibold underline underline-offset-4">Terms</Link> and acknowledge the <Link href="/privacy" className="font-semibold underline underline-offset-4">Privacy Policy</Link>.
+          </p>
+        ) : null}
+
         {showGooglePreview || showGoogle ? (
           <div className="flex items-center gap-3 text-xs font-semibold text-[var(--aura-text-muted-on-ivory)]">
             <span className="h-px flex-1 bg-black/20" />

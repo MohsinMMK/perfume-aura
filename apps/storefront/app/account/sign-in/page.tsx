@@ -8,6 +8,7 @@ import {
   resolveCustomerGoogleClientId,
   isCustomerAuthEnabled,
 } from "@/lib/customer-auth-policy";
+import { customerGoogleLinkRequiredNotice } from "@/lib/customer-auth-google-errors";
 import { noIndexRobots } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Sign in", robots: noIndexRobots };
@@ -15,7 +16,11 @@ export const metadata: Metadata = { title: "Sign in", robots: noIndexRobots };
 export default async function SignInPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ callbackURL?: string; verification?: string }>;
+  searchParams: Promise<{
+    callbackURL?: string;
+    google?: string;
+    verification?: string;
+  }>;
 }>) {
   const enabled = isCustomerAuthEnabled();
   const params = await searchParams;
@@ -24,7 +29,9 @@ export default async function SignInPage({
     ? "/account/register"
     : `/account/register?callbackURL=${encodeURIComponent(callbackURL)}`;
   const checkoutIntent = callbackURL === "/checkout";
-  const notice = params.verification === "required"
+  const notice = params.google === customerGoogleLinkRequiredNotice
+    ? "This email already has a Perfume Aura password. Sign in with your email and password, then choose Connect Google in Settings to use Google next time."
+    : params.verification === "required"
     ? "Verify your email before continuing. We will return you to the page you requested after sign-in."
     : checkoutIntent
       ? "Sign in to continue checkout. Your cart is saved."

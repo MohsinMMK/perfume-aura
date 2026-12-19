@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export function GoogleSignInButton({
   clientId,
@@ -9,6 +10,7 @@ export function GoogleSignInButton({
   clientId: string;
   callbackURL: string;
 }>) {
+  const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,10 +21,16 @@ export function GoogleSignInButton({
     let active = true;
     container.replaceChildren();
     void import("@/lib/customer-auth-client")
-      .then(({ createCustomerGoogleAuthClient }) => {
+      .then(({ createCustomerGoogleAuthClient, customerGoogleAuthFetchOptions }) => {
         if (!active) return;
         return createCustomerGoogleAuthClient(clientId).oneTap({
           callbackURL,
+          fetchOptions: customerGoogleAuthFetchOptions({
+            isActive: () => active,
+            onRequest: () => setError(null),
+            onLinkRequired: (href) => router.push(href),
+            onFailure: setError,
+          }),
           button: {
             container,
             config: {
@@ -45,7 +53,7 @@ export function GoogleSignInButton({
       active = false;
       container.replaceChildren();
     };
-  }, [callbackURL, clientId]);
+  }, [callbackURL, clientId, router]);
 
   return (
     <div className="grid min-h-11 content-center">

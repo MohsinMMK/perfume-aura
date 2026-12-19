@@ -174,7 +174,20 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
 - Ops: `apps/ops/lib/auth.ts`. Public sign-up disabled. Roles exact `owner` /
   `staff` / `user`. Admin + 2FA plugins. Flags default off.
 - Customer: `apps/storefront/lib/customer-auth.ts`. Enabled only when
-  `STOREFRONT_CUSTOMER_AUTH_ENABLED === "true"`.
+  `STOREFRONT_CUSTOMER_AUTH_ENABLED === "true"`. `createCustomerAuth()`
+  builds Better Auth once per process (a failed build is not cached).
+- Customer Google: `requireEmailVerification` and `prompt: "select_account"`
+  on the provider. One Tap may create accounts (owner decision; no
+  `disableSignUp`); the sign-in page and One Tap fallback say so and link Terms
+  and Privacy. Implicit linking stays off and Google is not a trusted provider,
+  so an email/password customer who taps Google is sent to password sign-in,
+  then Settings → Connect Google (`linkSocial` with `errorCallbackURL` back to
+  Settings; error codes map to fixed copy). Every Google button and prompt
+  passes `fetchOptions.onError`; the shell's One Tap prompt loads its fallback
+  and error copy on demand (client-JS budgets). Sign-out goes through `signOutCustomer()`,
+  which calls `preventSilentAccess()` so FedCM cannot silently sign back in.
+- `/account/settings` redirects signed-out visitors to sign-in with
+  `callbackURL`; sign-in links keep the requested destination.
 - `/api/customer-auth/[...all]` lazy-imports Better Auth after the 404 gate.
 - Checkout, reviews, returns, claim-order, and delivery-profile **statically
   import** customer auth (claim-order also imports `@perfume-aura/db`) and then

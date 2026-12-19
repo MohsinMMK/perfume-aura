@@ -4,12 +4,19 @@ import * as Sentry from "@sentry/nextjs";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@perfume-aura/ui/components/button";
-import { customerAuthClient } from "@/lib/customer-auth-client";
+import { customerAuthClient, signOutCustomer } from "@/lib/customer-auth-client";
+import {
+  customerGoogleLinkErrorCallbackURL,
+  customerGoogleLinkedCallbackURL,
+} from "@/lib/customer-auth-link-policy";
 import {
   getStorefrontPostHog,
   resetStorefrontPostHog,
 } from "@/lib/posthog-client";
 import { reportStorefrontHandledError } from "@/lib/observability-log";
+
+const sectionClassName = "border border-black/20 p-5";
+const outlineButtonClassName = "min-h-11 rounded-none border-black/25 bg-transparent";
 
 function assertCustomerAuthActionSucceeded(result: unknown): void {
   if (
@@ -25,9 +32,15 @@ function assertCustomerAuthActionSucceeded(result: unknown): void {
 export function AccountSettingsControls({
   enabled,
   googleAvailable,
+  googleConnected,
+  linkError,
+  linkedNotice,
 }: Readonly<{
   enabled: boolean;
   googleAvailable: boolean;
+  googleConnected: boolean;
+  linkError: string | null;
+  linkedNotice: string | null;
 }>) {
   const router = useRouter();
   const session = customerAuthClient.useSession();
@@ -48,17 +61,16 @@ export function AccountSettingsControls({
     });
   }, [customerUserId, enabled]);
 
+  // The page redirects signed-out visitors before rendering these controls.
   if (!enabled) return <p className="mt-6 text-sm text-[#5f584f]">Customer account controls are release-gated.</p>;
-  if (session.isPending) return <p className="mt-6 text-sm text-[#5f584f]">Loading account…</p>;
-  if (!session.data?.user) return <p className="mt-6 text-sm text-[#5f584f]">Sign in to manage sessions or delete your account.</p>;
 
-  async function run(action: () => Promise<unknown>, success: string) {
+  async function run(action: () => Promise<unknown>, success: string | null) {
     setPending(true);
     setMessage(null);
     try {
       const result = await action();
       assertCustomerAuthActionSucceeded(result);
-      setMessage(success);
+      if (success) setMessage(success);
     } catch (error: unknown) {
       reportStorefrontHandledError(error, "customer.account_action");
       setMessage("The account action could not be completed.");
@@ -67,5 +79,62 @@ export function AccountSettingsControls({
     }
   }
 
-  return <div className="mt-8 grid max-w-xl gap-4">{enabled && googleAvailable ? <div className="border border-black/20 p-5"><h2 className="font-display text-2xl">Connected sign-in</h2><p className="mt-2 text-sm text-[#5f584f]">Google accounts are linked only after you request it from this signed-in account.</p><Button type="button" variant="outline" className="mt-4 min-h-11 rounded-none border-black/25 bg-transparent" disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.linkSocial({ provider: "google", callbackURL: "/account/settings" }), "Google sign-in connected.")}>Connect Google account</Button></div> : null}<div className="border border-black/20 p-5"><h2 className="font-display text-2xl">Sessions</h2><p className="mt-2 text-sm text-[#5f584f]">Revoke every other customer session, or sign out this browser.</p><div className="mt-4 flex flex-wrap gap-3"><Button type="button" variant="outline" className="min-h-11 rounded-none border-black/25 bg-transparent" disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.revokeOtherSessions(), "Other sessions revoked.")}>Revoke other sessions</Button><Button type="button" variant="outline" className="min-h-11 rounded-none border-black/25 bg-transparent" disabled={pending} focusableWhenDisabled={pending} onClick={() => run(async () => { const result = await customerAuthClient.signOut(); assertCustomerAuthActionSucceeded(result); try { Sentry.setUser(null); await resetStorefrontPostHog(); } catch (error: unknown) { reportStorefrontHandledError(error, "customer.account_action"); } router.replace("/"); router.refresh(); }, "Signed out.")}>Sign out</Button></div></div><div className="border border-red-900/25 p-5"><h2 className="font-display text-2xl">Delete account</h2><p className="mt-2 text-sm text-[#5f584f]">A verification email is required before deletion completes. Order records remain for legal and financial obligations.</p><Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-none" disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.deleteUser({ callbackURL: "/" }), "Check your email to confirm deletion.")}>Request account deletion</Button></div>{message ? <p role="status" className="text-sm">{message}</p> : null}</div>;
+  const connectGoogle = () =>
+    run(
+      () =>
+        customerAuthClient.linkSocial({
+          provider: "google",
+          callbackURL: customerGoogleLinkedCallbackURL,
+          errorCallbackURL: customerGoogleLinkErrorCallbackURL,
+        }),
+      null,
+    );
+
+  const signOut = () =>
+    run(async () => {
+      const result = await signOutCustomer();
+      assertCustomerAuthActionSucceeded(result);
+      try {
+        Sentry.setUser(null);
+        await resetStorefrontPostHog();
+      } catch (error: unknown) {
+        reportStorefrontHandledError(error, "customer.account_action");
+      }
+      router.replace("/");
+      router.refresh();
+    }, "Signed out.");
+
+  return (
+    <div className="mt-8 grid max-w-xl gap-4">
+      {googleAvailable ? (
+        <div className={sectionClassName}>
+          <h2 className="font-display text-2xl">Connected sign-in</h2>
+          {googleConnected ? (
+            <p className="mt-2 text-sm text-[#5f584f]">Google is connected. You can sign in with Google or with your email and password.</p>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-[#5f584f]">Connect Google to sign in with one tap. Choose the Google account that uses the same email as this account.</p>
+              <Button type="button" variant="outline" className={`mt-4 ${outlineButtonClassName}`} disabled={pending} focusableWhenDisabled={pending} onClick={connectGoogle}>Connect Google</Button>
+            </>
+          )}
+          {linkError ? <p role="alert" className="mt-3 text-sm text-red-800">{linkError}</p> : null}
+          {linkedNotice ? <p role="status" className="mt-3 text-sm text-emerald-900">{linkedNotice}</p> : null}
+        </div>
+      ) : null}
+      <div className={sectionClassName}>
+        <h2 className="font-display text-2xl">Sessions</h2>
+        <p className="mt-2 text-sm text-[#5f584f]">Revoke every other customer session, or sign out this browser.</p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button type="button" variant="outline" className={outlineButtonClassName} disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.revokeOtherSessions(), "Other sessions revoked.")}>Revoke other sessions</Button>
+          <Button type="button" variant="outline" className={outlineButtonClassName} disabled={pending} focusableWhenDisabled={pending} onClick={signOut}>Sign out</Button>
+        </div>
+      </div>
+      <div className="border border-red-900/25 p-5">
+        <h2 className="font-display text-2xl">Delete account</h2>
+        <p className="mt-2 text-sm text-[#5f584f]">A verification email is required before deletion completes. Order records remain for legal and financial obligations.</p>
+        <Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-none" disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.deleteUser({ callbackURL: "/" }), "Check your email to confirm deletion.")}>Request account deletion</Button>
+      </div>
+      {message ? <p role="status" className="text-sm">{message}</p> : null}
+    </div>
+  );
 }
