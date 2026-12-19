@@ -7,7 +7,6 @@ import {
   inquiryNotificationOutbox,
   commerceOrders,
   commerceOrderEvents,
-  commerceOrderItems,
   commerceRefunds,
   commerceReturns,
   commerceReturnItems,
@@ -40,7 +39,21 @@ import {
   type ReviewedPublicationContent,
 } from "@/lib/catalog-approval-policy";
 import { requestCashfreeRefund } from "@/lib/cashfree-refunds";
+import {
+  maskPhone,
+  type ShipmentStatus,
+} from "@/lib/commerce-fulfilment";
 import { canTransitionCommerceReturn } from "@/lib/commerce-lifecycle";
+import { readCommerceOrderDetail, type CommerceOrderDetail } from "@/lib/commerce-order-detail";
+import {
+  applyShipmentUpdate,
+  clearShipmentTracking,
+  readShipmentTrackingClearForm,
+  readShipmentUpdateForm,
+  runShipmentChange,
+  shipmentTrackingClearSchema,
+  shipmentUpdateSchema,
+} from "@/lib/commerce-shipments";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { safeAuditMetadata } from "@/lib/ops-audit";
 import { requireCapability } from "@/lib/session";
@@ -679,8 +692,12 @@ export type CommerceOrderRow = {
   paymentState: string | null;
   totalAmountMinor: number | null;
   guestEmail: string | null;
+  /** Last four digits only; the full number is on the order detail page. */
+  phoneMasked: string | null;
   placedAt: Date;
-  shipmentStatus: string | null;
+  shipmentStatus: ShipmentStatus | null;
+  /** Sent back with a shipment save so a stale form is refused. */
+  shipmentUpdatedAt: Date | null;
   courier: string | null;
   trackingNumber: string | null;
 };
@@ -691,7 +708,7 @@ export async function listCommerceOrders(): Promise<CommerceOrderRow[]> {
     session.user.role,
     "commerce.refunds.manage",
   );
-  return db
+  const rows = await db
     .select({
       id: commerceOrders.id,
       orderNumber: commerceOrders.orderNumber,
@@ -703,8 +720,10 @@ export async function listCommerceOrders(): Promise<CommerceOrderRow[]> {
         ? commerceOrders.totalAmountMinor
         : sql<number | null>`null::bigint`,
       guestEmail: commerceOrders.guestEmail,
+      phone: sql<string | null>`${commerceOrders.shippingAddressSnapshot}->>'phone'`,
       placedAt: commerceOrders.placedAt,
       shipmentStatus: shipments.status,
+      shipmentUpdatedAt: shipments.updatedAt,
       courier: shipments.courier,
       trackingNumber: shipments.trackingNumber,
     })
@@ -712,122 +731,42 @@ export async function listCommerceOrders(): Promise<CommerceOrderRow[]> {
     .leftJoin(shipments, eq(shipments.orderId, commerceOrders.id))
     .orderBy(desc(commerceOrders.placedAt), desc(commerceOrders.id))
     .limit(100);
+  return rows.map(({ phone, ...row }) => ({ ...row, phoneMasked: maskPhone(phone) }));
 }
 
-const shipmentUpdateSchema = z.object({
-  orderId: z.string().uuid(),
-  status: z.enum(["pending", "booked", "shipped", "delivered", "rto", "cancelled"]),
-  courier: z.string().trim().max(160).optional(),
-  trackingNumber: z.string().trim().max(160).optional(),
-}).superRefine((value, context) => {
-  if (value.status === "shipped" && (!value.courier || !value.trackingNumber)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["trackingNumber"], message: "Courier and tracking number are required before marking shipped." });
-  }
-});
+export type { CommerceOrderDetail } from "@/lib/commerce-order-detail";
+
+export async function getCommerceOrderDetail(orderNumber: string): Promise<CommerceOrderDetail | null> {
+  const session = await requireCapability("commerce.view");
+  return readCommerceOrderDetail(orderNumber, {
+    canManagePayments: hasOpsCapability(session.user.role, "commerce.refunds.manage"),
+  });
+}
+
+function revalidateOrderScreens() {
+  revalidatePath("/commerce/orders");
+  revalidatePath("/(dashboard)/commerce/orders/[orderNumber]", "page");
+  revalidatePath("/commerce");
+}
 
 export async function updateShipmentAction(formData: FormData): Promise<ActionResult> {
   const session = await requireCapability("commerce.shipments.update");
-  const parsed = shipmentUpdateSchema.safeParse({
-    orderId: formData.get("orderId"),
-    status: formData.get("status"),
-    courier: String(formData.get("courier") ?? "").trim() || undefined,
-    trackingNumber: String(formData.get("trackingNumber") ?? "").trim() || undefined,
-  });
+  const parsed = shipmentUpdateSchema.safeParse(readShipmentUpdateForm(formData));
   if (!parsed.success) return actionError("Shipment was not updated.", zodFieldErrors(parsed.error));
 
-  await db.transaction(async (transaction) => {
-    const [order] = await transaction.select({
-      id: commerceOrders.id,
-      status: commerceOrders.status,
-      paymentState: commerceOrders.paymentState,
-    }).from(commerceOrders).where(eq(commerceOrders.id, parsed.data.orderId)).for("update").limit(1);
-    if (!order) throw new Error("Order was not found");
-    const [shipment] = await transaction.select({
-      id: shipments.id,
-      status: shipments.status,
-    }).from(shipments).where(eq(shipments.orderId, order.id)).for("update").limit(1);
-    const shipmentTransitions = {
-      pending: ["pending", "booked", "cancelled"],
-      booked: ["booked", "shipped", "cancelled"],
-      shipped: ["shipped", "delivered", "rto"],
-      delivered: ["delivered", "rto"],
-      rto: ["rto"],
-      cancelled: ["cancelled", "booked"],
-    } as const;
-    if (
-      shipment &&
-      !shipmentTransitions[shipment.status].includes(parsed.data.status as never)
-    ) {
-      throw new Error("Shipment status cannot move backwards");
-    }
-    const orderTransitionSources = {
-      booked: ["confirmed", "processing"],
-      shipped: ["confirmed", "processing", "shipped"],
-      delivered: ["shipped", "delivered"],
-      rto: ["shipped", "delivered", "returned"],
-    } as const;
-    if (parsed.data.status in orderTransitionSources) {
-      if (order.paymentState !== "paid") {
-        throw new Error("Only a paid order can enter fulfillment");
-      }
-      const allowedSources = orderTransitionSources[
-        parsed.data.status as keyof typeof orderTransitionSources
-      ];
-      if (!allowedSources.includes(order.status as never)) {
-        throw new Error("Order status does not permit this shipment transition");
-      }
-    }
-    const now = new Date();
-    const values = {
-      status: parsed.data.status,
-      courier: parsed.data.courier ?? null,
-      trackingNumber: parsed.data.trackingNumber ?? null,
-      shippedAt: parsed.data.status === "shipped" ? now : undefined,
-      deliveredAt: parsed.data.status === "delivered" ? now : undefined,
-      rtoAt: parsed.data.status === "rto" ? now : undefined,
-      updatedAt: now,
-    } as const;
-    if (shipment) {
-      await transaction.update(shipments).set(values).where(eq(shipments.id, shipment.id));
-    } else {
-      await transaction.insert(shipments).values({ orderId: order.id, ...values });
-    }
-    const orderTransition = {
-      booked: { status: "processing", eventType: "shipment_booked" },
-      shipped: { status: "shipped", eventType: "shipped" },
-      delivered: { status: "delivered", eventType: "delivered" },
-      rto: { status: "returned", eventType: "returned" },
-    } as const;
-    const transition = parsed.data.status in orderTransition
-      ? orderTransition[parsed.data.status as keyof typeof orderTransition]
-      : null;
-    if (transition && order.status !== transition.status) {
-      await transaction.update(commerceOrders).set({ status: transition.status, updatedAt: now }).where(eq(commerceOrders.id, order.id));
-      const [orderEvent] = await transaction.insert(commerceOrderEvents).values({
-        orderId: order.id,
-        eventType: transition.eventType,
-        fromStatus: order.status,
-        toStatus: transition.status,
-        idempotencyKey: `shipment:${order.id}:${parsed.data.status}`,
-        actorId: session.user.id,
-      }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });
-      if (orderEvent && (parsed.data.status === "shipped" || parsed.data.status === "delivered")) {
-        await transaction.insert(notificationOutbox).values({
-          orderEventId: orderEvent.id,
-          kind: parsed.data.status === "shipped" ? "order_shipped" : "order_delivered",
-        }).onConflictDoNothing();
-      }
-    }
-    if (parsed.data.status === "delivered") {
-      await transaction
-        .update(commerceOrderItems)
-        .set({ fulfilledQuantity: sql`${commerceOrderItems.quantity}` })
-        .where(eq(commerceOrderItems.orderId, order.id));
-    }
-  });
-  revalidatePath("/commerce/orders");
-  revalidatePath("/commerce");
-  return actionOk();
+  const result = await runShipmentChange(() => applyShipmentUpdate(parsed.data, session.user.id));
+  if (result.ok) revalidateOrderScreens();
+  return result;
+}
+
+export async function clearShipmentTrackingAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("commerce.shipments.update");
+  const parsed = shipmentTrackingClearSchema.safeParse(readShipmentTrackingClearForm(formData));
+  if (!parsed.success) return actionError("Courier and tracking number were not cleared.", zodFieldErrors(parsed.error));
+
+  const result = await runShipmentChange(() => clearShipmentTracking(parsed.data, session.user.id));
+  if (result.ok) revalidateOrderScreens();
+  return result;
 }
 
 const refundRequestSchema = z.object({
@@ -915,10 +854,10 @@ export async function requestRefundAction(formData: FormData): Promise<ActionRes
     console.error("[Cashfree refund] provider outcome requires reconciliation", {
       name: error instanceof Error ? error.name : "UnknownError",
     });
-    revalidatePath("/commerce/orders");
+    revalidateOrderScreens();
     return actionError("Refund outcome is being verified. Do not submit another refund.");
   }
-  revalidatePath("/commerce/orders");
+  revalidateOrderScreens();
   return actionOk();
 }
 

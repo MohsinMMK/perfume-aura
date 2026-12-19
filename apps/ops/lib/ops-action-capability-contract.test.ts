@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+import { hasOpsCapability } from "./ops-access";
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
 
@@ -32,6 +33,12 @@ describe("direct operations action capability boundaries", () => {
         name: "updateShipmentAction",
         capability: "commerce.shipments.update",
         input: "shipmentUpdateSchema.safeParse",
+      },
+      {
+        source: commerce,
+        name: "clearShipmentTrackingAction",
+        capability: "commerce.shipments.update",
+        input: "shipmentTrackingClearSchema.safeParse",
       },
       {
         source: commerce,
@@ -117,13 +124,87 @@ describe("direct operations action capability boundaries", () => {
   });
 
   it("requires paid state without letting shipment updates mutate payment", async () => {
-    const commerce = await sourceFile("commerce.ts");
-    const shipment = exportedFunction(commerce, "updateShipmentAction");
+    const [commerce, shipmentsSource] = await Promise.all([
+      sourceFile("commerce.ts"),
+      sourceFile("commerce-shipments.ts"),
+    ]);
+    const action = exportedFunction(commerce, "updateShipmentAction");
+    const shipment = exportedFunction(shipmentsSource, "applyShipmentUpdate");
+    const clear = exportedFunction(shipmentsSource, "clearShipmentTracking");
 
+    assert.match(action, /applyShipmentUpdate\(parsed\.data, session\.user\.id\)/);
     assert.match(shipment, /paymentState: commerceOrders\.paymentState/);
-    assert.match(shipment, /order\.paymentState !== "paid"/);
-    assert.doesNotMatch(shipment, /\.set\(\{[^}]*paymentState/s);
-    assert.doesNotMatch(shipment, /paymentAttempts/);
+    // Payment rules guard a status change only, so a correction stays possible.
+    assert.match(shipment, /if \(statusChanged && hasKey\(orderTransitionSources, input\.status\)\)/);
+    assert.match(shipment, /allowedPaymentStates\.includes\(order\.paymentState\)/);
+    assert.match(shipmentsSource, /booked: \["paid"\],\s*shipped: \["paid"\],/);
+    for (const body of [action, shipment, clear]) {
+      assert.doesNotMatch(body, /\.set\(\{[^}]*paymentState/s);
+      assert.doesNotMatch(body, /paymentAttempts|commerceRefunds/);
+    }
+  });
+
+  it("keeps the shipment write path out of the browser-callable action surface", async () => {
+    const [commerce, shipmentsSource] = await Promise.all([
+      sourceFile("commerce.ts"),
+      sourceFile("commerce-shipments.ts"),
+    ]);
+    // Every export of a "use server" module is a callable action; the write
+    // path must stay in a plain module reached only after authorization.
+    assert.doesNotMatch(shipmentsSource, /^["']use server["']/m);
+    assert.doesNotMatch(commerce, /export \{[^}]*(applyShipmentUpdate|clearShipmentTracking)/s);
+    // Both actions turn a refusal into field errors through the tested helper.
+    const updateAction = exportedFunction(commerce, "updateShipmentAction");
+    assert.match(updateAction, /runShipmentChange\(\(\) => applyShipmentUpdate\(parsed\.data, session\.user\.id\)\)/);
+    const clearAction = exportedFunction(commerce, "clearShipmentTrackingAction");
+    assert.match(clearAction, /runShipmentChange\(\(\) => clearShipmentTracking\(parsed\.data, session\.user\.id\)\)/);
+    // Both core functions refuse a stale form against the locked row.
+    for (const name of ["applyShipmentUpdate", "clearShipmentTracking"]) {
+      assert.match(exportedFunction(shipmentsSource, name), /assertShipmentUnchanged\(shipment, input\.expectedUpdatedAt\)/);
+    }
+  });
+
+  it("reads order detail only after authorization, from a plain module", async () => {
+    const [commerce, detailSource] = await Promise.all([
+      sourceFile("commerce.ts"),
+      sourceFile("commerce-order-detail.ts"),
+    ]);
+    assert.doesNotMatch(detailSource, /^["']use server["']/m);
+    assert.doesNotMatch(commerce, /export \{[^}]*readCommerceOrderDetail/s);
+    const read = exportedFunction(commerce, "getCommerceOrderDetail");
+    const authorization = read.indexOf('await requireCapability("commerce.view")');
+    const detail = read.indexOf("readCommerceOrderDetail(");
+    assert.ok(authorization >= 0 && authorization < detail, "order detail must authorize first");
+    assert.match(read, /hasOpsCapability\(session\.user\.role, "commerce\.refunds\.manage"\)/);
+  });
+
+  it("audits every shipment change inside the shipment transaction", async () => {
+    const shipmentsSource = await sourceFile("commerce-shipments.ts");
+    for (const name of ["applyShipmentUpdate", "clearShipmentTracking"]) {
+      const body = exportedFunction(shipmentsSource, name);
+      const transaction = body.indexOf("db.transaction(");
+      const audit = body.indexOf("transaction.insert(opsAuditEvents)");
+      assert.ok(transaction >= 0, `${name} must use one transaction`);
+      assert.ok(audit > transaction, `${name} must audit inside its transaction`);
+      assert.doesNotMatch(body, /appendOpsAuditEvent/);
+    }
+    for (const action of [
+      "commerce.shipment.status_updated",
+      "commerce.shipment.cancelled",
+      "commerce.shipment.tracking_updated",
+      "commerce.shipment.tracking_cleared",
+    ]) {
+      assert.ok(shipmentsSource.includes(`"${action}"`), `${action} must be recorded`);
+    }
+  });
+
+  it("lets staff update shipments but never refunds or finance", () => {
+    assert.equal(hasOpsCapability("staff", "commerce.view"), true);
+    assert.equal(hasOpsCapability("staff", "commerce.shipments.update"), true);
+    for (const capability of ["commerce.refunds.manage", "finance.view", "payments.record"] as const) {
+      assert.equal(hasOpsCapability("staff", capability), false, `staff must not hold ${capability}`);
+    }
+    assert.equal(hasOpsCapability("user", "commerce.shipments.update"), false);
   });
 
   it("keeps an ambiguous refund reserved until provider reconciliation", async () => {
