@@ -46,8 +46,8 @@ export const faqItems = [
       "Checkout will be prepaid through Cashfree UPI. Google Pay and other supported UPI apps may appear when available for your device. Cash on delivery will not be offered. Payment is not available yet.",
   },
   {
-    question: "Will delivery be available across India?",
+    question: "Where will you deliver?",
     answer:
-      "India-wide delivery is planned. Fees, thresholds, courier details, and delivery estimates are not available yet.",
+      "Delivery will start within Telangana. Fees, courier details, and delivery estimates will be published with the shipping policy.",
   },
 ] as const;

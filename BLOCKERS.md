@@ -79,15 +79,20 @@ Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
 - **Cashfree:** sign up as an individual without GST, with PAN, Aadhaar and
   the settlement bank account (checklist in the plan). Confirm that a personal
   savings account is accepted.
-- **Policy pages before Cashfree KYC:** `/terms` and `/shipping` on the live
-  site are placeholders, and `/shipping` still says "India-wide delivery is
-  planned". Cashfree reviews the site before approval. It needs:
-  - the owner's legal name with the "Perfume Aura" trade name;
-  - contact email and phone;
-  - terms, privacy, refund/returns, shipping and pricing pages.
-  The pages must reflect Telangana-only delivery, ₹99 / free over ₹999 and
-  prepaid UPI. Agents can draft them; the owner (and counsel or a CA) must
-  approve them.
+- **Policy pages before Cashfree KYC:** drafts of terms, shipping, returns and
+  privacy (Telangana-only) await the owner's review in the policy-pages PR.
+  To publish them:
+  - approve the text, and the open choices listed in that PR;
+  - put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
+    storefront env;
+  - flip `STOREFRONT_POLICIES_PUBLISHED` to `true` in the compose file and
+    deploy.
+  Counsel and CA review are still advised.
+- **Support mailbox:** `perfumeaura.com` has no MX record, so
+  `support@perfumeaura.com` cannot receive mail. The policies, Cashfree and
+  Google all use it. Set up receiving, for example Cloudflare Email Routing
+  forwarding to the owner's inbox, before publishing the policies. This is a
+  DNS change, so the owner must approve it.
 - **"Inspired by" listings vs Cashfree:** Cashfree's prohibited list includes
   "replicas or imitations of designer goods". The live catalog lists
   `Inspired by <brand> <reference>` products (COM-ADR-031/033). Ask Cashfree in
