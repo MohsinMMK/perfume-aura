@@ -630,9 +630,21 @@ Auth: `/login`, `/forgot-password`, `/reset-password`, `/two-factor`.
 Inventory: `/dashboard`, `/products`, `/series`, `/stock`, `/stock/oil`,
 `/stock/supplies`, `/stock/low`, `/finance`, `/reports`. Sales: `/sales/new`, `/customers`, `/invoices`,
 `/invoices/ar`, `/payments`. Commerce: `/commerce`, `/commerce/catalog`,
-`/commerce/orders`, `/commerce/promotions`, `/commerce/reviews`,
-`/commerce/support`, `/commerce/settings`. Settings: `/settings/security`,
-`/settings/staff`.
+`/commerce/orders`, `/commerce/orders/[orderNumber]`, `/commerce/promotions`,
+`/commerce/reviews`, `/commerce/support`, `/commerce/settings`. Settings:
+`/settings/security`, `/settings/staff`.
+
+Orders: the list links each order to its detail page and shows only the last
+four phone digits. The detail page shows items, the order's address snapshot,
+order history and the shipment card; payment state, prices and totals appear
+only with `commerce.refunds.manage`. Shipment saves (`commerce.shipments.update`):
+a blank courier or AWB field keeps the saved value; "Clear courier and AWB" is
+the only way to remove them and is refused once shipped. Shipped, delivered
+and RTO need both values. Refusals return their reason to the form. Each change
+writes an `ops_audit_events` row (`target_type` `commerce_shipment`) in the
+same transaction: `commerce.shipment.status_updated`, `.cancelled`,
+`.tracking_updated` or `.tracking_cleared`, with order number, statuses and the
+previous and new courier/AWB. A save that changes nothing writes nothing.
 
 Ops flow: receive oil (1 kg/1 L bottles), base and packaging; each series sets
 its oil share and per-size bottle/box; a local sale makes missing bottles from

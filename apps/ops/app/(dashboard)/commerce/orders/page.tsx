@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card } from "@astryxdesign/core/Card";
 import {
   Table,
@@ -13,6 +14,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { PageHeader } from "@/components/page-header";
 import { listCommerceOrders } from "@/lib/commerce";
+import { humanizeCode } from "@/lib/commerce-fulfilment";
+import { formatBusinessDateTime } from "@/lib/business-date";
 import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
@@ -55,12 +58,22 @@ export default async function CommerceOrdersPage() {
                 <TableRow key={row.id}>
                   <TableCell>
                     <VStack gap={0.5}>
-                      <Text weight="medium">{row.orderNumber}</Text>
-                      <Text type="supporting">{row.placedAt.toLocaleString("en-IN")}</Text>
+                      <Link
+                        href={`/commerce/orders/${encodeURIComponent(row.orderNumber)}`}
+                        className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        {row.orderNumber}
+                      </Link>
+                      <Text type="supporting">{formatBusinessDateTime(row.placedAt)}</Text>
                     </VStack>
                   </TableCell>
-                  <TableCell>{row.guestEmail ?? "Account customer"}</TableCell>
-                  <TableCell><Token size="sm" label={row.status} color="gray" /></TableCell>
+                  <TableCell>
+                    <VStack gap={0.5}>
+                      <Text>{row.guestEmail ?? "Account customer"}</Text>
+                      {row.phoneMasked ? <Text type="supporting">Phone {row.phoneMasked}</Text> : null}
+                    </VStack>
+                  </TableCell>
+                  <TableCell><Token size="sm" label={humanizeCode(row.status)} color="gray" /></TableCell>
                   {canManagePayments ? (
                     <TableCell>
                       {row.paymentState ?? "—"}
@@ -68,9 +81,17 @@ export default async function CommerceOrdersPage() {
                     </TableCell>
                   ) : null}
                   <TableCell>
-                    {row.shipmentStatus ?? "Not created"}
+                    {row.shipmentStatus ? humanizeCode(row.shipmentStatus) : "Not created"}
                     <Text as="p" type="supporting">{[row.courier, row.trackingNumber].filter(Boolean).join(" · ")}</Text>
-                    <ShipmentUpdateForm order={row} />
+                    <ShipmentUpdateForm
+                      shipment={{
+                        orderId: row.id,
+                        orderNumber: row.orderNumber,
+                        shipmentStatus: row.shipmentStatus,
+                        courier: row.courier,
+                        trackingNumber: row.trackingNumber,
+                      }}
+                    />
                   </TableCell>
                   {canManagePayments ? <TableCell className="text-right tabular-nums">{row.totalAmountMinor === null ? "—" : formatInr(row.totalAmountMinor)}</TableCell> : null}
                 </TableRow>
