@@ -6,7 +6,7 @@ export type ApprovedCommercePolicy = Readonly<{
   freeShippingThresholdMinor: number;
   supportChannel: "support@perfumeaura.com";
   deliveryArea: "We currently deliver within Telangana only.";
-  deliveryEstimate: "Each PIN code has its own business-day estimate, shown when you check it and at checkout.";
+  deliveryEstimate: "Each PIN code has its own business-day estimate, shown when you check it.";
   cancellationSummary: "Cancellation is available before dispatch.";
   returnsSummary: "Unopened products may be requested for return within seven days of delivery. Damaged or incorrect items must be reported to support.";
 }>;
@@ -52,7 +52,7 @@ export function resolveApprovedCommercePolicy(
     freeShippingThresholdMinor: settings.freeShippingThresholdMinor,
     supportChannel: "support@perfumeaura.com",
     deliveryArea: "We currently deliver within Telangana only.",
-    deliveryEstimate: "Each PIN code has its own business-day estimate, shown when you check it and at checkout.",
+    deliveryEstimate: "Each PIN code has its own business-day estimate, shown when you check it.",
     cancellationSummary: "Cancellation is available before dispatch.",
     returnsSummary: "Unopened products may be requested for return within seven days of delivery. Damaged or incorrect items must be reported to support.",
   };
