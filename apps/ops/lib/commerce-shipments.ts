@@ -64,6 +64,8 @@ export class ShipmentUpdateError extends Error {
   constructor(
     message: string,
     readonly fields: readonly ShipmentField[] = [],
+    /** Short text shown beside each named field; the message is shown once. */
+    readonly fieldMessage: string = message,
   ) {
     super(message);
     this.name = "ShipmentUpdateError";
@@ -127,7 +129,7 @@ export async function applyShipmentUpdate(
     const tracking = mergeShipmentTracking(shipment ?? null, input);
     const missing = missingTrackingFields(input.status, tracking);
     if (missing.length > 0) {
-      throw new ShipmentUpdateError(TRACKING_REQUIRED_MESSAGE, missing);
+      throw new ShipmentUpdateError(TRACKING_REQUIRED_MESSAGE, missing, "Required once shipped, delivered or returned.");
     }
 
     if (hasKey(orderTransitionSources, input.status)) {
@@ -259,6 +261,7 @@ export async function clearShipmentTracking(
       throw new ShipmentUpdateError(
         "Courier and tracking number cannot be cleared once the shipment has shipped.",
         ["courier", "trackingNumber"],
+        "Can no longer be cleared.",
       );
     }
     if (!shipment.courier && !shipment.trackingNumber) {

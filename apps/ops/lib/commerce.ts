@@ -889,7 +889,7 @@ function revalidateOrderScreens() {
 
 function shipmentRefusal(error: ShipmentUpdateError): ActionResult<never> {
   const fieldErrors = error.fields.length > 0
-    ? Object.fromEntries(error.fields.map((field) => [field, [error.message]]))
+    ? Object.fromEntries(error.fields.map((field) => [field, [error.fieldMessage]]))
     : undefined;
   return actionError(error.message, fieldErrors);
 }

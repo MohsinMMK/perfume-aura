@@ -49,13 +49,15 @@ export function ShipmentUpdateForm({
   const [status, setStatus] = useState<ShipmentStatus>(shipment.shipmentStatus ?? "pending");
   const [isClearOpen, setClearOpen] = useState(false);
   const [clearPending, setClearPending] = useState(false);
+  const [savedRevision, setSavedRevision] = useState(0);
 
   const savedStatus = shipment.shipmentStatus;
   const hasSavedTracking = Boolean(shipment.courier || shipment.trackingNumber);
   const canClear = savedStatus !== null && canClearShipmentTracking(savedStatus) && hasSavedTracking;
-  // Remount the inputs when the saved values change, so a cleared value is
-  // not shown (and resubmitted) from the previous render.
-  const fieldsKey = `${shipment.courier ?? ""}\u0000${shipment.trackingNumber ?? ""}`;
+  // Remount the inputs after each save and whenever the saved values change,
+  // so they show what is stored: a field left blank shows the kept value
+  // again, and a cleared value is not resubmitted from the previous render.
+  const fieldsKey = `${savedRevision}\u0000${shipment.courier ?? ""}\u0000${shipment.trackingNumber ?? ""}`;
 
   async function updateShipment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,6 +68,7 @@ export function ShipmentUpdateForm({
       const result = await updateShipmentAction(new FormData(event.currentTarget));
       setFieldErrors(firstFieldErrors(result));
       setMessage(result.ok ? "Shipment saved" : result.error);
+      if (result.ok) setSavedRevision((revision) => revision + 1);
     } catch {
       setMessage("Shipment update failed. Reload the page and try again.");
     } finally {
