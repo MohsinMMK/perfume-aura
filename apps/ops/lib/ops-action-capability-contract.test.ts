@@ -47,6 +47,24 @@ describe("direct operations action capability boundaries", () => {
         input: "refundRequestSchema.safeParse",
       },
       {
+        source: commerce,
+        name: "updateShippingServiceabilityAction",
+        capability: "commerce.release-gates.manage",
+        input: "shippingServiceabilityFormSchema.safeParse",
+      },
+      {
+        source: commerce,
+        name: "previewShippingServiceabilityImportAction",
+        capability: "commerce.release-gates.manage",
+        input: "serviceabilityImportSchema.safeParse",
+      },
+      {
+        source: commerce,
+        name: "importShippingServiceabilityAction",
+        capability: "commerce.release-gates.manage",
+        input: "serviceabilityImportSchema.safeParse",
+      },
+      {
         source: products,
         name: "updateVariantAction",
         capability: "catalog.manage-commercials",
