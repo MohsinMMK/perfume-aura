@@ -157,7 +157,7 @@ blank public names, zero `family_approved_exact_pending`, zero `unresolved`.
 | CART-001 | Proposed | Persist server-authoritative guest carts. | Quantity and current price/availability are revalidated before checkout; client values are never trusted as financial truth. |
 | CART-002 | Proposed | Make empty-cart recovery useful. | Empty cart links to approved products or collections without fabricated recommendations. |
 | CHECK-001 | Accepted | Require a verified customer account when checkout opens. | Visitors may browse and build a cart anonymously, but `/checkout` redirects signed-out visitors to customer sign-in and every new order is linked from the server-verified session. |
-| CHECK-002 | Blocked | Use one authoritative India shipping and return policy. | The implemented public projection remains absent unless both release planes, checkout, every policy approval, ₹99/₹999 values, and the support mailbox match the locked decision. Return creation requires a fully fulfilled delivered order inside seven calendar days. Completion remains blocked until India-wide serviceability, courier, policy, tax, support, and every customer surface are approved and verified. |
+| CHECK-002 | Blocked | Use one authoritative shipping and return policy for the launch delivery area (Telangana, COM-ADR-035). | The implemented public projection remains absent unless both release planes, checkout, every policy approval, ₹99/₹999 values, and the support mailbox match the locked decision. Return creation requires a fully fulfilled delivered order inside seven calendar days. Checkout and the public PIN check serve only active Telangana PIN codes with a courier and their own business-day range, and refuse an address outside Telangana with "We currently deliver within Telangana only." Completion remains blocked until the Telangana PIN list, Shiprocket/own-rider courier, policy, tax, support, and every customer surface are approved and verified. |
 | INV-001 | Proposed | Reserve stock atomically. | Reservation cannot exceed available quantity and is created in a transaction with deterministic lock order. |
 | INV-002 | Proposed | Release abandoned reservations. | Expired, cancelled, and failed checkout reservations release exactly once and produce auditable stock events. |
 | ORD-001 | Proposed | Keep customer order lifecycle separate from invoices. | Order records immutable purchase facts; controlled workflow creates or links financial invoice records. |
@@ -237,6 +237,7 @@ reading. Do not silently rewrite a frozen decision cell.
 | COM-ADR-032 | 2026-08-29 | Accepted | Replace the active catalog with the exact owner-supplied 2026-08-29 sources: 94 main products and 20 Signature products; price main rows 1–16 at ₹600/₹800/₹1,400 for 30/50/100 ml, main rows 17–94 at ₹450/₹650/₹1,200, and Signature rows at their supplied 50/105 ml prices. Carry forward only previously approved inspired mappings that still identify a replacement row, keep all other inspired titles blank, and keep every legal, import, publication, checkout, and release gate closed. | This supersedes only the source count, source sequence, names, and retail-price fields recorded by COM-ADR-013, COM-ADR-019, COM-ADR-024, COM-ADR-029, and COM-ADR-031. It preserves their still-valid title-pattern, legal, packaging, and fail-closed release boundaries. The replacement mapping digest is `c90c911274322b411783f2bbfadd29c8bd62582b573571923df66a86ad2980b3`; SKU, cost, stock, content, media, legal clearance, production import, publication, checkout, and all release flags remain pending. |
 | COM-ADR-033 | 2026-08-29 | Accepted | Research the 49 replacement main-list rows without storefront titles; map 34 rows with a defensible or owner-directed potential brand/reference to Inspired, place the remaining 15 generic, brand-only, conflicting, multi-brand, or non-exact names in a temporary `Unknown` collection using their supplied literal names, and expose all 114 products without changing any supplied price. | The owner explicitly requested the research-led split and temporary Unknown label. The resulting catalog is 79 Inspired, 15 Unknown, and 20 Signature. Exact row evidence and reasons are recorded in the B03 reconciliation packet and `REFERENCE.md`. The approved Inspired mapping digest is `e248eed86501021ef5b2719aa1db335173c08c531473f1d9a047a02bbc03e864`; legal clearance, permanent naming for Unknown, bottle/packaging references, production Neon import, publication, checkout, and every release flag remain separate fail-closed gates. |
 | COM-ADR-034 | 2026-10-25 | Accepted | Recreate the reference site's opening, stacking claim cards and arc narrative with Perfume Aura assets, and smooth wheel scrolling with Lenis wired to ScrollTrigger. The opening stays short, skippable and once per session; smoothing is wheel-only and off for reduced motion. | The owner asked for the reference motion after reviewing it. This supersedes the REFERENCE motion contract's "no Lenis" choice; COM-ADR-026's ban on long blocking intros and every accessibility boundary remain. |
+| COM-ADR-035 | 2026-12-19 | Accepted | Launch delivery within Telangana only, by road through Shiprocket courier partners or the owner's own rider (`manual`). Checkout and the public PIN check serve a PIN only when it is active, in Telangana (`TS`) and has a courier; each PIN carries its own 1–15 business-day range, and the delivery address must be in Telangana. Delhivery and India Post are no longer launch couriers. | No GST registration yet, so no inter-state supply; Cashfree prepaid UPI only, no COD. The PIN list is built from the India Post All India Pincode Directory (data.gov.in, GODL-India) filtered by state, never by the `50` prefix, then reviewed and imported in Ops. The database admits every state code, so widening the area is one constant change plus a new decision, with no migration. |
 
 Field-level supersession rules: COM-ADR-027 replaces only COM-ADR-023's
 temporary `shop.perfumeaura.com` staging-domain field. COM-ADR-023's separate
@@ -255,6 +256,11 @@ COM-ADR-033 completes the discovery-listing identity split for all 94 main
 rows. It does not supersede COM-ADR-022's bottle/packaging restriction or any
 legal, import, publication, checkout, or release gate.
 
+COM-ADR-035 replaces only COM-ADR-010's India-wide delivery reach for launch,
+and COM-ADR-030's Delhivery/India Post couriers and fixed 3–7 business-day
+estimate. COM-ADR-010's INR market and planning facts, and COM-ADR-030's
+₹99/₹999 shipping, returns, cancellation, and support values, remain accepted.
+
 ### Outstanding owner/legal inputs
 
 Accepted scope does not make catalog rows sale-ready. These facts remain required:
@@ -263,7 +269,7 @@ Accepted scope does not make catalog rows sale-ready. These facts remain require
 - **COM-ADR-016 / 018–021 / 032 / 033 mappings:** 79 main-list rows now have owner-approved title-reference strings and 15 are explicitly `not_applicable_unknown`. Exact rows, evidence metadata, and reasons are recorded in [`REFERENCE.md`](REFERENCE.md#main-list-mapping-register) and the [B03 reconciliation packet](review-packets/2026-08-29-b03-49-name-reconciliation.md). `main_list:37`, `main_list:74`, and `main_list:87` retain explicit evidence gaps; `main_list:35` retains Ulta only as labeled strongest-available retailer evidence. All 20 Signature names have mapping not applicable. No unsupported brand may silently replace an Unknown name.
 - **COM-ADR-022 bottle/packaging surface:** designer and inspired-reference names stay disabled on bottle labels and packaging until separate owner approval and India-counsel approval for that surface. This product policy is not legal clearance.
 - **COM-ADR-032 variant prices:** all 322 source variants have owner-supplied retail prices. SKU, cost, opening stock, reorder level, media, content, legal approval, import, and publication remain unresolved. No 10 ml row is sellable or publishable.
-- **COM-ADR-030 provider and policy inputs:** Cashfree merchant approval, Google credentials, SMTP, and dated professional/owner evidence remain required. The operating values are locked at ₹99 shipping below ₹999, free shipping from ₹999, approved Delhivery/India Post PIN codes, 3–7 business days, seven-day unopened returns, damaged/wrong-item support, cancellation only before dispatch, and `support@perfumeaura.com`; locking these values is not professional approval.
+- **COM-ADR-030 provider and policy inputs:** Cashfree merchant approval, Google credentials, SMTP, and dated professional/owner evidence remain required. The operating values are locked at ₹99 shipping below ₹999, free shipping from ₹999, active Telangana PIN codes with a Shiprocket or own-rider courier and a per-PIN 1–15 business-day range (COM-ADR-035), seven-day unopened returns, damaged/wrong-item support, cancellation only before dispatch, and `support@perfumeaura.com`; locking these values is not professional approval.
 - **COM-ADR-010 product/variant data:** INR retail price and cost, SKU, optional barcode, opening stock count, reorder level, audience, family, notes, occasion, season, intensity, concentration, longevity guidance, sillage, ingredients, usage, and approved images.
 - **COM-ADR-010 policy data:** courier, PIN-code/serviceability rules, delivery fee, free-shipping threshold, delivery estimate, returns, cancellations, tax treatment, and support channel.
 - **COM-ADR-030 provider gate:** Cashfree prepaid UPI is selected and COD is excluded. Cashfree merchant KYC, sandbox access, account-specific fees, approved UPI intent/QR methods, webhook credentials, refund operations, and production activation still require owner/provider evidence. Google Pay is presented only when supported inside the Cashfree UPI flow. Razorpay, direct Google Pay integration, manual bank transfer, and COD are not approved substitutes.
@@ -739,7 +745,7 @@ truthful, accepted checkout/shipping/tax/returns. Submission never guarantees ra
 ## Operating policies
 
 This register is locked fail-closed and is **not an approval**. Every evidence
-row below is still Pending. Locked ₹99/₹999, 3–7 day, seven-day return, and
+row below is still Pending. Locked ₹99/₹999, per-PIN delivery-day, seven-day return, and
 `support@perfumeaura.com` values are implementation inputs, not CA, counsel, or
 owner sign-off.
 
@@ -794,8 +800,9 @@ unless the separate surface approvals in `docs/COMMERCE.md` are complete.
 
 | Decision | Evidence reference | State |
 |---|---|---|
-| Delhivery commercial account and serviceability source | Pending | Locked |
-| India Post serviceability source and operating process | Pending | Locked |
+| Shiprocket account and Telangana courier-partner serviceability | Pending | Locked |
+| Own-rider (`manual`) delivery process for Telangana PIN codes | Pending | Locked |
+| Reviewed Telangana PIN list from the India Post directory (GODL-India) | Pending | Locked |
 | PIN-code delivery estimates | Pending | Locked |
 | Flat shipping fee and free-shipping threshold | Pending | Locked |
 | Tax treatment | Pending | Locked |

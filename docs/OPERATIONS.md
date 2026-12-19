@@ -247,6 +247,20 @@ Storefront gets full DML on addresses and no `shipment_events` access; Ops gets
 read on addresses and select/insert on `shipment_events`. Its one-time backfill
 from `storefront_customer_profile` found no rows in production.
 
+`0022_telangana_serviceability` is in the repository and **not applied**. It
+replaces `delhivery_enabled`/`india_post_enabled` with `courier`
+(`shiprocket` | `manual`), adds `state_code` and `district`, drops the 3/7 day
+defaults and adds a 1–15 day range check. It is safe on a non-empty table:
+every active row without a state is deactivated (courier and state stay NULL)
+before the new checks, so nothing is deliverable until staff import or save
+Telangana PINs. Table-level grants are unchanged; reapply both grant scripts
+anyway and expect no drift. Apply window: between the apply and the redeploy,
+the running Ops settings page and the (flag-closed) checkout still select the
+dropped columns and error, so apply and redeploy together. The Telangana PIN
+list is built locally with `pnpm --filter @perfume-aura/ops pincodes:telangana`
+from the India Post directory CSV (not committed), reviewed, then imported in
+Ops → Commerce → Settings; never load it into production from a shell.
+
 Manual apply sequence (used for `0020` and `0021`): pgBackRest full backup →
 confirm the journal ends at the previous migration → apply the file and its
 journal row in one transaction over the loopback owner connection → reapply

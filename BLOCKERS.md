@@ -25,12 +25,13 @@ and the schema contracts are in
 Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
 `lib/checkout.ts`):
 
-- **W2-C telangana-delivery (first):** migration `0022` turns serviceability
-  into one courier value plus per-PIN delivery days, removing India Post. Ops
-  gets a bulk PIN import that refuses non-Telangana PINs. The storefront shows
-  "We deliver within Telangana" and a PIN check on product and cart pages.
-  Record the decision as `COM-ADR-035`. Production has no serviceable PINs yet,
-  so checkout cannot deliver anywhere until the Telangana list is loaded.
+- **W2-C telangana-delivery (first): in review, PR open.** Migration `0022`
+  (courier `shiprocket`/`manual`, `state_code`, `district`, per-PIN 1–15
+  days; India Post and Delhivery removed), the Ops CSV import and single-PIN
+  form (Telangana only), the storefront PIN check and Telangana checkout gate,
+  and `COM-ADR-035`. After merge the owner applies `0022` by hand and
+  redeploys together (Operations). Production has no serviceable PINs, so
+  checkout delivers nowhere until the Telangana list is imported.
 - **W2-A addresses-checkout:** the address book on `/account/delivery`, a
   saved-address picker at checkout, landmark, state code and alternate phone in
   the order snapshot.
@@ -99,8 +100,10 @@ Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
   writing whether these are acceptable before submitting KYC, and decide on a
   fallback: rename them, or hide them during review. Rejection or settlement
   holds are the risk.
-- **Delivery-area list:** approve the Telangana PIN list (from the India Post
-  directory) and the pickup PIN before it is loaded.
+- **Delivery-area list:** build the Telangana PIN list with
+  `pnpm --filter @perfume-aura/ops pincodes:telangana` from the India Post
+  directory CSV, set each PIN's courier and day range, approve it and the
+  pickup PIN, then import it in Ops → Commerce → Settings after `0022`.
 - **Payments, legal and catalog:** Cashfree approval, India counsel, a CA's
   confirmation of Telangana-only selling without GST, delivery
   policies, catalog facts and media, telemetry and maintenance settings, and

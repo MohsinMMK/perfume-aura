@@ -143,14 +143,30 @@ Never use Vercel deploy skills.
 - Money persists as integer INR paise. Ops/invoice columns often `*_cents`;
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
-- Repo migrations: `0000`–`0021` (22 files). Production (VPS PostgreSQL) has
-  applied and recorded all of them.
+- Repo migrations: `0000`–`0022` (23 files). Production (VPS PostgreSQL) has
+  applied and recorded `0000`–`0021`; `0022_telangana_serviceability` is not
+  applied yet (owner-approved manual apply, see Operations).
   See [`CURRENT_STATE.md`](CURRENT_STATE.md).
 - `oil_reservations` and settlement routines are SQL in `0017`, not Drizzle TS
   tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
   has no table grants.
 - Legacy COD enum values stay for historical rows only. Active flows must not
   create or advertise COD.
+- Delivery area (COM-ADR-035, `0022`): `shipping_serviceability` keys one row
+  per PIN with `state_code` (ISO 3166-2:IN without `IN-`; Telangana is `TS`,
+  `TG` accepted as input only), optional `district`, `courier`
+  (`shiprocket` | `manual`) and its own `1 ≤ min ≤ max ≤ 15` business days. An
+  active row needs a courier and a state. The launch area is the
+  `deliverableStateCodes` constant (`["TS"]`); the database admits every
+  state, so widening is that constant plus a new decision. One validator,
+  `validateServiceabilityRow` in `packages/db`, serves the Ops form, the Ops
+  CSV import and the catalog importer. Storefront checkout and
+  `POST /api/delivery/pin-check` share `findServiceablePin`
+  (`apps/storefront/lib/delivery-serviceability.ts`); the PIN check returns
+  only `{deliverable, minDays, maxDays}`, the same "no" for every
+  non-deliverable case, and 404 without a database read until the catalog is
+  public and checkout is approved. Checkout also refuses an address whose state
+  is not the PIN's state.
 
 The following database contracts remain operational safeguards; they are not
 legacy deployment behavior:
@@ -288,8 +304,8 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 `pnpm check`.
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
-guard: `scripts/check-test-inventory.mjs`. 85 unit files (440
-cases) and 24 integration files (157 cases). DB integration uses
+guard: `scripts/check-test-inventory.mjs`. 87 unit files (443
+cases) and 27 integration files (163 cases). DB integration uses
 `--test-concurrency=1`.
 
 Ops local bootstrap:
