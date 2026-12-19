@@ -23,7 +23,11 @@ const currentDirectory = dirname(fileURLToPath(import.meta.url));
 const migrationsFolder = resolve(currentDirectory, "../drizzle");
 const opsGrantsPath = resolve(currentDirectory, "../sql/ops-runtime-grants.sql");
 const adminUrl = requireDisposableTestDatabaseUrl();
-const databaseNames = ["perfume_aura_phase21_fresh", "perfume_aura_phase21_upgrade"] as const;
+const databaseNames = [
+  "perfume_aura_phase21_fresh",
+  "perfume_aura_phase21_upgrade",
+  "perfume_aura_phase21_ops",
+] as const;
 
 function urlFor(name: string): string {
   const url = new URL(adminUrl);
@@ -196,23 +200,30 @@ describe("customer address book and shipment tracking migration (0021)", () => {
     const pool = new Pool({ connectionString: url, max: 1 });
     try {
       const seeded = await seedOrder(pool, "customer-1");
-      const profiles: Array<[string, string, string | null]> = [
-        ["customer-1", " maharashtra ", "Marine Drive"],
-        ["customer-2", "Jammu & Kashmir", "Residency Road"],
-        ["customer-3", "IN-UT", "Rajpur Road"],
-        ["customer-4", "Atlantis", "Lost Street"],
-        ["customer-5", "Kerala", null],
-        ["customer-6", "Kerala", "   "],
+      // [user, free-text state, address line 2, address line 1]
+      const profiles: Array<[string, string, string | null, string]> = [
+        ["customer-1", " maharashtra ", "Marine Drive", "10 Test Road"],
+        ["customer-2", "Jammu & Kashmir", "Residency Road", "10 Test Road"],
+        ["customer-3", "IN-UT", "Rajpur Road", "10 Test Road"],
+        ["customer-4", "Atlantis", "Lost Street", "10 Test Road"],
+        ["customer-5", "Kerala", null, "10 Test Road"],
+        ["customer-6", "Kerala", "   ", "10 Test Road"],
+        // Pre-2023 bare ISO code for Telangana maps to the current TS.
+        ["customer-7", "TG", "Banjara Hills", "10 Test Road"],
+        ["customer-8", "J&K", "Gandhi Nagar", "10 Test Road"],
+        // Over the 240-character line limit: skipped, not truncated.
+        ["customer-9", "Karnataka", "Indiranagar", `  ${"x".repeat(241)}  `],
+        ["customer-a", "Karnataka", "y".repeat(241), "10 Test Road"],
       ];
-      for (const [id, state, line2] of profiles) {
+      for (const [id, state, line2, line1] of profiles) {
         await pool.query(
           "INSERT INTO storefront_user (id, name, email) VALUES ($1, 'Customer', $2) ON CONFLICT (id) DO NOTHING",
           [id, `${id}@example.com`],
         );
         await pool.query(
           `INSERT INTO storefront_customer_profile (user_id, recipient_name, phone, address_line_1, address_line_2, city, state, postal_code)
-           VALUES ($1, ' Customer ', '+919876543210', '10 Test Road', $2, 'Test City', $3, '400001')`,
-          [id, line2, state],
+           VALUES ($1, ' Customer ', '+919876543210', $4, $2, 'Test City', $3, '400001')`,
+          [id, line2, state, line1],
         );
       }
 
@@ -227,9 +238,11 @@ describe("customer address book and shipment tracking migration (0021)", () => {
         { user_id: "customer-1", state_code: "MH", recipient_name: "Customer", is_default: true, address_type: "home" },
         { user_id: "customer-2", state_code: "JK", recipient_name: "Customer", is_default: true, address_type: "home" },
         { user_id: "customer-3", state_code: "UK", recipient_name: "Customer", is_default: true, address_type: "home" },
+        { user_id: "customer-7", state_code: "TS", recipient_name: "Customer", is_default: true, address_type: "home" },
+        { user_id: "customer-8", state_code: "JK", recipient_name: "Customer", is_default: true, address_type: "home" },
       ]);
       const kept = await pool.query<{ count: string }>("SELECT count(*)::text AS count FROM storefront_customer_profile");
-      assert.equal(kept.rows[0]?.count, "6", "the old profile table must be kept intact");
+      assert.equal(kept.rows[0]?.count, "10", "the old profile table must be kept intact");
 
       const statuses = await pool.query<{ labels: string[] }>(
         "SELECT enum_range(NULL::shipment_status)::text[] AS labels",
@@ -383,21 +396,25 @@ describe("customer address book and shipment tracking migration (0021)", () => {
   });
 
   it("gives Ops read-only saved addresses and insert-only shipment events", async () => {
-    const url = urlFor(databaseNames[1]);
+    // Own database, migrated and seeded here, so this case runs on its own.
+    const databaseName = databaseNames[2];
+    const url = urlFor(databaseName);
+    await migrateAt(url);
     // Model the role bootstrap: blanket DML first, then the reviewed script.
     await adminPool.query(
       `CREATE ROLE ${quoted(opsRole)} LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '${opsPassword}'`,
     );
     const owner = new Pool({ connectionString: url, max: 1 });
     try {
-      await owner.query(`GRANT CONNECT ON DATABASE ${quoted(databaseNames[1])} TO ${quoted(opsRole)}`);
+      await owner.query(`GRANT CONNECT ON DATABASE ${quoted(databaseName)} TO ${quoted(opsRole)}`);
       await owner.query(`GRANT USAGE ON SCHEMA public TO ${quoted(opsRole)}`);
       await owner.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${quoted(opsRole)}`);
       assert.equal(await applyOpsGrants(url, opsRole), "", "ops grant script reported privilege drift");
 
-      const shipment = await owner.query<{ id: string; order_id: string }>("SELECT id, order_id FROM shipments LIMIT 1");
-      const seeded = shipment.rows[0];
-      assert.ok(seeded);
+      const customerId = "customer-ops";
+      const seeded = await seedOrder(owner, customerId);
+      await owner.query(insertAddress, addressValues(customerId, { is_default: true }));
+      await owner.query(insertAddress, addressValues(customerId, { address_line_1: "Office 2, Tower B", state_code: "KA" }));
       await owner.query(`INSERT INTO "user" (id, name, email) VALUES ('staff-ops', 'Staff', 'staff-ops@example.com')`);
 
       const opsUrl = new URL(url);
@@ -406,29 +423,29 @@ describe("customer address book and shipment tracking migration (0021)", () => {
       const ops = new Pool({ connectionString: opsUrl.toString(), max: 1 });
       try {
         const addresses = await ops.query("SELECT id FROM storefront_customer_addresses");
-        assert.equal(addresses.rowCount, 3);
-        await assert.rejects(() => ops.query(insertAddress, addressValues("customer-5")), hasCode("42501"));
+        assert.equal(addresses.rowCount, 2);
+        await assert.rejects(() => ops.query(insertAddress, addressValues(customerId)), hasCode("42501"));
         await assert.rejects(() => ops.query("UPDATE storefront_customer_addresses SET city = 'Elsewhere'"), hasCode("42501"));
         await assert.rejects(() => ops.query("DELETE FROM storefront_customer_addresses"), hasCode("42501"));
 
         await ops.query(
           `INSERT INTO shipment_events (shipment_id, order_id, source, from_status, to_status, occurred_at, actor_id, idempotency_key)
            VALUES ($1, $2, 'manual', 'out_for_delivery', 'delivered', now(), 'staff-ops', 'ops-manual-1')`,
-          [seeded.id, seeded.order_id],
+          [seeded.shipmentId, seeded.orderId],
         );
         const events = await ops.query("SELECT id FROM shipment_events");
         assert.equal(events.rowCount, 1);
         await assert.rejects(() => ops.query("UPDATE shipment_events SET location = 'Mumbai'"), hasCode("42501"));
         await assert.rejects(() => ops.query("DELETE FROM shipment_events"), hasCode("42501"));
         // Existing blanket Ops access to shipments covers the new columns.
-        await ops.query("UPDATE shipments SET tracking_url = 'https://track.example.com/AWB-1' WHERE id = $1", [seeded.id]);
+        await ops.query("UPDATE shipments SET tracking_url = 'https://track.example.com/AWB-1' WHERE id = $1", [seeded.shipmentId]);
       } finally {
         await ops.end();
       }
     } finally {
       await owner.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${quoted(opsRole)}`);
       await owner.query(`REVOKE ALL ON SCHEMA public FROM ${quoted(opsRole)}`);
-      await owner.query(`REVOKE ALL ON DATABASE ${quoted(databaseNames[1])} FROM ${quoted(opsRole)}`);
+      await owner.query(`REVOKE ALL ON DATABASE ${quoted(databaseName)} FROM ${quoted(opsRole)}`);
       await owner.end();
     }
   });

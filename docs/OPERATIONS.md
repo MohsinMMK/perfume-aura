@@ -247,9 +247,8 @@ backfills each `storefront_customer_profile` row whose state maps to a code and
 that has an area/street line as that customer's default address, skips the
 rest, and keeps the old table. Storefront gets full DML on addresses and no
 `shipment_events` access; Ops gets read on addresses and select/insert on
-`shipment_events`. New enum values are usable only after the apply commits, so
-apply `0021` on its own run, never batched with a later migration that uses
-them. Code that reads the new schema waits until the apply completes. After the
+`shipment_events`. State matching accepts names, common aliases, current and
+pre-2023 ISO codes (bare or `IN-`) and `&` for "and". Code that reads the new schema waits until the apply completes. After the
 owner approves the merge (its push is held by
 `block-runtime-deploy-on-database-migration`), the owner:
 
@@ -260,6 +259,12 @@ owner approves the merge (its push is held by
    `storefront-payment-finalizer-grants.sql`, each of which must return no drift
    rows;
 4. approves the runtime redeploy and runs public acceptance.
+
+Batched-migration guard: the new `shipment_status` values are usable only after
+`0021` commits, and the migrator applies all pending files in one transaction.
+A later migration that uses `packed`, `out_for_delivery` or `delivery_failed`
+must not be applied in the same transaction as `0021`: apply and commit `0021`
+on its own run first.
 
 ### Automated database release
 

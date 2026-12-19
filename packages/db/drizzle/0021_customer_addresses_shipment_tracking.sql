@@ -3,6 +3,11 @@
 -- referenced by any default, CHECK, index predicate or row in this migration:
 -- PostgreSQL rejects a newly added enum value until its transaction commits,
 -- and migrations apply in one transaction.
+--
+-- Batched-migration guard: a later migration that uses 'packed',
+-- 'out_for_delivery' or 'delivery_failed' (in data, a default, a CHECK or an
+-- index predicate) must NOT be applied in the same transaction as 0021. Apply
+-- and commit 0021 on its own run first.
 CREATE TYPE "public"."storefront_address_type" AS ENUM('home', 'work', 'other');--> statement-breakpoint
 CREATE TYPE "public"."shipment_event_source" AS ENUM('manual', 'webhook', 'poll');--> statement-breakpoint
 ALTER TYPE "public"."shipment_status" ADD VALUE 'packed' BEFORE 'booked';--> statement-breakpoint
@@ -136,7 +141,9 @@ BEFORE UPDATE OR DELETE ON "shipment_events"
 FOR EACH ROW
 EXECUTE FUNCTION "prevent_shipment_event_mutation"();--> statement-breakpoint
 -- Backfill the single delivery profile as each customer's default address.
--- Free-text states map case-insensitively by name, common alias or ISO code.
+-- Free-text states map case-insensitively by name, common alias, current ISO
+-- code (bare or IN-prefixed) or pre-2023 code (TG, CT, OR, UT, DD, DN). "&" is
+-- read as "and", so "J&K" maps through "j and k".
 -- Rows that cannot satisfy the new constraints (unknown state, missing area or
 -- street line) are skipped, not guessed: storefront_customer_profile is kept
 -- unchanged, so nothing is lost and the customer re-enters it in Wave 2.
@@ -168,12 +175,15 @@ INNER JOIN (VALUES
     ('chandigarh', 'CH'),
     ('chattisgarh', 'CG'),
     ('chhattisgarh', 'CG'),
+    ('ct', 'CG'),
     ('dadra and nagar haveli', 'DH'),
     ('dadra and nagar haveli and daman and diu', 'DH'),
     ('daman and diu', 'DH'),
+    ('dd', 'DH'),
     ('delhi', 'DL'),
     ('dh', 'DH'),
     ('dl', 'DL'),
+    ('dn', 'DH'),
     ('ga', 'GA'),
     ('gj', 'GJ'),
     ('goa', 'GA'),
@@ -224,6 +234,7 @@ INNER JOIN (VALUES
     ('in-up', 'UP'),
     ('in-ut', 'UK'),
     ('in-wb', 'WB'),
+    ('j and k', 'JK'),
     ('jammu and kashmir', 'JK'),
     ('jh', 'JH'),
     ('jharkhand', 'JH'),
@@ -253,6 +264,7 @@ INNER JOIN (VALUES
     ('nl', 'NL'),
     ('od', 'OD'),
     ('odisha', 'OD'),
+    ('or', 'OD'),
     ('orissa', 'OD'),
     ('pb', 'PB'),
     ('pondicherry', 'PY'),
@@ -265,12 +277,14 @@ INNER JOIN (VALUES
     ('sk', 'SK'),
     ('tamil nadu', 'TN'),
     ('telangana', 'TS'),
+    ('tg', 'TS'),
     ('tn', 'TN'),
     ('tr', 'TR'),
     ('tripura', 'TR'),
     ('ts', 'TS'),
     ('uk', 'UK'),
     ('up', 'UP'),
+    ('ut', 'UK'),
     ('uttar pradesh', 'UP'),
     ('uttarakhand', 'UK'),
     ('uttaranchal', 'UK'),

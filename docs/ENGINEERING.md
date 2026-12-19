@@ -143,7 +143,7 @@ Never use Vercel deploy skills.
 - Money persists as integer INR paise. Ops/invoice columns often `*_cents`;
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
-- Repo migrations: `0000`–`0020` (21 files). Production (VPS PostgreSQL) has
+- Repo migrations: `0000`–`0021` (22 files). Production (VPS PostgreSQL) has
   applied and recorded all of them.
   See [`CURRENT_STATE.md`](CURRENT_STATE.md).
 - `oil_reservations` and settlement routines are SQL in `0017`, not Drizzle TS
