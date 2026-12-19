@@ -79,6 +79,21 @@ Start W2-C and W2-B in parallel; start W2-A after W2-C merges (both edit
 - **Cashfree:** sign up as an individual without GST, with PAN, Aadhaar and
   the settlement bank account (checklist in the plan). Confirm that a personal
   savings account is accepted.
+- **Policy pages before Cashfree KYC:** `/terms` and `/shipping` on the live
+  site are placeholders, and `/shipping` still says "India-wide delivery is
+  planned". Cashfree reviews the site before approval. It needs:
+  - the owner's legal name with the "Perfume Aura" trade name;
+  - contact email and phone;
+  - terms, privacy, refund/returns, shipping and pricing pages.
+  The pages must reflect Telangana-only delivery, ₹99 / free over ₹999 and
+  prepaid UPI. Agents can draft them; the owner (and counsel or a CA) must
+  approve them.
+- **"Inspired by" listings vs Cashfree:** Cashfree's prohibited list includes
+  "replicas or imitations of designer goods". The live catalog lists
+  `Inspired by <brand> <reference>` products (COM-ADR-031/033). Ask Cashfree in
+  writing whether these are acceptable before submitting KYC, and decide on a
+  fallback: rename them, or hide them during review. Rejection or settlement
+  holds are the risk.
 - **Delivery-area list:** approve the Telangana PIN list (from the India Post
   directory) and the pickup PIN before it is loaded.
 - **Payments, legal and catalog:** Cashfree approval, India counsel, a CA's
@@ -109,4 +124,9 @@ perfume policies are unpublished. From 2026-12-19 web searches (snippets, not
 full pages): Shiprocket individual KYC by Aadhaar OTP, its API endpoints and
 token lifetime (sources disagree), Cashfree onboarding without GST and its
 savings-account rule, Telangana's ₹20 lakh goods threshold, and Shiprocket
-Quick and TGSRTC coverage in Hyderabad. Confirm them before relying on them.
+Quick and TGSRTC coverage in Hyderabad. On 2026-12-20 the Shiprocket and
+Cashfree help pages were read in full. They leave open:
+- whether a savings account is accepted;
+- perfume on domestic routes;
+- Cashfree's rule for "Inspired by" products.
+Confirm these with the providers.

@@ -147,43 +147,72 @@ database, runs `pnpm check`, `pnpm test:integration` on a fresh database and
 
 ## Owner setup: Shiprocket
 
-The owner signs up and fills every form. Agents never enter passwords, Aadhaar,
-PAN or bank numbers.
+The owner fills every form. Agents never enter passwords, Aadhaar, PAN or bank
+numbers. The account already exists (signed up 2026-12-19), with 0 of 3 setup
+tasks done.
 
-1. Sign up at shiprocket.in with the business email and phone, and verify both.
-2. **KYC as an individual (no GST):** Aadhaar OTP, or upload two documents
-   (Aadhaar, PAN, passport, voter ID or driving licence) plus a selfie in the
-   app. Manual review takes 2–3 business days.
-3. **Pickup address:** the exact place parcels leave from, with its PIN and a
-   contact phone (verified by OTP).
-4. **Wallet:** shipping is prepaid from a Shiprocket wallet, recharged by UPI,
-   card or net banking. No COD, so no COD remittance bank account is needed.
-5. **Perfume confirmation:** ask Shiprocket support in writing which courier
-   partners accept alcohol-based perfume by surface within Telangana, and what
-   packaging and dangerous-goods declaration they require. Keep the reply as
-   evidence.
-6. **Hyperlocal (optional):** ask whether Shiprocket Quick serves your pickup
-   PIN for same-day Hyderabad delivery.
-7. **API user (Wave 3):** in Settings → API, create an API user with an email
-   that is not already a Shiprocket login. Its email and password become
-   `SHIPROCKET_API_EMAIL` and `SHIPROCKET_API_PASSWORD` in the root-owned VPS
-   env only.
+1. **KYC as Individual (no GST):** a webcam or app selfie, then Express KYC
+   (Aadhaar OTP, linked to your phone) or Manual KYC (any two of Aadhaar, PAN,
+   passport, voter ID, driving licence; 2–3 business days). GST is not asked
+   for Individual KYC.
+2. **Company details:** company name `Perfume Aura`, billing address, and bank
+   account. Shiprocket lists the bank account in its basic checklist even
+   though it is used for COD remittance. Verification takes 24–48 business
+   hours. Use the owner's account.
+3. **Pickup address:** the Kondapur store (PIN `500084`) unless parcels leave
+   from elsewhere, with a contact person and phone.
+4. **Wallet:** minimum recharge ₹500, in multiples of ₹100, by card, UPI or
+   net banking. Shipping charges come out of the wallet. Do not turn on COD
+   ("Unlock Future COD").
+5. **Orders:** use "Add Order" by hand until Wave 3. Do not use "Connect My
+   Store": our site is not a supported channel.
+6. **Perfume confirmation:** Shiprocket's domestic list restricts flammable
+   liquids "classified as Dangerous Goods for transport by Air" and calls itself
+   indicative. Perfume is not named for domestic shipping. Ask support (Need
+   Help → chat or ticket) in writing:
+   - which partners carry alcohol-based perfume by surface within Telangana;
+   - what packaging and declaration they need;
+   - the per-parcel limits.
+   Keep the reply as evidence.
+7. **Hyperlocal (optional):** ask whether Shiprocket Quick serves `500084` for
+   same-day Hyderabad delivery.
+8. **API user (Wave 3):** Settings → API → Configure → Create an API user, with
+   an email that is not the login email. Up to 4 are allowed. The token lasts
+   240 hours. Its email and password go only in the root-owned VPS env as
+   `SHIPROCKET_API_EMAIL` and `SHIPROCKET_API_PASSWORD`.
 
 ## Owner setup: Cashfree (receiving payments)
 
-1. Sign up at cashfree.com and choose the business type **Individual** (or Sole
-   proprietor). GSTIN is optional. Cashfree may charge a one-time ₹199 KYC fee
-   without GST.
-2. **KYC:** PAN, Aadhaar, and settlement bank account number with IFSC. Confirm
-   with Cashfree that a personal savings account in the owner's name is
-   accepted for settlement.
-3. **Website details:** `https://perfumeaura.com`, with the policy pages
-   (terms, privacy, shipping, returns and refunds, contact) live and showing
-   Telangana-only delivery, the ₹99 / free over ₹999 shipping, and
-   `support@perfumeaura.com`.
-4. **Products:** request UPI (intent and QR). COD stays off.
-5. After approval: sandbox keys first, then live keys and the webhook secret,
-   stored only in the root-owned VPS storefront env.
+Do the website work below **before** submitting KYC: Cashfree reviews the live
+site.
+
+1. **Business type:** Individual (unregistered). If automated checks cannot
+   confirm the business, Cashfree asks for two business proofs (Udyam, Shop &
+   Establishment, municipal registration…) or marks it Unregistered. A free
+   Udyam registration helps. GSTIN is optional. A one-time ₹199 KYC fee may
+   apply without GST, refunded after ₹25,000 of volume within 180 days.
+2. **KYC:** your PAN, Aadhaar (DigiLocker; must be linked to your phone), and
+   the settlement bank account number and IFSC. The account must be in the
+   owner's name. The docs neither confirm nor exclude a savings account, so ask.
+   A penny test verifies it. Video KYC may be required, and it cannot be
+   skipped. Activation takes 24–48 working hours.
+3. **Website must show:**
+   - the legal or registered business name (the owner's name for an
+     Individual, with "Perfume Aura" as the trade name);
+   - terms, privacy, about, and contact with an email and phone;
+   - refund/returns, shipping and pricing pages.
+   The terms and shipping pages are placeholders today (see BLOCKERS §3).
+4. **Category:** pick the real category (perfume / fragrance retail). Cashfree
+   prohibits "replicas or imitations of designer goods" (see BLOCKERS §3).
+5. **After approval:**
+   - Sandbox keys exist at once; production keys come after KYC.
+   - Whitelist `perfumeaura.com`.
+   - Enable UPI in Payment Gateway → Settings → Payment Methods. COD stays off.
+   - Configure webhooks in Payment Gateway → Developers → Webhook
+     Configuration.
+   - Store keys and the webhook secret only in the root-owned VPS storefront
+     env.
+   - Verify every payment server-side, and run one small live payment.
 
 ## Wave 3: Shiprocket integration (after written perfume acceptance)
 
@@ -192,8 +221,8 @@ PAN or bank numbers.
   check serviceability (`GET /v1/external/courier/serviceability/` with pickup
   PIN, delivery PIN, weight and `cod=0`), create the order
   (`POST /v1/external/orders/create/adhoc`), assign the AWB, generate the
-  label, request pickup and poll tracking. Confirm every endpoint and the token
-  lifetime against apidocs.shiprocket.in before building.
+  label, request pickup and poll tracking. The help sheet gives a 240-hour token.
+  Confirm every endpoint against apidocs.shiprocket.in before building.
 - **Webhook endpoint:** store the raw payload, then re-check status through the
   tracking API.
 - **Env names:** set `SHIPPING_PROVIDER`, `SHIPPING_WEBHOOK_TOKEN`, and either
