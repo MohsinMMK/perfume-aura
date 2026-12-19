@@ -65,12 +65,14 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Both apps run `08c7839b`, deployed after migration `0021` from dispatch run
-  `50502110021`: Wave 1 (hardened Google sign-in and account pages behind the
-  closed customer-auth flag, the Ops order detail page, courier/AWB kept on a
-  blank save, and the shipment audit). Storefront and Ops acceptance pass, and
-  www redirects to the apex preserving path and query. The storefront also
-  carries the Men/Women/Unisex rails, the Shop Wearer filter and the Scent guide.
+- Both apps run `6a414a02`, deployed after migration `0022` from dispatch run
+  `50540520525`. Since Wave 1 this adds the Ops shipment steps and customer
+  order tracking (W2-B), Telangana-only per-PIN delivery with the Ops PIN
+  import and a public PIN check that stays 404 while the flags are closed
+  (W2-C), and the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
+  false). Storefront and Ops acceptance pass, and www redirects to the apex
+  preserving path and query. The storefront also carries the Men/Women/Unisex
+  rails, the Shop Wearer filter and the Scent guide.
 - The homepage hero cycles only through Inspired Series and Signature Series.
   The cream guide section is removed; the two featured cards are centered on
   desktop. Desktop/tablet/mobile browser checks pass.
