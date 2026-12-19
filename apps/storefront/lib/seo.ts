@@ -15,8 +15,8 @@ export const fragranceGuidePublishedDate = "2026-08-28";
 // reviewedDate), so the two cannot drift. Update a date only when that page's
 // copy actually changes, not for styling or motion work.
 export const discoveryReviewedDates = {
-  home: "2026-10-26",
-  fragranceGuide: "2026-09-01",
+  home: "2026-12-19",
+  fragranceGuide: "2026-12-19",
   about: "2026-10-26",
   faq: "2026-10-09",
   contact: "2026-12-10",
@@ -292,6 +292,10 @@ export function createProductStructuredData(
   } as const;
 }
 
+export const fragranceGuideTitle = "Scent guide: perfumes by family, weather and time of day";
+export const fragranceGuideDescription =
+  "Browse Perfume Aura's Inspired scents by fragrance family, from woody, fresh and citrus to floral, fruity and gourmand, then narrow by warm or cool weather and daytime or evening wear.";
+
 export function createFragranceGuideStructuredData(
   origin = getStorefrontOrigin(),
 ) {
@@ -300,13 +304,11 @@ export function createFragranceGuideStructuredData(
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Article",
-        "@id": `${pageUrl}#article`,
-        headline: "How to choose a perfume: a practical fragrance guide",
-        description:
-          "Choose a perfume by mood, fragrance family, intensity, occasion, and a careful skin test.",
+        "@type": "CollectionPage",
+        "@id": `${pageUrl}#webpage`,
+        name: fragranceGuideTitle,
+        description: fragranceGuideDescription,
         url: pageUrl,
-        mainEntityOfPage: pageUrl,
         author: { "@type": "Organization", "@id": `${origin}/#organization`, name: siteName, url: origin },
         publisher: { "@type": "Organization", "@id": `${origin}/#organization`, name: siteName, url: origin },
         image: `${origin}/images/hero-bottle-still-life.webp`,
@@ -327,7 +329,7 @@ export function createFragranceGuideStructuredData(
           {
             "@type": "ListItem",
             position: 2,
-            name: "Fragrance guide",
+            name: "Scent guide",
             item: pageUrl,
           },
         ],

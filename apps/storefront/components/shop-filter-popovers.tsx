@@ -7,6 +7,7 @@ import {
   Sorting01Icon,
   Tag01Icon,
   Tick02Icon,
+  UserGroupIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
@@ -27,14 +28,16 @@ import {
   withShopListingSegment,
   withShopListingSize,
   withShopListingSort,
+  withShopListingWearer,
   type ShopListingQuery,
   type ShopListingBrandOption,
   type ShopListingSegment,
   type ShopListingSize,
   type ShopListingSort,
+  type ShopListingWearer,
 } from "@/lib/shop-listing-query";
 
-type FilterMenu = "collection" | "brand" | "size" | "sort";
+type FilterMenu = "collection" | "wearer" | "brand" | "size" | "sort";
 
 const collectionOptions = [
   { value: "all", label: "All" },
@@ -43,6 +46,16 @@ const collectionOptions = [
   { value: "unknown", label: "Unknown" },
 ] as const satisfies readonly Readonly<{
   value: ShopListingSegment;
+  label: string;
+}>[];
+
+const wearerOptions = [
+  { value: "all", label: "All wearers" },
+  { value: "men", label: "Men" },
+  { value: "women", label: "Women" },
+  { value: "unisex", label: "Unisex" },
+] as const satisfies readonly Readonly<{
+  value: ShopListingWearer;
   label: string;
 }>[];
 
@@ -97,6 +110,49 @@ function FilterChevron({ open }: Readonly<{ open: boolean }>) {
   );
 }
 
+// One option row: closed menus keep their links out of the tab order.
+function FilterOption({
+  href,
+  selected,
+  open,
+  onSelect,
+  current = "true",
+  count,
+  children,
+}: Readonly<{
+  href: string;
+  selected: boolean;
+  open: boolean;
+  onSelect: () => void;
+  current?: "page" | "true";
+  count?: number;
+  children: ReactNode;
+}>) {
+  const tick = <ActiveTick visible={selected} />;
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      aria-current={selected ? current : undefined}
+      tabIndex={open ? undefined : -1}
+      onClick={onSelect}
+      className={optionClassName(selected)}
+    >
+      {children}
+      {count == null ? (
+        tick
+      ) : (
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="font-sans text-xs font-medium normal-case opacity-65">
+            {count}
+          </span>
+          {tick}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 // Closed panels stay laid out while invisible, so their option links opt out of
 // viewport prefetch instead of requesting every filter combination on load.
 function FilterPanel({
@@ -135,11 +191,13 @@ export function ShopFilterPopovers({
   query,
   sizeCounts,
   brandOptions,
+  wearerCounts,
   compact = false,
 }: Readonly<{
   query: ShopListingQuery;
   sizeCounts: Readonly<Record<ShopListingSize, number>>;
   brandOptions: readonly ShopListingBrandOption[];
+  wearerCounts: Readonly<Record<ShopListingWearer, number>>;
   compact?: boolean;
 }>) {
   const [openMenu, setOpenMenu] = useState<FilterMenu | null>(null);
@@ -147,12 +205,17 @@ export function ShopFilterPopovers({
   const activeTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuBaseId = useId();
   const collectionMenuId = `${menuBaseId}-collection`;
+  const wearerMenuId = `${menuBaseId}-wearer`;
   const brandMenuId = `${menuBaseId}-brand`;
   const sizeMenuId = `${menuBaseId}-size`;
   const sortMenuId = `${menuBaseId}-sort`;
   const selectedCollection =
     collectionOptions.find((option) => option.value === query.collection) ??
     collectionOptions[0];
+  const selectedWearer =
+    wearerOptions.find((option) => option.value === query.wearer) ??
+    wearerOptions[0];
+  const wearerLabel = query.wearer === "all" ? "Wearer" : selectedWearer.label;
   const selectedBrand = brandOptions.find(
     (option) => option.value === query.brand,
   );
@@ -169,6 +232,17 @@ export function ShopFilterPopovers({
     sortOptions.find((option) => option.value === query.sort) ?? sortOptions[0];
   const sortLabel = query.sort === "catalog" ? "Sort" : selectedSort.label;
   const visibleSizes = shopListingSizesForSegment(query.collection);
+  // On phones the menus anchor to the whole filter row rather than to each
+  // narrow trigger, so every panel stays on screen whichever slot it opens from.
+  const menuWrapClassName = cn(compact ? "static" : "relative", compact && "min-w-0");
+  // A trigger turns cream while its filter is set. The phone row hides each
+  // trigger's icon, so its start padding goes too.
+  const triggerClass = (active: boolean): string =>
+    cn(
+      triggerClassName,
+      active ? "aura-cream-action" : idleTriggerClassName,
+      compact && "min-h-11 w-full gap-0.5 px-1 text-[0.68rem] has-data-[icon=inline-start]:pl-1 max-[359px]:px-0.5 max-[359px]:text-[0.625rem] max-[359px]:has-data-[icon=inline-start]:pl-0.5 [&_[data-icon=inline-start]]:hidden",
+    );
 
   useEffect(() => {
     if (openMenu == null) return;
@@ -240,7 +314,7 @@ export function ShopFilterPopovers({
       )}
       aria-label="Shop filters"
     >
-      <div className={cn("relative", compact && "min-w-0")}>
+      <div className={menuWrapClassName}>
         <Button
           type="button"
           variant="outline"
@@ -249,11 +323,7 @@ export function ShopFilterPopovers({
           aria-expanded={openMenu === "collection"}
           aria-controls={collectionMenuId}
           onClick={(event) => toggleMenu("collection", event)}
-          className={cn(
-            triggerClassName,
-            "aura-cream-action",
-            compact && "min-h-11 w-full gap-0.5 px-1 text-[0.68rem] max-[359px]:px-0.5 max-[359px]:text-[0.625rem] [&_[data-icon=inline-start]]:hidden",
-          )}
+          className={triggerClass(true)}
         >
           <HugeiconsIcon icon={GridViewIcon} strokeWidth={1.8} data-icon="inline-start" />
           <span className={cn(compact && "truncate")}>
@@ -267,27 +337,60 @@ export function ShopFilterPopovers({
           open={openMenu === "collection"}
           className="w-44"
         >
-          {collectionOptions.map((option) => {
-            const selected = query.collection === option.value;
-            return (
-              <Link
-                key={option.value}
-                href={shopListingHref(withShopListingSegment(query, option.value))}
-                prefetch={false}
-                aria-current={selected ? "page" : undefined}
-                tabIndex={openMenu === "collection" ? undefined : -1}
-                onClick={closeMenus}
-                className={optionClassName(selected)}
-              >
-                {option.label}
-                <ActiveTick visible={selected} />
-              </Link>
-            );
-          })}
+          {collectionOptions.map((option) => (
+            <FilterOption
+              key={option.value}
+              href={shopListingHref(withShopListingSegment(query, option.value))}
+              selected={query.collection === option.value}
+              current="page"
+              open={openMenu === "collection"}
+              onSelect={closeMenus}
+            >
+              {option.label}
+            </FilterOption>
+          ))}
         </FilterPanel>
       </div>
 
-      <div className={cn("relative", compact && "min-w-0")}>
+      <div className={menuWrapClassName}>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          aria-label={
+            query.wearer === "all" ? "Choose who it is for" : `Wearer, ${selectedWearer.label}`
+          }
+          aria-expanded={openMenu === "wearer"}
+          aria-controls={wearerMenuId}
+          onClick={(event) => toggleMenu("wearer", event)}
+          className={triggerClass(query.wearer !== "all")}
+        >
+          <HugeiconsIcon icon={UserGroupIcon} strokeWidth={1.8} data-icon="inline-start" />
+          <span className={cn(compact && "truncate")}>{wearerLabel}</span>
+          <FilterChevron open={openMenu === "wearer"} />
+        </Button>
+        <FilterPanel
+          id={wearerMenuId}
+          label="Choose who it is for"
+          open={openMenu === "wearer"}
+          className="w-52"
+        >
+          {wearerOptions.map((option) => (
+            <FilterOption
+              key={option.value}
+              href={shopListingHref(withShopListingWearer(query, option.value))}
+              selected={query.wearer === option.value}
+              count={wearerCounts[option.value]}
+              open={openMenu === "wearer"}
+              onSelect={closeMenus}
+            >
+              {option.label}
+            </FilterOption>
+          ))}
+        </FilterPanel>
+      </div>
+
+      <div className={menuWrapClassName}>
         <Button
           type="button"
           variant="outline"
@@ -298,11 +401,7 @@ export function ShopFilterPopovers({
           aria-expanded={openMenu === "brand"}
           aria-controls={brandMenuId}
           onClick={(event) => toggleMenu("brand", event)}
-          className={cn(
-            triggerClassName,
-            query.brand ? "aura-cream-action" : idleTriggerClassName,
-            compact && "min-h-11 w-full gap-0.5 px-1 text-[0.68rem] max-[359px]:px-0.5 max-[359px]:text-[0.625rem] [&_[data-icon=inline-start]]:hidden",
-          )}
+          className={triggerClass(Boolean(query.brand))}
         >
           <HugeiconsIcon icon={Tag01Icon} strokeWidth={1.8} data-icon="inline-start" />
           <span className="truncate">{brandLabel}</span>
@@ -312,48 +411,32 @@ export function ShopFilterPopovers({
           id={brandMenuId}
           label={`Choose a brand from ${brandOptions.length} available brands`}
           open={openMenu === "brand"}
-          className={cn(
-            "max-h-[min(28rem,62vh)] w-[min(18rem,calc(100vw-2*var(--aura-gutter)))] overflow-y-auto overscroll-contain",
-            compact && "-left-16",
-          )}
+          className="max-h-[min(28rem,62vh)] w-[min(18rem,calc(100vw-2*var(--aura-gutter)))] overflow-y-auto overscroll-contain"
         >
-          <Link
+          <FilterOption
             href={shopListingHref(withShopListingBrand(query))}
-            prefetch={false}
-            aria-current={!query.brand ? "true" : undefined}
-            tabIndex={openMenu === "brand" ? undefined : -1}
-            onClick={closeMenus}
-            className={optionClassName(!query.brand)}
+            selected={!query.brand}
+            open={openMenu === "brand"}
+            onSelect={closeMenus}
           >
             All brands
-            <ActiveTick visible={!query.brand} />
-          </Link>
-          {brandOptions.map((option) => {
-            const selected = query.brand === option.value;
-            return (
-              <Link
-                key={option.value}
-                href={shopListingHref(withShopListingBrand(query, option.value))}
-                prefetch={false}
-                aria-current={selected ? "true" : undefined}
-                tabIndex={openMenu === "brand" ? undefined : -1}
-                onClick={closeMenus}
-                className={optionClassName(selected)}
-              >
-                <span className="truncate">{option.label}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="font-sans text-xs font-medium normal-case opacity-65">
-                    {option.count}
-                  </span>
-                  <ActiveTick visible={selected} />
-                </span>
-              </Link>
-            );
-          })}
+          </FilterOption>
+          {brandOptions.map((option) => (
+            <FilterOption
+              key={option.value}
+              href={shopListingHref(withShopListingBrand(query, option.value))}
+              selected={query.brand === option.value}
+              count={option.count}
+              open={openMenu === "brand"}
+              onSelect={closeMenus}
+            >
+              <span className="truncate">{option.label}</span>
+            </FilterOption>
+          ))}
         </FilterPanel>
       </div>
 
-      <div className={cn("relative", compact && "min-w-0")}>
+      <div className={menuWrapClassName}>
         <Button
           type="button"
           variant="outline"
@@ -362,11 +445,7 @@ export function ShopFilterPopovers({
           aria-expanded={openMenu === "size"}
           aria-controls={sizeMenuId}
           onClick={(event) => toggleMenu("size", event)}
-          className={cn(
-            triggerClassName,
-            hasSelectedSize ? "aura-cream-action" : idleTriggerClassName,
-            compact && "min-h-11 w-full gap-0.5 px-1 text-[0.68rem] max-[359px]:px-0.5 max-[359px]:text-[0.625rem] [&_[data-icon=inline-start]]:hidden",
-          )}
+          className={triggerClass(hasSelectedSize)}
         >
           <HugeiconsIcon icon={RulerIcon} strokeWidth={1.8} data-icon="inline-start" />
           <span className={cn(compact && "truncate")}>{sizeLabel}</span>
@@ -378,43 +457,30 @@ export function ShopFilterPopovers({
           open={openMenu === "size"}
           className="w-48"
         >
-          <Link
+          <FilterOption
             href={shopListingHref(withShopListingSize(query))}
-            prefetch={false}
-            aria-current={!hasSelectedSize ? "true" : undefined}
-            tabIndex={openMenu === "size" ? undefined : -1}
-            onClick={closeMenus}
-            className={optionClassName(!hasSelectedSize)}
+            selected={!hasSelectedSize}
+            open={openMenu === "size"}
+            onSelect={closeMenus}
           >
             All sizes
-            <ActiveTick visible={!hasSelectedSize} />
-          </Link>
-          {visibleSizes.map((size) => {
-            const selected = selectedSize === size;
-            return (
-              <Link
-                key={size}
-                href={shopListingHref(withShopListingSize(query, size))}
-                prefetch={false}
-                aria-current={selected ? "true" : undefined}
-                tabIndex={openMenu === "size" ? undefined : -1}
-                onClick={closeMenus}
-                className={optionClassName(selected)}
-              >
-                <span>{size} ml</span>
-                <span className="flex items-center gap-2">
-                  <span className="font-sans text-xs font-medium normal-case opacity-65">
-                    {sizeCounts[size]}
-                  </span>
-                  <ActiveTick visible={selected} />
-                </span>
-              </Link>
-            );
-          })}
+          </FilterOption>
+          {visibleSizes.map((size) => (
+            <FilterOption
+              key={size}
+              href={shopListingHref(withShopListingSize(query, size))}
+              selected={selectedSize === size}
+              count={sizeCounts[size]}
+              open={openMenu === "size"}
+              onSelect={closeMenus}
+            >
+              <span>{size} ml</span>
+            </FilterOption>
+          ))}
         </FilterPanel>
       </div>
 
-      <div className={cn("relative", compact && "min-w-0")}>
+      <div className={menuWrapClassName}>
         <Button
           type="button"
           variant="outline"
@@ -423,11 +489,7 @@ export function ShopFilterPopovers({
           aria-expanded={openMenu === "sort"}
           aria-controls={sortMenuId}
           onClick={(event) => toggleMenu("sort", event)}
-          className={cn(
-            triggerClassName,
-            query.sort === "catalog" ? idleTriggerClassName : "aura-cream-action",
-            compact && "min-h-11 w-full gap-0.5 px-1 text-[0.68rem] max-[359px]:px-0.5 max-[359px]:text-[0.625rem] [&_[data-icon=inline-start]]:hidden",
-          )}
+          className={triggerClass(query.sort !== "catalog")}
         >
           <HugeiconsIcon icon={Sorting01Icon} strokeWidth={1.8} data-icon="inline-start" />
           <span className={cn(compact && "truncate")}>{sortLabel}</span>
@@ -439,23 +501,17 @@ export function ShopFilterPopovers({
           open={openMenu === "sort"}
           className={cn("w-40", compact && "right-0 left-auto")}
         >
-          {sortOptions.map((option) => {
-            const selected = query.sort === option.value;
-            return (
-              <Link
-                key={option.value}
-                href={shopListingHref(withShopListingSort(query, option.value))}
-                prefetch={false}
-                aria-current={selected ? "true" : undefined}
-                tabIndex={openMenu === "sort" ? undefined : -1}
-                onClick={closeMenus}
-                className={optionClassName(selected)}
-              >
-                {option.label}
-                <ActiveTick visible={selected} />
-              </Link>
-            );
-          })}
+          {sortOptions.map((option) => (
+            <FilterOption
+              key={option.value}
+              href={shopListingHref(withShopListingSort(query, option.value))}
+              selected={query.sort === option.value}
+              open={openMenu === "sort"}
+              onSelect={closeMenus}
+            >
+              {option.label}
+            </FilterOption>
+          ))}
         </FilterPanel>
       </div>
     </div>

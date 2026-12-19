@@ -11,6 +11,10 @@ const historyScrollStateKey = "__perfumeAuraScroll";
 const mobileProductCardQuery = "(max-width: 639px)";
 const mobileProductCardRevealRootMargin = "-49% 0px -49% 0px";
 const mobileProductCardRevealThreshold = 0;
+// Cards in a grid, and cards in a horizontal rail (which only intersect the
+// viewport while scrolled into view), share the phone tap-reveal.
+const mobileRevealProductCardSelector =
+  ".aura-product-grid [data-motion-product-card], [data-scroll-rail] [data-motion-product-card]";
 const scrollRecordDelayMs = 150;
 
 type HistoryScrollPosition = Readonly<{
@@ -95,6 +99,10 @@ export function StorefrontMotion() {
     };
 
     const markPopstateNavigation = (event: PopStateEvent) => {
+      // An in-page link (#section) also fires popstate, with a fresh null
+      // state. The browser has already scrolled to the target; restoring a
+      // recorded position here would send the page back to the top.
+      if (event.state === null) return;
       popstateNavigationRef.current = {
         pathname: window.location.pathname,
         position: readHistoryScrollPosition(event.state) ?? { x: 0, y: 0 },
@@ -157,7 +165,7 @@ export function StorefrontMotion() {
     const clearMobileCardState = () => {
       contentRoot
         .querySelectorAll<HTMLElement>(
-          ".aura-product-grid [data-motion-product-card]",
+          mobileRevealProductCardSelector,
         )
         .forEach((card) => delete card.dataset.mobileActive);
       delete pageRoot.dataset.mobileProductCards;
@@ -179,7 +187,7 @@ export function StorefrontMotion() {
 
       const productCards = Array.from(
         contentRoot.querySelectorAll<HTMLElement>(
-          ".aura-product-grid [data-motion-product-card]",
+          mobileRevealProductCardSelector,
         ),
       );
       if (productCards.length === 0) return;

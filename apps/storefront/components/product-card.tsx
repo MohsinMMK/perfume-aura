@@ -54,10 +54,13 @@ function distanceFromRectangle(
 export function ProductCard({
   product,
   eagerImageLoading = false,
+  titleHeadingLevel = "h2",
 }: Readonly<{
   product: StorefrontProduct;
   eagerImageLoading?: boolean;
+  titleHeadingLevel?: "h2" | "h3" | "h4";
 }>) {
+  const TitleHeading = titleHeadingLevel;
   const { addItem, loading } = useCart();
   const [actionError, setActionError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
@@ -261,13 +264,31 @@ export function ProductCard({
       sizeMenuTriggerElement.current?.focus();
     }
 
+    // A card inside a horizontal rail moves without the window scrolling, so
+    // the fixed-position menu must also close when that rail scrolls.
+    const scrollRail = cardElement.current?.closest<HTMLElement>("[data-scroll-rail]") ?? null;
+    const openingRailScrollLeft = scrollRail?.scrollLeft ?? 0;
+    function handleRailScroll() {
+      if (
+        !scrollRail ||
+        Math.abs(scrollRail.scrollLeft - openingRailScrollLeft) <
+          sizeMenuScrollDismissDistancePx
+      ) {
+        return;
+      }
+      handleSizeMenuOpenChange(false);
+      releaseSizeMenuPointerFocus(true);
+    }
+
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
     window.addEventListener("scroll", handleScroll, { passive: true });
+    scrollRail?.addEventListener("scroll", handleRailScroll, { passive: true });
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("scroll", handleScroll);
+      scrollRail?.removeEventListener("scroll", handleRailScroll);
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
       if (sizeMenuDismissTimer.current) {
@@ -540,7 +561,7 @@ export function ProductCard({
           <p className="text-[0.6rem] font-semibold uppercase tracking-[0.1em] text-[var(--aura-text-muted-on-ink)] sm:text-[0.62rem] sm:tracking-[0.14em]">
             {product.eyebrow}
           </p>
-          <h2 className="mt-1 font-display text-[1.15rem] leading-[0.95] tracking-[0.01em] sm:text-3xl sm:leading-[1]">
+          <TitleHeading className="mt-1 font-display text-[1.15rem] leading-[0.95] tracking-[0.01em] sm:text-3xl sm:leading-[1]">
             <Link
               href={`/products/${product.slug}`}
               className="line-clamp-2 min-h-[1.9em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] sm:min-h-[2em]"
@@ -552,7 +573,7 @@ export function ProductCard({
                 </>
               ) : product.name}
             </Link>
-          </h2>
+          </TitleHeading>
         </div>
       </div>
       {/* Errors stay visible; the added confirmation is announced only. */}

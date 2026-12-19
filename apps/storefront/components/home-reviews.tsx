@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  ArrowLeft01Icon,
   ArrowRight01Icon,
   ArrowUpRight01Icon,
   StarIcon,
@@ -12,6 +10,7 @@ import {
 import { Button } from "@perfume-aura/ui/components/button";
 import { perfumeAuraGoogleMapsListingUrl } from "@/lib/store-location";
 import { storeReviewSummary, storeReviews } from "@/lib/store-reviews";
+import { RailArrows } from "./rail-arrows";
 
 const reviewTitle = "Reviews";
 
@@ -23,49 +22,7 @@ const tileThemes = [
   { background: "var(--aura-card-inspired)", color: "var(--aura-ivory)" },
 ] as const;
 
-const arrowClassName =
-  "grid size-12 shrink-0 place-items-center rounded-full border border-[color:rgb(245_228_199_/_55%)] transition-colors hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)] aria-disabled:pointer-events-none aria-disabled:opacity-30 sm:size-14";
-
 export function HomeReviews() {
-  const trackRef = useRef<HTMLUListElement>(null);
-  const [edges, setEdges] = useState({ atStart: true, atEnd: false });
-
-  const syncEdges = useCallback(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    setEdges({
-      atStart: track.scrollLeft <= 4,
-      atEnd: track.scrollLeft + track.clientWidth >= track.scrollWidth - 4,
-    });
-  }, []);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    syncEdges();
-    track.addEventListener("scroll", syncEdges, { passive: true });
-    window.addEventListener("resize", syncEdges);
-    return () => {
-      track.removeEventListener("scroll", syncEdges);
-      window.removeEventListener("resize", syncEdges);
-    };
-  }, [syncEdges]);
-
-  const step = (direction: 1 | -1) => {
-    if (direction === 1 ? edges.atEnd : edges.atStart) return;
-    const track = trackRef.current;
-    const card = track?.firstElementChild;
-    if (!track || !(card instanceof HTMLElement)) return;
-    const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Step from the nearest card, so quick repeat presses each move one card.
-    const stepWidth = card.offsetWidth + gap;
-    track.scrollTo({
-      left: (Math.round(track.scrollLeft / stepWidth) + direction) * stepWidth,
-      behavior: reduceMotion ? "auto" : "smooth",
-    });
-  };
-
   return (
     <section aria-labelledby="home-reviews-heading" className="overflow-hidden bg-[var(--aura-ink)] py-20 text-[var(--aura-ivory)] lg:py-28">
       <div data-motion-letters className="px-[var(--aura-gutter)] lg:px-[var(--aura-gutter-lg)]">
@@ -100,21 +57,13 @@ export function HomeReviews() {
           </span>
           <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={1.8} aria-hidden="true" className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none" />
         </a>
-        <div className="flex gap-3">
-          <button type="button" aria-label="Previous review" aria-controls="home-reviews-track" aria-disabled={edges.atStart} onClick={() => step(-1)} className={arrowClassName}>
-            <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.8} aria-hidden="true" className="size-6" />
-          </button>
-          <button type="button" aria-label="Next review" aria-controls="home-reviews-track" aria-disabled={edges.atEnd} onClick={() => step(1)} className={arrowClassName}>
-            <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.8} aria-hidden="true" className="size-6" />
-          </button>
-        </div>
+        <RailArrows trackId="home-reviews-track" previousLabel="Previous review" nextLabel="Next review" stepBy="card" className="flex gap-3" buttonClassName="sm:size-14" />
       </div>
 
       <div data-motion-track className="mx-auto mt-6 max-w-[94rem] px-[var(--aura-gutter)] lg:px-[var(--aura-gutter-lg)]">
         {/* Layout containment keeps the off-screen cards from widening the
             phone layout viewport, which Chrome otherwise grows to fit them. */}
         <ul
-          ref={trackRef}
           id="home-reviews-track"
           tabIndex={0}
           aria-label="Google Maps reviews"
@@ -159,7 +108,7 @@ export function HomeReviews() {
           size="lg"
           className="aura-cream-action min-h-16 w-[calc(100%-2rem)] max-w-sm justify-between rounded-[var(--aura-radius)] px-8 font-display text-xl tracking-[0.02em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)]"
         >
-          Learn how to choose a scent
+          Browse the scent guide
           <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.8} aria-hidden="true" />
         </Button>
       </div>

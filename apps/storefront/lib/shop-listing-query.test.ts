@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { loadListedWorkbookProducts } from "./listing-catalog";
+import { scentAudienceBySlug } from "./scent-audience";
 import {
   applyShopListingQuery,
   countShopListingSizes,
+  countShopListingWearers,
   emptyShopListingQuery,
   foldShopListingText,
   listShopListingBrands,
@@ -16,6 +18,7 @@ import {
   withShopListingSegment,
   withShopListingSize,
   withShopListingSort,
+  withShopListingWearer,
 } from "./shop-listing-query";
 
 describe("shop listing query", () => {
@@ -67,6 +70,7 @@ describe("shop listing query", () => {
     const query = {
       q: "rose",
       collection: "inspired" as const,
+      wearer: "all" as const,
       brand: "dior",
       sizes: [30, 50] as const,
       sort: "name-asc" as const,
@@ -74,6 +78,7 @@ describe("shop listing query", () => {
     assert.deepEqual(parseShopListingQuery(serializeShopListingQuery(query)), {
       q: "rose",
       collection: "inspired",
+      wearer: "all",
       brand: "dior",
       sizes: [30, 50],
       sort: "name-asc",
@@ -89,6 +94,7 @@ describe("shop listing query", () => {
       parseShopListingQuery({
         q: "  Noir  ",
         collection: "signature",
+        wearer: "all",
         brand: "tom-ford",
         size: ["30", "105"],
         sort: "name-desc",
@@ -96,6 +102,7 @@ describe("shop listing query", () => {
       {
         q: "Noir",
         collection: "signature",
+        wearer: "all",
         brand: "tom-ford",
         sizes: [30, 105],
         sort: "name-desc",
@@ -123,6 +130,7 @@ describe("shop listing query", () => {
       shopListingHref({
         q: "rose",
         collection: "inspired",
+        wearer: "all",
         brand: "dior",
         sizes: [50, 30],
         sort: "name-asc",
@@ -254,12 +262,14 @@ describe("shop listing query", () => {
       ...emptyShopListingQuery,
       q: "regent",
       collection: "signature",
+      wearer: "all",
       sizes: [50],
     });
     const namedInspired = applyShopListingQuery(products, {
       ...emptyShopListingQuery,
       q: "regent",
       collection: "inspired",
+      wearer: "all",
     });
 
     assert.equal(thirty.length, 94);
@@ -343,6 +353,7 @@ describe("shop listing query", () => {
       {
         q: "oud",
         collection: "inspired",
+        wearer: "all",
         brand: "tom-ford",
         sizes: [30],
         sort: "name-asc",
@@ -352,6 +363,7 @@ describe("shop listing query", () => {
     assert.deepEqual(next, {
       q: "oud",
       collection: "inspired",
+      wearer: "all",
       brand: "tom-ford",
       sizes: [50],
       sort: "name-asc",
@@ -370,6 +382,7 @@ describe("shop listing query", () => {
     const query = {
       q: "oud",
       collection: "all" as const,
+      wearer: "all" as const,
       brand: "tom-ford",
       sizes: [30, 50, 105] as const,
       sort: "name-asc" as const,
@@ -442,4 +455,48 @@ describe("shop listing query", () => {
     }
   });
 
+  describe("wearer filter", () => {
+    const withWearers = products.map((product) => ({
+      ...product,
+      wearer: scentAudienceBySlug[product.slug] ?? null,
+    }));
+
+    it("parses, serializes and ignores unknown wearer tokens", () => {
+      assert.equal(parseShopListingQuery({ wearer: "women" }).wearer, "women");
+      assert.equal(parseShopListingQuery({ wearer: "female" }).wearer, "all");
+      assert.equal(
+        shopListingHref({ ...emptyShopListingQuery, collection: "inspired", wearer: "men" }),
+        "/shop?collection=inspired&wearer=men",
+      );
+    });
+
+    it("filters to each wearer row and counts what each option would show", () => {
+      assert.deepEqual(countShopListingWearers(withWearers, emptyShopListingQuery), {
+        all: 114,
+        men: 34,
+        women: 21,
+        unisex: 15,
+      });
+      const women = applyShopListingQuery(withWearers, { ...emptyShopListingQuery, wearer: "women" });
+      assert.equal(women.length, 21);
+      assert.ok(women.every((product) => product.wearer === "women"));
+      // A product the server did not classify never matches a wearer.
+      assert.equal(applyShopListingQuery(products, { ...emptyShopListingQuery, wearer: "men" }).length, 0);
+    });
+
+    it("keeps wearer and collection choices from cancelling each other out", () => {
+      const signature = { ...emptyShopListingQuery, collection: "signature" as const };
+      assert.deepEqual(withShopListingWearer(signature, "men"), {
+        ...signature,
+        collection: "all",
+        wearer: "men",
+      });
+      const inspired = { ...emptyShopListingQuery, collection: "inspired" as const };
+      assert.equal(withShopListingWearer(inspired, "men").collection, "inspired");
+      const men = { ...emptyShopListingQuery, wearer: "men" as const };
+      assert.equal(withShopListingSegment(men, "unknown").wearer, "all");
+      assert.equal(withShopListingSegment(men, "inspired").wearer, "men");
+      assert.equal(countShopListingWearers(withWearers, signature).men, 34);
+    });
+  });
 });

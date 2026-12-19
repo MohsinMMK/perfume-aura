@@ -19,6 +19,7 @@ import {
   type ShopListingBrandOption,
   type ShopListingQuery,
   type ShopListingSize,
+  type ShopListingWearer,
 } from "@/lib/shop-listing-query";
 
 const instantSearchDelayMs = 220;
@@ -27,10 +28,12 @@ export function ShopMobileToolbar({
   query,
   sizeCounts,
   brandOptions,
+  wearerCounts,
 }: Readonly<{
   query: ShopListingQuery;
   sizeCounts: Readonly<Record<ShopListingSize, number>>;
   brandOptions: readonly ShopListingBrandOption[];
+  wearerCounts: Readonly<Record<ShopListingWearer, number>>;
 }>) {
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -127,7 +130,7 @@ export function ShopMobileToolbar({
         aria-hidden={searchOpen}
         inert={searchOpen}
         className={cn(
-          "aura-mobile-search-controls relative z-10 grid h-11 grid-cols-[1.35fr_.9fr_.78fr_.77fr_2.75rem] items-center gap-1.5",
+          "aura-mobile-search-controls relative z-10 grid h-11 grid-cols-[repeat(5,minmax(2.75rem,auto))_2.75rem] items-center gap-1.5 max-[359px]:gap-1",
           searchOpen && "pointer-events-none",
         )}
       >
@@ -135,6 +138,7 @@ export function ShopMobileToolbar({
           query={query}
           sizeCounts={sizeCounts}
           brandOptions={brandOptions}
+          wearerCounts={wearerCounts}
           compact
         />
         <Button
