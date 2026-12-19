@@ -639,8 +639,11 @@ four phone digits. The detail page shows items, the order's address snapshot,
 order history and the shipment card; payment state, prices and totals are read
 only with `commerce.refunds.manage`. Shipment saves (`commerce.shipments.update`):
 a blank courier or AWB field keeps the saved value; "Clear courier and AWB" is
-the only way to remove them and is refused once shipped. Shipped, delivered
-and RTO need both values. Each save or clear sends the shipment's `updated_at`
+the only way to remove them and is refused once shipped. Shipped, out for
+delivery, delivery failed, delivered and RTO need both values. The `0021`
+statuses `packed`, `out_for_delivery` and `delivery_failed` are not offered or
+accepted as a new status until their Ops flow ships; a shipment already in one
+can only be saved in place. Each save or clear sends the shipment's `updated_at`
 as rendered; if the row changed since, it is refused and staff refresh. Payment
 and order-status rules apply only when the status changes: booked and shipped
 need `paid`; delivered and RTO also accept `partially_refunded`; correcting the
