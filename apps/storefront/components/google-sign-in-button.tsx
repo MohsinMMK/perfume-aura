@@ -27,6 +27,7 @@ export function GoogleSignInButton({
           callbackURL,
           fetchOptions: customerGoogleAuthFetchOptions({
             isActive: () => active,
+            callbackURL,
             onRequest: () => setError(null),
             onLinkRequired: (href) => router.push(href),
             onFailure: setError,

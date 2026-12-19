@@ -18,6 +18,7 @@ import {
   resolveCustomerAuthSecret,
   resolveCustomerAuthTrustedOrigins,
   resolveCustomerGoogleProviderOptions,
+  validateCustomerUserInfo,
 } from "./customer-auth-policy";
 import { sendCustomerAuthEmail } from "./customer-mail";
 
@@ -72,6 +73,8 @@ function buildCustomerAuth() {
       },
     },
     user: {
+      // Refuses an unverified Google identity before any row is written.
+      validateUserInfo: validateCustomerUserInfo,
       deleteUser: {
         enabled: true,
         deleteTokenExpiresIn: 60 * 60,

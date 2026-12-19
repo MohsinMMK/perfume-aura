@@ -4,13 +4,12 @@ import { redirect } from "next/navigation";
 import { AccountSettingsControls } from "@/components/account-settings-controls";
 import {
   customerAuthProviderReadiness,
-  customerSignInHref,
   isCustomerAuthEnabled,
 } from "@/lib/customer-auth-policy";
 import {
-  customerGoogleLinkErrorMessage,
-  customerSettingsPath,
-} from "@/lib/customer-auth-link-policy";
+  resolveCustomerSettingsState,
+  type CustomerSearchParamValue,
+} from "@/lib/customer-auth-settings";
 import { noIndexRobots } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Account settings", robots: noIndexRobots };
@@ -19,27 +18,24 @@ export const dynamic = "force-dynamic";
 export default async function AccountSettingsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ error?: string; linked?: string }>;
+  searchParams: Promise<{ error?: CustomerSearchParamValue; linked?: CustomerSearchParamValue }>;
 }>) {
   const enabled = isCustomerAuthEnabled();
   const params = await searchParams;
-  let googleConnected = false;
-
-  if (enabled) {
-    const { createCustomerAuth } = await import("@/lib/customer-auth");
-    const auth = createCustomerAuth();
-    const requestHeaders = await headers();
-    const session = await auth.api.getSession({ headers: requestHeaders });
-    if (!session?.user) redirect(customerSignInHref(customerSettingsPath));
-    const accounts = await auth.api.listUserAccounts({ headers: requestHeaders });
-    googleConnected = accounts.some((account) => account.providerId === "google");
-  }
-
-  const linkError = enabled ? customerGoogleLinkErrorMessage(params.error) : null;
-  const linkedNotice =
-    enabled && !linkError && params.linked === "google" && googleConnected
-      ? "Google sign-in connected. You can now continue with Google."
-      : null;
+  const state = await resolveCustomerSettingsState({
+    enabled,
+    params,
+    loadSession: async () => {
+      // Better Auth loads only when accounts are on.
+      const { createCustomerAuth } = await import("@/lib/customer-auth");
+      return createCustomerAuth().api.getSession({ headers: await headers() });
+    },
+    listAccounts: async () => {
+      const { createCustomerAuth } = await import("@/lib/customer-auth");
+      return createCustomerAuth().api.listUserAccounts({ headers: await headers() });
+    },
+  });
+  if (state.kind === "redirect") redirect(state.href);
 
   return (
     <>
@@ -48,9 +44,9 @@ export default async function AccountSettingsPage({
       <AccountSettingsControls
         enabled={enabled}
         googleAvailable={customerAuthProviderReadiness().google}
-        googleConnected={googleConnected}
-        linkError={linkError}
-        linkedNotice={linkedNotice}
+        googleConnected={state.googleConnected}
+        linkError={state.linkError}
+        linkedNotice={state.linkedNotice}
       />
     </>
   );

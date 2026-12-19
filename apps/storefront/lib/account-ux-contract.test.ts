@@ -89,7 +89,7 @@ describe("customer account experience", () => {
     for (const source of [button, oneTapPrompt]) {
       assert.match(source, /fetchOptions: customerGoogleAuthFetchOptions\(\{/u);
       assert.match(source, /onLinkRequired: \(href\) => router\.push\(href\)/u);
-      assert.match(source, /isActive: \(\) => active/u);
+      assert.match(source, /isActive: \(\) => active,\s*callbackURL,/u);
     }
     assert.match(button, /role="alert"/u);
     assert.match(fallback, /role="alert"/u);
@@ -97,35 +97,37 @@ describe("customer account experience", () => {
     // The shell imports the prompt statically; its fallback and error copy load on demand.
     assert.match(oneTapPrompt, /dynamic\(\(\) =>\s*import\("\.\/google-one-tap-fallback"\)/u);
     assert.doesNotMatch(oneTapPrompt, /^import .*(google-sign-in-button|customer-auth-google-errors|customer-auth-client)/mu);
-    assert.match(signInPage, /params\.google === customerGoogleLinkRequiredNotice/u);
-    assert.match(signInPage, /then choose Connect Google in Settings/u);
+    assert.match(signInPage, /singleSearchParam\(params\.google\) === customerGoogleLinkRequiredNotice/u);
+    // Also right for a password account that is not verified yet.
+    assert.match(signInPage, /Not verified yet\? Use the link in your verification email, or reset your password\./u);
+    assert.match(signInPage, /choose Connect Google in Settings/u);
   });
 
-  it("guards Settings and returns signed-out visitors there after sign-in", async () => {
+  // Guard and sign-out behaviour is tested in customer-auth-policy.test.ts;
+  // these only pin the wiring the pages and controls depend on.
+  it("wires Settings through the tested access resolver", async () => {
     const [settingsPage, controls] = await Promise.all([
       readFile(new URL("../app/account/settings/page.tsx", import.meta.url), "utf8"),
       readFile(new URL("../components/account-settings-controls.tsx", import.meta.url), "utf8"),
     ]);
 
     assert.match(settingsPage, /export const dynamic = "force-dynamic"/u);
-    assert.match(settingsPage, /if \(enabled\) \{\s*const \{ createCustomerAuth \} = await import\("@\/lib\/customer-auth"\)/u);
     assert.doesNotMatch(settingsPage, /^import .*@\/lib\/customer-auth["'];?$/mu);
-    assert.match(settingsPage, /if \(!session\?\.user\) redirect\(customerSignInHref\(customerSettingsPath\)\)/u);
-    assert.match(settingsPage, /customerGoogleLinkErrorMessage\(params\.error\)/u);
+    assert.match(settingsPage, /await resolveCustomerSettingsState\(\{/u);
+    assert.match(settingsPage, /if \(state\.kind === "redirect"\) redirect\(state\.href\)/u);
     assert.match(controls, /errorCallbackURL: customerGoogleLinkErrorCallbackURL/u);
     assert.match(controls, /callbackURL: customerGoogleLinkedCallbackURL/u);
     assert.match(controls, /Connect Google/u);
   });
 
-  it("blocks silent Google re-sign-in after every sign-out", async () => {
+  it("signs out everywhere through the tested sign-out helper", async () => {
     const [client, controls, header] = await Promise.all([
       readFile(new URL("./customer-auth-client.ts", import.meta.url), "utf8"),
       readFile(new URL("../components/account-settings-controls.tsx", import.meta.url), "utf8"),
       readFile(new URL("../components/customer-header-navigation.tsx", import.meta.url), "utf8"),
     ]);
 
-    assert.match(client, /navigator\.credentials\.preventSilentAccess\(\)/u);
-    assert.match(client, /disableAutoSelect/u);
+    assert.match(client, /signOutCustomerWith\(\s*\(\) => customerAuthClient\.signOut\(\),\s*currentCustomerSilentSignInBrowser\(\),/u);
     for (const source of [controls, header]) {
       assert.match(source, /signOutCustomer\(\)/u);
       assert.doesNotMatch(source, /customerAuthClient\.signOut\(/u);

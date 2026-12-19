@@ -85,6 +85,7 @@ export function GoogleOneTapPrompt({
           cancelOnTapOutside: true,
           fetchOptions: customerGoogleAuthFetchOptions({
             isActive: () => active,
+            callbackURL,
             onLinkRequired: (href) => router.push(href),
             onFailure: (message) => {
               setPromptError(message);

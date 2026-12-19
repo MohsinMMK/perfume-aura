@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { customerGoogleEmailNotVerifiedCode } from "./customer-auth-google-errors";
 
 type CustomerAuthEnvironment = Record<string, string | undefined> & {
   CUSTOMER_AUTH_SECRET?: string;
@@ -103,9 +104,10 @@ export function normalizeCustomerCallbackURL(value: string | undefined): string 
 }
 
 /**
- * Google provider settings. `requireEmailVerification` refuses a session to
- * a Google identity whose email Google has not verified; `select_account`
- * lets a customer pick the right Google account when connecting it.
+ * Google provider settings. `select_account` lets a customer pick the right
+ * Google account when connecting it. `requireEmailVerification` is a second
+ * line behind `validateCustomerUserInfo`, which refuses an unverified Google
+ * identity before Better Auth writes any user or account row.
  */
 export function resolveCustomerGoogleProviderOptions(
   environment: CustomerAuthEnvironment = process.env,
@@ -117,6 +119,36 @@ export function resolveCustomerGoogleProviderOptions(
     prompt: "select_account",
     requireEmailVerification: true,
   } as const;
+}
+
+type CustomerUserInfoValidation = Readonly<{
+  user: Readonly<{ emailVerified?: unknown }>;
+  source: Readonly<{
+    method: string;
+    action?: string;
+    oauth?: Readonly<{ providerId: string }> | undefined;
+  }>;
+}>;
+
+/**
+ * Better Auth `user.validateUserInfo` gate. It runs before a user is created,
+ * before an account is linked, and on every returning Google sign-in.
+ *
+ * Without it, an unverified Google identity for someone else's email creates
+ * an unverified user and account and sends that person a verification email;
+ * once they click it, the attacker's Google account signs in as them. Only an
+ * identity Google itself marks verified gets past this gate.
+ */
+export function validateCustomerUserInfo({
+  user,
+  source,
+}: CustomerUserInfoValidation): { error: string; errorDescription: string } | undefined {
+  if (source.method !== "oauth" || source.oauth?.providerId !== "google") return undefined;
+  if (user.emailVerified === true || user.emailVerified === "true") return undefined;
+  return {
+    error: customerGoogleEmailNotVerifiedCode,
+    errorDescription: "Google has not verified this email address.",
+  };
 }
 
 /**
