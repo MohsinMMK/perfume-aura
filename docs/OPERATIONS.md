@@ -231,7 +231,7 @@ Unexpected effective privileges fail acceptance: no runtime DDL, TEMP, role
 membership or broad sequence power. Finalizer has function-only access, no table
 grants. Preserve append-only stock/audit/invitation records.
 
-Migrations `0000`–`0021` are applied and recorded in the production journal.
+Migrations `0000`–`0022` are applied and recorded in the production journal.
 `0018` keys Better Auth accounts by provider identity and stops on duplicate
 provider identities; `0019` revokes PUBLIC EXECUTE from the `0010` trigger
 functions. `0020` adds series, supplies and the append-only supply ledger.
@@ -247,7 +247,8 @@ Storefront gets full DML on addresses and no `shipment_events` access; Ops gets
 read on addresses and select/insert on `shipment_events`. Its one-time backfill
 from `storefront_customer_profile` found no rows in production.
 
-`0022_telangana_serviceability` is in the repository and **not applied**. It
+`0022_telangana_serviceability` was applied on 2026-12-20 after full backup
+`20261219-210913F`, with all three grant scripts reapplied without drift. It
 replaces `delhivery_enabled`/`india_post_enabled` with `courier`
 (`shiprocket` | `manual`), adds `state_code` and `district`, drops the 3/7 day
 defaults and adds a 1–15 day range check. It is safe on a non-empty table:
@@ -261,11 +262,6 @@ list is built locally with `pnpm --filter @perfume-aura/ops pincodes:telangana`
 from the India Post directory CSV (not committed), reviewed (it keeps PINs
 whose only offices are non-delivery; drop those), then imported in
 Ops → Commerce → Settings; never load it into production from a shell.
-Deploy order: the merge commit is refused by
-`block-runtime-deploy-on-database-migration`, but any later main commit
-deploys this code, which fails on a database without `0022` (the Ops settings
-page, the release-gate readiness query and checkout). So merge no other PR
-after it until `0022` is applied; merge parallel non-migration PRs first.
 
 Manual apply sequence (used for `0020` and `0021`): pgBackRest full backup →
 confirm the journal ends at the previous migration → apply the file and its
