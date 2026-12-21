@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=26.15.0 <27"
+    "node": ">=26.15.1 <27"
   },
   "scripts": {
     "dev": "next dev",
@@ -20,33 +20,33 @@
     "test:integration": "tsx --test --test-concurrency=1 \"lib/**/*.integration.test.ts\""
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.27",
-    "@astryxdesign/theme-neutral": "0.7.27",
+    "@astryxdesign/core": "0.7.31",
+    "@astryxdesign/theme-neutral": "0.7.31",
     "@hugeicons/core-free-icons": "^4.5.0",
     "@hugeicons/react": "^1.1.11",
     "@perfume-aura/db": "workspace:*",
     "@perfume-aura/validators": "workspace:*",
     "@sentry/nextjs": "11.28.0",
     "@stylexjs/stylex": "0.19.2",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "next": "16.5.3",
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^10.6.8",
     "pg": "^8.23.1",
-    "posthog-js": "1.466.1",
+    "posthog-js": "1.467.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.27",
+    "@astryxdesign/cli": "0.7.31",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@typescript/native": "npm:typescript@7.1.2",
     "dotenv": "^18.0.10",
     "eslint": "^10.17.0",
     "eslint-config-next": "16.5.3",

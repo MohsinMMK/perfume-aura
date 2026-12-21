@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.30.1",
   "engines": {
-    "node": ">=26.15.0 <27"
+    "node": ">=26.15.1 <27"
   },
   "description": "Perfume Aura monorepo — public storefront and owner operations",
   "scripts": {
