@@ -61,27 +61,8 @@ wallets or submit KYC. These steps are yours.
 
 Fixes that need no owner input, in order:
 
-- **Checkout totals:** checkout shows only the subtotal. The policy pages
-  promise the delivery charge and total before payment, and the PIN's
-  estimate is shown only by the product and cart PIN check.
-- **W2-A checkout and account rebuild:** follow the
-  [cart, checkout and account reference](docs/REFERENCE.md#cart-checkout-and-account-reference).
-  - **Checkout:** a focused `/checkout` layout with a summary column, and the
-    PIN filling district and state from `shipping_serviceability`.
-  - **Addresses:** the address book on `/account/delivery`, a saved-address
-    picker at checkout, and landmark, state code and alternate phone in the
-    order snapshot.
-  - **Orders:** the shipment timeline on account orders.
-  - **Dependencies:** none needed: zod 4, `packages/ui` (field, native-select,
-    sheet, accordion), Better Auth's bundled email-OTP plugin if code sign-in
-    is wanted, and the Cashfree SDK. Free, MIT and React 19-ready if wanted:
-    `react-hook-form` with `@hookform/resolvers` (supports zod 4),
-    `libphonenumber-js` and `input-otp`. Address suggestions need a paid
-    Places key, so skip them.
-  - **Profile sync:** the storefront still writes
-    `storefront_customer_profile`, and the `0021` backfill copied it once:
-    re-sync, or move the backfill, in the same change that switches reads to
-    `storefront_customer_addresses`.
+- **Account sign-in extras (optional):** one-time email codes would use Better
+  Auth's bundled email-OTP plugin and need a mail provider first (§2).
 - **Ops order handling:** an alert for new paid orders; paid/unpaid filters and
   paging on the order list (it stops at 100); cancelling a paid order (needs a
   migration: the database blocks Ops from cancelling); restock when a return is

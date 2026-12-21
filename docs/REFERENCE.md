@@ -454,18 +454,26 @@ mobile checkout.
 
 Perfume Aura adapts the structure, not the platform:
 
-- **Checkout:** its own focused layout:
+- **Checkout:** its own focused layout, in the reference checkout's colours and
+  style (owner request, 2026-12-21; the wordmark, wording and code stay ours):
+  - ink page, white text at 100% and 66%, `#403932` one-pixel outlines, `12px`
+    corners, `20px` semibold sans headings, and an ivory pay button and links.
+    The tokens are the `--aura-form-*` overrides in `.aura-checkout`
+    (`app/globals.css`); the same address fields stay ivory in the account.
   - the wordmark only, no site navigation, and a policies-only footer;
-  - a summary column with lines, delivery charge, total and the PIN's
-    estimate.
+  - labels sit inside their field and stay visible; the chosen address row and
+    its radio are outlined in ivory.
+  - a 55/45 split with one vertical rule. The right column holds lines with
+    quantity badges, delivery charge, total and the PIN's estimate. On phones
+    it is an "Order summary" bar with the total, which opens the lines.
   - One page holds the signed-in contact, the delivery address and UPI
     payment. The delivery address is a saved-address picker or a new address,
-    PIN first.
+    PIN first. Payment stays blocked, with the reason, until the PIN is served.
 - **PIN and address:** the PIN fills district and state from
   `shipping_serviceability` (`0022`), and the state stays fixed to Telangana
   (COM-ADR-035).
-- **Cart sheet:** keeps the "calculated at checkout from your PIN" line until
-  checkout totals exist.
+- **Cart sheet and page:** show "Delivery: calculated at checkout from your
+  PIN" above the total, because the charge and estimate appear at checkout.
 - **Account:** orders with the shipment timeline (`0021` events), an address
   book and settings.
 - **Opt-ins:** offers opt-ins stay unticked, and labels stay persistent.
