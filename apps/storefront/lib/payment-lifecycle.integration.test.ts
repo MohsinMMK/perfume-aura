@@ -154,34 +154,6 @@ async function seedPayment(input: Readonly<{
     });
   }
   await db.insert(locations).values({ code: "MAIN", name: "Main" }).onConflictDoNothing();
-  const { receiveOilLot } = await import("@perfume-aura/db");
-  const oilLot = await receiveOilLot({
-    productId: product.id,
-    kgBottles: 1,
-    idempotencyKey: `oil-pay-${suffix}`,
-  });
-  if (input.withReservation !== false) {
-    // A payment-pending fixture must model the exact pre-provider oil hold
-    // created by reserve_storefront_checkout_stock: two 100 ml bottles use
-    // 100 ml concentrate, not a later aggregate oil balance.
-    await db.execute(sql`
-      UPDATE public.oil_lots
-      SET reserved_quantity_ml = 100
-      WHERE id = ${oilLot.lotId}::uuid
-    `);
-    await db.execute(sql`
-      INSERT INTO public.oil_reservations (
-        checkout_session_id, lot_id, product_id, quantity_ml, expires_at
-      )
-      VALUES (
-        ${checkout.id}::uuid,
-        ${oilLot.lotId}::uuid,
-        ${product.id}::uuid,
-        100,
-        now() + interval '40 minutes'
-      )
-    `);
-  }
   return { attemptId: attempt.id, checkoutId: checkout.id, orderId: order.id, providerOrderId, variantId: variant.id };
 }
 
@@ -472,5 +444,75 @@ describe("Cashfree payment and refund lifecycle", () => {
     const [order] = await db.select({ paymentState: commerceOrders.paymentState }).from(commerceOrders)
       .where(eq(commerceOrders.id, successful.orderId));
     assert.equal(order?.paymentState, "partially_refunded");
+  });
+
+  it("marks the order refunded when two refunds that complete it finish together", async () => {
+    await db.update(commerceRefunds).set({ nextReconcileAt: new Date("2099-01-01T00:00:00.000Z") });
+    const paymentId = `captured-${randomUUID()}`;
+    const seeded = await seedPayment({ attemptStatus: "succeeded", paymentState: "paid", providerPaymentId: paymentId, withReservation: false });
+    const amounts = new Map<string, number>();
+    const pendingLookups: Array<() => void> = [];
+    globalThis.fetch = async (request) => {
+      const [key, amountMinor] = [...amounts].find(([candidate]) =>
+        String(request).includes(`refund-${candidate}`)) ?? [];
+      assert.ok(key && amountMinor);
+      await new Promise<void>((resolve) => pendingLookups.push(resolve));
+      return Response.json({
+        cf_payment_id: paymentId,
+        cf_refund_id: `cf-refund-${key}`,
+        refund_id: `refund-${key}`,
+        order_id: seeded.providerOrderId,
+        entity: "refund",
+        refund_amount: amountMinor / 100,
+        refund_currency: "INR",
+        refund_note: "Approved refund",
+        refund_status: "SUCCESS",
+        refund_arn: "test-arn",
+      });
+    };
+    const until = async (condition: () => boolean | Promise<boolean>) => {
+      const deadline = Date.now() + 10_000;
+      while (!(await condition())) {
+        assert.ok(Date.now() < deadline, "timed out waiting for the refund race");
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+    // Two overlapping worker runs, each waiting on Cashfree for its own refund.
+    const runs: Array<ReturnType<typeof reconcilePendingRefunds>> = [];
+    const start = async (amountMinor: number) => {
+      const before = pendingLookups.length;
+      const idempotencyKey = randomUUID();
+      amounts.set(idempotencyKey, amountMinor);
+      await db.update(commerceRefunds).set({ nextReconcileAt: new Date("2099-01-01T00:00:00.000Z") });
+      await db.insert(commerceRefunds).values({
+        paymentAttemptId: seeded.attemptId, idempotencyKey,
+        status: "processing", amountMinor, reason: "Approved partial refund",
+      });
+      runs.push(reconcilePendingRefunds({ now: new Date(), limit: 10 }));
+      await until(() => pendingLookups.length === before + 1);
+    };
+    await start(4_000);
+    await start(6_000);
+
+    // Hold the order so both runs have written as much as they can before
+    // either may finish. Without the order lock each sums only its own refund.
+    await db.transaction(async (transaction) => {
+      await transaction.select({ id: commerceOrders.id }).from(commerceOrders)
+        .where(eq(commerceOrders.id, seeded.orderId)).for("update");
+      for (const release of pendingLookups) release();
+      await until(async () => {
+        const waiting = await db.execute<{ total: number }>(sql`
+          SELECT count(*)::int AS total FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+            AND query LIKE '%commerce_orders%'
+        `);
+        return Number(waiting.rows[0]?.total) === 2;
+      });
+    });
+    const results = await Promise.all(runs);
+    assert.deepEqual(results.map((result) => result.succeeded), [1, 1]);
+    const [order] = await db.select({ paymentState: commerceOrders.paymentState }).from(commerceOrders)
+      .where(eq(commerceOrders.id, seeded.orderId));
+    assert.equal(order?.paymentState, "refunded");
   });
 });

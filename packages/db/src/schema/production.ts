@@ -35,6 +35,8 @@ export const supplyItems = pgTable(
     /** Bottle or box capacity it fits; null for the base mixture. */
     sizeMl: integer("size_ml"),
     quantityOnHand: integer("quantity_on_hand").notNull().default(0),
+    /** Part of quantity_on_hand held for open storefront checkouts. */
+    reservedQuantity: integer("reserved_quantity").notNull().default(0),
     reorderLevel: integer("reorder_level").notNull().default(0),
     status: productStatusEnum("status").notNull().default("active"),
     version: integer("version").notNull().default(0),
@@ -60,6 +62,10 @@ export const supplyItems = pgTable(
         AND btrim(${table.name}) <> ''
         AND (${table.sizeMl} IS NULL OR ${table.sizeMl} > 0)
         AND (${table.kind} <> 'base' OR ${table.sizeMl} IS NULL)`,
+    ),
+    check(
+      "supply_items_reserved_quantity_check",
+      sql`${table.reservedQuantity} BETWEEN 0 AND ${table.quantityOnHand}`,
     ),
   ],
 );

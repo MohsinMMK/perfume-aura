@@ -110,7 +110,7 @@ export default async function SuppliesPage({
           <Card padding={0} className="overflow-hidden">
             <SectionHeader
               title="On hand"
-              description="Low means the count has reached its reorder level."
+              description="Low means the count left after website checkout holds has reached its reorder level."
               actions={canAdjust ? <SupplyDialog /> : undefined}
             />
             {supplies.length === 0 ? (
@@ -149,6 +149,11 @@ export default async function SuppliesPage({
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatQty(supply.quantityOnHand)} {supplyUnit(supply.kind)}
+                        {supply.reservedQuantity > 0 ? (
+                          <span className="block text-secondary">
+                            {formatQty(supply.reservedQuantity)} held
+                          </span>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatQty(supply.reorderLevel)} {supplyUnit(supply.kind)}

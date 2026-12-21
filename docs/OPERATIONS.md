@@ -277,6 +277,18 @@ from the India Post directory CSV (not committed), reviewed (it keeps PINs
 whose only offices are non-delivery; drop those), then imported in
 Ops → Commerce → Settings; never load it into production from a shell.
 
+`0023_storefront_make_at_sale` is **not applied yet**. It adds
+`supply_reservations`, `supply_items.reserved_quantity` and the make columns on
+`stock_reservations`; replaces the reserve, release, settle and
+Cashfree-binding routines so checkout follows each series' recipe; adds
+`storefront_available_quantity`; and lets an order move from
+`partially_refunded` to `refunded`. It refuses to run (nothing applied) while
+any checkout session holds active stock or oil. Storefront and Ops call the new
+function and column, so apply it before either redeploys; the versions running
+before it keep working after the apply. Reapply all three grant scripts:
+storefront and Ops gain EXECUTE on `storefront_available_quantity` and nothing
+on `supply_reservations`.
+
 Manual apply sequence (used for `0020` and `0021`): pgBackRest full backup →
 confirm the journal ends at the previous migration → apply the file and its
 journal row in one transaction over the loopback owner connection → reapply
@@ -488,7 +500,7 @@ Cashfree reviews the live site):
 AWB, label, pickup, tracking), a webhook that stores the raw payload and
 re-checks status through the API, env names `SHIPPING_PROVIDER` and
 `SHIPPING_WEBHOOK_TOKEN`, PIN autofill from the India Post directory
-(migration `0023`, applied on its own) and status emails once SMTP exists.
+(its own migration, applied on its own) and status emails once SMTP exists.
 Confirm every endpoint against apidocs.shiprocket.in before building.
 
 ## Official references

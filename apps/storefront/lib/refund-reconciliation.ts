@@ -173,6 +173,11 @@ export async function reconcilePendingRefunds(input: Readonly<{
       }
       const refundSucceeded = providerRefund.refund_status === "SUCCESS";
       await db.transaction(async (transaction) => {
+        // Refunds of one order finish one at a time (the lock Ops takes to
+        // request one). Otherwise two could each miss the other's amount and
+        // leave a fully refunded order marked partially refunded.
+        await transaction.select({ id: commerceOrders.id }).from(commerceOrders)
+          .where(eq(commerceOrders.id, candidate.orderId)).for("update");
         const [locked] = await transaction.select({
           status: commerceRefunds.status,
           providerRefundId: commerceRefunds.providerRefundId,

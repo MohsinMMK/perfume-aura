@@ -706,8 +706,10 @@ be sent is marked failed and not retried. Until dispatch the order page offers
 Ops flow: receive oil (1 kg/1 L bottles), base and packaging; each series sets
 its oil share and per-size bottle/box; a local sale makes missing bottles from
 those materials. Products show how many more each size can make and the first
-material to run out. Dashboard and `/stock/low` warn once oil, base or
-packaging reaches its reorder level. Online orders do not use this yet.
+material to run out. Dashboard and `/stock/low` warn once unreserved oil, base
+or packaging reaches its reorder level. Online checkout uses the same recipe
+and holds the materials while the customer pays; Supplies shows how much is
+held.
 
 Roles are exact `owner`, `staff`, or `user`. Staff can update shipment state
 and cannot manage refunds, costs, finance, promotions, publication, or staff.

@@ -98,7 +98,7 @@ export function MaterialAlertsCard({ alerts }: { alerts: MaterialAlerts }) {
                 />
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums text-error">
-                {formatQty(row.quantityOnHand)} {supplyUnit(row.kind)}
+                {formatQty(row.quantityOnHand - row.reservedQuantity)} {supplyUnit(row.kind)}
               </TableCell>
               <TableCell className="text-right tabular-nums text-secondary">
                 {formatQty(row.reorderLevel)} {supplyUnit(row.kind)}

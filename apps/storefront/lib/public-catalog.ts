@@ -1,5 +1,6 @@
 import {
   and,
+  availableToOrder,
   db,
   eq,
   productMedia,
@@ -165,7 +166,7 @@ export async function loadPublishedProducts(): Promise<readonly StorefrontProduc
         sizeMl: productVariants.sizeMl,
         amountMinor: variantPrices.amountMinor,
         sku: productVariants.sku,
-        available: sql<boolean>`${productVariants.quantityOnHand} - ${productVariants.qtyReserved} > 0`,
+        available: sql<boolean>`${availableToOrder(productVariants.id)} > 0`,
       })
       .from(productVariants)
       .innerJoin(variantPrices, eq(variantPrices.variantId, productVariants.id))

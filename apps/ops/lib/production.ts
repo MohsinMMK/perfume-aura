@@ -65,6 +65,8 @@ export type SupplyRow = {
   name: string;
   sizeMl: number | null;
   quantityOnHand: number;
+  /** Part of quantityOnHand held for open website checkouts. */
+  reservedQuantity: number;
   reorderLevel: number;
   status: "active" | "archived";
   version: number;
@@ -120,13 +122,15 @@ export type MaterialAlerts = {
   oil: OilAlertRow[];
 };
 
-/** A supply needs buying once its count falls to its reorder level. */
+/** A supply needs buying once its unreserved count falls to its reorder level. */
 function isLowSupply(row: {
   quantityOnHand: number;
+  reservedQuantity: number;
   reorderLevel: number;
   status: "active" | "archived";
 }): boolean {
-  return row.status === "active" && row.quantityOnHand <= row.reorderLevel;
+  return row.status === "active"
+    && row.quantityOnHand - row.reservedQuantity <= row.reorderLevel;
 }
 
 function supplyRow(row: typeof supplyItems.$inferSelect): SupplyRow {
@@ -136,6 +140,7 @@ function supplyRow(row: typeof supplyItems.$inferSelect): SupplyRow {
     name: row.name,
     sizeMl: row.sizeMl,
     quantityOnHand: row.quantityOnHand,
+    reservedQuantity: row.reservedQuantity,
     reorderLevel: row.reorderLevel,
     status: row.status,
     version: row.version,
@@ -276,7 +281,7 @@ export async function listMaterialAlerts(): Promise<MaterialAlerts> {
       .where(
         and(
           eq(supplyItems.status, "active"),
-          sql`${supplyItems.quantityOnHand} <= ${supplyItems.reorderLevel}`,
+          sql`${supplyItems.quantityOnHand} - ${supplyItems.reservedQuantity} <= ${supplyItems.reorderLevel}`,
         ),
       )
       .orderBy(asc(supplyItems.kind), asc(supplyItems.sizeMl), asc(supplyItems.name)),

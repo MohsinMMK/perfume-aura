@@ -84,7 +84,7 @@ export function SaleWizard({
       const item = catalogById.get(line.variantId);
       if (!item) return [];
       // Finished bottles go first; the server makes the rest from the recipe.
-      const fromStock = Math.min(line.quantity, Math.max(0, item.quantityOnHand));
+      const fromStock = Math.min(line.quantity, Math.max(0, item.finishedAvailable));
       const toMake = line.quantity - fromStock;
       const oilMl =
         toMake > 0 && item.concentrationPercent !== null
@@ -356,7 +356,7 @@ export function SaleWizard({
                 onChange={setSelectedVariantId}
                 options={catalog.map((item) => ({
                   value: item.variantId,
-                  label: `${item.productName} · ${item.sizeMl} ml · ${item.quantityOnHand} in stock · can make ${item.canMake}`,
+                  label: `${item.productName} · ${item.sizeMl} ml · ${item.finishedAvailable} in stock · can make ${item.canMake}`,
                 }))}
               />
               <FormField
@@ -382,7 +382,7 @@ export function SaleWizard({
             </div>
             {selectedItem ? (
               <Text type="supporting" color="secondary">
-                {selectedItem.seriesName ?? "No series"} · {formatQty(selectedItem.quantityOnHand)} finished
+                {selectedItem.seriesName ?? "No series"} · {formatQty(selectedItem.finishedAvailable)} finished
                 {selectedItem.oilMlPerBottle !== null && selectedItem.baseMlPerBottle !== null
                   ? ` · one bottle uses ${formatQty(selectedItem.oilMlPerBottle)} ml oil and ${formatQty(selectedItem.baseMlPerBottle)} ml base`
                   : ""}

@@ -10,6 +10,7 @@ import {
 } from "./checkout-replay";
 import {
   and,
+  availableToOrder,
   checkoutSessions,
   commerceCartItems,
   commerceCarts,
@@ -18,6 +19,7 @@ import {
   commerceOrders,
   commerceSettings,
   db,
+  DomainError,
   eq,
   inArray,
   paymentAttempts,
@@ -86,11 +88,20 @@ type CheckoutResult = Readonly<{
 export class CheckoutCartChangedError extends Error {
   readonly code = "CART_CHANGED";
 
-  constructor() {
-    super("Your cart changed. Review the updated items before continuing to UPI.");
+  constructor(message = "Your cart changed. Review the updated items before continuing to UPI.") {
+    super(message);
     this.name = "CheckoutCartChangedError";
   }
 }
+
+const shortageMessage =
+  "We don't have enough left for everything in your cart. Lower a quantity or remove an item, then try again. You have not been charged.";
+
+const shortageCodes: ReadonlySet<string> = new Set([
+  "INSUFFICIENT_STOCK",
+  "INSUFFICIENT_OIL",
+  "INSUFFICIENT_SUPPLIES",
+]);
 
 function digest(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -334,7 +345,7 @@ export async function placeCheckoutOrder(
         sql`${variantPrices.approvedAt} IS NOT NULL`,
         sql`${variantPrices.approvalReference} IS NOT NULL`,
         sql`${variantPrices.amountMinor} > 0`,
-        sql`${productVariants.quantityOnHand} - ${productVariants.qtyReserved} >= ${commerceCartItems.quantity}`,
+        sql`${availableToOrder(productVariants.id)} >= ${commerceCartItems.quantity}`,
       ));
     const cartComparison = compareCheckoutCartSet(
       storedLines.map((line) => line.variantId),
@@ -539,6 +550,12 @@ export async function placeCheckoutOrder(
           name: cancellationError instanceof Error ? cancellationError.name : "UnknownError",
         });
       }
+    }
+    // Lines that fit alone can need the same last bottles or materials, and
+    // another order can take them first. Nothing was charged and the cart is
+    // open again.
+    if (error instanceof DomainError && shortageCodes.has(error.code)) {
+      throw new CheckoutCartChangedError(shortageMessage);
     }
     throw error;
   }

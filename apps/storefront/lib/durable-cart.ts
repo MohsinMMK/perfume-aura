@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   and,
+  availableToOrder,
   checkoutSessions,
   commerceCartItems,
   commerceCarts,
@@ -137,7 +138,7 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
           sql`${productPublications.contentApprovalReference} IS NOT NULL`,
           sql`${productPublications.mediaApprovedAt} IS NOT NULL`,
           sql`${productPublications.mediaApprovalReference} IS NOT NULL`,
-          sql`${productVariants.quantityOnHand} - ${productVariants.qtyReserved} >= ${commerceCartItems.quantity}`,
+          sql`${availableToOrder(productVariants.id)} >= ${commerceCartItems.quantity}`,
         ),
       ),
     db
@@ -247,7 +248,7 @@ export async function setDurableCartLine(
       const [variant] = await transaction
         .select({
           id: productVariants.id,
-          available: sql<number>`${productVariants.quantityOnHand} - ${productVariants.qtyReserved}`,
+          available: availableToOrder(productVariants.id),
         })
         .from(productVariants)
         .innerJoin(products, eq(products.id, productVariants.productId))

@@ -490,6 +490,12 @@ async function recordSupplyMovement(input: {
         `Only ${supply.quantityOnHand} on hand; the change would go below zero`,
       );
     }
+    if (quantityAfter < supply.reservedQuantity) {
+      throw new DomainError(
+        "INSUFFICIENT_SUPPLIES",
+        `${supply.reservedQuantity} are held for open website checkouts, so the count cannot go below that`,
+      );
+    }
 
     const [movement] = await tx
       .insert(supplyMovements)
@@ -781,11 +787,12 @@ export async function makeBottlesInTransaction(
         `${supply?.name ?? "A linked supply"} is archived. Link an active one under Series.`,
       );
     }
-    if (supply.quantityOnHand < need) {
+    const available = supply.quantityOnHand - supply.reservedQuantity;
+    if (available < need) {
       const unit = supply.kind === "base" ? " ml" : "";
       throw new DomainError(
         "INSUFFICIENT_SUPPLIES",
-        `Not enough ${supply.name} (${SUPPLY_LABEL[supply.kind]}): have ${supply.quantityOnHand}${unit}, need ${need}${unit}`,
+        `Not enough ${supply.name} (${SUPPLY_LABEL[supply.kind]}): have ${available}${unit}, need ${need}${unit}`,
       );
     }
   }
@@ -867,8 +874,12 @@ export type VariantCapacity = {
   blocker: string | null;
 };
 
+function unreserved(supply: typeof supplyItems.$inferSelect): number {
+  return supply.quantityOnHand - supply.reservedQuantity;
+}
+
 /**
- * How many more bottles of each variant the oil, base and packaging on hand
+ * How many more bottles of each variant the unreserved oil, base and packaging
  * could make. Each figure assumes the materials go to that variant alone, so
  * sizes that share a bottle or the base compete for the same stock.
  */
@@ -954,7 +965,7 @@ export async function loadVariantCapacity(
       blocked(`${box.name} is archived`, recipe);
       continue;
     }
-    if (!base) {
+    if (!base && series.oilConcentrationPercent < 100) {
       blocked("Add the base mixture", recipe);
       continue;
     }
@@ -962,9 +973,9 @@ export async function loadVariantCapacity(
       sizeMl: variant.sizeMl,
       concentrationPercent: series.oilConcentrationPercent,
       oilAvailableMl: Math.max(0, oilByProduct.get(variant.productId) ?? 0),
-      baseAvailableMl: base.quantityOnHand,
-      bottlesOnHand: bottle.quantityOnHand,
-      boxesOnHand: box ? box.quantityOnHand : null,
+      baseAvailableMl: base ? unreserved(base) : 0,
+      bottlesOnHand: unreserved(bottle),
+      boxesOnHand: box ? unreserved(box) : null,
     });
     capacity.set(variant.id, {
       seriesName: series.name,

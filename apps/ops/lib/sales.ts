@@ -29,7 +29,8 @@ export type SaleCatalogItem = {
   sku: string;
   sizeMl: number;
   retailCents: number;
-  quantityOnHand: number;
+  /** Finished bottles not held for an open website checkout. */
+  finishedAvailable: number;
   remainingOilMl: number;
   reservedOilMl: number;
   availableOilMl: number;
@@ -55,7 +56,7 @@ export async function listSaleCatalog(): Promise<SaleCatalogItem[]> {
         sku: productVariants.sku,
         sizeMl: productVariants.sizeMl,
         retailCents: productVariants.retailCents,
-        quantityOnHand: productVariants.quantityOnHand,
+        finishedAvailable: sql<number>`${productVariants.quantityOnHand} - ${productVariants.qtyReserved}`,
       })
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))

@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { invoices } from "./invoices";
+import { supplyItems } from "./production";
 import { productVariants, products } from "./products";
 import { indianStateCodes, storefrontUser, type IndianStateCode } from "./storefront-auth";
 
@@ -268,6 +269,11 @@ export const stockReservations = pgTable("stock_reservations", {
   checkoutSessionId: uuid("checkout_session_id").notNull().references(() => checkoutSessions.id, { onDelete: "restrict" }),
   variantId: uuid("variant_id").notNull().references(() => productVariants.id, { onDelete: "restrict" }),
   quantity: integer("quantity").notNull(),
+  /** Bottles of `quantity` to make from materials; the rest is held finished stock. */
+  makeQuantity: integer("make_quantity").notNull().default(0),
+  /** Recipe fixed when reserved, so a later series change cannot alter a paid order. */
+  makeOilMl: integer("make_oil_ml").notNull().default(0),
+  makeBaseMl: integer("make_base_ml").notNull().default(0),
   status: reservationStatusEnum("status").notNull().default("active"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   releasedAt: timestamp("released_at", { withTimezone: true }),
@@ -277,6 +283,27 @@ export const stockReservations = pgTable("stock_reservations", {
   uniqueIndex("stock_reservations_checkout_variant_unique").on(table.checkoutSessionId, table.variantId),
   index("stock_reservations_status_expires_idx").on(table.status, table.expiresAt),
   check("stock_reservations_quantity_check", sql`${table.quantity} > 0`),
+  check("stock_reservations_make_check", sql`${table.makeQuantity} BETWEEN 0 AND ${table.quantity}
+    AND ${table.makeBaseMl} >= 0
+    AND ((${table.makeQuantity} = 0 AND ${table.makeOilMl} = 0 AND ${table.makeBaseMl} = 0)
+      OR (${table.makeQuantity} > 0 AND ${table.makeOilMl} > 0))`),
+]);
+
+/** Bottles, boxes and base mixture held for the bottles a checkout still has to make. */
+export const supplyReservations = pgTable("supply_reservations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  checkoutSessionId: uuid("checkout_session_id").notNull().references(() => checkoutSessions.id, { onDelete: "restrict" }),
+  supplyId: uuid("supply_id").notNull().references(() => supplyItems.id, { onDelete: "restrict" }),
+  quantity: integer("quantity").notNull(),
+  status: reservationStatusEnum("status").notNull().default("active"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  releasedAt: timestamp("released_at", { withTimezone: true }),
+  releaseReason: text("release_reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("supply_reservations_checkout_supply_unique").on(table.checkoutSessionId, table.supplyId),
+  index("supply_reservations_supply_status_idx").on(table.supplyId, table.status),
+  check("supply_reservations_quantity_check", sql`${table.quantity} > 0`),
 ]);
 
 export const commerceOrders = pgTable("commerce_orders", {

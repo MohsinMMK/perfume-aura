@@ -76,9 +76,14 @@ Fixes that need no owner input, in order:
 
 Owner decisions that block code:
 
+- **Apply migration `0023` to production.** It makes checkout follow each
+  series' oil share, sell bottles made at sale and hold their materials, and
+  lets a second partial refund complete an order. Until it is applied no
+  storefront or Ops change can deploy (see
+  [Operations](docs/OPERATIONS.md#migrations-and-runtime-grants)).
 - **No-GST tax setting cannot open checkout (launch-critical).** Ops,
   storefront checkout and the database function
-  (`0017_storefront_sale_settlement.sql:1314`) all require
+  (`bind_storefront_cashfree_payment_attempt`, `0023_storefront_make_at_sale.sql:1584`) all require
   `prices_include_approved_tax`. The no-GST value
   `no_tax_collected_owner_approved` would need a migration plus a CA's
   confirmation of no-GST selling. Do not tick "GST-inclusive" to get past it.
@@ -98,11 +103,6 @@ Defects to fix before accounts or checkout open:
   but no real payment session has run; tests use a stand-in for the Cashfree
   API. Run one sandbox payment, abandon one and resume one first, and watch the
   browser console for `form-action` violations.
-- **Checkout stock:** checkout still assumes 50% oil and finished stock
-  (`0017`). Align it with series shares and make-at-sale (see
-  [Engineering](docs/ENGINEERING.md)).
-- **Refunds (unverified):** a second partial refund that completes the total
-  probably cannot move the order to `refunded`. Add an integration test first.
 - **Test isolation:** `packages/db/src/sale-workflows.integration.test.ts`
   reuses fixed invoice numbers, so `pnpm test:integration` passes only on a
   freshly migrated database.
