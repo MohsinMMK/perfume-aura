@@ -285,7 +285,10 @@ Cashfree-binding routines so checkout follows each series' recipe; adds
 `partially_refunded` to `refunded`. It refuses to run (nothing applied) while
 any checkout session holds active stock or oil. Storefront and Ops call the new
 function and column, so apply it before either redeploys; the versions running
-before it keep working after the apply. Reapply all three grant scripts:
+before it keep working after the apply. CI blocks deploys only for the merge
+that adds a migration: the next code merge would deploy a storefront whose
+public catalog calls a function production lacks. Merge it only when the apply
+follows straight away. Reapply all three grant scripts:
 storefront and Ops gain EXECUTE on `storefront_available_quantity` and nothing
 on `supply_reservations`.
 

@@ -34,8 +34,8 @@ fresh schema, so it holds no Neon data. The journal records `0000`–`0022`;
 `0020`–`0022` were applied manually per Operations, each after a full
 pgBackRest backup and with all three grant scripts reapplied without drift
 (latest backup before a migration: `20261219-210913F`). `0023` (make-at-sale
-checkout, refunds in parts) is in the repository but not applied, so no runtime
-deploys until it is. No delivery PINs are
+checkout, refunds in parts) is in the repository but not applied: do not deploy
+either runtime until it is (Operations). No delivery PINs are
 loaded yet, so nothing is deliverable.
 
 PostgreSQL 18.6 from `deploy/postgres-vps/` listens on loopback

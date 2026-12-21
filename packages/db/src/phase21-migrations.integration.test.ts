@@ -437,6 +437,12 @@ describe("customer address book and shipment tracking migration (0021)", () => {
         assert.equal(events.rowCount, 1);
         await assert.rejects(() => ops.query("UPDATE shipment_events SET location = 'Mumbai'"), hasCode("42501"));
         await assert.rejects(() => ops.query("DELETE FROM shipment_events"), hasCode("42501"));
+        // 0023: Ops asks what checkout can sell but cannot touch its holds.
+        const availability = await ops.query<{ available: number }>(
+          "SELECT public.storefront_available_quantity(gen_random_uuid()) AS available",
+        );
+        assert.deepEqual(availability.rows, [{ available: 0 }]);
+        await assert.rejects(() => ops.query("SELECT 1 FROM supply_reservations"), hasCode("42501"));
         // Existing blanket Ops access to shipments covers the new columns.
         await ops.query("UPDATE shipments SET tracking_url = 'https://track.example.com/AWB-1' WHERE id = $1", [seeded.shipmentId]);
       } finally {

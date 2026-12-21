@@ -78,8 +78,8 @@ Owner decisions that block code:
 
 - **Apply migration `0023` to production.** It makes checkout follow each
   series' oil share, sell bottles made at sale and hold their materials, and
-  lets a second partial refund complete an order. Until it is applied no
-  storefront or Ops change can deploy (see
+  lets a second partial refund complete an order. Merge no other code until it
+  is applied: CI would deploy it and break the live catalog (see
   [Operations](docs/OPERATIONS.md#migrations-and-runtime-grants)).
 - **No-GST tax setting cannot open checkout (launch-critical).** Ops,
   storefront checkout and the database function
