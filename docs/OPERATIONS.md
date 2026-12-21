@@ -244,7 +244,7 @@ Unexpected effective privileges fail acceptance: no runtime DDL, TEMP, role
 membership or broad sequence power. Finalizer has function-only access, no table
 grants. Preserve append-only stock/audit/invitation records.
 
-Migrations `0000`–`0022` are applied and recorded in the production journal.
+Migrations `0000`–`0023` are applied and recorded in the production journal.
 `0018` keys Better Auth accounts by provider identity and stops on duplicate
 provider identities; `0019` revokes PUBLIC EXECUTE from the `0010` trigger
 functions. `0020` adds series, supplies and the append-only supply ledger.
@@ -277,22 +277,21 @@ from the India Post directory CSV (not committed), reviewed (it keeps PINs
 whose only offices are non-delivery; drop those), then imported in
 Ops → Commerce → Settings; never load it into production from a shell.
 
-`0023_storefront_make_at_sale` is **not applied yet**. It adds
-`supply_reservations`, `supply_items.reserved_quantity` and the make columns on
-`stock_reservations`; replaces the reserve, release, settle and
+`0023_storefront_make_at_sale` was applied on 2026-12-21 after full backup
+`20261221-083011F`, with all three grant scripts reapplied without drift. It
+adds `supply_reservations`, `supply_items.reserved_quantity` and the make
+columns on `stock_reservations`; replaces the reserve, release, settle and
 Cashfree-binding routines so checkout follows each series' recipe; adds
 `storefront_available_quantity`; and lets an order move from
-`partially_refunded` to `refunded`. It refuses to run (nothing applied) while
-any checkout session holds active stock or oil. Storefront and Ops call the new
-function and column, so apply it before either redeploys; the versions running
-before it keep working after the apply. CI blocks deploys only for the merge
-that adds a migration: the next code merge would deploy a storefront whose
-public catalog calls a function production lacks. Merge it only when the apply
-follows straight away. Reapply all three grant scripts:
-storefront and Ops gain EXECUTE on `storefront_available_quantity` and nothing
-on `supply_reservations`.
+`partially_refunded` to `refunded`. It refuses to run while any checkout holds
+active stock or oil. Storefront and Ops have EXECUTE on
+`storefront_available_quantity` and nothing on `supply_reservations`. Neither
+runtime can roll forward past this commit on a database without `0023`.
 
-Manual apply sequence (used for `0020` and `0021`): pgBackRest full backup →
+CI blocks deploys only for the merge that adds a migration; the next code merge
+deploys. Apply a merged migration straight away, before any other code merges.
+
+Manual apply sequence (used for `0020`–`0023`): pgBackRest full backup →
 confirm the journal ends at the previous migration → apply the file and its
 journal row in one transaction over the loopback owner connection → reapply
 `ops-runtime-grants.sql`, `storefront-runtime-grants.sql` and
@@ -324,7 +323,7 @@ Prerequisites:
 1. Distinct login roles for Ops, storefront and the payment finalizer, each with
    no DDL, TEMP or membership, including through PUBLIC. The runner refuses a
    shared role. Met on the VPS PostgreSQL.
-2. Complete recorded history. Met: `0000`–`0022` are recorded.
+2. Complete recorded history. Met: `0000`–`0023` are recorded.
 3. Reviewed admin install on the VPS: the `perfume-database-release` user with only
    the CI public key and a forced command, root-owned `release-ssh.sh` and
    `release-root.sh` in `/usr/local/libexec/`, the `sudoers` and `sshd.conf`
