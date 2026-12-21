@@ -146,6 +146,18 @@ describe("customer account experience", () => {
     assert.doesNotMatch(form, /^import .*customer-auth-client/mu);
   });
 
+  it("deletes an account only after the emailed page asks again", async () => {
+    const [page, form] = await Promise.all([
+      readFile(new URL("../app/account/delete/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/delete-account-form.tsx", import.meta.url), "utf8"),
+    ]);
+    assert.match(page, /if \(!isCustomerAuthEnabled\(\)\) notFound\(\);/u);
+    assert.match(page, /referrer: "no-referrer"/u);
+    assert.match(page, /await import\("@\/lib\/customer-auth"\)/u);
+    assert.match(form, /history\.replaceState\(window\.history\.state, "", "\/account\/delete"\)/u);
+    assert.match(form, /onClick=\{confirm\}/u);
+  });
+
   it("closes the header account menu on Escape, outside presses and navigation", async () => {
     const header = await readFile(
       new URL("../components/customer-header-navigation.tsx", import.meta.url),

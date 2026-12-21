@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   createLazyCustomerAuthSingleton,
   customerAccountLinkingPolicy,
+  customerDeletionEmailUrl,
   customerSignInHref,
   customerVerificationEmailUrl,
   normalizeCustomerCallbackURL,
@@ -162,6 +163,15 @@ describe("emailed verification link", () => {
 
   it("drops a destination on another site", () => {
     assert.equal(rewrite("https://evil.example/x"), "/account/sign-in?verification=done");
+  });
+});
+
+describe("customer deletion email link", () => {
+  it("opens the confirmation page instead of deleting on click", () => {
+    assert.equal(
+      customerDeletionEmailUrl("https://perfumeaura.com/api/customer-auth/delete-user/callback?token=abc123&callbackURL=%2F"),
+      "https://perfumeaura.com/account/delete?token=abc123",
+    );
   });
 });
 

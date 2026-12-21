@@ -96,7 +96,8 @@ Defects to fix before accounts or checkout open:
 
 - **Checkout payment (untested):** the browser reaches Cashfree's sandbox page,
   but no real payment session has run; tests use a stand-in for the Cashfree
-  API. Run one sandbox payment, abandon one and resume one first.
+  API. Run one sandbox payment, abandon one and resume one first, and watch the
+  browser console for `form-action` violations.
 - **Checkout stock:** checkout still assumes 50% oil and finished stock
   (`0017`). Align it with series shares and make-at-sale (see
   [Engineering](docs/ENGINEERING.md)).

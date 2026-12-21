@@ -222,6 +222,11 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   Settings signs out the others. Verification links return to sign-in through
   `customerVerificationEmailUrl`, so an expired link explains itself. Change
   password, name and account deletion have their own rate limits.
+- Deletion emails open `/account/delete` (`customerDeletionEmailUrl`), which asks
+  for sign-in if needed and deletes only on its button. Orders stay with no
+  customer attached. Claiming a guest order writes an `order_claimed` order
+  event; never write `customer_order_claims`, whose user reference would block
+  deletion.
 - `/api/customer-auth/[...all]` returns 404 before importing Better Auth; it
   caches the loaded handlers, but a failed load is cleared so the next request
   retries instead of returning 503 until restart.
@@ -346,7 +351,7 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
 guard: `scripts/check-test-inventory.mjs`. 93 unit files (493
-cases) and 30 integration files (189 cases). DB integration uses
+cases) and 30 integration files (190 cases). DB integration uses
 `--test-concurrency=1`.
 
 Ops local bootstrap:

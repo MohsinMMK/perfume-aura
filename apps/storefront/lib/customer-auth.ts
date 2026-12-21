@@ -14,6 +14,7 @@ import {
   createLazyCustomerAuthSingleton,
   customerAccountLinkingPolicy,
   customerAuthProviderReadiness,
+  customerDeletionEmailUrl,
   customerVerificationEmailUrl,
   resolveCustomerAuthBaseUrl,
   resolveCustomerAuthSecret,
@@ -84,7 +85,11 @@ function buildCustomerAuth() {
         enabled: true,
         deleteTokenExpiresIn: 60 * 60,
         sendDeleteAccountVerification: async ({ user, url }) => {
-          await sendCustomerAuthEmail({ to: user.email, actionUrl: url, purpose: "delete" });
+          await sendCustomerAuthEmail({
+            to: user.email,
+            actionUrl: customerDeletionEmailUrl(url),
+            purpose: "delete",
+          });
         },
       },
     },

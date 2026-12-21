@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  commerceOrderEvents,
   commerceOrders,
-  customerOrderClaims,
   db,
   eq,
 } from "@perfume-aura/db";
@@ -44,14 +44,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       if (order.customerUserId && order.customerUserId !== session.user.id) {
         throw new Error("Order is already claimed");
       }
+      // The order's own history records the claim. A customer_order_claims row
+      // would stop the customer from ever deleting their account.
       await transaction
-        .insert(customerOrderClaims)
+        .insert(commerceOrderEvents)
         .values({
           orderId: order.id,
-          customerUserId: session.user.id,
-          emailVerifiedAt: new Date(),
+          eventType: "order_claimed",
+          idempotencyKey: `order-claimed:${order.id}:${session.user.id}`,
+          actorId: session.user.id,
         })
-        .onConflictDoNothing({ target: customerOrderClaims.orderId });
+        .onConflictDoNothing({ target: commerceOrderEvents.idempotencyKey });
       await transaction
         .update(commerceOrders)
         .set({ customerUserId: session.user.id })

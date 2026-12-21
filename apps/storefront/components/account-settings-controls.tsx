@@ -137,7 +137,7 @@ export function AccountSettingsControls({
       <div className="rounded-[var(--aura-radius)] border border-red-900/25 p-5">
         <h2 className={accountPanelTitle}>Delete account</h2>
         <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>We email you a link to confirm. Order records are kept where the law requires it.</p>
-        <Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-[var(--aura-radius)] px-4" disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.deleteUser({ callbackURL: "/" }), "Check your email to confirm deletion.")}>Request account deletion</Button>
+        <Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-[var(--aura-radius)] px-4" disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.deleteUser(), "Check your email for a link to confirm. It works once, for one hour.")}>Request account deletion</Button>
       </div>
       {message ? <p role="status" className="text-sm">{message}</p> : null}
     </div>

@@ -41,3 +41,11 @@ export function signOutCustomer(): Promise<{ error: unknown }> {
     currentCustomerSilentSignInBrowser(),
   );
 }
+
+/** Deletes the signed-in customer with their emailed token, then blocks silent Google re-sign-in. */
+export function deleteCustomer(token: string): Promise<{ error: unknown }> {
+  return signOutCustomerWith(
+    () => customerAuthClient.deleteUser({ token }),
+    currentCustomerSilentSignInBrowser(),
+  );
+}

@@ -1,9 +1,20 @@
-/** Emailed verification and password links, end to end, against a guarded disposable loopback PostgreSQL database. */
+/** Emailed verification, password and deletion links, end to end, against a guarded disposable loopback PostgreSQL database. */
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it, mock } from "node:test";
+import { NextRequest } from "next/server";
 import nodemailer from "nodemailer";
-import { db, eq, like, storefrontRateLimit, storefrontUser } from "@perfume-aura/db";
+import {
+  checkoutSessions,
+  commerceCarts,
+  commerceOrderEvents,
+  commerceOrders,
+  db,
+  eq,
+  like,
+  storefrontRateLimit,
+  storefrontUser,
+} from "@perfume-aura/db";
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
@@ -37,11 +48,37 @@ const cookieOf = (response: Response) =>
   response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
 const signedIn = async (cookie: string) => Boolean(await (await call("/get-session", undefined, cookie)).json());
 
-describe("customer verification and password links", () => {
+/** A paid order placed without an account, and the private link token that claims it. */
+async function seedGuestOrder(): Promise<{ orderId: string; orderToken: string }> {
+  const suffix = randomUUID();
+  const orderToken = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + 3_600_000);
+  const [cart] = await db.insert(commerceCarts).values({
+    tokenDigest: `delete-cart-${suffix}`, status: "converted", expiresAt,
+  }).returning({ id: commerceCarts.id });
+  assert.ok(cart);
+  const [checkout] = await db.insert(checkoutSessions).values({
+    cartId: cart.id, tokenDigest: `delete-checkout-${suffix}`, requestId: randomUUID(),
+    payloadDigest: `delete-payload-${suffix}`, status: "completed", expiresAt, completedAt: new Date(),
+  }).returning({ id: checkoutSessions.id });
+  assert.ok(checkout);
+  const [order] = await db.insert(commerceOrders).values({
+    orderNumber: `PA-DELETE-${suffix}`,
+    accessTokenDigest: createHash("sha256").update(orderToken).digest("hex"),
+    checkoutSessionId: checkout.id, guestEmail: email, status: "confirmed", paymentState: "paid",
+    subtotalAmountMinor: 10_000, totalAmountMinor: 10_000,
+    shippingAddressSnapshot: { postalCode: "500084" },
+  }).returning({ id: commerceOrders.id });
+  assert.ok(order);
+  return { orderId: order.id, orderToken };
+}
+
+describe("customer verification, password and deletion links", () => {
   before(async () => {
     Object.assign(process.env, {
       CUSTOMER_AUTH_URL: origin,
       STOREFRONT_URL: origin,
+      STOREFRONT_CUSTOMER_AUTH_ENABLED: "true",
       CUSTOMER_AUTH_SECRET: randomBytes(32).toString("base64"),
       CUSTOMER_SMTP_HOST: "smtp.hostinger.com",
       CUSTOMER_SMTP_PORT: "465",
@@ -127,5 +164,40 @@ describe("customer verification and password links", () => {
     assert.equal(await signedIn(elsewhere), false);
     assert.equal(await signedIn(cookieOf(changed)), true, "this browser stays signed in");
     assert.equal((await signIn(passwords[2]!)).status, 200);
+  });
+
+  it("deletes an account that claimed an order, once, and keeps the order", async () => {
+    const { orderId, orderToken } = await seedGuestOrder();
+    const cookie = cookieOf(await signIn(passwords[2]!));
+    const { POST: claimOrder } = await import("../app/api/account/claim-order/route");
+    const claim = () => claimOrder(new NextRequest(`${origin}/api/account/claim-order`, {
+      method: "POST", headers: { "content-type": "application/json", origin, cookie },
+      body: JSON.stringify({ orderToken }),
+    }));
+    assert.equal((await claim()).status, 200);
+    assert.equal((await claim()).status, 200, "claiming twice changes nothing");
+    const claims = await db.select({ actorId: commerceOrderEvents.actorId, eventType: commerceOrderEvents.eventType })
+      .from(commerceOrderEvents).where(eq(commerceOrderEvents.orderId, orderId));
+    assert.deepEqual(claims.map((event) => event.eventType), ["order_claimed"]);
+
+    assert.equal((await call("/delete-user", {}, cookie)).status, 200);
+    assert.equal(await signedIn(cookie), true, "asking deletes nothing");
+    const link = new URL(lastEmailedLink());
+    assert.equal(link.pathname, "/account/delete");
+    const token = link.searchParams.get("token");
+    assert.ok(token);
+    assert.equal((await call("/delete-user", { token })).status, 401, "a signed-out click deletes nothing");
+    const wrong = await call("/delete-user", { token: "not-a-token" }, cookie);
+    assert.equal((await wrong.json() as { code?: string }).code, "INVALID_TOKEN");
+
+    await clearRateLimits();
+    assert.equal((await call("/delete-user", { token }, cookie)).status, 200);
+    assert.equal(await signedIn(cookie), false);
+    await clearRateLimits();
+    assert.equal((await signIn(passwords[2]!)).status, 401);
+    const [kept] = await db.select({
+      customerUserId: commerceOrders.customerUserId, guestEmail: commerceOrders.guestEmail,
+    }).from(commerceOrders).where(eq(commerceOrders.id, orderId));
+    assert.deepEqual(kept, { customerUserId: null, guestEmail: email });
   });
 });
