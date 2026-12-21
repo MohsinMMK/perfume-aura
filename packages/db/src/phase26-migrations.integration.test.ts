@@ -70,7 +70,7 @@ describe("make-at-sale checkout migration (0023)", () => {
 
   after(async () => {
     for (const name of databaseNames) {
-      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)} WITH (FORCE)`);
+      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)}`);
     }
     await adminPool.end();
     await rm(through0022, { recursive: true, force: true });

@@ -68,7 +68,7 @@ describe("production commerce hardening migration", () => {
 
   after(async () => {
     for (const name of databaseNames) {
-      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)} WITH (FORCE)`);
+      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)}`);
     }
     await adminPool.end();
     await rm(through0011, { recursive: true, force: true });

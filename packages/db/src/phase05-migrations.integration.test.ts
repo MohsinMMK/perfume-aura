@@ -65,7 +65,7 @@ describe("customer accounts and UPI commerce migration", () => {
   });
 
   after(async () => {
-    for (const name of databaseNames) await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)} WITH (FORCE)`);
+    for (const name of databaseNames) await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)}`);
     await adminPool.end();
     await rm(through0010, { recursive: true, force: true });
   });

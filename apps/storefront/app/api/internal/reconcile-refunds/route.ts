@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthorizedMaintenanceRequest } from "@/lib/maintenance-authorization";
-import { reconcilePendingRefunds } from "@/lib/refund-reconciliation";
+import { reconcilePendingRefunds, sendUnsentRefunds } from "@/lib/refund-reconciliation";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isAuthorizedMaintenanceRequest(request.headers)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    const result = await reconcilePendingRefunds();
-    if (result.failed > 0 || result.mismatched > 0) {
+    const unsent = await sendUnsentRefunds();
+    const result = { ...await reconcilePendingRefunds(), unsent };
+    if (result.failed > 0 || result.mismatched > 0 || unsent.unknown > 0 || unsent.deferred > 0) {
       return NextResponse.json(
         { status: "degraded", ...result },
         { status: 503 },

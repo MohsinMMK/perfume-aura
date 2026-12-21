@@ -134,7 +134,10 @@ describe("Ops order cancellation migration (0024)", () => {
   });
 
   after(async () => {
-    await adminPool.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
+    // Not WITH (FORCE): pool.end() returns before the server has closed the
+    // connections, and forcing them shut fails the file with a late error. A
+    // plain drop waits for them.
+    await adminPool.query(`DROP DATABASE IF EXISTS "${databaseName}"`);
     for (const role of Object.values(roles)) await adminPool.query(`DROP ROLE IF EXISTS "${role}"`);
     await adminPool.end();
     await rm(through0023, { recursive: true, force: true });

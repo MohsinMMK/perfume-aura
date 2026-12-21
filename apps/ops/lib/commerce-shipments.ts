@@ -118,6 +118,15 @@ export function assertShipmentUnchanged(
   }
 }
 
+/**
+ * The time to save a locked shipment with. `updated_at` is also the version
+ * `assertShipmentUnchanged` compares, in milliseconds, so it always moves
+ * forward, even for two saves in one millisecond or a clock set back.
+ */
+export function nextShipmentUpdateTime(shipment: { updatedAt: Date } | undefined): Date {
+  return new Date(Math.max(Date.now(), shipment ? shipment.updatedAt.getTime() + 1 : 0));
+}
+
 /** Payment states that allow a shipment to enter each status. */
 const paymentStatesForShipment = {
   // A partial refund (one item, a goodwill credit) must not strand an order.
@@ -268,7 +277,7 @@ export async function applyShipmentUpdate(
     const trackingChanged = courierChanged || trackingNumberChanged || trackingUrlChanged;
     const shipmentChanged = !shipment || statusChanged || trackingChanged || reasonChanged;
     if (!shipmentChanged) return { changed: false };
-    const now = new Date();
+    const now = nextShipmentUpdateTime(shipment);
     const entered = (status: ShipmentStatus) => statusChanged && input.status === status;
 
     const values = {
@@ -435,7 +444,7 @@ export async function clearShipmentTracking(
       throw new ShipmentUpdateError("No courier or tracking number is saved.");
     }
 
-    const now = new Date();
+    const now = nextShipmentUpdateTime(shipment);
     await transaction.update(shipments).set({
       courier: null,
       trackingNumber: null,

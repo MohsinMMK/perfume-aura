@@ -187,7 +187,7 @@ describe("customer address book and shipment tracking migration (0021)", () => {
 
   after(async () => {
     for (const name of databaseNames) {
-      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)} WITH (FORCE)`);
+      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)}`);
     }
     await adminPool.query(`DROP ROLE IF EXISTS ${quoted(opsRole)}`);
     await adminPool.end();

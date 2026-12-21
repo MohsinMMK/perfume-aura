@@ -9,7 +9,7 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, describe, it } from "node:test";
+import { after, before, describe, it, mock } from "node:test";
 import { requireDisposableTestDatabaseUrl } from "../../../packages/db/src/test-database-guard";
 
 const testDatabaseUrl = requireDisposableTestDatabaseUrl(process.env.TEST_DATABASE_URL);
@@ -566,6 +566,34 @@ describe("Ops shipment updates", { concurrency: false }, () => {
       (error: unknown) => error instanceof shipmentsModule.ShipmentUpdateError && error.message === shipmentsModule.STALE_SHIPMENT_MESSAGE,
     );
     assert.equal((await savedShipment(seeded.orderId)).courier, "Blue Dart");
+  });
+
+  it("tells saves made in the same millisecond, or on a clock set back, apart", async () => {
+    const isStale = (error: unknown) =>
+      error instanceof shipmentsModule.ShipmentUpdateError && error.message === shipmentsModule.STALE_SHIPMENT_MESSAGE;
+    for (const clockSetBackBy of [0, 5_000]) {
+      const seeded = await seedPaidOrder({ status: "booked", courier: "Delhivery", trackingNumber: "AWB-1" });
+      const saved = new Date();
+      await api.db.update(api.shipments).set({ updatedAt: saved }).where(api.eq(api.shipments.orderId, seeded.orderId));
+      const versions = [saved.toISOString()];
+      mock.timers.enable({ apis: ["Date"], now: saved.getTime() - clockSetBackBy });
+      try {
+        const save = (trackingNumber: string, expectedUpdatedAt: string | undefined) => shipmentsModule.applyShipmentUpdate(
+          { orderId: seeded.orderId, status: "booked", courier: "Delhivery", trackingNumber, expectedUpdatedAt },
+          actorUserId,
+        );
+        await save("AWB-2", versions[0]);
+        versions.push((await version(seeded.orderId))!);
+        await assert.rejects(save("AWB-3", versions[0]), isStale);
+        await shipmentsModule.clearShipmentTracking({ orderId: seeded.orderId, expectedUpdatedAt: versions[1] }, actorUserId);
+        versions.push((await version(seeded.orderId))!);
+        await assert.rejects(save("AWB-3", versions[1]), isStale);
+      } finally {
+        mock.timers.reset();
+      }
+      assert.equal(new Set(versions).size, 3);
+      assert.deepEqual([...versions].sort(), versions, "each save moves the version forward");
+    }
   });
 
   it("lets a partly refunded order be corrected, delivered and returned", async () => {

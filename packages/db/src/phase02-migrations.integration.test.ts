@@ -183,7 +183,7 @@ async function recreateDatabase(adminPool: Pool, databaseName: string) {
 
 async function dropDatabase(adminPool: Pool, databaseName: string) {
   await adminPool.query(
-    `DROP DATABASE IF EXISTS ${quotedIdentifier(databaseName)} WITH (FORCE)`,
+    `DROP DATABASE IF EXISTS ${quotedIdentifier(databaseName)}`,
   );
 }
 

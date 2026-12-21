@@ -27,7 +27,7 @@ import {
   readRefundableInTransaction,
   REFUND_UNAVAILABLE_MESSAGE,
 } from "./commerce-refunds";
-import { assertShipmentUnchanged } from "./commerce-shipments";
+import { assertShipmentUnchanged, nextShipmentUpdateTime } from "./commerce-shipments";
 import { safeAuditMetadata } from "./ops-audit";
 
 const REFUND_REASON_PREFIX = "Order cancelled: ";
@@ -95,7 +95,7 @@ export async function cancelPaidOrder(input: OrderCancelInput, actorUserId: stri
       throw new CommerceRefusal(REFUND_UNAVAILABLE_MESSAGE);
     }
 
-    const now = new Date();
+    const now = nextShipmentUpdateTime(shipment);
     if (shipment && shipment.status !== "cancelled") {
       await tx.update(shipments).set({ status: "cancelled", updatedAt: now }).where(eq(shipments.id, shipment.id));
       const shipmentEventId = randomUUID();

@@ -6,6 +6,8 @@ import {
   commerceRefunds,
   db,
   eq,
+  inArray,
+  isNull,
   lte,
   notificationOutbox,
   or,
@@ -13,8 +15,11 @@ import {
   sql,
 } from "@perfume-aura/db";
 import {
+  CashfreeRequestError,
   cashfreeMajorToAmountMinor,
+  createCashfreeRefund,
   getCashfreeRefund,
+  resolveCashfreeConfiguration,
   type CashfreeRefund,
 } from "./cashfree";
 import { nextReconciliationSchedule } from "./reconciliation-backoff";
@@ -25,6 +30,12 @@ type RefundReconciliationErrorCode =
   | "provider_identity_mismatch"
   | "provider_lookup_failed"
   | "refund_not_final";
+
+/**
+ * How long Ops has to send a refund it saved. Ops gives Cashfree 15 seconds,
+ * so a refund still `requested` after this was left behind by a crash.
+ */
+const UNSENT_REFUND_GRACE_MILLISECONDS = 10 * 60_000;
 
 class RefundIdentityMismatchError extends Error {
   constructor() {
@@ -52,7 +63,7 @@ async function deferRefundReconciliation(input: Readonly<{
     updatedAt: input.now,
   }).where(and(
     eq(commerceRefunds.id, input.refundId),
-    eq(commerceRefunds.status, "processing"),
+    inArray(commerceRefunds.status, ["requested", "processing"]),
   ));
 }
 
@@ -61,7 +72,7 @@ function assertRefundIdentity(input: Readonly<{
     idempotencyKey: string;
     amountMinor: number;
     providerOrderId: string;
-    providerPaymentId: string;
+    providerPaymentId: string | null;
     providerRefundId: string | null;
   }>;
   providerRefund: CashfreeRefund;
@@ -79,6 +90,137 @@ function assertRefundIdentity(input: Readonly<{
   ) {
     throw new RefundIdentityMismatchError();
   }
+}
+
+/** The refund as Cashfree has it, or null only when Cashfree says it has none. */
+async function findCashfreeRefund(providerOrderId: string, reference: string): Promise<CashfreeRefund | null> {
+  try {
+    return await getCashfreeRefund(providerOrderId, reference);
+  } catch (error) {
+    if (error instanceof CashfreeRequestError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/**
+ * Finishes sending refunds that Ops saved but never recorded as sent, because
+ * it stopped in between. Staff already approved each one. Cashfree is asked
+ * first, and a refund it does not have is sent once, as the same request Ops
+ * would send: same reference, key, amount and note. Either way the refund
+ * becomes `processing`, and `reconcilePendingRefunds` decides how it ended.
+ */
+export async function sendUnsentRefunds(input: Readonly<{
+  now?: Date;
+  limit?: number;
+}> = {}): Promise<Readonly<{ accepted: number; unknown: number; deferred: number }>> {
+  const now = input.now ?? new Date();
+  const candidates = await db.select({
+    refundId: commerceRefunds.id,
+    providerRefundId: commerceRefunds.providerRefundId,
+    idempotencyKey: commerceRefunds.idempotencyKey,
+    amountMinor: commerceRefunds.amountMinor,
+    reason: commerceRefunds.reason,
+    reconciliationAttemptCount: commerceRefunds.reconciliationAttemptCount,
+    orderId: paymentAttempts.orderId,
+    providerOrderId: paymentAttempts.providerOrderId,
+    providerPaymentId: paymentAttempts.providerPaymentId,
+  }).from(commerceRefunds)
+    .innerJoin(paymentAttempts, eq(paymentAttempts.id, commerceRefunds.paymentAttemptId))
+    .where(and(
+      eq(commerceRefunds.status, "requested"),
+      lte(commerceRefunds.createdAt, new Date(now.getTime() - UNSENT_REFUND_GRACE_MILLISECONDS)),
+      or(isNull(commerceRefunds.nextReconcileAt), lte(commerceRefunds.nextReconcileAt, now)),
+    ))
+    .orderBy(commerceRefunds.createdAt)
+    .limit(input.limit ?? 20);
+  // Missing credentials are a setup fault, not an answer about any refund.
+  if (candidates.length > 0) resolveCashfreeConfiguration();
+
+  let accepted = 0;
+  let unknown = 0;
+  let deferred = 0;
+  for (const candidate of candidates) {
+    const isUnsettled = and(
+      eq(commerceRefunds.id, candidate.refundId),
+      inArray(commerceRefunds.status, ["requested", "processing"]),
+      isNull(commerceRefunds.providerRefundId),
+    );
+    const reference = cashfreeRefundReference(candidate.idempotencyKey);
+    let existing: CashfreeRefund | null = null;
+    if (candidate.providerOrderId) {
+      try {
+        existing = await findCashfreeRefund(candidate.providerOrderId, reference);
+      } catch {
+        // Cashfree may or may not have it, so nothing is sent. Look again later.
+        await deferRefundReconciliation({
+          refundId: candidate.refundId,
+          currentAttemptCount: candidate.reconciliationAttemptCount,
+          errorCode: "provider_lookup_failed",
+          now,
+        });
+        deferred += 1;
+        continue;
+      }
+    }
+    try {
+      if (!candidate.providerOrderId) throw new Error("Refund has no Cashfree order");
+      const providerRefund = existing ?? await createCashfreeRefund({
+        orderId: candidate.providerOrderId,
+        refundId: reference,
+        amountMinor: candidate.amountMinor,
+        note: candidate.reason,
+        idempotencyKey: candidate.idempotencyKey,
+      });
+      assertRefundIdentity({
+        candidate: { ...candidate, providerOrderId: candidate.providerOrderId },
+        providerRefund,
+      });
+      await db.transaction(async (transaction) => {
+        // The order lock Ops takes, so an Ops answer arriving now goes first or waits.
+        await transaction.select({ id: commerceOrders.id }).from(commerceOrders)
+          .where(eq(commerceOrders.id, candidate.orderId)).for("update");
+        const updated = await transaction.update(commerceRefunds).set({
+          status: "processing",
+          providerRefundId: providerRefund.cf_refund_id,
+          providerStatus: providerRefund.refund_status,
+          arn: providerRefund.refund_arn ?? null,
+          lastReconciledAt: now,
+          reconciliationAttemptCount: 0,
+          nextReconcileAt: null,
+          lastReconciliationErrorCode: null,
+          updatedAt: now,
+        }).where(isUnsettled).returning({ id: commerceRefunds.id });
+        if (updated.length === 0) return;
+        const [event] = await transaction.insert(commerceOrderEvents).values({
+          orderId: candidate.orderId,
+          eventType: "refund_processing",
+          idempotencyKey: `refund:${candidate.refundId}:processing`,
+        }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });
+        if (event) {
+          await transaction.insert(notificationOutbox).values({
+            orderEventId: event.id,
+            kind: "refund_processing",
+          }).onConflictDoNothing();
+        }
+      });
+      accepted += 1;
+    } catch (error) {
+      // As in Ops: the amount stays reserved, the lookup below keeps checking
+      // and staff can still press "Send again". It is not sent again from here.
+      await db.update(commerceRefunds).set({
+        status: "processing",
+        providerStatus: "REQUEST_UNKNOWN",
+        lastReconciledAt: null,
+        nextReconcileAt: null,
+        updatedAt: now,
+      }).where(isUnsettled);
+      unknown += 1;
+      console.error("[Cashfree refund] unsent refund has no confirmed outcome", {
+        name: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+  }
+  return { accepted, unknown, deferred };
 }
 
 export async function reconcilePendingRefunds(input: Readonly<{
