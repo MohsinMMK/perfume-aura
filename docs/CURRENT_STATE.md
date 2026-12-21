@@ -87,23 +87,27 @@ outside it is still open.
   pass.
 - Markdown-only changes must not deploy. Storefront-only releases must not
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
-- Source pin is Node `26.15.0` / npm `11.21.3` / pnpm `12.30.1` on
-  `node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818`.
+- Source pin is Node `26.15.1` / npm `11.21.3` / pnpm `12.30.1` on
+  `node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e`.
   Both live apps run Node `26.15.0`.
 
 ## Active release locks
 
-Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.30`, ESLint `10.17`,
-Sentry `11.28.0`, Sharp `0.35.6`, Nodemailer `10.6.7`, PostHog `1.466.1`, Astryx
-`0.7.27` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
+Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.31`, ESLint `10.17`,
+Sentry `11.28.0`, Sharp `0.35.6`, Nodemailer `10.6.8`, PostHog `1.467.2`, Astryx
+`0.7.31` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
 (GHSA-rfgr-cjwv-66j6) and both audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
 the protected context keeps its `postgresql-16-integration` name. Docker Hub has
 since republished that tag under a new digest: review the image lock deliberately.
 
 Next dependency pass: run `pnpm outdated -r`, which applies the 24h quarantine,
-and keep `pnpm check` and both audits green. Held: the `deploy/postgres-vps`
-production database images, which change only with a production verifier run
-(see Operations).
+and keep `pnpm check` and both audits green. Waiting on the quarantine on
+2026-12-22: Nodemailer `10.6.10` first (a security release for user-supplied
+addresses; take it before customer auth or staff invites open), Astryx `0.7.32`,
+PostHog `1.467.3` and `ip-address` `10.7.8`. Held: `@base-ui/react` `1.10.0`,
+which adds 3 KB to every storefront page and breaks the `/` and `/shop` client
+budgets; and the `deploy/postgres-vps` production database images (`18.6` runs,
+`18.7` is out), which change only with a production verifier run (see Operations).
 
 All remain false: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,

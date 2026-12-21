@@ -200,7 +200,7 @@ cat > "$STAGE/package.json" <<'JSON'
 {
   "name": "perfume-aura-storefront-hostinger-source",
   "private": true,
-  "engines": { "node": ">=26.15.0 <27" },
+  "engines": { "node": ">=26.15.1 <27" },
   "scripts": { "start": "node apps/storefront/server.js" }
 }
 JSON

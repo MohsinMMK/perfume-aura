@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 env:
-  EXACT_NODE_VERSION: 26.15.0
+  EXACT_NODE_VERSION: 26.15.1
   EXACT_NPM_VERSION: 11.21.3
   EXACT_PNPM_VERSION: 12.30.1
 

@@ -373,9 +373,21 @@ describe("customer address book and shipment tracking migration (0021)", () => {
       assert.ok(eventId);
       await assert.rejects(() => pool.query("UPDATE shipment_events SET location = 'Mumbai' WHERE id = $1", [eventId]), hasCode("55000"));
       await assert.rejects(() => pool.query("DELETE FROM shipment_events WHERE id = $1", [eventId]), hasCode("55000"));
-      // ON DELETE RESTRICT (23001): referenced rows outlive their audit trail.
-      await assert.rejects(() => pool.query("DELETE FROM shipments WHERE id = $1", [seeded.shipmentId]), hasCode("23001"));
-      await assert.rejects(() => pool.query(`DELETE FROM "user" WHERE id = 'staff-1'`), hasCode("23001"));
+      // ON DELETE RESTRICT: referenced rows outlive their audit trail. PostgreSQL 18
+      // began reporting it as restrict_violation; 17 and older use the plain
+      // foreign-key code.
+      const version = await pool.query<{ number: number }>(
+        "SELECT current_setting('server_version_num')::int AS number",
+      );
+      const restrictCode = (version.rows[0]?.number ?? 0) >= 180000 ? "23001" : "23503";
+      await assert.rejects(
+        () => pool.query("DELETE FROM shipments WHERE id = $1", [seeded.shipmentId]),
+        hasCode(restrictCode, "shipment_events_shipment_order_fk"),
+      );
+      await assert.rejects(
+        () => pool.query(`DELETE FROM "user" WHERE id = 'staff-1'`),
+        hasCode(restrictCode, "shipment_events_actor_id_user_id_fk"),
+      );
 
       // Runtime grant scripts treat any PUBLIC-executable routine as drift.
       const publicRoutines = await pool.query<{ routine: string }>(`
