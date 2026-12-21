@@ -420,6 +420,56 @@ failsafe removes it after five seconds if hydration fails.
 | Hover product reveal | CSS-owned reveal with real routes and honest locked state | No duplicated GSAP hover ownership |
 | Newsletter/status footer cell | Clearly non-input status panel until subscription exists | No dead form control or collection claim |
 
+### Cart, checkout and account reference
+
+Read on desktop, signed out, without entering details or paying. Not seen:
+the signed-in account, order history, order status, the page after payment and
+mobile checkout.
+
+- **Who runs it:** the source storefront hands cart, checkout and customer
+  accounts to its commerce platform's hosted pages on a `checkout.` subdomain.
+  The subdomain exists because a third party hosts checkout, not for speed.
+  Perfume Aura's checkout lives in the storefront app.
+- **Add to cart:** the button changes to "Added" with a tick where it is, and
+  the cart icon gains a dot. The cart does not open by itself.
+- **Cart sheet:** an ivory panel. Each line shows image, name, size, a
+  quantity stepper and line price. Below the lines: one bundle-offer line,
+  "Shipping: calculated at checkout", the total and one full-width
+  proceed button. The empty cart shows a short playful line and one link to
+  the shop.
+- **Checkout page:** the header is only the logo, linking back to the store.
+  There is no site navigation, and the footer is only a policies link. On
+  desktop the form is on the left, and the order summary on the right shows
+  thumbnails with quantity badges, discount code, subtotal, shipping and total.
+  - Everything is on one page, in this order: express wallets; contact (email
+    or mobile, a sign-in link, an unticked offers opt-in); delivery (country,
+    name, address with suggestions, apartment, city, state list, postcode).
+  - Delivery methods appear once the address is complete. Then come payment,
+    "billing same as delivery" and one pay button that shows the total.
+- **Account:** "Sign in or create an account" asks for one email and sends a
+  one-time code. There is no separate register page or password. The header
+  has no account link.
+- **Store footer:** navigation (shop, retailers, about, FAQ, contact), a
+  newsletter field, social links and the copyright line.
+
+Perfume Aura adapts the structure, not the platform:
+
+- **Checkout:** its own focused layout:
+  - the wordmark only, no site navigation, and a policies-only footer;
+  - a summary column with lines, delivery charge, total and the PIN's
+    estimate.
+  - One page holds the signed-in contact, the delivery address and UPI
+    payment. The delivery address is a saved-address picker or a new address,
+    PIN first.
+- **PIN and address:** the PIN fills district and state from
+  `shipping_serviceability` (`0022`), and the state stays fixed to Telangana
+  (COM-ADR-035).
+- **Cart sheet:** keeps the "calculated at checkout from your PIN" line until
+  checkout totals exist.
+- **Account:** orders with the shipment timeline (`0021` events), an address
+  book and settings.
+- **Opt-ins:** offers opt-ins stay unticked, and labels stay persistent.
+
 ### Defects that must not be copied
 
 - Global outline removal from controls.
