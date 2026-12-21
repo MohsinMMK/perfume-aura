@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout-form";
 import { createCustomerAuth } from "@/lib/customer-auth";
 import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
+import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
 import { getDeliveryProfile } from "@/lib/customer-profile";
 import { noIndexRobots } from "@/lib/seo";
 
@@ -13,6 +14,8 @@ export const dynamic = "force-dynamic";
 
 export default async function CheckoutPage() {
   if (!isCustomerAuthEnabled()) notFound();
+  // COMMERCE: /checkout is 404 unless the env release and DB checkout_enabled are both open.
+  if (!(await loadApprovedCommercePolicy())) notFound();
   const session = await createCustomerAuth().api.getSession({ headers: await headers() });
   if (!session?.user) redirect("/account/sign-in?callbackURL=/checkout");
   if (!session.user.emailVerified) redirect("/account/sign-in?callbackURL=/checkout&verification=required");

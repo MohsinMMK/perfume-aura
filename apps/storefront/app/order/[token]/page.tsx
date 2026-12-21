@@ -6,6 +6,7 @@ import { OrderTimeline, ShipmentTracking } from "@/components/order-tracking";
 import { getOrderStatusByAccessToken } from "@/lib/customer-orders";
 import { formatMoney } from "@/lib/money";
 import { noIndexRobots } from "@/lib/seo";
+import { formatOrderTime } from "@/lib/order-time";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order status", robots: noIndexRobots };
@@ -23,7 +24,7 @@ export default async function OrderStatusPage({
       <div className="mx-auto max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#79633e]">Private order status</p>
         <h1 className="mt-3 font-display text-5xl sm:text-7xl">Thank you.</h1>
-        <p className="mt-5 text-sm leading-6 text-[#5f584f]">Order {order.orderNumber} · placed {order.placedAt.toLocaleString("en-IN")}</p>
+        <p className="mt-5 text-sm leading-6 text-[#5f584f]">Order {order.orderNumber} · placed {formatOrderTime(order.placedAt)}</p>
         <div className="mt-8 grid gap-4 border-y border-black/20 py-6 sm:grid-cols-3">
           <div><span className="text-xs uppercase tracking-[0.15em] text-[#6b6259]">Order</span><strong className="mt-1 block">{order.statusLabel}</strong></div>
           <div><span className="text-xs uppercase tracking-[0.15em] text-[#6b6259]">Payment</span><strong className="mt-1 block capitalize">{order.paymentState.replaceAll("_", " ")}</strong></div>

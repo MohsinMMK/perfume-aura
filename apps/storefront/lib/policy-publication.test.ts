@@ -46,9 +46,15 @@ describe("policy content", () => {
     const shipping = text(shippingDocument(operator));
     assert.match(shipping, /₹99/u);
     assert.match(shipping, /₹999/u);
-    assert.match(shipping, /3–7 business days/u);
+    assert.match(shipping, /1 to 15 business days/u);
+    assert.doesNotMatch(shipping, /3–7/u);
     assert.match(text(returnsDocument(operator)), /within 7 days of delivery/u);
     assert.match(text(termsDocument(operator)), /Cash on delivery is not offered/u);
+  });
+
+  it("promises only features that exist", () => {
+    assert.doesNotMatch(text(returnsDocument(operator)), /from your order page/u);
+    assert.match(text(privacyDocument(operator)), /PostHog and Cloudflare Web Analytics/u);
   });
 
   it("discloses that Inspired products are not the referenced brand's", () => {
