@@ -645,8 +645,13 @@ Inventory: `/dashboard`, `/products`, `/series`, `/stock`, `/stock/oil`,
 `/commerce/reviews`, `/commerce/support`, `/commerce/settings`. Settings:
 `/settings/security`, `/settings/staff`.
 
-Orders: the list links each order to its detail page and shows only the last
-four phone digits. The detail page shows items, the order's address snapshot,
+Orders: the list shows 25 orders a page, filters by stage (to pack, packed,
+with courier, delivered, cancelled, returned, pending) and, with
+`commerce.refunds.manage`, by payment state; it links each order to its detail
+page and shows only the last four phone digits. Anyone with `commerce.view`
+sees how many paid orders wait to be packed on the dashboard and in the
+sidebar; the count refreshes every minute while the page is open and announces
+a rise. It is in-app only: no email is sent. The detail page shows items, the order's address snapshot,
 order history, shipment history and the shipment card; payment state, prices
 and totals are read only with `commerce.refunds.manage`. Fulfilment
 (`commerce.shipments.update`) is one write path: "Next step" buttons offer only
@@ -663,8 +668,8 @@ characters at most). A blank courier or AWB field keeps the saved value; "Clear
 courier and AWB" (also clears the link) is the only way to remove them and is
 refused once shipped. Each save or clear sends the shipment's `updated_at` as
 rendered; if the row changed since, it is refused and staff refresh. Payment
-and order-status rules apply only when the status changes: packed, booked and
-shipped need `paid`; later steps also accept `partially_refunded`. Packed moves
+and order-status rules apply only when the status changes: every step needs
+`paid` or `partially_refunded`. Packed moves
 a confirmed order to processing, shipped to shipped, delivered to delivered and
 RTO to returned; out for delivery and delivery failed leave the order status as
 is. Correcting courier, AWB, link or failure reason is always possible.
@@ -682,6 +687,36 @@ transaction queues an `order_shipped`/`order_delivered` email in
 milestones (placed, cancelled, packed, booked, shipped, out for delivery,
 delivery failed, delivered, returned); any other event that changed the order
 status shows as "Status changed", and the rest are hidden.
+
+Cancelling (`commerce.refunds.manage`): a paid order can be cancelled with a
+reason until it ships. One transaction cancels the order and its shipment, puts
+every bottle back in stock, saves a refund of whatever is still unrefunded and
+queues the `order_cancelled` email; Cashfree is called after it commits. It is
+refused while Ops has no Cashfree keys and money is due. A promotion use is not
+given back, and oil and packaging already used to make a bottle stay used.
+Unpaid checkouts still close only by themselves.
+
+Refunds (`commerce.refunds.manage`): full or partial, up to what is left of the
+captured payment. Each is saved with its actor before Cashfree is called and
+keeps one key and one reference (`cashfreeRefundReference`) for life, so a
+repeated click or a lost answer never pays twice. If Cashfree does not confirm,
+the amount stays reserved, the order page warns, and "Send again" repeats the
+same request. The storefront reconciliation decides whether a refund succeeded
+or failed; a failed one frees its amount for a new refund, also on a cancelled
+order.
+
+Coming back: marking a return received (`commerce.support.manage`) or receiving
+an RTO parcel (`commerce.shipments.update`, once per order) asks how many
+bottles of each item are fit to sell and restocks only those. Neither sends a
+refund; that stays a separate `commerce.refunds.manage` action.
+
+Every action above locks the order row first and writes `ops_audit_events` with
+the staff actor in the same transaction: `commerce.order.cancelled`,
+`commerce.order.parcel_received`, `commerce.refund.requested`,
+`commerce.refund.resent` and `commerce.return.status_updated`. So do
+`invoice.voided`, `catalog.variant.prices_set`,
+`catalog.variant.prices_updated` and `catalog.series_size.price_updated`; a save
+that leaves the price unchanged writes none.
 
 Customers (`/account/orders/[orderNumber]` and `/order/[token]`) see a
 friendly status, a timeline of allow-listed order events with times, and the
@@ -712,7 +747,8 @@ and holds the materials while the customer pays; Supplies shows how much is
 held.
 
 Roles are exact `owner`, `staff`, or `user`. Staff can update shipment state
-and cannot manage refunds, costs, finance, promotions, publication, or staff.
+and receive returns and RTO parcels, and cannot cancel paid orders or manage
+refunds, costs, finance, promotions, publication, or staff.
 Cookie proxy covers dashboard routes; `/reports` and `/sales` still
 authenticate in the dashboard layout.
 

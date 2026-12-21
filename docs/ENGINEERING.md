@@ -143,8 +143,8 @@ Never use Vercel deploy skills.
 - Money persists as integer INR paise. Ops/invoice columns often `*_cents`;
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
-- Repo migrations: `0000`–`0023` (24 files). Production (VPS PostgreSQL) has
-  applied and recorded all of them (`0023` manually on 2026-12-21, see
+- Repo migrations: `0000`–`0024` (25 files). Production (VPS PostgreSQL) has
+  applied and recorded `0000`–`0023`; `0024` waits for owner approval (see
   Operations).
   See [`CURRENT_STATE.md`](CURRENT_STATE.md).
 - `oil_reservations` (`0017`) and the reservation and settlement routines
@@ -327,6 +327,12 @@ Address and shipment schema (`0021`):
   table any more. While the PIN check is open, a new or changed
   PIN must be served; while it is closed, addresses are saved unchecked.
   Checkout re-checks every PIN either way.
+- One order has one shipment (`shipments_order_id_unique`, `0024`). Everything
+  that changes an order, its shipment, refunds or returns locks the order row
+  first, then those rows, then products and variants by id.
+- `ops_audit_events` rows for refunds, cancellations, voids and prices are
+  written in the transaction that makes the change
+  (`recordOpsAuditInTransaction` in `packages/db`).
 - `shipments` adds `tracking_url` (https, ≤2048), `packed_at`,
   `out_for_delivery_at`, `last_delivery_failure_at` and a customer-safe
   `delivery_failure_reason` (≤280, requires the failure time).
@@ -362,8 +368,8 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 `pnpm check`.
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
-guard: `scripts/check-test-inventory.mjs`. 93 unit files (495
-cases) and 32 integration files (205 cases). DB integration uses
+guard: `scripts/check-test-inventory.mjs`. 95 unit files (504
+cases) and 34 integration files (227 cases). DB and Ops integration use
 `--test-concurrency=1`.
 
 Ops local bootstrap:

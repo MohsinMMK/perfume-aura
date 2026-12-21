@@ -46,19 +46,20 @@ type AppSidebarProps = {
   onCollapsedChange: (isCollapsed: boolean) => void;
   onOpenSearch: () => void;
   lowStockCount: number;
+  ordersToPackCount: number;
   account: OpsAccount;
 };
 
-function lowStockLabel(count: number) {
+function countLabel(count: number) {
   return count > 99 ? "99+" : count;
 }
 
 function SectionItems({
   section,
-  lowStockCount,
+  alertCounts,
 }: {
   section: NavSection;
-  lowStockCount: number;
+  alertCounts: Readonly<Record<string, number>>;
 }) {
   const pathname = usePathname();
   return (
@@ -71,8 +72,8 @@ function SectionItems({
           icon={icon}
           isSelected={isNavItemActive(pathname, href)}
           endContent={
-            href === "/stock/low" && lowStockCount > 0 ? (
-              <Badge variant="error" label={lowStockLabel(lowStockCount)} />
+            alertCounts[href] ? (
+              <Badge variant="error" label={countLabel(alertCounts[href])} />
             ) : undefined
           }
         />
@@ -103,14 +104,22 @@ export function AppSidebar({
   onCollapsedChange,
   onOpenSearch,
   lowStockCount,
+  ordersToPackCount,
   account,
 }: AppSidebarProps) {
   const { isMobile } = useAppShellMobile();
   const renderMode = useSideNavRenderMode();
   const activeSection =
     sections.find((section) => section.id === activeSectionId) ?? sections[0];
+  const sectionAlerts: Partial<Record<NavSectionId, string>> = {
+    ...(lowStockCount > 0 ? { inventory: `${lowStockCount} low stock` } : {}),
+    ...(ordersToPackCount > 0 ? { storefront: `${ordersToPackCount} to pack` } : {}),
+  };
   const items = activeSection ? (
-    <SectionItems section={activeSection} lowStockCount={lowStockCount} />
+    <SectionItems
+      section={activeSection}
+      alertCounts={{ "/stock/low": lowStockCount, "/commerce/orders": ordersToPackCount }}
+    />
   ) : null;
   const searchButton = (
     <IconButton
@@ -172,13 +181,13 @@ export function AppSidebar({
           <NavIcon icon={<Icon icon={brandIcon} />} />
         </Link>
         {sections.map((section) => {
-          const alertCount = section.id === "inventory" ? lowStockCount : 0;
+          const alert = sectionAlerts[section.id];
           return (
             <span key={section.id} className="relative">
               <ToggleButton
                 label={
-                  alertCount > 0
-                    ? `${section.title}, ${alertCount} low stock`
+                  alert
+                    ? `${section.title}, ${alert}`
                     : section.title
                 }
                 tooltip={section.title}
@@ -187,7 +196,7 @@ export function AppSidebar({
                 isPressed={section.id === activeSection?.id && !isCollapsed}
                 onPressedChange={() => onSelectSection(section.id)}
               />
-              {alertCount > 0 ? (
+              {alert ? (
                 <span
                   aria-hidden
                   className="pointer-events-none absolute end-0.5 top-0.5 size-2 rounded-full bg-error ring-2 ring-[var(--color-background-wash)]"

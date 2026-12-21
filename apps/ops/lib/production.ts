@@ -435,8 +435,9 @@ export async function updateSeriesAction(raw: unknown): Promise<ActionResult> {
 }
 
 export async function saveSeriesSizeAction(raw: unknown): Promise<ActionResult> {
+  let session;
   try {
-    await requireCapability("catalog.manage-commercials");
+    session = await requireCapability("catalog.manage-commercials");
   } catch {
     return actionError("You must be signed in");
   }
@@ -447,6 +448,7 @@ export async function saveSeriesSizeAction(raw: unknown): Promise<ActionResult> 
   const data = parsed.data;
   try {
     await upsertSeriesSize({
+      actorUserId: session.user.id,
       seriesId: data.seriesId,
       sizeMl: data.sizeMl,
       defaultRetailCents: rupeesToPaise(data.defaultRetail),
@@ -466,8 +468,9 @@ export async function saveSeriesSizeAction(raw: unknown): Promise<ActionResult> 
 export async function createSeriesProductAction(
   raw: unknown,
 ): Promise<ActionResult<{ productId: string }>> {
+  let session;
   try {
-    await requireCapability("catalog.manage-commercials");
+    session = await requireCapability("catalog.manage-commercials");
   } catch {
     return actionError("You must be signed in");
   }
@@ -484,6 +487,7 @@ export async function createSeriesProductAction(
       .where(eq(products.slug, base))
       .limit(1);
     const created = await createSeriesProduct({
+      actorUserId: session.user.id,
       name: data.name.trim(),
       slug: taken ? `${base}-${shortId(6)}` : base,
       brand: emptyToNull(data.brand),

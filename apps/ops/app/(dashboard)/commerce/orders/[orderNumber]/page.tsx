@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -14,6 +16,7 @@ import {
 import { Text } from "@astryxdesign/core/Text";
 import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
+import { CancelOrderButton, ReceiveParcelButton, ResendRefundButton } from "@/components/commerce/order-actions";
 import { RefundRequestForm } from "@/components/commerce/refund-request-form";
 import { ShipmentStepActions } from "@/components/commerce/shipment-step-actions";
 import { ShipmentUpdateForm, type ShipmentFormValue } from "@/components/commerce/shipment-update-form";
@@ -21,7 +24,8 @@ import { DbUnavailableState } from "@/components/db-empty-state";
 import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { formatBusinessDateTime } from "@/lib/business-date";
 import { getCommerceOrderDetail, type CommerceOrderDetail } from "@/lib/commerce";
-import { humanizeCode, type ShippingAddressView } from "@/lib/commerce-fulfilment";
+import { canCancelOrder, humanizeCode, type ShippingAddressView } from "@/lib/commerce-fulfilment";
+import { CANCEL_REASON_MAX_LENGTH } from "@/lib/commerce-order-cancel";
 import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr } from "@/lib/money";
 import { requireCapability } from "@/lib/session";
@@ -71,6 +75,7 @@ function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
     trackingUrl: shipment?.trackingUrl ?? null,
     updatedAt: shipment?.updatedAt.toISOString() ?? null,
   };
+  const isBeforeDispatch = canCancelOrder(order.status, shipment?.status ?? null);
   return (
     <Card>
       <VStack gap={3}>
@@ -102,9 +107,30 @@ function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
         ) : (
           <Text as="p" color="secondary">No shipment has been recorded for this order yet.</Text>
         )}
-        <ShipmentStepActions shipment={formValue} />
-        <Heading level={3}>Correct or cancel</Heading>
-        <ShipmentUpdateForm isCollapsible={false} shipment={formValue} />
+        {detail.awaitsParcel ? (
+          <VStack gap={2} align="start">
+            <Text as="p">The parcel is on its way back. Record it when it arrives, so good bottles return to stock.</Text>
+            <ReceiveParcelButton
+              orderId={order.id}
+              orderNumber={order.orderNumber}
+              items={detail.items.map((item) => ({ ...item, orderItemId: item.id }))}
+            />
+          </VStack>
+        ) : null}
+        {order.status === "cancelled" ? (
+          <Text as="p" color="secondary">This order is cancelled, so its shipment is closed.</Text>
+        ) : (
+          <>
+            <ShipmentStepActions shipment={formValue} />
+            <Heading level={3}>{isBeforeDispatch ? "Correct or cancel the shipment" : "Correct the shipment"}</Heading>
+            {isBeforeDispatch ? (
+              <Text as="p" type="supporting">
+                Cancelling a shipment only undoes the packing or booking. The order stays open and can be packed again.
+              </Text>
+            ) : null}
+            <ShipmentUpdateForm isCollapsible={false} shipment={formValue} />
+          </>
+        )}
       </VStack>
     </Card>
   );
@@ -139,9 +165,37 @@ export default async function CommerceOrderDetailPage({
               {order.cancelledAt ? ` · Cancelled ${formatBusinessDateTime(order.cancelledAt)}` : ""}
             </Text>
           </VStack>
-          <Token size="sm" label={humanizeCode(order.status)} color="gray" />
+          <HStack align="center" gap={3} wrap="wrap">
+            <Token size="sm" label={humanizeCode(order.status)} color="gray" />
+            {payment && detail.canCancel ? (
+              <CancelOrderButton
+                orderId={order.id}
+                orderNumber={order.orderNumber}
+                shipmentUpdatedAt={detail.shipment?.updatedAt.toISOString() ?? null}
+                bottles={items.reduce((total, item) => total + item.quantity, 0)}
+                refundAmountMinor={payment.refundableAmountMinor}
+                reasonMaxLength={CANCEL_REASON_MAX_LENGTH}
+              />
+            ) : null}
+          </HStack>
         </HStack>
       </VStack>
+
+      {payment?.refunds.some((refund) => refund.canResend) ? (
+        <Banner
+          status="warning"
+          title="Cashfree has not confirmed a refund on this order"
+          description="The customer may not have been paid back yet. Use Send again in the Payment section below; it cannot refund twice."
+        />
+      ) : null}
+
+      {payment && order.status === "cancelled" && payment.refundableAmountMinor > 0 ? (
+        <Banner
+          status="warning"
+          title={`${formatInr(payment.refundableAmountMinor)} of this cancelled order is not refunded`}
+          description="An earlier refund failed or was never requested. Send it from the Payment section below."
+        />
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <ShipmentCard detail={detail} />
@@ -216,9 +270,62 @@ export default async function CommerceOrderDetailPage({
               <DetailRow label="Discount" value={formatInr(payment.discountAmountMinor)} />
               <DetailRow label="Total" value={formatInr(payment.totalAmountMinor)} />
             </VStack>
-            {payment.paymentState === "paid" || payment.paymentState === "partially_refunded"
-              ? <RefundRequestForm orderId={order.id} />
-              : null}
+            {payment.refunds.length > 0 ? (
+              <VStack gap={2}>
+                <Heading level={3}>Refunds</Heading>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHeaderCell>Requested</TableHeaderCell>
+                      <TableHeaderCell>Reason</TableHeaderCell>
+                      <TableHeaderCell>Status</TableHeaderCell>
+                      <TableHeaderCell className="text-right">Amount</TableHeaderCell>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {payment.refunds.map((refund) => (
+                      <TableRow key={refund.id}>
+                        <TableCell className="tabular-nums">{formatBusinessDateTime(refund.createdAt)}</TableCell>
+                        <TableCell>{refund.reason}</TableCell>
+                        <TableCell>
+                          <VStack gap={1} align="start">
+                            <Text>{refund.canResend ? "Not confirmed by Cashfree" : humanizeCode(refund.status)}</Text>
+                            {refund.processedAt ? <Text type="supporting">{formatBusinessDateTime(refund.processedAt)}</Text> : null}
+                            {refund.arn ? <Text type="supporting">Bank reference {refund.arn}</Text> : null}
+                            {refund.canResend ? <ResendRefundButton refundId={refund.id} /> : null}
+                          </VStack>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{formatInr(refund.amountMinor)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </VStack>
+            ) : null}
+            {payment.refundableAmountMinor > 0
+              && (payment.paymentState === "paid" || payment.paymentState === "partially_refunded") ? (
+                <RefundRequestForm
+                  orderId={order.id}
+                  requestKey={randomUUID()}
+                  refundableAmountMinor={payment.refundableAmountMinor}
+                />
+              ) : null}
+          </VStack>
+        </Card>
+      ) : null}
+
+      {detail.returns.length > 0 ? (
+        <Card>
+          <VStack gap={3}>
+            <Heading level={2}>Returns</Heading>
+            {detail.returns.map((item) => (
+              <DetailRow
+                key={item.id}
+                label={`${formatBusinessDateTime(item.requestedAt)} · ${item.bottles} ${item.bottles === 1 ? "bottle" : "bottles"} · ${item.reason}`}
+                value={humanizeCode(item.status)}
+              />
+            ))}
+            <Link href="/commerce/support" className="inline-flex min-h-11 items-center">Handle returns in Support</Link>
           </VStack>
         </Card>
       ) : null}

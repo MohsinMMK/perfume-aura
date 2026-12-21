@@ -263,8 +263,9 @@ function emptyToNull(value: string | undefined | null): string | null {
 export async function createProductAction(
   raw: unknown,
 ): Promise<ActionResult<{ productId: string }>> {
+  let session;
   try {
-    await requireCapability("catalog.manage-commercials");
+    session = await requireCapability("catalog.manage-commercials");
   } catch {
     return actionError("You must be signed in");
   }
@@ -280,6 +281,7 @@ export async function createProductAction(
     const slug = await uniqueSlug(data.name);
 
     const created = await createProductWithInitialVariant({
+      actorUserId: session.user.id,
       name: data.name.trim(),
       slug,
       brand: emptyToNull(data.brand),
@@ -320,8 +322,9 @@ export async function createProductAction(
 export async function createVariantAction(
   raw: unknown,
 ): Promise<ActionResult<{ variantId: string }>> {
+  let session;
   try {
-    await requireCapability("catalog.manage-commercials");
+    session = await requireCapability("catalog.manage-commercials");
   } catch {
     return actionError("You must be signed in");
   }
@@ -335,6 +338,7 @@ export async function createVariantAction(
 
   try {
     const variant = await createProductVariant(data.productId, {
+        actorUserId: session.user.id,
         sku: data.sku.trim(),
         barcode: emptyToNull(data.barcode),
         sizeMl: data.sizeMl,
@@ -450,8 +454,9 @@ export async function reactivateProductAction(
 export async function updateVariantAction(
   raw: unknown,
 ): Promise<ActionResult<{ version: number }>> {
+  let session;
   try {
-    await requireCapability("catalog.manage-commercials");
+    session = await requireCapability("catalog.manage-commercials");
   } catch {
     return actionError("You must be signed in");
   }
@@ -464,6 +469,7 @@ export async function updateVariantAction(
 
   try {
     const result = await updateProductVariant({
+      actorUserId: session.user.id,
       productId: data.productId,
       variantId: data.variantId,
       expectedVersion: data.expectedVersion,

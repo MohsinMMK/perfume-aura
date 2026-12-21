@@ -1,5 +1,6 @@
 import {
   and,
+  cashfreeRefundReference,
   commerceOrderEvents,
   commerceOrders,
   commerceRefunds,
@@ -65,7 +66,7 @@ function assertRefundIdentity(input: Readonly<{
   }>;
   providerRefund: CashfreeRefund;
 }>): void {
-  const expectedRefundId = `refund-${input.candidate.idempotencyKey}`;
+  const expectedRefundId = cashfreeRefundReference(input.candidate.idempotencyKey);
   if (
     input.providerRefund.order_id !== input.candidate.providerOrderId ||
     input.providerRefund.refund_id !== expectedRefundId ||
@@ -106,7 +107,6 @@ export async function reconcilePendingRefunds(input: Readonly<{
     providerOrderId: paymentAttempts.providerOrderId,
     providerPaymentId: paymentAttempts.providerPaymentId,
     orderId: commerceOrders.id,
-    orderStatus: commerceOrders.status,
   }).from(commerceRefunds)
     .innerJoin(paymentAttempts, eq(paymentAttempts.id, commerceRefunds.paymentAttemptId))
     .innerJoin(commerceOrders, eq(commerceOrders.id, paymentAttempts.orderId))
@@ -148,7 +148,7 @@ export async function reconcilePendingRefunds(input: Readonly<{
     try {
       const providerRefund = await getCashfreeRefund(
         candidate.providerOrderId,
-        `refund-${candidate.idempotencyKey}`,
+        cashfreeRefundReference(candidate.idempotencyKey),
       );
       assertRefundIdentity({
         candidate: {
@@ -176,8 +176,11 @@ export async function reconcilePendingRefunds(input: Readonly<{
         // Refunds of one order finish one at a time (the lock Ops takes to
         // request one). Otherwise two could each miss the other's amount and
         // leave a fully refunded order marked partially refunded.
-        await transaction.select({ id: commerceOrders.id }).from(commerceOrders)
-          .where(eq(commerceOrders.id, candidate.orderId)).for("update");
+        // The status is read here too: the order may have been cancelled since
+        // the batch was read.
+        const [order] = await transaction.select({ status: commerceOrders.status })
+          .from(commerceOrders).where(eq(commerceOrders.id, candidate.orderId)).for("update");
+        if (!order) throw new Error("Refunded order was not found");
         const [locked] = await transaction.select({
           status: commerceRefunds.status,
           providerRefundId: commerceRefunds.providerRefundId,
@@ -218,8 +221,8 @@ export async function reconcilePendingRefunds(input: Readonly<{
         const [orderEvent] = await transaction.insert(commerceOrderEvents).values({
           orderId: candidate.orderId,
           eventType,
-          fromStatus: candidate.orderStatus,
-          toStatus: candidate.orderStatus,
+          fromStatus: order.status,
+          toStatus: order.status,
           idempotencyKey: `refund:${candidate.refundId}:${eventType}`,
         }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });
         if (orderEvent) {

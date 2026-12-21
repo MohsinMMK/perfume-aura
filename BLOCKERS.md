@@ -10,7 +10,8 @@ owns the provider checklists.
 **Where things stand (2026-12-21):** both sites are live with every commerce
 and staff flag off. Customer accounts (sign-up, password reset, settings,
 addresses, orders), checkout, Cashfree UPI with payment recovery, order
-tracking and the Ops fulfilment steps are built. Nobody can buy yet. That waits on owner KYC with
+tracking and Ops order handling from payment through delivery, cancellation,
+returns and refund are built. Nobody can buy yet. That waits on owner KYC with
 the providers, the Telangana PIN list, the catalog and SMTP, then on launch
 approval.
 
@@ -64,13 +65,20 @@ Fixes that need no owner input, in order:
 
 - **Account sign-in extras (optional):** one-time email codes would use Better
   Auth's bundled email-OTP plugin and need a mail provider first (§2).
-- **Ops order handling:** an alert for new paid orders; paid/unpaid filters and
-  paging on the order list (it stops at 100); cancelling a paid order (needs a
-  migration: the database blocks Ops from cancelling); restock when a return is
-  received or a parcel returns to origin; allow packing and shipping after a
-  partial refund.
-- **Audit trail gaps:** refunds, invoice voids and cost/retail price changes
-  record no actor.
+- **Apply migration `0024` (needs the owner's approval):** Ops cannot cancel a
+  paid order in production until it is applied. Apply it before any other code
+  merges, per [Operations](docs/OPERATIONS.md#schema-changes).
+- **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
+  the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
+  `CASHFREE_CLIENT_SECRET`. Set them with the storefront's once Cashfree
+  approves the account (§1.7), then prove one sandbox refund and one
+  cancellation; tests use a stand-in for the Cashfree API.
+- **Rejected refunds:** when Cashfree refuses a refund request outright, Ops
+  treats it like an unanswered one: the amount stays reserved and only "Send
+  again" is offered. Learn the real error responses in the sandbox, then mark
+  definite refusals as failed so a new refund can be made.
+- **Sending a returned parcel again:** a parcel that came back to the shop can
+  be restocked and refunded, but the same order cannot be shipped a second time.
 - **Shiprocket integration (after the written perfume answer):** see
   [Operations](docs/OPERATIONS.md#delivery-and-payment-providers).
 
@@ -101,8 +109,7 @@ Defects to fix before accounts or checkout open:
 - **Test isolation:** `packages/db/src/sale-workflows.integration.test.ts`
   reuses fixed invoice numbers, so `pnpm test:integration` passes only on a
   freshly migrated database.
-- **Hardening:** `shipments.order_id` has no unique constraint (writers lock
-  the order row first). HSTS lacks `includeSubDomains`; both CSPs allow inline
+- **Hardening:** HSTS lacks `includeSubDomains`; both CSPs allow inline
   scripts; deploy secrets are repository secrets, not a `production`
   environment.
 - **One Tap notice:** Google's One Tap pop-up cannot show the Terms and Privacy

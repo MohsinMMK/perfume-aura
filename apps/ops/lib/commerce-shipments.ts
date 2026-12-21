@@ -18,7 +18,6 @@ import {
   sql,
 } from "@perfume-aura/db";
 import { z } from "zod";
-import { actionError, actionOk, type ActionResult } from "./action-result";
 import {
   canClearShipmentTracking,
   canStaffSetShipmentStatus,
@@ -33,6 +32,7 @@ import {
   TRACKING_URL_MAX_LENGTH,
   type ShipmentStatus,
 } from "./commerce-fulfilment";
+import { CommerceRefusal } from "./commerce-refusal";
 import { safeAuditMetadata } from "./ops-audit";
 
 // `shipment_events` caps courier and AWB at 100 characters.
@@ -91,48 +91,23 @@ function readExpectedUpdatedAt(formData: FormData) {
 
 type ShipmentField = "courier" | "trackingNumber" | "trackingUrl" | "deliveryFailureReason" | "status";
 
-/**
- * A refusal staff can act on. Its message is safe to show in the form; any
- * other error stays generic.
- */
-export class ShipmentUpdateError extends Error {
-  constructor(
-    message: string,
-    readonly fields: readonly ShipmentField[] = [],
-    /** Short text shown beside each named field; the message is shown once. */
-    readonly fieldMessage: string = message,
-  ) {
-    super(message);
+/** A shipment refusal staff can act on, naming the form fields it concerns. */
+export class ShipmentUpdateError extends CommerceRefusal {
+  constructor(message: string, fields: readonly ShipmentField[] = [], fieldMessage: string = message) {
+    super(message, fields, fieldMessage);
     this.name = "ShipmentUpdateError";
   }
 }
 
 export type ShipmentChangeOutcome = { changed: boolean };
 
-/**
- * Runs an authorized shipment change for a server action: a refusal becomes a
- * form result with its field errors; any other error still throws.
- */
-export async function runShipmentChange(change: () => Promise<ShipmentChangeOutcome>): Promise<ActionResult> {
-  try {
-    await change();
-    return actionOk();
-  } catch (error) {
-    if (!(error instanceof ShipmentUpdateError)) throw error;
-    const fieldErrors = error.fields.length > 0
-      ? Object.fromEntries(error.fields.map((field) => [field, [error.fieldMessage]]))
-      : undefined;
-    return actionError(error.message, fieldErrors);
-  }
-}
-
-const SHIPMENT_TARGET = "commerce_shipment";
+export const SHIPMENT_TARGET = "commerce_shipment";
 
 export const STALE_SHIPMENT_MESSAGE =
   "This shipment changed since you opened it. Refresh the page to see the saved values, then try again.";
 
 /** Refuses a save or clear made from a render older than the locked row. */
-function assertShipmentUnchanged(
+export function assertShipmentUnchanged(
   shipment: { updatedAt: Date } | undefined,
   expected: string | undefined,
 ) {
@@ -145,11 +120,11 @@ function assertShipmentUnchanged(
 
 /** Payment states that allow a shipment to enter each status. */
 const paymentStatesForShipment = {
-  packed: ["paid"],
-  booked: ["paid"],
-  shipped: ["paid"],
-  // A partial refund (one item, a goodwill credit) must not strand an order
-  // that is already with the courier.
+  // A partial refund (one item, a goodwill credit) must not strand an order.
+  // A fully refunded one no longer ships.
+  packed: ["paid", "partially_refunded"],
+  booked: ["paid", "partially_refunded"],
+  shipped: ["paid", "partially_refunded"],
   out_for_delivery: ["paid", "partially_refunded"],
   delivery_failed: ["paid", "partially_refunded"],
   delivered: ["paid", "partially_refunded"],
@@ -253,6 +228,9 @@ export async function applyShipmentUpdate(
     const trackingUrl = mergeTrackingUrl(shipment ?? null, submittedUrl, tracking);
 
     const statusChanged = fromStatus !== input.status;
+    if (statusChanged && order.status === "cancelled") {
+      throw new ShipmentUpdateError("This order is cancelled; its shipment cannot change.", ["status"], "Order cancelled.");
+    }
     const failureReason = input.status === "delivery_failed" ? input.deliveryFailureReason || null : null;
     if (statusChanged && input.status === "delivery_failed" && !failureReason) {
       throw new ShipmentUpdateError(

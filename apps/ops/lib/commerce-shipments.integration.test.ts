@@ -23,12 +23,14 @@ describe("Ops shipment updates", { concurrency: false }, () => {
   let api: Api;
   let shipmentsModule: Shipments;
   let orderDetailModule: OrderDetail;
+  let refusalModule: typeof import("./commerce-refusal");
   let actorUserId: string;
 
   before(async () => {
     api = await import("@perfume-aura/db");
     shipmentsModule = await import("./commerce-shipments");
     orderDetailModule = await import("./commerce-order-detail");
+    refusalModule = await import("./commerce-refusal");
     actorUserId = `ops-shipment-staff-${randomUUID()}`;
     await api.db.insert(api.user).values({
       id: actorUserId,
@@ -49,7 +51,7 @@ describe("Ops shipment updates", { concurrency: false }, () => {
       | "delivery_failed" | "delivered" | "rto" | "cancelled";
     courier: string | null;
     trackingNumber: string | null;
-  }, options: { paymentState?: "paid" | "partially_refunded" } = {}) {
+  }, options: { paymentState?: "paid" | "partially_refunded" | "refunded" } = {}) {
     const suffix = randomUUID();
     const [cart] = await api.db.insert(api.commerceCarts).values({
       tokenDigest: `ops-shipment-cart-${suffix}`,
@@ -269,7 +271,7 @@ describe("Ops shipment updates", { concurrency: false }, () => {
     );
 
     // A packed step needs a paid order.
-    const unpaid = await seedPaidOrder(undefined, { paymentState: "partially_refunded" });
+    const unpaid = await seedPaidOrder(undefined, { paymentState: "refunded" });
     await assert.rejects(step(unpaid.orderId, { status: "packed" }), refusal(["status"], "Only a paid order can enter fulfilment."));
 
     for (const orderId of [fresh.orderId, unpaid.orderId]) {
@@ -590,10 +592,10 @@ describe("Ops shipment updates", { concurrency: false }, () => {
       .from(api.commerceOrders).where(api.eq(api.commerceOrders.id, seeded.orderId));
     assert.deepEqual(order, { status: "returned", paymentState: "partially_refunded" });
 
-    // Entering fulfilment still needs a fully paid order.
+    // A fully refunded order cannot enter fulfilment.
     const unshipped = await seedPaidOrder(
       { status: "pending", courier: null, trackingNumber: null },
-      { paymentState: "partially_refunded" },
+      { paymentState: "refunded" },
     );
     await assert.rejects(
       shipmentsModule.applyShipmentUpdate(
@@ -607,7 +609,7 @@ describe("Ops shipment updates", { concurrency: false }, () => {
   it("turns shipment refusals into form field errors for the server actions", async () => {
     const booked = await seedPaidOrder({ status: "booked", courier: null, trackingNumber: "AWB-1" });
     assert.deepEqual(
-      await shipmentsModule.runShipmentChange(async () => shipmentsModule.applyShipmentUpdate(
+      await refusalModule.runCommerceChange(async () => shipmentsModule.applyShipmentUpdate(
         { orderId: booked.orderId, status: "shipped", expectedUpdatedAt: await version(booked.orderId) },
         actorUserId,
       )),
@@ -619,7 +621,7 @@ describe("Ops shipment updates", { concurrency: false }, () => {
     );
     const shipped = await seedPaidOrder({ status: "shipped", courier: "Delhivery", trackingNumber: "AWB-1" });
     assert.deepEqual(
-      await shipmentsModule.runShipmentChange(async () => shipmentsModule.clearShipmentTracking(
+      await refusalModule.runCommerceChange(async () => shipmentsModule.clearShipmentTracking(
         { orderId: shipped.orderId, expectedUpdatedAt: await version(shipped.orderId) },
         actorUserId,
       )),
@@ -630,7 +632,7 @@ describe("Ops shipment updates", { concurrency: false }, () => {
       },
     );
     assert.deepEqual(
-      await shipmentsModule.runShipmentChange(async () => shipmentsModule.clearShipmentTracking({ orderId: shipped.orderId }, actorUserId)),
+      await refusalModule.runCommerceChange(async () => shipmentsModule.clearShipmentTracking({ orderId: shipped.orderId }, actorUserId)),
       {
         ok: false,
         error: shipmentsModule.STALE_SHIPMENT_MESSAGE,
@@ -638,14 +640,14 @@ describe("Ops shipment updates", { concurrency: false }, () => {
       },
     );
     assert.deepEqual(
-      await shipmentsModule.runShipmentChange(async () => shipmentsModule.applyShipmentUpdate(
+      await refusalModule.runCommerceChange(async () => shipmentsModule.applyShipmentUpdate(
         { orderId: shipped.orderId, status: "shipped", trackingNumber: "AWB-2", expectedUpdatedAt: await version(shipped.orderId) },
         actorUserId,
       )),
       { ok: true },
     );
     await assert.rejects(
-      shipmentsModule.runShipmentChange(async () => {
+      refusalModule.runCommerceChange(async () => {
         throw new Error("database unavailable");
       }),
       /database unavailable/,

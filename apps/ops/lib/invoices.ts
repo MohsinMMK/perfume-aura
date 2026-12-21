@@ -369,8 +369,9 @@ export async function issueInvoiceAction(
 export async function voidInvoiceAction(
   raw: unknown,
 ): Promise<ActionResult> {
+  let session;
   try {
-    await requireCapability("invoices.void");
+    session = await requireCapability("invoices.void");
   } catch {
     return actionError("You must be signed in");
   }
@@ -379,7 +380,7 @@ export async function voidInvoiceAction(
   if (!parsed.success) return actionError("Invalid invoice");
 
   try {
-    await voidInvoice(parsed.data.invoiceId);
+    await voidInvoice(parsed.data.invoiceId, session.user.id);
     revalidateInvoicePaths(parsed.data.invoiceId);
     return actionOk();
   } catch (error) {

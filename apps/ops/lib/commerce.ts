@@ -5,9 +5,8 @@ import { randomUUID } from "node:crypto";
 import {
   commerceInquiries,
   inquiryNotificationOutbox,
+  commerceOrderItems,
   commerceOrders,
-  commerceOrderEvents,
-  commerceRefunds,
   commerceReturns,
   commerceReturnItems,
   commerceSettings,
@@ -17,7 +16,7 @@ import {
   db,
   desc,
   eq,
-  notificationOutbox,
+  inArray,
   opsAuditEvents,
   paymentAttempts,
   productPublications,
@@ -27,7 +26,6 @@ import {
   promotions,
   reviews,
   shippingServiceability,
-  shipments,
   sql,
   variantPrices,
   type ServiceabilityRow,
@@ -40,12 +38,35 @@ import {
   reviewedPublicationContentChanged,
   type ReviewedPublicationContent,
 } from "@/lib/catalog-approval-policy";
-import { requestCashfreeRefund } from "@/lib/cashfree-refunds";
+import { parseOrderPaymentFilter, parseOrderStage } from "@/lib/commerce-fulfilment";
 import {
-  maskPhone,
-  type ShipmentStatus,
-} from "@/lib/commerce-fulfilment";
-import { canTransitionCommerceReturn } from "@/lib/commerce-lifecycle";
+  cancelPaidOrder,
+  orderCancelSchema,
+  readOrderCancelForm,
+} from "@/lib/commerce-order-cancel";
+import {
+  readCommerceOrders,
+  readOrdersToPackCount,
+  type CommerceOrderRow,
+} from "@/lib/commerce-order-list";
+import {
+  prepareRefund,
+  prepareRefundResend,
+  readRefundRequestForm,
+  REFUND_UNKNOWN_MESSAGE,
+  refundRequestSchema,
+  refundResendSchema,
+  sendRefund,
+} from "@/lib/commerce-refunds";
+import { runCommerceChange } from "@/lib/commerce-refusal";
+import {
+  parcelReceivedSchema,
+  readParcelReceivedForm,
+  readReturnStatusForm,
+  receiveReturnedParcel,
+  returnStatusSchema,
+  updateReturnStatus,
+} from "@/lib/commerce-returns";
 import {
   applyServiceabilityImport,
   applyServiceabilityUpdate,
@@ -63,11 +84,11 @@ import {
   clearShipmentTracking,
   readShipmentTrackingClearForm,
   readShipmentUpdateForm,
-  runShipmentChange,
   shipmentTrackingClearSchema,
   shipmentUpdateSchema,
 } from "@/lib/commerce-shipments";
 import { hasOpsCapability } from "@/lib/ops-access";
+import { parsePage, type PaginatedResult } from "@/lib/pagination";
 import {
   SERVICEABILITY_IMPORT_ERROR_LIMIT,
   SERVICEABILITY_IMPORT_MAX_CHARACTERS,
@@ -79,6 +100,7 @@ import { requireCapability } from "@/lib/session";
 
 export type CommerceOverview = {
   catalogBlocked: number;
+  ordersToPack: number;
   openOrders: number;
   paymentAttention: number;
   pendingReviews: number;
@@ -98,9 +120,10 @@ export async function getCommerceOverview(): Promise<CommerceOverview> {
     "commerce.release-gates.manage",
   );
 
-  const [catalogRows, orderRows, paymentRows, reviewRows, inquiryRows, returnRows, settingsRows] =
+  const [catalogRows, ordersToPack, orderRows, paymentRows, reviewRows, inquiryRows, returnRows, settingsRows] =
     await Promise.all([
       db.select({ total: count(productPublications.productId) }).from(productPublications).where(sql`${productPublications.status} <> 'published'`),
+      readOrdersToPackCount(),
       db.select({ total: count(commerceOrders.id) }).from(commerceOrders).where(sql`${commerceOrders.status} NOT IN ('delivered', 'cancelled', 'returned')`),
       canManagePayments
         ? db.select({ total: count(paymentAttempts.id) }).from(paymentAttempts).where(sql`${paymentAttempts.provider} = 'cashfree' AND ${paymentAttempts.status} IN ('pending', 'failed')`)
@@ -115,6 +138,7 @@ export async function getCommerceOverview(): Promise<CommerceOverview> {
 
   return {
     catalogBlocked: Number(catalogRows[0]?.total ?? 0),
+    ordersToPack,
     openOrders: Number(orderRows[0]?.total ?? 0),
     paymentAttention: Number(paymentRows[0]?.total ?? 0),
     pendingReviews: Number(reviewRows[0]?.total ?? 0),
@@ -704,53 +728,24 @@ export async function updateCatalogPublicationAction(
   return actionOk();
 }
 
-export type CommerceOrderRow = {
-  id: string;
-  orderNumber: string;
-  status: string;
-  paymentState: string | null;
-  totalAmountMinor: number | null;
-  guestEmail: string | null;
-  /** Last four digits only; the full number is on the order detail page. */
-  phoneMasked: string | null;
-  placedAt: Date;
-  shipmentStatus: ShipmentStatus | null;
-  /** Sent back with a shipment save so a stale form is refused. */
-  shipmentUpdatedAt: Date | null;
-  courier: string | null;
-  trackingNumber: string | null;
-};
+export type { CommerceOrderRow } from "@/lib/commerce-order-list";
 
-export async function listCommerceOrders(): Promise<CommerceOrderRow[]> {
+export async function listCommerceOrders(
+  filters: Readonly<{ stage?: string; payment?: string; page?: string }> = {},
+): Promise<PaginatedResult<CommerceOrderRow>> {
   const session = await requireCapability("commerce.view");
-  const canManagePayments = hasOpsCapability(
-    session.user.role,
-    "commerce.refunds.manage",
-  );
-  const rows = await db
-    .select({
-      id: commerceOrders.id,
-      orderNumber: commerceOrders.orderNumber,
-      status: commerceOrders.status,
-      paymentState: canManagePayments
-        ? sql<string | null>`CASE WHEN ${commerceOrders.paymentState} IN ('cod_due', 'cod_collected') THEN NULL ELSE ${commerceOrders.paymentState}::text END`
-        : sql<string | null>`null::text`,
-      totalAmountMinor: canManagePayments
-        ? commerceOrders.totalAmountMinor
-        : sql<number | null>`null::bigint`,
-      guestEmail: commerceOrders.guestEmail,
-      phone: sql<string | null>`${commerceOrders.shippingAddressSnapshot}->>'phone'`,
-      placedAt: commerceOrders.placedAt,
-      shipmentStatus: shipments.status,
-      shipmentUpdatedAt: shipments.updatedAt,
-      courier: shipments.courier,
-      trackingNumber: shipments.trackingNumber,
-    })
-    .from(commerceOrders)
-    .leftJoin(shipments, eq(shipments.orderId, commerceOrders.id))
-    .orderBy(desc(commerceOrders.placedAt), desc(commerceOrders.id))
-    .limit(100);
-  return rows.map(({ phone, ...row }) => ({ ...row, phoneMasked: maskPhone(phone) }));
+  return readCommerceOrders({
+    stage: parseOrderStage(filters.stage),
+    payment: parseOrderPaymentFilter(filters.payment),
+    page: parsePage(filters.page),
+    canManagePayments: hasOpsCapability(session.user.role, "commerce.refunds.manage"),
+  });
+}
+
+/** Paid orders waiting to be packed; staff see the count, not the payment. */
+export async function countOrdersToPack(): Promise<number> {
+  await requireCapability("commerce.view");
+  return readOrdersToPackCount();
 }
 
 export type { CommerceOrderDetail } from "@/lib/commerce-order-detail";
@@ -766,6 +761,12 @@ function revalidateOrderScreens() {
   revalidatePath("/commerce/orders");
   revalidatePath("/(dashboard)/commerce/orders/[orderNumber]", "page");
   revalidatePath("/commerce");
+  revalidatePath("/dashboard");
+}
+
+function revalidateStockScreens() {
+  revalidatePath("/stock");
+  revalidatePath("/stock/low");
 }
 
 export async function updateShipmentAction(formData: FormData): Promise<ActionResult> {
@@ -773,7 +774,7 @@ export async function updateShipmentAction(formData: FormData): Promise<ActionRe
   const parsed = shipmentUpdateSchema.safeParse(readShipmentUpdateForm(formData));
   if (!parsed.success) return actionError("Shipment was not updated.", zodFieldErrors(parsed.error));
 
-  const result = await runShipmentChange(() => applyShipmentUpdate(parsed.data, session.user.id));
+  const result = await runCommerceChange(() => applyShipmentUpdate(parsed.data, session.user.id));
   if (result.ok) revalidateOrderScreens();
   return result;
 }
@@ -783,101 +784,80 @@ export async function clearShipmentTrackingAction(formData: FormData): Promise<A
   const parsed = shipmentTrackingClearSchema.safeParse(readShipmentTrackingClearForm(formData));
   if (!parsed.success) return actionError("Courier and tracking number were not cleared.", zodFieldErrors(parsed.error));
 
-  const result = await runShipmentChange(() => clearShipmentTracking(parsed.data, session.user.id));
+  const result = await runCommerceChange(() => clearShipmentTracking(parsed.data, session.user.id));
   if (result.ok) revalidateOrderScreens();
   return result;
 }
 
-const refundRequestSchema = z.object({
-  orderId: z.string().uuid(),
-  amountMinor: z.number().int().positive(),
-  reason: z.string().trim().min(5).max(240),
-});
+/**
+ * Sends a saved refund and reports the outcome. An unknown outcome is not a
+ * failure: the refund stays reserved until Cashfree confirms it.
+ */
+async function sendRefundForForm(refundId: string): Promise<ActionResult> {
+  const outcome = await sendRefund(refundId);
+  return outcome === "accepted" ? actionOk() : actionError(REFUND_UNKNOWN_MESSAGE);
+}
 
 export async function requestRefundAction(formData: FormData): Promise<ActionResult> {
-  await requireCapability("commerce.refunds.manage");
-  const rupees = Number(String(formData.get("amount") ?? ""));
-  const parsed = refundRequestSchema.safeParse({
-    orderId: formData.get("orderId"),
-    amountMinor: Number.isFinite(rupees) ? Math.round(rupees * 100) : Number.NaN,
-    reason: formData.get("reason"),
-  });
+  const session = await requireCapability("commerce.refunds.manage");
+  const parsed = refundRequestSchema.safeParse(readRefundRequestForm(formData));
   if (!parsed.success) return actionError("Refund was not requested.", zodFieldErrors(parsed.error));
 
-  const idempotencyKey = randomUUID();
-  const refundReference = `refund-${idempotencyKey}`;
-  const prepared = await db.transaction(async (transaction) => {
-    const [order] = await transaction.select({ id: commerceOrders.id, totalAmountMinor: commerceOrders.totalAmountMinor })
-      .from(commerceOrders).where(eq(commerceOrders.id, parsed.data.orderId)).for("update").limit(1);
-    if (!order) throw new Error("Order was not found");
-    const [attempt] = await transaction.select({ id: paymentAttempts.id, providerOrderId: paymentAttempts.providerOrderId })
-      .from(paymentAttempts).where(sql`${paymentAttempts.orderId} = ${order.id} AND ${paymentAttempts.provider} = 'cashfree' AND ${paymentAttempts.status} = 'succeeded'`)
-      .for("update").limit(1);
-    if (!attempt?.providerOrderId) throw new Error("A captured Cashfree payment was not found");
-    const [totals] = await transaction.select({
-      reservedAmountMinor: sql<number>`coalesce(sum(${commerceRefunds.amountMinor}), 0)::int`,
-    }).from(commerceRefunds).where(sql`${commerceRefunds.paymentAttemptId} = ${attempt.id} AND ${commerceRefunds.status} NOT IN ('failed', 'cancelled')`);
-    if ((totals?.reservedAmountMinor ?? 0) + parsed.data.amountMinor > order.totalAmountMinor) {
-      throw new Error("Refund amount exceeds the remaining captured payment");
-    }
-    const [refund] = await transaction.insert(commerceRefunds).values({
-      paymentAttemptId: attempt.id,
-      idempotencyKey,
-      status: "requested",
-      currency: "INR",
-      amountMinor: parsed.data.amountMinor,
-      reason: parsed.data.reason,
-      providerStatus: "REQUESTED",
-    }).returning({ id: commerceRefunds.id });
-    if (!refund) throw new Error("Refund request could not be persisted");
-    return { refundId: refund.id, providerOrderId: attempt.providerOrderId, orderId: order.id };
+  let result: ActionResult = actionOk();
+  const saved = await runCommerceChange(async () => {
+    const refund = await prepareRefund(parsed.data, session.user.id);
+    // A repeated submit finds the refund already sent, or being sent.
+    if (!refund.isRepeat) result = await sendRefundForForm(refund.refundId);
   });
-
-  try {
-    const providerRefund = await requestCashfreeRefund({
-      providerOrderId: prepared.providerOrderId,
-      refundId: refundReference,
-      idempotencyKey,
-      amountMinor: parsed.data.amountMinor,
-      reason: parsed.data.reason,
-    });
-    await db.transaction(async (transaction) => {
-      await transaction.update(commerceRefunds).set({
-        providerRefundId: providerRefund.cf_refund_id,
-        providerStatus: providerRefund.refund_status,
-        arn: providerRefund.refund_arn ?? null,
-        status: "processing",
-        lastReconciledAt: new Date(),
-        updatedAt: new Date(),
-      }).where(eq(commerceRefunds.id, prepared.refundId));
-      const [event] = await transaction.insert(commerceOrderEvents).values({
-        orderId: prepared.orderId,
-        eventType: "refund_processing",
-        idempotencyKey: `refund:${prepared.refundId}:processing`,
-      }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });
-      if (event) {
-        await transaction.insert(notificationOutbox).values({
-          orderEventId: event.id,
-          kind: "refund_processing",
-        }).onConflictDoNothing();
-      }
-    });
-  } catch (error) {
-    await db.update(commerceRefunds).set({
-      status: "processing",
-      providerStatus: "REQUEST_UNKNOWN",
-      lastReconciledAt: null,
-      updatedAt: new Date(),
-    })
-      .where(eq(commerceRefunds.id, prepared.refundId));
-    console.error("[Cashfree refund] provider outcome requires reconciliation", {
-      name: error instanceof Error ? error.name : "UnknownError",
-    });
-    revalidateOrderScreens();
-    return actionError("Refund outcome is being verified. Do not submit another refund.");
-  }
+  if (!saved.ok) return saved;
   revalidateOrderScreens();
-  return actionOk();
+  return result;
+}
+
+export async function resendRefundAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("commerce.refunds.manage");
+  const parsed = refundResendSchema.safeParse({ refundId: formData.get("refundId") });
+  if (!parsed.success) return actionError("Refund was not sent again.");
+
+  const checked = await runCommerceChange(() => prepareRefundResend(parsed.data.refundId, session.user.id));
+  if (!checked.ok) return checked;
+  const result = await sendRefundForForm(parsed.data.refundId);
+  revalidateOrderScreens();
+  return result;
+}
+
+/**
+ * Cancels a paid order before dispatch. The cancellation commits first; the
+ * refund is then sent, and stays visible on the order when Cashfree does not
+ * confirm it.
+ */
+export async function cancelOrderAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("commerce.refunds.manage");
+  const parsed = orderCancelSchema.safeParse(readOrderCancelForm(formData));
+  if (!parsed.success) return actionError("Order was not cancelled.", zodFieldErrors(parsed.error));
+
+  const cancelled = await runCommerceChange(async () => {
+    const refundId = await cancelPaidOrder(parsed.data, session.user.id);
+    if (refundId) await sendRefund(refundId);
+  });
+  if (cancelled.ok) {
+    revalidateOrderScreens();
+    revalidateStockScreens();
+  }
+  return cancelled;
+}
+
+export async function receiveReturnedParcelAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("commerce.shipments.update");
+  const parsed = parcelReceivedSchema.safeParse(readParcelReceivedForm(formData));
+  if (!parsed.success) return actionError("Parcel was not received.", zodFieldErrors(parsed.error));
+
+  const result = await runCommerceChange(() => receiveReturnedParcel(parsed.data, session.user.id));
+  if (result.ok) {
+    revalidateOrderScreens();
+    revalidateStockScreens();
+  }
+  return result;
 }
 
 export async function listCommerceReviews() {
@@ -987,87 +967,40 @@ export async function listCommerceSupport() {
       .innerJoin(commerceOrders, eq(commerceOrders.id, commerceReturns.orderId))
       .orderBy(desc(commerceReturns.requestedAt)).limit(100),
   ]);
-  return { inquiries, returns };
+  const returnItems = returns.length === 0 ? [] : await db.select({
+    returnId: commerceReturnItems.returnId,
+    orderItemId: commerceReturnItems.orderItemId,
+    productName: commerceOrderItems.productNameSnapshot,
+    sizeMl: commerceOrderItems.sizeMlSnapshot,
+    quantity: commerceReturnItems.quantity,
+  }).from(commerceReturnItems)
+    .innerJoin(commerceOrderItems, eq(commerceOrderItems.id, commerceReturnItems.orderItemId))
+    .where(inArray(commerceReturnItems.returnId, returns.map((row) => row.id)))
+    .orderBy(commerceOrderItems.createdAt, commerceOrderItems.id);
+  return {
+    inquiries,
+    returns: returns.map((row) => ({
+      ...row,
+      items: returnItems.filter((item) => item.returnId === row.id),
+    })),
+  };
 }
-
-const returnStatusSchema = z.object({
-  returnId: z.string().uuid(),
-  expectedStatus: z.enum(["requested", "approved", "received", "refunded", "rejected", "cancelled"]),
-  status: z.enum(["requested", "approved", "received", "refunded", "rejected", "cancelled"]),
-  resolutionNotes: z.string().trim().max(2_000).optional(),
-}).superRefine((value, context) => {
-  if (["rejected", "cancelled"].includes(value.status) && !value.resolutionNotes) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["resolutionNotes"], message: "Resolution notes are required for rejection or cancellation." });
-  }
-});
 
 export async function updateCommerceReturnStatusAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const session = await requireCapability("commerce.support.manage");
-  const parsed = returnStatusSchema.safeParse({
-    returnId: formData.get("returnId"),
-    expectedStatus: formData.get("expectedStatus"),
-    status: formData.get("status"),
-    resolutionNotes: String(formData.get("resolutionNotes") ?? "").trim() || undefined,
-  });
+  const parsed = returnStatusSchema.safeParse(readReturnStatusForm(formData));
   if (!parsed.success) {
     return actionError("Return status was not updated.", zodFieldErrors(parsed.error));
   }
 
-  await db.transaction(async (transaction) => {
-    const [current] = await transaction.select({
-      status: commerceReturns.status,
-      orderId: commerceReturns.orderId,
-    }).from(commerceReturns)
-      .where(eq(commerceReturns.id, parsed.data.returnId))
-      .for("update")
-      .limit(1);
-    if (!current) throw new Error("Return request was not found");
-    if (current.status !== parsed.data.expectedStatus) {
-      throw new Error("This return changed after the page loaded. Reload and try again.");
-    }
-    if (!canTransitionCommerceReturn(current.status, parsed.data.status)) {
-      throw new Error(`Return cannot move from ${current.status} to ${parsed.data.status}`);
-    }
-    if (current.status === parsed.data.status) return;
-
-    if (parsed.data.status === "refunded") {
-      const [order] = await transaction.select({ paymentState: commerceOrders.paymentState })
-        .from(commerceOrders).where(eq(commerceOrders.id, current.orderId)).for("update").limit(1);
-      if (order?.paymentState !== "refunded") {
-        throw new Error("A return can be marked refunded only after the verified payment state is fully refunded");
-      }
-    }
-    if (parsed.data.status === "received") {
-      await transaction.update(commerceReturnItems).set({
-        receivedQuantity: commerceReturnItems.quantity,
-      }).where(eq(commerceReturnItems.returnId, parsed.data.returnId));
-    }
-
-    const terminal = ["refunded", "rejected", "cancelled"].includes(parsed.data.status);
-    await transaction.update(commerceReturns).set({
-      status: parsed.data.status,
-      resolutionNotes: parsed.data.resolutionNotes ?? null,
-      resolvedAt: terminal ? new Date() : null,
-    }).where(eq(commerceReturns.id, parsed.data.returnId));
-    await transaction.insert(opsAuditEvents).values({
-      id: randomUUID(),
-      actorUserId: session.user.id,
-      action: "commerce.return.status_updated",
-      targetType: "commerce_return",
-      targetId: parsed.data.returnId,
-      metadata: safeAuditMetadata({
-        from_status: current.status,
-        to_status: parsed.data.status,
-        resolution_recorded: Boolean(parsed.data.resolutionNotes),
-      }),
-    });
-  });
-
-  revalidatePath("/commerce");
+  const result = await runCommerceChange(() => updateReturnStatus(parsed.data, session.user.id));
+  if (!result.ok) return result;
   revalidatePath("/commerce/support");
-  return actionOk();
+  revalidateOrderScreens();
+  if (parsed.data.status === "received") revalidateStockScreens();
+  return result;
 }
 
 const inquiryStatusSchema = z.object({

@@ -220,7 +220,7 @@ describe("Telangana serviceability migration (0022)", () => {
       `);
 
       const journal = await pool.query<{ count: string }>("SELECT count(*)::text AS count FROM drizzle.__drizzle_migrations");
-      assert.equal(journal.rows[0]?.count, "24");
+      assert.equal(journal.rows[0]?.count, "25");
     } finally {
       await pool.end();
     }

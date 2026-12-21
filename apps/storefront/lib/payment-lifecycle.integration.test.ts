@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import {
+  and,
+  cashfreeRefundReference,
   checkoutSessions,
   commerceCarts,
   commerceSettings,
@@ -418,11 +420,11 @@ describe("Cashfree payment and refund lifecycle", () => {
     assert.ok(successRefund && mismatchRefund);
     globalThis.fetch = async (request) => {
       const url = String(request);
-      const isMismatch = url.includes(`refund-${mismatchKey}`);
+      const isMismatch = url.includes(cashfreeRefundReference(mismatchKey));
       return Response.json({
         cf_payment_id: isMismatch ? mismatchedPaymentId : successfulPaymentId,
         cf_refund_id: isMismatch ? `cf-refund-${mismatchKey}` : `cf-refund-${successKey}`,
-        refund_id: isMismatch ? `refund-${mismatchKey}` : `refund-${successKey}`,
+        refund_id: cashfreeRefundReference(isMismatch ? mismatchKey : successKey),
         order_id: isMismatch ? "wrong-provider-order" : successful.providerOrderId,
         entity: "refund",
         refund_amount: isMismatch ? 30 : 40,
@@ -454,13 +456,13 @@ describe("Cashfree payment and refund lifecycle", () => {
     const pendingLookups: Array<() => void> = [];
     globalThis.fetch = async (request) => {
       const [key, amountMinor] = [...amounts].find(([candidate]) =>
-        String(request).includes(`refund-${candidate}`)) ?? [];
+        String(request).includes(cashfreeRefundReference(candidate))) ?? [];
       assert.ok(key && amountMinor);
       await new Promise<void>((resolve) => pendingLookups.push(resolve));
       return Response.json({
         cf_payment_id: paymentId,
         cf_refund_id: `cf-refund-${key}`,
-        refund_id: `refund-${key}`,
+        refund_id: cashfreeRefundReference(key),
         order_id: seeded.providerOrderId,
         entity: "refund",
         refund_amount: amountMinor / 100,
@@ -514,5 +516,44 @@ describe("Cashfree payment and refund lifecycle", () => {
     const [order] = await db.select({ paymentState: commerceOrders.paymentState }).from(commerceOrders)
       .where(eq(commerceOrders.id, seeded.orderId));
     assert.equal(order?.paymentState, "refunded");
+  });
+
+  it("refunds an order cancelled during the provider lookup without reopening it", async () => {
+    await db.update(commerceRefunds).set({ nextReconcileAt: new Date("2099-01-01T00:00:00.000Z") });
+    const paymentId = `captured-${randomUUID()}`;
+    const seeded = await seedPayment({ attemptStatus: "succeeded", paymentState: "paid", providerPaymentId: paymentId, withReservation: false });
+    const idempotencyKey = randomUUID();
+    await db.insert(commerceRefunds).values({
+      paymentAttemptId: seeded.attemptId, idempotencyKey,
+      status: "processing", amountMinor: 10_000, reason: "Order cancelled: customer asked",
+    });
+    globalThis.fetch = async () => {
+      // Ops cancels after the batch was read and before the refund is settled.
+      await db.update(commerceOrders).set({ status: "cancelled", cancelledAt: new Date() })
+        .where(eq(commerceOrders.id, seeded.orderId));
+      return Response.json({
+        cf_payment_id: paymentId,
+        cf_refund_id: `cf-refund-${idempotencyKey}`,
+        refund_id: cashfreeRefundReference(idempotencyKey),
+        order_id: seeded.providerOrderId,
+        entity: "refund",
+        refund_amount: 100,
+        refund_currency: "INR",
+        refund_note: "Order cancelled",
+        refund_status: "SUCCESS",
+        refund_arn: "test-arn",
+      });
+    };
+    const result = await reconcilePendingRefunds({ now: new Date(), limit: 10 });
+    assert.equal(result.succeeded, 1);
+    const [order] = await db.select({ status: commerceOrders.status, paymentState: commerceOrders.paymentState })
+      .from(commerceOrders).where(eq(commerceOrders.id, seeded.orderId));
+    assert.deepEqual(order, { status: "cancelled", paymentState: "refunded" });
+    const [event] = await db.select({ from: commerceOrderEvents.fromStatus, to: commerceOrderEvents.toStatus })
+      .from(commerceOrderEvents).where(and(
+        eq(commerceOrderEvents.orderId, seeded.orderId),
+        eq(commerceOrderEvents.eventType, "refund_succeeded"),
+      ));
+    assert.deepEqual(event, { from: "cancelled", to: "cancelled" });
   });
 });

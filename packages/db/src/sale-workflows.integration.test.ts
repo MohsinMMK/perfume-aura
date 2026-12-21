@@ -131,6 +131,7 @@ describe("completeOpsSale integration", () => {
     bottle105Id = await addSupply("bottle", 105, 10);
     const bottle30Id = await addSupply("bottle", 30, 10);
     await production.upsertSeriesSize({
+      actorUserId: null,
       seriesId,
       sizeMl: 100,
       defaultRetailCents: 14_000,
@@ -139,6 +140,7 @@ describe("completeOpsSale integration", () => {
       isActive: true,
     });
     await production.upsertSeriesSize({
+      actorUserId: null,
       seriesId,
       sizeMl: 105,
       defaultRetailCents: 26_000,
@@ -147,6 +149,7 @@ describe("completeOpsSale integration", () => {
       isActive: true,
     });
     await production.upsertSeriesSize({
+      actorUserId: null,
       seriesId,
       sizeMl: 30,
       defaultRetailCents: 6_000,
@@ -156,6 +159,7 @@ describe("completeOpsSale integration", () => {
     });
 
     const created = await production.createSeriesProduct({
+      actorUserId: null,
       name: `Sale oil ${suffix}`,
       slug: `sale-oil-${suffix}`,
       seriesId,
@@ -389,6 +393,7 @@ describe("completeOpsSale integration", () => {
       oilReorderLevelMl: 0,
     });
     await production.upsertSeriesSize({
+      actorUserId: null,
       seriesId: light.seriesId,
       sizeMl: 100,
       defaultRetailCents: 10_000,
@@ -397,6 +402,7 @@ describe("completeOpsSale integration", () => {
       isActive: true,
     });
     const created = await production.createSeriesProduct({
+      actorUserId: null,
       name: `Light oil ${suffix}`,
       slug: `light-oil-${suffix}`,
       seriesId: light.seriesId,

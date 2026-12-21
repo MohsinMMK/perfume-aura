@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -72,14 +73,24 @@ export default async function CommerceSupportPage() {
                 <article key={item.id} className="rounded-md border border-border p-3">
                   <VStack gap={2}>
                     <HStack justify="between" gap={2}>
-                      <Text as="span" weight="semibold">Order {item.orderNumber}</Text>
+                      <Link
+                        href={`/commerce/orders/${encodeURIComponent(item.orderNumber)}`}
+                        className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
+                      >
+                        Order {item.orderNumber}
+                      </Link>
                       <Token size="sm" label={item.status} color="gray" />
                     </HStack>
                     <Text as="p">{item.reason}</Text>
+                    {item.items.map((line) => (
+                      <Text key={line.orderItemId} as="p" type="supporting">
+                        {line.quantity} × {line.productName} {line.sizeMl} ml
+                      </Text>
+                    ))}
                     {item.customerNotes ? <Text as="p" color="secondary" className="whitespace-pre-wrap">{item.customerNotes}</Text> : null}
                     <Text as="p" type="supporting">Requested {item.requestedAt.toLocaleString("en-IN")}</Text>
                     <div className="mt-1">
-                      <ReturnStatusForm returnId={item.id} status={item.status} />
+                      <ReturnStatusForm returnId={item.id} status={item.status} items={item.items} />
                     </div>
                   </VStack>
                 </article>

@@ -465,7 +465,8 @@ export const notificationOutbox = pgTable("notification_outbox", {
 
 export const shipments = pgTable("shipments", {
   id: uuid("id").defaultRandom().primaryKey(),
-  orderId: uuid("order_id").notNull().references(() => commerceOrders.id, { onDelete: "restrict" }),
+  /** One shipment per order; staff correct the same row. */
+  orderId: uuid("order_id").notNull().unique().references(() => commerceOrders.id, { onDelete: "restrict" }),
   courier: text("courier"),
   trackingNumber: text("tracking_number"),
   status: shipmentStatusEnum("status").notNull().default("pending"),

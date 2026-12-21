@@ -3,6 +3,7 @@ import { businessDateAt, BUSINESS_TIMEZONE } from "./business-time";
 import { allocateDocumentNumberInTransaction } from "./document-numbers";
 import { DomainError } from "./domain-errors";
 import { applyMovementInTransaction } from "./inventory";
+import { recordOpsAuditInTransaction } from "./ops-audit-log";
 import { makeBottlesInTransaction } from "./production";
 import {
   customers,
@@ -338,6 +339,8 @@ export async function issueInvoice(
 
 export async function voidInvoice(
   invoiceId: string,
+  /** Staff member voiding it; null only for scripts and tests. */
+  actorUserId: string | null,
   now = new Date(),
 ): Promise<{ idempotent: boolean }> {
   return runDomainTransaction(async (tx) => {
@@ -405,6 +408,16 @@ export async function voidInvoice(
     if (!updated) {
       throw new DomainError("CONFLICT", "Invoice state changed while voiding");
     }
+    await recordOpsAuditInTransaction(tx, {
+      actorUserId,
+      action: "invoice.voided",
+      targetType: "invoice",
+      targetId: invoiceId,
+      metadata: {
+        invoice_number: invoice.number,
+        total_paise: invoice.totalCents,
+      },
+    });
     return { idempotent: false };
   });
 }

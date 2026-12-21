@@ -115,6 +115,7 @@ describe("series and supplies integration", () => {
     await assert.rejects(
       () =>
         production.upsertSeriesSize({
+          actorUserId: null,
           seriesId,
           sizeMl: 50,
           defaultRetailCents: 1_000,
@@ -126,6 +127,7 @@ describe("series and supplies integration", () => {
     );
 
     const first = await production.upsertSeriesSize({
+      actorUserId: null,
       seriesId,
       sizeMl: 50,
       defaultRetailCents: 1_000,
@@ -134,6 +136,7 @@ describe("series and supplies integration", () => {
       isActive: true,
     });
     const second = await production.upsertSeriesSize({
+      actorUserId: null,
       seriesId,
       sizeMl: 50,
       defaultRetailCents: 2_000,
@@ -170,6 +173,7 @@ describe("series and supplies integration", () => {
     await assert.rejects(
       () =>
         production.createSeriesProduct({
+          actorUserId: null,
           name: "Twice",
           slug: `twice-${randomUUID()}`,
           seriesId,
@@ -212,6 +216,7 @@ describe("series and supplies integration", () => {
       idempotencyKey: randomUUID(),
     });
     await production.upsertSeriesSize({
+      actorUserId: null,
       seriesId,
       sizeMl: 100,
       defaultRetailCents: 0,
@@ -220,6 +225,7 @@ describe("series and supplies integration", () => {
       isActive: true,
     });
     const product = await production.createSeriesProduct({
+      actorUserId: null,
       name: `Make ${suffix}`,
       slug: `make-${suffix}`,
       seriesId,

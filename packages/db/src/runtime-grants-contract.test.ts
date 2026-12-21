@@ -10,6 +10,7 @@ describe("customer commerce runtime grant matrices", () => {
       ops,
       migration,
       makeAtSale,
+      orderCancellation,
       reservations,
       paymentFinalization,
       finalizerClient,
@@ -22,6 +23,7 @@ describe("customer commerce runtime grant matrices", () => {
       readFile(new URL("../sql/ops-runtime-grants.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0017_storefront_sale_settlement.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0023_storefront_make_at_sale.sql", import.meta.url), "utf8"),
+      readFile(new URL("../drizzle/0024_ops_order_cancellation.sql", import.meta.url), "utf8"),
       readFile(new URL("./commerce-reservations.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalization.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalizer-client.ts", import.meta.url), "utf8"),
@@ -180,6 +182,11 @@ describe("customer commerce runtime grant matrices", () => {
         `CREATE (?:OR REPLACE )?FUNCTION public\\.${routine}\\([^$]*?SECURITY DEFINER\\s+SET search_path = pg_catalog, public, pg_temp`,
       ));
     }
+    // 0024 replaces the payment state guard once more.
+    assert.match(
+      orderCancellation,
+      /CREATE OR REPLACE FUNCTION public\.enforce_storefront_payment_state_transition\([^$]*?SECURITY DEFINER\s+SET search_path = pg_catalog, public, pg_temp/,
+    );
     assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_available_quantity\(uuid\) FROM PUBLIC/);
     assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_checkout_holds_match\(uuid\) FROM PUBLIC/);
     assert.match(storefront, /GRANT EXECUTE ON FUNCTION public\.storefront_available_quantity\(uuid\)/);
