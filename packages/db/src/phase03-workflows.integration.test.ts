@@ -525,6 +525,7 @@ describe("Phase 03 transactional workflows", () => {
     await assert.rejects(
       () =>
         api.createProductWithInitialVariant({
+          actorUserId: null,
           name: "Must roll back",
           slug: attemptedSlug,
           initialVariant: {
@@ -619,6 +620,7 @@ describe("Phase 03 transactional workflows", () => {
     );
 
     await api.updateProductVariant({
+      actorUserId: null,
       productId: fixture.productId,
       variantId: fixture.variantId,
       expectedVersion: beforeVariant.version,
@@ -643,6 +645,7 @@ describe("Phase 03 transactional workflows", () => {
     await assert.rejects(
       () =>
         api.updateProductVariant({
+          actorUserId: null,
           productId: fixture.productId,
           variantId: fixture.variantId,
           expectedVersion: beforeVariant.version,
@@ -807,7 +810,7 @@ describe("Phase 03 transactional workflows", () => {
         paidAt: new Date("2091-04-02T10:00:00.000Z"),
         idempotencyKey: randomUUID(),
       }),
-      api.voidInvoice(issued.invoiceId),
+      api.voidInvoice(issued.invoiceId, null),
     ]);
     assert.equal(
       results.filter((result) => result.status === "fulfilled").length,
@@ -1172,7 +1175,7 @@ describe("Phase 03 transactional workflows", () => {
     });
     const results = await Promise.allSettled([
       api.fulfillInvoice({ invoiceId: issued.invoiceId }),
-      api.voidInvoice(issued.invoiceId),
+      api.voidInvoice(issued.invoiceId, null),
     ]);
     assert.equal(
       results.filter((result) => result.status === "fulfilled").length,
@@ -1293,10 +1296,122 @@ describe("Phase 03 transactional workflows", () => {
     }
   });
 
+  async function auditTrail(targetId: string) {
+    return api.db
+      .select({
+        action: api.opsAuditEvents.action,
+        actorUserId: api.opsAuditEvents.actorUserId,
+        metadata: api.opsAuditEvents.metadata,
+      })
+      .from(api.opsAuditEvents)
+      .where(eq(api.opsAuditEvents.targetId, targetId))
+      .orderBy(api.opsAuditEvents.occurredAt);
+  }
+
+  async function createStaffUser(): Promise<string> {
+    const id = `audit-${randomUUID()}`;
+    await api.db.insert(api.user).values({
+      id,
+      name: "Audit staff",
+      email: `${id}@example.invalid`,
+      role: "staff",
+    });
+    return id;
+  }
+
+  it("records who voided an invoice once, even when two people void it together", async () => {
+    const [first, second] = await Promise.all([createStaffUser(), createStaffUser()]);
+    const issued = await createIssuedInvoice();
+    const results = await Promise.all([
+      api.voidInvoice(issued.invoiceId, first),
+      api.voidInvoice(issued.invoiceId, second),
+    ]);
+    assert.deepEqual(results.map((result) => result.idempotent).toSorted(), [false, true]);
+    const winner = results[0]?.idempotent ? second : first;
+    const trail = await auditTrail(issued.invoiceId);
+    assert.deepEqual(
+      trail.map(({ action, actorUserId }) => ({ action, actorUserId })),
+      [{ action: "invoice.voided", actorUserId: winner }],
+    );
+
+    const paid = await createIssuedInvoice();
+    await api.recordPayment({
+      invoiceId: paid.invoiceId,
+      amountCents: 100,
+      method: "cash",
+      paidAt: new Date("2091-08-01T10:00:00.000Z"),
+      idempotencyKey: randomUUID(),
+    });
+    await assert.rejects(() => api.voidInvoice(paid.invoiceId, first));
+    assert.deepEqual(await auditTrail(paid.invoiceId), [], "a refused void leaves no record");
+  });
+
+  it("records who changed a price and what it was, and nothing for other edits", async () => {
+    const actorUserId = await createStaffUser();
+    const suffix = randomUUID();
+    const created = await api.createProductWithInitialVariant({
+      actorUserId,
+      name: `Audited ${suffix}`,
+      slug: `audited-${suffix}`,
+      initialVariant: {
+        sku: `AUD-${suffix}`,
+        sizeMl: 50,
+        costCents: 100,
+        retailCents: 200,
+        reorderLevel: 1,
+      },
+    });
+    assert.ok(created.variantId);
+    const variantId = created.variantId;
+    const edit = (input: { costCents: number; retailCents: number; reorderLevel: number; expectedVersion: number }) =>
+      api.updateProductVariant({
+        ...input,
+        actorUserId,
+        productId: created.productId,
+        variantId,
+        sku: `AUD-${suffix}`,
+        sizeMl: 50,
+      });
+
+    await edit({ costCents: 100, retailCents: 200, reorderLevel: 9, expectedVersion: 0 });
+    assert.equal((await auditTrail(variantId)).length, 1, "a reorder-level edit is not a price change");
+    await edit({ costCents: 100, retailCents: 250, reorderLevel: 9, expectedVersion: 1 });
+    await assert.rejects(
+      () => edit({ costCents: 1, retailCents: 1, reorderLevel: 9, expectedVersion: 1 }),
+      (error: unknown) => error instanceof api.DomainError,
+    );
+
+    const prices = { product_id: created.productId, sku: `AUD-${suffix}` };
+    assert.deepEqual(await auditTrail(variantId), [
+      {
+        action: "catalog.variant.prices_set",
+        actorUserId,
+        metadata: {
+          ...prices,
+          from_cost_paise: null,
+          to_cost_paise: 100,
+          from_retail_paise: null,
+          to_retail_paise: 200,
+        },
+      },
+      {
+        action: "catalog.variant.prices_updated",
+        actorUserId,
+        metadata: {
+          ...prices,
+          from_cost_paise: 100,
+          to_cost_paise: 100,
+          from_retail_paise: 200,
+          to_retail_paise: 250,
+        },
+      },
+    ]);
+  });
+
   it("void is idempotent only at zero payment and zero fulfillment", async () => {
     const clean = await createIssuedInvoice();
-    assert.equal((await api.voidInvoice(clean.invoiceId)).idempotent, false);
-    assert.equal((await api.voidInvoice(clean.invoiceId)).idempotent, true);
+    assert.equal((await api.voidInvoice(clean.invoiceId, null)).idempotent, false);
+    assert.equal((await api.voidInvoice(clean.invoiceId, null)).idempotent, true);
 
     const paid = await createIssuedInvoice();
     await api.recordPayment({
@@ -1307,7 +1422,7 @@ describe("Phase 03 transactional workflows", () => {
       idempotencyKey: randomUUID(),
     });
     await assert.rejects(
-      () => api.voidInvoice(paid.invoiceId),
+      () => api.voidInvoice(paid.invoiceId, null),
       (error: unknown) =>
         error instanceof api.DomainError && error.code === "INVALID_STATE",
     );
@@ -1320,7 +1435,7 @@ describe("Phase 03 transactional workflows", () => {
     });
     await api.fulfillInvoice({ invoiceId: fulfilled.invoiceId });
     await assert.rejects(
-      () => api.voidInvoice(fulfilled.invoiceId),
+      () => api.voidInvoice(fulfilled.invoiceId, null),
       (error: unknown) =>
         error instanceof api.DomainError && error.code === "INVALID_STATE",
     );

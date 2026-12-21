@@ -48,6 +48,30 @@ describe("direct operations action capability boundaries", () => {
       },
       {
         source: commerce,
+        name: "resendRefundAction",
+        capability: "commerce.refunds.manage",
+        input: "refundResendSchema.safeParse",
+      },
+      {
+        source: commerce,
+        name: "cancelOrderAction",
+        capability: "commerce.refunds.manage",
+        input: "orderCancelSchema.safeParse",
+      },
+      {
+        source: commerce,
+        name: "receiveReturnedParcelAction",
+        capability: "commerce.shipments.update",
+        input: "parcelReceivedSchema.safeParse",
+      },
+      {
+        source: commerce,
+        name: "updateCommerceReturnStatusAction",
+        capability: "commerce.support.manage",
+        input: "returnStatusSchema.safeParse",
+      },
+      {
+        source: commerce,
         name: "updateShippingServiceabilityAction",
         capability: "commerce.release-gates.manage",
         input: "shippingServiceabilityFormSchema.safeParse",
@@ -155,7 +179,8 @@ describe("direct operations action capability boundaries", () => {
     // Payment rules guard a status change only, so a correction stays possible.
     assert.match(shipment, /if \(statusChanged && hasKey\(orderTransitionSources, input\.status\)\)/);
     assert.match(shipment, /allowedPaymentStates\.includes\(order\.paymentState\)/);
-    assert.match(shipmentsSource, /booked: \["paid"\],\s*shipped: \["paid"\],/);
+    // A partly refunded order still ships; a fully refunded one never does.
+    assert.match(shipmentsSource, /booked: \["paid", "partially_refunded"\],\s*shipped: \["paid", "partially_refunded"\],/);
     for (const body of [action, shipment, clear]) {
       assert.doesNotMatch(body, /\.set\(\{[^}]*paymentState/s);
       assert.doesNotMatch(body, /paymentAttempts|commerceRefunds/);
@@ -173,9 +198,9 @@ describe("direct operations action capability boundaries", () => {
     assert.doesNotMatch(commerce, /export \{[^}]*(applyShipmentUpdate|clearShipmentTracking)/s);
     // Both actions turn a refusal into field errors through the tested helper.
     const updateAction = exportedFunction(commerce, "updateShipmentAction");
-    assert.match(updateAction, /runShipmentChange\(\(\) => applyShipmentUpdate\(parsed\.data, session\.user\.id\)\)/);
+    assert.match(updateAction, /runCommerceChange\(\(\) => applyShipmentUpdate\(parsed\.data, session\.user\.id\)\)/);
     const clearAction = exportedFunction(commerce, "clearShipmentTrackingAction");
-    assert.match(clearAction, /runShipmentChange\(\(\) => clearShipmentTracking\(parsed\.data, session\.user\.id\)\)/);
+    assert.match(clearAction, /runCommerceChange\(\(\) => clearShipmentTracking\(parsed\.data, session\.user\.id\)\)/);
     // Both core functions refuse a stale form against the locked row.
     for (const name of ["applyShipmentUpdate", "clearShipmentTracking"]) {
       assert.match(exportedFunction(shipmentsSource, name), /assertShipmentUnchanged\(shipment, input\.expectedUpdatedAt\)/);
@@ -226,12 +251,40 @@ describe("direct operations action capability boundaries", () => {
   });
 
   it("keeps an ambiguous refund reserved until provider reconciliation", async () => {
-    const commerce = await sourceFile("commerce.ts");
-    const refund = exportedFunction(commerce, "requestRefundAction");
+    const refunds = await sourceFile("commerce-refunds.ts");
+    const send = exportedFunction(refunds, "sendRefund");
 
-    assert.match(refund, /providerStatus: "REQUEST_UNKNOWN"/);
-    assert.match(refund, /status: "processing"/);
-    assert.match(refund, /Do not submit another refund/);
+    assert.match(send, /providerStatus: "REQUEST_UNKNOWN"/);
+    assert.match(send, /status: "processing"/);
+    assert.match(refunds, /Do not submit another refund/);
+  });
+
+  it("keeps cancel, refund, return and list reads behind authorized actions that name the actor", async () => {
+    const commerce = await sourceFile("commerce.ts");
+    for (const name of [
+      "commerce-order-cancel.ts",
+      "commerce-refunds.ts",
+      "commerce-returns.ts",
+      "commerce-order-list.ts",
+    ]) {
+      assert.doesNotMatch(await sourceFile(name), /^["']use server["']/m, `${name} must not be browser-callable`);
+    }
+    assert.doesNotMatch(
+      commerce,
+      /export \{[^}]*(cancelPaidOrder|prepareRefund|sendRefund|updateReturnStatus|receiveReturnedParcel|readCommerceOrders)/s,
+    );
+    for (const [action, call] of [
+      ["requestRefundAction", "prepareRefund(parsed.data, session.user.id)"],
+      ["resendRefundAction", "prepareRefundResend(parsed.data.refundId, session.user.id)"],
+      ["cancelOrderAction", "cancelPaidOrder(parsed.data, session.user.id)"],
+      ["receiveReturnedParcelAction", "receiveReturnedParcel(parsed.data, session.user.id)"],
+      ["updateCommerceReturnStatusAction", "updateReturnStatus(parsed.data, session.user.id)"],
+    ] as const) {
+      assert.ok(exportedFunction(commerce, action).includes(call), `${action} must record who acted`);
+    }
+    const list = exportedFunction(commerce, "listCommerceOrders");
+    assert.ok(list.indexOf('requireCapability("commerce.view")') < list.indexOf("readCommerceOrders("));
+    assert.match(list, /canManagePayments: hasOpsCapability\(session\.user\.role, "commerce\.refunds\.manage"\)/);
   });
 
   it("never enables invitations without mandatory two-factor enrollment", async () => {

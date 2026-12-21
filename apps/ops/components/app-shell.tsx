@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { hugeIcon } from "@/components/astryx/huge-icon";
 import type { OpsAccount } from "@/components/navigation/account-menu";
 import { CommandMenu } from "@/components/navigation/command-menu";
+import { useOrdersToPack } from "@/components/navigation/use-orders-to-pack";
 import {
   navSectionForPath,
   navSectionsForRole,
@@ -25,17 +26,21 @@ const oneYearInSeconds = 60 * 60 * 24 * 365;
 export function AppShell({
   children,
   lowStockCount = 0,
+  ordersToPackCount = 0,
   account,
   defaultNavCollapsed = false,
 }: {
   children: React.ReactNode;
   /** Active low-stock SKU count for nav badge (FR-INV-7 day-to-day alert). */
   lowStockCount?: number;
+  /** Paid orders nobody has packed, as of this render. */
+  ordersToPackCount?: number;
   account: OpsAccount;
   defaultNavCollapsed?: boolean;
 }) {
   const pathname = usePathname();
   const { role } = account;
+  const ordersToPack = useOrdersToPack(ordersToPackCount, hasOpsCapability(role, "commerce.view"));
   const sections = useMemo(() => navSectionsForRole(role), [role]);
   const accountPages = useMemo(
     () => [
@@ -88,6 +93,7 @@ export function AppShell({
             onCollapsedChange={updateNavCollapsed}
             onOpenSearch={() => setIsSearchOpen(true)}
             lowStockCount={lowStockCount}
+            ordersToPackCount={ordersToPack}
             account={account}
           />
         }

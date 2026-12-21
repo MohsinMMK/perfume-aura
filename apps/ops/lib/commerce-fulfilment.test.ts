@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  canCancelOrder,
   canClearShipmentTracking,
   canStaffSetShipmentStatus,
   canTransitionShipment,
@@ -10,6 +11,10 @@ import {
   mergeTrackingUrl,
   missingTrackingFields,
   nextShipmentSteps,
+  ORDER_PAYMENT_FILTERS,
+  ORDER_STAGES,
+  parseOrderPaymentFilter,
+  parseOrderStage,
   parseTrackingUrl,
   readShippingAddressSnapshot,
   SHIPMENT_STATUSES,
@@ -274,5 +279,29 @@ describe("order history visibility", () => {
       visibleOrderEvents(unknown, false).map((event) => event.eventType),
       ["status_changed", "delivered"],
     );
+  });
+});
+
+describe("order cancellation and list filters", () => {
+  it("allows a cancel only while a paid order is still in the shop", () => {
+    for (const status of ["confirmed", "processing"]) {
+      assert.equal(canCancelOrder(status, null), true);
+      assert.deepEqual(
+        SHIPMENT_STATUSES.filter((shipment) => canCancelOrder(status, shipment)).toSorted(),
+        ["booked", "cancelled", "packed", "pending"],
+      );
+    }
+    for (const status of ["pending", "shipped", "delivered", "cancelled", "returned"]) {
+      assert.equal(canCancelOrder(status, null), false, status);
+    }
+  });
+
+  it("reads known filters and ignores anything else in the address bar", () => {
+    for (const stage of ORDER_STAGES) assert.equal(parseOrderStage(stage), stage);
+    for (const filter of ORDER_PAYMENT_FILTERS) assert.equal(parseOrderPaymentFilter(filter), filter);
+    for (const value of [undefined, "", "all", "To_Pack", "' OR 1=1"]) {
+      assert.equal(parseOrderStage(value), undefined);
+      assert.equal(parseOrderPaymentFilter(value), undefined);
+    }
   });
 });

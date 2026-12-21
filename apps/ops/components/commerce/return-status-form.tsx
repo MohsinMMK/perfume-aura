@@ -11,17 +11,26 @@ import {
   returnStatusTransitions,
   type CommerceReturnStatus,
 } from "@/lib/commerce-lifecycle";
+import { SellableBottlesFields, type SellableItem } from "./sellable-bottles-fields";
 
 export function ReturnStatusForm({
   returnId,
   status,
+  items,
 }: Readonly<{
   returnId: string;
   status: CommerceReturnStatus;
+  items: readonly SellableItem[];
 }>) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState<string>(status);
+  const [savedStatus, setSavedStatus] = useState(status);
+  // After a save the select follows the saved status, not the last choice.
+  if (savedStatus !== status) {
+    setSavedStatus(status);
+    setNextStatus(status);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,6 +66,9 @@ export function ReturnStatusForm({
           />
           <Button type="submit" size="sm" variant="secondary" label={pending ? "Saving…" : "Update"} isLoading={pending} />
         </div>
+        {nextStatus === "received" && status !== "received" ? (
+          <SellableBottlesFields idPrefix={`return-sellable-${returnId}`} items={items} />
+        ) : null}
         <TextAreaField
           id={`return-resolution-${returnId}`}
           label="Resolution notes"

@@ -361,6 +361,7 @@ describe("checkout delivery address", () => {
       name: `Checkout ${suffix}`, slug: `checkout-${suffix}`, oilConcentrationPercent: 30, oilReorderLevelMl: 0,
     });
     await upsertSeriesSize({
+      actorUserId: null,
       seriesId, sizeMl: 50, defaultRetailCents: price, bottleSupplyId: bottleId, boxSupplyId: null, isActive: true,
     });
     const variantIds = [

@@ -33,7 +33,8 @@ runtime. The Neon project still exists unused; production started from a
 fresh schema, so it holds no Neon data. The journal records `0000`–`0023`;
 `0020`–`0023` were applied manually per Operations, each after a full
 pgBackRest backup and with all three grant scripts reapplied without drift
-(latest backup before a migration: `20261221-083011F`). No delivery PINs are
+(latest backup before a migration: `20261221-083011F`). `0024` is in the
+repository and not applied. No delivery PINs are
 loaded yet, so nothing is deliverable.
 
 PostgreSQL 18.6 from `deploy/postgres-vps/` listens on loopback

@@ -17,7 +17,7 @@
     "pincodes:telangana": "tsx scripts/telangana-pincodes-from-directory.ts",
     "test": "pnpm test:unit && pnpm test:integration",
     "test:unit": "tsx --test \"lib/**/!(*.integration).test.ts\"",
-    "test:integration": "tsx --test \"lib/**/*.integration.test.ts\""
+    "test:integration": "tsx --test --test-concurrency=1 \"lib/**/*.integration.test.ts\""
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.27",

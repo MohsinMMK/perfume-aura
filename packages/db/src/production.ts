@@ -10,6 +10,11 @@ import {
   type BottleRecipe,
   type CanMakeResult,
 } from "./production-math";
+import {
+  recordOpsAuditInTransaction,
+  recordVariantPricesInTransaction,
+  type AuditActor,
+} from "./ops-audit-log";
 import { mapProductConstraint } from "./product-workflows";
 import {
   oilLots,
@@ -165,7 +170,7 @@ async function assertPackaging(
   }
 }
 
-export type SeriesSizeInput = {
+export type SeriesSizeInput = AuditActor & {
   seriesId: string;
   sizeMl: number;
   defaultRetailCents: number;
@@ -181,14 +186,22 @@ export async function upsertSeriesSize(
   assertPositiveInt(input.sizeMl, "Size must be a whole number of ml");
   assertNonNegativeInt(input.defaultRetailCents, "Price must not be negative");
   return runDomainTransaction(async (tx) => {
+    // Two saves of one series wait for each other, so each price change is
+    // recorded against the price it really replaced.
     const [series] = await tx
       .select({ id: productSeries.id })
       .from(productSeries)
       .where(eq(productSeries.id, input.seriesId))
+      .for("no key update")
       .limit(1);
     if (!series) throw new DomainError("NOT_FOUND", "Series not found");
     await assertPackaging(tx, input.bottleSupplyId, "bottle");
     await assertPackaging(tx, input.boxSupplyId, "box");
+    const [saved] = await tx
+      .select({ defaultRetailCents: seriesSizes.defaultRetailCents })
+      .from(seriesSizes)
+      .where(and(eq(seriesSizes.seriesId, input.seriesId), eq(seriesSizes.sizeMl, input.sizeMl)))
+      .limit(1);
 
     const [last] = await tx
       .select({ position: max(seriesSizes.position) })
@@ -217,6 +230,20 @@ export async function upsertSeriesSize(
       })
       .returning({ id: seriesSizes.id });
     if (!row) throw new DomainError("CONFLICT", "Failed to save the size");
+    if (saved?.defaultRetailCents !== input.defaultRetailCents) {
+      await recordOpsAuditInTransaction(tx, {
+        actorUserId: input.actorUserId,
+        action: "catalog.series_size.price_updated",
+        targetType: "series_size",
+        targetId: row.id,
+        metadata: {
+          series_id: input.seriesId,
+          size_ml: input.sizeMl,
+          from_retail_paise: saved?.defaultRetailCents ?? null,
+          to_retail_paise: input.defaultRetailCents,
+        },
+      });
+    }
     return { seriesSizeId: row.id };
   });
 }
@@ -229,7 +256,7 @@ export type SeriesProductVariantInput = {
   reorderLevel: number;
 };
 
-export type CreateSeriesProductInput = {
+export type CreateSeriesProductInput = AuditActor & {
   name: string;
   slug: string;
   brand?: string | null;
@@ -289,6 +316,14 @@ export async function createSeriesProduct(
           })
           .returning({ id: productVariants.id });
         if (!created) throw new DomainError("CONFLICT", "Failed to create a size");
+        await recordVariantPricesInTransaction(tx, {
+          actorUserId: input.actorUserId,
+          variantId: created.id,
+          productId: product.id,
+          sku: variant.sku,
+          from: null,
+          to: variant,
+        });
         variantIds.push(created.id);
       }
       return { productId: product.id, variantIds };

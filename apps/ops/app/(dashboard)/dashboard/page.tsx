@@ -11,6 +11,7 @@ import { getDashboardStats } from "@/lib/stock";
 import { getOpenArTotalCents } from "@/lib/invoices";
 import { getCashCollectedThisMonthCents } from "@/lib/payments";
 import { listMaterialAlerts } from "@/lib/production";
+import { countOrdersToPack } from "@/lib/commerce";
 import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr, formatQty } from "@/lib/money";
 import { DbUnavailableState } from "@/components/db-empty-state";
@@ -43,7 +44,9 @@ export default async function DashboardPage() {
   const canCompleteSale = hasOpsCapability(session.user.role, "sales.complete");
   const canViewStock = hasOpsCapability(session.user.role, "stock.view");
 
-  const [result, arResult, cashResult, alertsResult] = await Promise.all([
+  const canViewOrders = hasOpsCapability(session.user.role, "commerce.view");
+
+  const [result, arResult, cashResult, alertsResult, ordersResult] = await Promise.all([
     safeDbQuery(() => getDashboardStats()),
     canViewFinance
       ? safeDbQuery(() => getOpenArTotalCents())
@@ -54,12 +57,16 @@ export default async function DashboardPage() {
     canViewStock
       ? safeDbQuery(() => listMaterialAlerts())
       : Promise.resolve({ data: null, error: null }),
+    canViewOrders
+      ? safeDbQuery(() => countOrdersToPack())
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   const stats = result.data;
   const error = result.error ?? arResult.error ?? cashResult.error;
   const openAr = arResult.data ?? 0;
   const cashMtd = cashResult.data ?? 0;
+  const ordersToPack = ordersResult.data ?? 0;
   const lowMaterials = alertsResult.data
     ? [
         ...alertsResult.data.oil.map((row) => `${row.productName} oil`),
@@ -174,6 +181,15 @@ export default async function DashboardPage() {
       />
 
       {error ? <DbUnavailableState message={error} /> : null}
+
+      {ordersToPack > 0 ? (
+        <Banner
+          status="info"
+          title={`${ordersToPack} online ${ordersToPack === 1 ? "order" : "orders"} to pack`}
+          description="Paid storefront orders that nobody has packed yet."
+          endContent={<Button label="See orders" href="/commerce/orders?stage=to_pack" variant="secondary" size="sm" />}
+        />
+      ) : null}
 
       {lowMaterials.length > 0 ? (
         <Banner

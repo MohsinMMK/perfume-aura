@@ -72,6 +72,7 @@ describe("storefront checkout makes bottles at sale", () => {
     const bottleId = await supply("bottle", options.bottles);
     const boxId = options.boxes === undefined ? null : await supply("box", options.boxes);
     await production.upsertSeriesSize({
+      actorUserId: null,
       seriesId,
       sizeMl: 50,
       defaultRetailCents: 100_000,

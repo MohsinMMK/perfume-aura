@@ -32,7 +32,8 @@ const suites = [
     packageRoot: "apps/ops",
     unitGlob: "lib/**/!(*.integration).test.ts",
     integrationGlob: "lib/**/*.integration.test.ts",
-    integrationCommand: 'tsx --test "lib/**/*.integration.test.ts"',
+    integrationCommand:
+      'tsx --test --test-concurrency=1 "lib/**/*.integration.test.ts"',
   },
   {
     packageRoot: "packages/db",

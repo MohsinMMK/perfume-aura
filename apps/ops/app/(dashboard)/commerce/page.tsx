@@ -19,6 +19,7 @@ export default async function CommercePage() {
   const metrics = result.data
     ? [
         ["Catalog gates", result.data.catalogBlocked, "/commerce/catalog"],
+        ["Orders to pack", result.data.ordersToPack, "/commerce/orders?stage=to_pack"],
         ["Open orders", result.data.openOrders, "/commerce/orders"],
         ["Payment attention", result.data.paymentAttention, "/commerce/orders"],
         ["Pending reviews", result.data.pendingReviews, "/commerce/reviews"],

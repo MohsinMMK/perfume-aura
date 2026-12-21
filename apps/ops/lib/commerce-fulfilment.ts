@@ -121,6 +121,64 @@ export function nextShipmentSteps(saved: ShipmentStatus | null): ShipmentStepSta
   return SHIPMENT_STEP_STATUSES.filter((status) => status !== saved && canStaffSetShipmentStatus(saved, status));
 }
 
+/** Shipment states from which an order may still be cancelled: nothing has left. */
+const CANCELLABLE_SHIPMENT_STATUSES: readonly ShipmentStatus[] = ["pending", "packed", "booked", "cancelled"];
+
+/** A paid order may be cancelled until its parcel is handed to a courier. */
+export function canCancelOrder(orderStatus: string, shipmentStatus: ShipmentStatus | null): boolean {
+  return (orderStatus === "confirmed" || orderStatus === "processing")
+    && (shipmentStatus === null || CANCELLABLE_SHIPMENT_STATUSES.includes(shipmentStatus));
+}
+
+/** Order event for a parcel that is physically back after RTO. */
+export const PARCEL_RECEIVED_EVENT_TYPE = "parcel_received_back";
+
+/** Form field for one order item's sellable count: `sellable:<order item id>`. */
+export const SELLABLE_FIELD_PREFIX = "sellable:";
+
+/** Filters of the order list, by where the parcel is. */
+export const ORDER_STAGES = [
+  "to_pack",
+  "packing",
+  "with_courier",
+  "delivered",
+  "cancelled",
+  "returned",
+  "awaiting_payment",
+] as const;
+
+export type OrderStage = (typeof ORDER_STAGES)[number];
+
+export const ORDER_STAGE_LABELS: Readonly<Record<OrderStage, string>> = {
+  to_pack: "To pack",
+  packing: "Packed",
+  with_courier: "With courier",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  returned: "Returned",
+  awaiting_payment: "Pending",
+};
+
+/** Payment filters of the order list, for `commerce.refunds.manage` only. */
+export const ORDER_PAYMENT_FILTERS = ["paid", "unpaid", "refunded"] as const;
+
+export type OrderPaymentFilter = (typeof ORDER_PAYMENT_FILTERS)[number];
+
+export const ORDER_PAYMENT_FILTER_LABELS: Readonly<Record<OrderPaymentFilter, string>> = {
+  paid: "Paid",
+  unpaid: "Unpaid",
+  refunded: "Refunded",
+};
+
+/** An unknown or missing filter value in the address bar means no filter. */
+export function parseOrderStage(value: string | undefined): OrderStage | undefined {
+  return ORDER_STAGES.find((stage) => stage === value);
+}
+
+export function parseOrderPaymentFilter(value: string | undefined): OrderPaymentFilter | undefined {
+  return ORDER_PAYMENT_FILTERS.find((filter) => filter === value);
+}
+
 export type TrackingUrlCheck =
   | { ok: true; url: string }
   | { ok: false; message: string };
@@ -280,6 +338,7 @@ export const STAFF_VISIBLE_ORDER_EVENT_TYPES: ReadonlySet<string> = new Set([
   "delivery_failed",
   "delivered",
   "returned",
+  PARCEL_RECEIVED_EVENT_TYPE,
 ]);
 
 /**

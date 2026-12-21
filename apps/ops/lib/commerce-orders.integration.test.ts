@@ -1,0 +1,716 @@
+/**
+ * Ops order handling against a guarded disposable loopback PostgreSQL
+ * database: cancelling a paid order, refunds (repeat, resend, unknown outcome),
+ * bottles coming back from returns and RTO parcels, the order list filters,
+ * and two people acting at once. Cashfree is a local stand-in for `fetch`.
+ */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, beforeEach, describe, it } from "node:test";
+import { requireDisposableTestDatabaseUrl } from "../../../packages/db/src/test-database-guard";
+
+const testDatabaseUrl = requireDisposableTestDatabaseUrl(process.env.TEST_DATABASE_URL);
+process.env.DATABASE_URL = testDatabaseUrl;
+
+type Api = typeof import("@perfume-aura/db");
+
+type RefundCall = { url: string; idempotencyKey: string | null; body: Record<string, unknown> };
+
+describe("Ops order handling", { concurrency: false }, () => {
+  let api: Api;
+  let cancelModule: typeof import("./commerce-order-cancel");
+  let refundModule: typeof import("./commerce-refunds");
+  let returnsModule: typeof import("./commerce-returns");
+  let shipmentsModule: typeof import("./commerce-shipments");
+  let listModule: typeof import("./commerce-order-list");
+  let detailModule: typeof import("./commerce-order-detail");
+  let refusalModule: typeof import("./commerce-refusal");
+  let ownerId: string;
+  let staffId: string;
+
+  const realFetch = globalThis.fetch;
+  const realConsoleError = console.error;
+  const cashfreeVariables = ["CASHFREE_ENV", "CASHFREE_CLIENT_ID", "CASHFREE_CLIENT_SECRET"] as const;
+  const savedEnvironment = Object.fromEntries(cashfreeVariables.map((name) => [name, process.env[name]]));
+  let calls: RefundCall[] = [];
+  let respond: (call: RefundCall) => Response | Promise<Response>;
+
+  function accept(call: RefundCall) {
+    return Response.json({
+      cf_refund_id: `cf-${String(call.body.refund_id)}`,
+      refund_status: "PENDING",
+      refund_arn: null,
+    });
+  }
+
+  before(async () => {
+    api = await import("@perfume-aura/db");
+    cancelModule = await import("./commerce-order-cancel");
+    refundModule = await import("./commerce-refunds");
+    returnsModule = await import("./commerce-returns");
+    shipmentsModule = await import("./commerce-shipments");
+    listModule = await import("./commerce-order-list");
+    detailModule = await import("./commerce-order-detail");
+    refusalModule = await import("./commerce-refusal");
+    await api.seedMainLocation();
+    ownerId = `ops-order-owner-${randomUUID()}`;
+    staffId = `ops-order-staff-${randomUUID()}`;
+    // Capabilities are checked in the server actions, not here, and the
+    // database holds one owner at most, so both actors are staff rows.
+    await api.db.insert(api.user).values([
+      { id: ownerId, name: "Order Owner", email: `${ownerId}@example.invalid`, emailVerified: true, role: "staff" },
+      { id: staffId, name: "Order Staff", email: `${staffId}@example.invalid`, emailVerified: true, role: "staff" },
+    ]);
+    globalThis.fetch = async (input, init) => {
+      const call: RefundCall = {
+        url: String(input),
+        idempotencyKey: new Headers(init?.headers).get("x-idempotency-key"),
+        body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+      };
+      assert.match(call.url, /^https:\/\/sandbox\.cashfree\.com\/pg\/orders\//);
+      calls.push(call);
+      return respond(call);
+    };
+  });
+
+  beforeEach(() => {
+    calls = [];
+    respond = accept;
+    process.env.CASHFREE_ENV = "sandbox";
+    process.env.CASHFREE_CLIENT_ID = "test-client";
+    process.env.CASHFREE_CLIENT_SECRET = "test-only";
+    console.error = realConsoleError;
+  });
+
+  after(async () => {
+    globalThis.fetch = realFetch;
+    console.error = realConsoleError;
+    for (const name of cashfreeVariables) {
+      if (savedEnvironment[name] === undefined) delete process.env[name];
+      else process.env[name] = savedEnvironment[name];
+    }
+    await api.pool.end();
+  });
+
+  type SeedOptions = {
+    status?: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "returned";
+    paymentState?: "unpaid" | "prepaid_pending" | "paid" | "partially_refunded" | "refunded";
+    shipment?: "pending" | "packed" | "booked" | "shipped" | "delivered" | "rto" | "cancelled";
+    quantities?: readonly number[];
+    hasPayment?: boolean;
+  };
+
+  /** A paid order of ₹100 per bottle whose sizes have 3 bottles left on hand. */
+  async function seedOrder(options: SeedOptions = {}) {
+    const suffix = randomUUID();
+    const quantities = options.quantities ?? [2, 1];
+    const total = quantities.reduce((sum, quantity) => sum + quantity, 0) * 10_000;
+    const variantIds: string[] = [];
+    for (const [index] of quantities.entries()) {
+      const [product] = await api.db.insert(api.products).values({
+        name: `Order Scent ${suffix.slice(0, 8)} ${index}`,
+        slug: `order-scent-${suffix}-${index}`,
+      }).returning({ id: api.products.id });
+      assert.ok(product);
+      const [variant] = await api.db.insert(api.productVariants).values({
+        productId: product.id,
+        sku: `ORD-${suffix}-${index}`,
+        sizeMl: 50,
+        costCents: 3_000,
+        retailCents: 10_000,
+        quantityOnHand: 3,
+      }).returning({ id: api.productVariants.id });
+      assert.ok(variant);
+      variantIds.push(variant.id);
+    }
+    const [cart] = await api.db.insert(api.commerceCarts).values({
+      tokenDigest: `ops-order-cart-${suffix}`,
+      status: "converted",
+      expiresAt: new Date(Date.now() + 3_600_000),
+    }).returning({ id: api.commerceCarts.id });
+    assert.ok(cart);
+    const [checkout] = await api.db.insert(api.checkoutSessions).values({
+      cartId: cart.id,
+      tokenDigest: `ops-order-checkout-${suffix}`,
+      requestId: randomUUID(),
+      payloadDigest: `ops-order-payload-${suffix}`,
+      status: "completed",
+      expiresAt: new Date(Date.now() + 3_600_000),
+      completedAt: new Date(),
+    }).returning({ id: api.checkoutSessions.id });
+    assert.ok(checkout);
+    const orderNumber = `PA-ORD-${suffix.slice(0, 13).toUpperCase()}`;
+    const [order] = await api.db.insert(api.commerceOrders).values({
+      orderNumber,
+      accessTokenDigest: `ops-order-access-${suffix}`,
+      checkoutSessionId: checkout.id,
+      guestEmail: `ops-order-${suffix}@example.invalid`,
+      status: options.status ?? "confirmed",
+      paymentState: options.paymentState ?? "paid",
+      subtotalAmountMinor: total,
+      totalAmountMinor: total,
+      shippingAddressSnapshot: { postalCode: "400001", phone: "9876543210" },
+    }).returning({ id: api.commerceOrders.id });
+    assert.ok(order);
+    const items = await api.db.insert(api.commerceOrderItems).values(quantities.map((quantity, index) => ({
+      orderId: order.id,
+      variantId: variantIds[index],
+      productNameSnapshot: `Order Scent ${index}`,
+      skuSnapshot: `ORD-${suffix}-${index}`,
+      sizeMlSnapshot: 50,
+      unitPriceAmountMinor: 10_000,
+      quantity,
+      lineTotalAmountMinor: quantity * 10_000,
+    }))).returning({ id: api.commerceOrderItems.id, variantId: api.commerceOrderItems.variantId });
+    let paymentAttemptId: string | null = null;
+    if (options.hasPayment !== false) {
+      const [attempt] = await api.db.insert(api.paymentAttempts).values({
+        orderId: order.id,
+        provider: "cashfree",
+        status: "succeeded",
+        providerOrderId: `cf-order-${suffix}`,
+        providerPaymentId: `cf-payment-${suffix}`,
+        idempotencyKey: randomUUID(),
+        amountMinor: total,
+        verifiedAt: new Date(),
+      }).returning({ id: api.paymentAttempts.id });
+      assert.ok(attempt);
+      paymentAttemptId = attempt.id;
+    }
+    if (options.shipment) {
+      await api.db.insert(api.shipments).values({
+        orderId: order.id,
+        status: options.shipment,
+        courier: "Delhivery",
+        trackingNumber: `AWB-${suffix.slice(0, 8)}`,
+      });
+    }
+    return { orderId: order.id, orderNumber, total, items, variantIds, paymentAttemptId };
+  }
+
+  async function shipmentVersion(orderId: string) {
+    const [row] = await api.db.select({ updatedAt: api.shipments.updatedAt })
+      .from(api.shipments).where(api.eq(api.shipments.orderId, orderId));
+    return row?.updatedAt.toISOString();
+  }
+
+  async function orderRow(orderId: string) {
+    const [row] = await api.db.select().from(api.commerceOrders).where(api.eq(api.commerceOrders.id, orderId));
+    assert.ok(row);
+    return row;
+  }
+
+  async function onHand(variantIds: readonly string[]) {
+    return Promise.all(variantIds.map(async (id) => {
+      const [row] = await api.db.select({ quantity: api.productVariants.quantityOnHand })
+        .from(api.productVariants).where(api.eq(api.productVariants.id, id));
+      return row?.quantity;
+    }));
+  }
+
+  async function refundsOf(orderId: string) {
+    const rows = await api.db.select({ refund: api.commerceRefunds }).from(api.commerceRefunds)
+      .innerJoin(api.paymentAttempts, api.eq(api.paymentAttempts.id, api.commerceRefunds.paymentAttemptId))
+      .where(api.eq(api.paymentAttempts.orderId, orderId))
+      .orderBy(api.commerceRefunds.createdAt);
+    return rows.map((row) => row.refund);
+  }
+
+  async function eventsOf(orderId: string) {
+    return api.db.select({
+      eventType: api.commerceOrderEvents.eventType,
+      fromStatus: api.commerceOrderEvents.fromStatus,
+      toStatus: api.commerceOrderEvents.toStatus,
+      actorId: api.commerceOrderEvents.actorId,
+      id: api.commerceOrderEvents.id,
+    }).from(api.commerceOrderEvents)
+      .where(api.eq(api.commerceOrderEvents.orderId, orderId))
+      .orderBy(api.commerceOrderEvents.createdAt);
+  }
+
+  async function auditOf(targetId: string) {
+    return api.db.select({
+      action: api.opsAuditEvents.action,
+      actorUserId: api.opsAuditEvents.actorUserId,
+      metadata: api.opsAuditEvents.metadata,
+    }).from(api.opsAuditEvents)
+      .where(api.eq(api.opsAuditEvents.targetId, targetId))
+      .orderBy(api.opsAuditEvents.occurredAt);
+  }
+
+  async function cancel(orderId: string, reason = "Customer changed their mind") {
+    return cancelModule.cancelPaidOrder(
+      { orderId, reason, expectedUpdatedAt: await shipmentVersion(orderId) },
+      ownerId,
+    );
+  }
+
+  const isRefusal = (message: RegExp) => (error: unknown) =>
+    error instanceof refusalModule.CommerceRefusal && message.test(error.message);
+
+  const refundInput = (orderId: string, amount: number, requestKey = randomUUID(), reason = "Damaged bottle") =>
+    ({ orderId, amount, requestKey, reason });
+
+  /** Settles both calls and returns how each ended. */
+  async function race<A, B>(first: () => Promise<A>, second: () => Promise<B>) {
+    const results = await Promise.allSettled([first(), second()]);
+    return {
+      results,
+      fulfilled: results.filter((result) => result.status === "fulfilled").length,
+      rejected: results.flatMap((result) => (result.status === "rejected" ? [result.reason as unknown] : [])),
+    };
+  }
+
+  describe("cancelling a paid order", () => {
+    it("cancels the order and shipment, restocks every bottle and requests the full refund once", async () => {
+      const seeded = await seedOrder({ status: "processing", shipment: "booked" });
+      const refundId = await cancel(seeded.orderId);
+      assert.ok(refundId);
+
+      const order = await orderRow(seeded.orderId);
+      assert.equal(order.status, "cancelled");
+      assert.ok(order.cancelledAt instanceof Date);
+      assert.equal(order.paymentState, "paid", "only the provider's confirmation changes payment state");
+      const [shipment] = await api.db.select().from(api.shipments).where(api.eq(api.shipments.orderId, seeded.orderId));
+      assert.equal(shipment?.status, "cancelled");
+      const shipmentEvents = await api.db.select().from(api.shipmentEvents)
+        .where(api.eq(api.shipmentEvents.orderId, seeded.orderId));
+      assert.deepEqual(
+        shipmentEvents.map(({ fromStatus, toStatus, actorId }) => ({ fromStatus, toStatus, actorId })),
+        [{ fromStatus: "booked", toStatus: "cancelled", actorId: ownerId }],
+      );
+      assert.deepEqual(await onHand(seeded.variantIds), [5, 4]);
+      const movements = await api.db.select().from(api.stockMovements)
+        .where(api.inArray(api.stockMovements.refId, seeded.items.map((item) => item.id)));
+      assert.equal(movements.length, 2);
+      for (const movement of movements) {
+        assert.equal(movement.type, "return");
+        assert.equal(movement.createdBy, ownerId);
+      }
+
+      const [refund, ...others] = await refundsOf(seeded.orderId);
+      assert.equal(others.length, 0);
+      assert.equal(refund?.id, refundId);
+      assert.equal(refund?.amountMinor, seeded.total);
+      assert.equal(refund?.status, "requested");
+      assert.equal(refund?.reason, "Order cancelled: Customer changed their mind");
+      assert.equal(calls.length, 0, "Cashfree is called only after the cancellation commits");
+
+      const events = await eventsOf(seeded.orderId);
+      const cancelled = events.find((event) => event.eventType === "cancelled");
+      assert.deepEqual(
+        { from: cancelled?.fromStatus, to: cancelled?.toStatus, actorId: cancelled?.actorId },
+        { from: "processing", to: "cancelled", actorId: ownerId },
+      );
+      assert.equal(events.find((event) => event.eventType === "refund_requested")?.actorId, ownerId);
+      const mail = await api.db.select({ kind: api.notificationOutbox.kind }).from(api.notificationOutbox)
+        .where(api.eq(api.notificationOutbox.orderEventId, cancelled!.id));
+      assert.deepEqual(mail, [{ kind: "order_cancelled" }]);
+      const audit = await auditOf(seeded.orderId);
+      assert.deepEqual(audit, [{
+        action: "commerce.order.cancelled",
+        actorUserId: ownerId,
+        metadata: {
+          order_number: seeded.orderNumber,
+          from_status: "processing",
+          from_shipment_status: "booked",
+          reason: "Customer changed their mind",
+          restocked_bottles: 3,
+          refund_paise: seeded.total,
+        },
+      }]);
+
+      await assert.rejects(cancel(seeded.orderId), isRefusal(/already cancelled/));
+      assert.deepEqual(await onHand(seeded.variantIds), [5, 4]);
+      assert.equal((await refundsOf(seeded.orderId)).length, 1);
+    });
+
+    it("refunds only what is left, and nothing after a full refund", async () => {
+      const partly = await seedOrder();
+      const { refundId } = await refundModule.prepareRefund(refundInput(partly.orderId, 10_000), ownerId);
+      await api.db.update(api.commerceRefunds).set({ status: "succeeded" }).where(api.eq(api.commerceRefunds.id, refundId));
+      await api.db.update(api.commerceOrders).set({ paymentState: "partially_refunded" })
+        .where(api.eq(api.commerceOrders.id, partly.orderId));
+      const rest = await cancel(partly.orderId);
+      assert.ok(rest);
+      assert.deepEqual((await refundsOf(partly.orderId)).map((refund) => refund.amountMinor), [10_000, 20_000]);
+
+      const refunded = await seedOrder({ paymentState: "refunded" });
+      await api.db.insert(api.commerceRefunds).values({
+        paymentAttemptId: refunded.paymentAttemptId!,
+        idempotencyKey: randomUUID(),
+        status: "succeeded",
+        amountMinor: refunded.total,
+        reason: "Refunded before",
+      });
+      assert.equal(await cancel(refunded.orderId), null);
+      assert.equal((await orderRow(refunded.orderId)).status, "cancelled");
+    });
+
+    it("refuses after dispatch, before payment, from a stale page, and without Cashfree", async () => {
+      for (const [options, message] of [
+        [{ status: "shipped", shipment: "shipped" }, /has not shipped/],
+        [{ status: "delivered", shipment: "delivered" }, /has not shipped/],
+        [{ status: "pending", paymentState: "prepaid_pending" }, /has not shipped/],
+        [{ hasPayment: false }, /No captured Cashfree payment/],
+      ] as const satisfies ReadonlyArray<readonly [SeedOptions, RegExp]>) {
+        const seeded = await seedOrder(options);
+        const before = await orderRow(seeded.orderId);
+        await assert.rejects(cancel(seeded.orderId), isRefusal(message));
+        assert.deepEqual(await orderRow(seeded.orderId), before);
+        assert.deepEqual(await onHand(seeded.variantIds), [3, 3]);
+      }
+
+      const stale = await seedOrder({ status: "processing", shipment: "packed" });
+      await assert.rejects(
+        cancelModule.cancelPaidOrder(
+          { orderId: stale.orderId, reason: "Customer asked", expectedUpdatedAt: new Date(0).toISOString() },
+          ownerId,
+        ),
+        isRefusal(/changed since you opened it/),
+      );
+
+      delete process.env.CASHFREE_CLIENT_SECRET;
+      const unconfigured = await seedOrder();
+      await assert.rejects(cancel(unconfigured.orderId), isRefusal(/not set up/));
+      assert.equal((await orderRow(unconfigured.orderId)).status, "confirmed");
+    });
+
+    it("lets one of two simultaneous cancels through", async () => {
+      const seeded = await seedOrder();
+      const outcome = await race(() => cancel(seeded.orderId), () => cancel(seeded.orderId));
+      assert.equal(outcome.fulfilled, 1);
+      assert.ok(isRefusal(/already cancelled/)(outcome.rejected[0]));
+      assert.deepEqual(await onHand(seeded.variantIds), [5, 4]);
+      assert.equal((await refundsOf(seeded.orderId)).length, 1);
+    });
+
+    it("never both cancels and ships an order", async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const seeded = await seedOrder({ status: "processing", shipment: "booked" });
+        const version = await shipmentVersion(seeded.orderId);
+        const outcome = await race(
+          () => cancelModule.cancelPaidOrder({ orderId: seeded.orderId, reason: "Customer asked", expectedUpdatedAt: version }, ownerId),
+          () => shipmentsModule.applyShipmentUpdate({ orderId: seeded.orderId, status: "shipped", expectedUpdatedAt: version }, staffId),
+        );
+        assert.equal(outcome.fulfilled, 1);
+        const order = await orderRow(seeded.orderId);
+        const isCancelled = order.status === "cancelled";
+        assert.ok(isCancelled || order.status === "shipped");
+        assert.deepEqual(await onHand(seeded.variantIds), isCancelled ? [5, 4] : [3, 3]);
+        assert.equal((await refundsOf(seeded.orderId)).length, isCancelled ? 1 : 0);
+      }
+    });
+
+    it("does not deadlock with orders sharing the same bottles", async () => {
+      const first = await seedOrder();
+      const second = await seedOrder();
+      // Both orders hold both sizes, listed in opposite order.
+      await api.db.update(api.commerceOrderItems).set({ variantId: first.variantIds[1] })
+        .where(api.eq(api.commerceOrderItems.id, second.items[0]!.id));
+      await api.db.update(api.commerceOrderItems).set({ variantId: first.variantIds[0] })
+        .where(api.eq(api.commerceOrderItems.id, second.items[1]!.id));
+      const outcome = await race(() => cancel(first.orderId), () => cancel(second.orderId));
+      assert.deepEqual(outcome.rejected, []);
+      assert.deepEqual(await onHand(first.variantIds), [3 + 2 + 1, 3 + 1 + 2]);
+    });
+
+    it("keeps a cancelled order's shipment closed and still lets its money be refunded", async () => {
+      const seeded = await seedOrder({ status: "processing", shipment: "packed" });
+      const refundId = await cancel(seeded.orderId);
+      await assert.rejects(
+        async () => shipmentsModule.applyShipmentUpdate(
+          { orderId: seeded.orderId, status: "packed", expectedUpdatedAt: await shipmentVersion(seeded.orderId) },
+          staffId,
+        ),
+        isRefusal(/order is cancelled/),
+      );
+      await assert.rejects(refundModule.prepareRefund(refundInput(seeded.orderId, 100), ownerId), isRefusal(/nothing left/));
+      await api.db.update(api.commerceRefunds).set({ status: "failed" }).where(api.eq(api.commerceRefunds.id, refundId!));
+      const detail = await detailModule.readCommerceOrderDetail(seeded.orderNumber, { canManagePayments: true });
+      assert.equal(detail?.payment?.refundableAmountMinor, seeded.total);
+      assert.equal(detail?.canCancel, false);
+      const again = await refundModule.prepareRefund(refundInput(seeded.orderId, seeded.total), ownerId);
+      assert.equal(again.isRepeat, false);
+    });
+  });
+
+  describe("refunds", () => {
+    it("records who asked before calling Cashfree, within its field limits", async () => {
+      const seeded = await seedOrder();
+      respond = async (call) => {
+        const [saved] = await refundsOf(seeded.orderId);
+        assert.equal(saved?.status, "requested", "the request is durable before the provider call");
+        return accept(call);
+      };
+      const input = refundInput(seeded.orderId, 12_345);
+      const { refundId } = await refundModule.prepareRefund(input, ownerId);
+      assert.equal(await refundModule.sendRefund(refundId), "accepted");
+
+      const [call] = calls;
+      assert.equal(calls.length, 1);
+      assert.equal(call?.body.refund_amount, 123.45);
+      assert.equal(call?.body.refund_id, api.cashfreeRefundReference(input.requestKey));
+      assert.ok(String(call?.body.refund_id).length <= 40);
+      assert.equal(call?.idempotencyKey, input.requestKey);
+      const [refund] = await refundsOf(seeded.orderId);
+      assert.equal(refund?.status, "processing");
+      assert.equal(refund?.providerRefundId, `cf-${api.cashfreeRefundReference(input.requestKey)}`);
+      const events = await eventsOf(seeded.orderId);
+      assert.deepEqual(events.map(({ eventType, actorId }) => ({ eventType, actorId })), [
+        { eventType: "refund_requested", actorId: ownerId },
+        { eventType: "refund_processing", actorId: null },
+      ]);
+      assert.deepEqual(await auditOf(refundId), [{
+        action: "commerce.refund.requested",
+        actorUserId: ownerId,
+        metadata: { order_number: seeded.orderNumber, amount_paise: 12_345, reason: "Damaged bottle" },
+      }]);
+    });
+
+    it("treats a repeated form as one refund and refuses a changed one", async () => {
+      const seeded = await seedOrder();
+      const input = refundInput(seeded.orderId, 5_000);
+      const outcome = await race(
+        () => refundModule.prepareRefund(input, ownerId),
+        () => refundModule.prepareRefund(input, ownerId),
+      );
+      assert.deepEqual(outcome.rejected, []);
+      assert.equal((await refundsOf(seeded.orderId)).length, 1);
+      await assert.rejects(
+        refundModule.prepareRefund({ ...input, amount: 6_000 }, ownerId),
+        isRefusal(/already sent a different refund/),
+      );
+      const other = await seedOrder();
+      await assert.rejects(
+        refundModule.prepareRefund({ ...input, orderId: other.orderId }, ownerId),
+        isRefusal(/already sent a different refund/),
+      );
+    });
+
+    it("never refunds more than was paid, even from two screens at once", async () => {
+      const seeded = await seedOrder();
+      const outcome = await race(
+        () => refundModule.prepareRefund(refundInput(seeded.orderId, 20_000), ownerId),
+        () => refundModule.prepareRefund(refundInput(seeded.orderId, 20_000), ownerId),
+      );
+      assert.equal(outcome.fulfilled, 1);
+      assert.ok(isRefusal(/more than what is left/)(outcome.rejected[0]));
+      const unpaid = await seedOrder({ status: "pending", paymentState: "unpaid", hasPayment: false });
+      await assert.rejects(refundModule.prepareRefund(refundInput(unpaid.orderId, 100), ownerId), isRefusal(/Only a paid order/));
+    });
+
+    it("keeps an unknown outcome reserved and sends it again under the same key", async () => {
+      console.error = () => undefined;
+      const seeded = await seedOrder();
+      respond = () => new Response("upstream error", { status: 502 });
+      const input = refundInput(seeded.orderId, seeded.total);
+      const { refundId } = await refundModule.prepareRefund(input, ownerId);
+      assert.equal(await refundModule.sendRefund(refundId), "unknown");
+      const [unknown] = await refundsOf(seeded.orderId);
+      assert.equal(unknown?.status, "processing");
+      assert.equal(unknown?.providerStatus, "REQUEST_UNKNOWN");
+      await assert.rejects(refundModule.prepareRefund(refundInput(seeded.orderId, 100), ownerId), isRefusal(/nothing left/));
+      const waiting = await detailModule.readCommerceOrderDetail(seeded.orderNumber, { canManagePayments: true });
+      assert.equal(waiting?.payment?.refunds[0]?.canResend, true);
+
+      respond = accept;
+      await refundModule.prepareRefundResend(refundId, ownerId);
+      assert.equal(await refundModule.sendRefund(refundId), "accepted");
+      assert.equal(calls.length, 2);
+      assert.deepEqual(calls[1]?.body, calls[0]?.body);
+      assert.equal(calls[1]?.idempotencyKey, calls[0]?.idempotencyKey);
+      assert.equal((await refundsOf(seeded.orderId)).length, 1);
+      assert.deepEqual((await auditOf(refundId)).map((row) => [row.action, row.actorUserId]), [
+        ["commerce.refund.requested", ownerId],
+        ["commerce.refund.resent", ownerId],
+      ]);
+      await assert.rejects(refundModule.prepareRefundResend(refundId, ownerId), isRefusal(/already has this refund/));
+    });
+
+    it("never reopens a refund that settled while its answer was in flight", async () => {
+      console.error = () => undefined;
+      for (const fail of [true, false]) {
+        const seeded = await seedOrder();
+        const { refundId } = await refundModule.prepareRefund(refundInput(seeded.orderId, 100), ownerId);
+        respond = async (call) => {
+          await api.db.update(api.commerceRefunds).set({ status: "succeeded", providerRefundId: `cf-settled-${refundId}` })
+            .where(api.eq(api.commerceRefunds.id, refundId));
+          return fail ? new Response("late", { status: 500 }) : accept(call);
+        };
+        await refundModule.sendRefund(refundId);
+        const [refund] = await refundsOf(seeded.orderId);
+        assert.equal(refund?.status, "succeeded");
+        assert.equal(refund?.providerRefundId, `cf-settled-${refundId}`);
+      }
+    });
+
+    it("reads rupees exactly and refuses anything else", () => {
+      const parse = (amount: string) => refundModule.refundRequestSchema.safeParse({
+        orderId: randomUUID(), requestKey: randomUUID(), amount, reason: "Damaged bottle",
+      });
+      for (const [typed, paise] of [["499", 49_900], ["1.15", 115], ["0.5", 50], [" 10.00 ", 1_000]] as const) {
+        const parsed = parse(typed);
+        assert.equal(parsed.success && parsed.data.amount, paise, typed);
+      }
+      for (const typed of ["", "0", "-5", "1.005", "1e3", "abc", "1,000"]) {
+        assert.equal(parse(typed).success, false, typed);
+      }
+    });
+  });
+
+  describe("bottles coming back", () => {
+    async function seedReturn(status: "requested" | "approved" = "approved") {
+      const seeded = await seedOrder({ status: "delivered", shipment: "delivered" });
+      const [created] = await api.db.insert(api.commerceReturns).values({
+        orderId: seeded.orderId, status, reason: "Leaking bottle",
+      }).returning({ id: api.commerceReturns.id });
+      assert.ok(created);
+      await api.db.insert(api.commerceReturnItems).values({
+        returnId: created.id, orderItemId: seeded.items[0]!.id, quantity: 2,
+      });
+      return { ...seeded, returnId: created.id, itemId: seeded.items[0]!.id };
+    }
+
+    const receive = (returnId: string, sellable: Record<string, number>) => returnsModule.updateReturnStatus(
+      { returnId, expectedStatus: "approved", status: "received", sellable },
+      staffId,
+    );
+
+    it("restocks only the sellable bottles of a received return, once", async () => {
+      const seeded = await seedReturn();
+      await assert.rejects(receive(seeded.returnId, {}), isRefusal(/fit to sell/));
+      await assert.rejects(receive(seeded.returnId, { [seeded.itemId]: 3 }), isRefusal(/fit to sell/));
+      await assert.rejects(receive(seeded.returnId, { [seeded.itemId]: 1, [randomUUID()]: 1 }), isRefusal(/does not belong/));
+      assert.deepEqual(await onHand(seeded.variantIds), [3, 3]);
+
+      const outcome = await race(
+        () => receive(seeded.returnId, { [seeded.itemId]: 1 }),
+        () => receive(seeded.returnId, { [seeded.itemId]: 1 }),
+      );
+      assert.equal(outcome.fulfilled, 1);
+      assert.ok(isRefusal(/changed after the page loaded/)(outcome.rejected[0]));
+      assert.deepEqual(await onHand(seeded.variantIds), [4, 3]);
+      const [item] = await api.db.select().from(api.commerceReturnItems)
+        .where(api.eq(api.commerceReturnItems.returnId, seeded.returnId));
+      assert.equal(item?.receivedQuantity, 2, "every returned bottle arrived; one is not sellable");
+      assert.deepEqual(await auditOf(seeded.returnId), [{
+        action: "commerce.return.status_updated",
+        actorUserId: staffId,
+        metadata: {
+          order_number: seeded.orderNumber,
+          from_status: "approved",
+          to_status: "received",
+          resolution_recorded: false,
+          restocked_bottles: 1,
+        },
+      }]);
+    });
+
+    it("moves no stock for other steps and explains refusals", async () => {
+      const seeded = await seedReturn("requested");
+      const move = (expectedStatus: "requested" | "approved", status: "approved" | "received" | "refunded") =>
+        returnsModule.updateReturnStatus({ returnId: seeded.returnId, expectedStatus, status, sellable: {} }, staffId);
+      await assert.rejects(move("requested", "received"), isRefusal(/cannot move from requested to received/));
+      await move("requested", "approved");
+      await receive(seeded.returnId, { [seeded.itemId]: 0 });
+      assert.deepEqual(await onHand(seeded.variantIds), [3, 3]);
+      await assert.rejects(
+        returnsModule.updateReturnStatus({ returnId: seeded.returnId, expectedStatus: "received", status: "refunded", sellable: {} }, staffId),
+        isRefusal(/only after Cashfree confirms/),
+      );
+    });
+
+    it("receives an RTO parcel once and never restocks more than was sold", async () => {
+      const seeded = await seedOrder({ status: "returned", shipment: "rto" });
+      const [first, second] = seeded.items;
+      const sellable = { [first!.id]: 2, [second!.id]: 0 };
+      const outcome = await race(
+        () => returnsModule.receiveReturnedParcel({ orderId: seeded.orderId, sellable }, staffId),
+        () => returnsModule.receiveReturnedParcel({ orderId: seeded.orderId, sellable }, staffId),
+      );
+      assert.equal(outcome.fulfilled, 1);
+      assert.ok(isRefusal(/already received back/)(outcome.rejected[0]));
+      assert.deepEqual(await onHand(seeded.variantIds), [5, 3]);
+      const detail = await detailModule.readCommerceOrderDetail(seeded.orderNumber, { canManagePayments: false });
+      assert.equal(detail?.awaitsParcel, false);
+      assert.ok(detail?.events.some((event) => event.eventType === "parcel_received_back" && event.actorName === "Order Staff"));
+      assert.equal(detail?.payment, null);
+
+      const returned = await seedReturn();
+      await receive(returned.returnId, { [returned.itemId]: 2 });
+      await api.db.update(api.shipments).set({ status: "rto" }).where(api.eq(api.shipments.orderId, returned.orderId));
+      const all = { [returned.items[0]!.id]: 2, [returned.items[1]!.id]: 1 };
+      const result = await refusalModule.runCommerceChange(() =>
+        returnsModule.receiveReturnedParcel({ orderId: returned.orderId, sellable: all }, staffId));
+      assert.equal(!result.ok && result.error, "More bottles would go back to stock than were sold.");
+      assert.deepEqual(await onHand(returned.variantIds), [5, 3], "a refusal restocks nothing");
+
+      const shipped = await seedOrder({ status: "shipped", shipment: "shipped" });
+      await assert.rejects(
+        returnsModule.receiveReturnedParcel({ orderId: shipped.orderId, sellable: {} }, staffId),
+        isRefusal(/returning to origin/),
+      );
+    });
+
+    it("skips a bottle whose size was deleted", async () => {
+      const seeded = await seedOrder({ status: "returned", shipment: "rto" });
+      await api.db.update(api.commerceOrderItems).set({ variantId: null })
+        .where(api.eq(api.commerceOrderItems.id, seeded.items[0]!.id));
+      await returnsModule.receiveReturnedParcel(
+        { orderId: seeded.orderId, sellable: { [seeded.items[0]!.id]: 2, [seeded.items[1]!.id]: 1 } },
+        staffId,
+      );
+      assert.deepEqual(await onHand(seeded.variantIds), [3, 4]);
+      assert.equal((await auditOf(seeded.orderId))[0]?.metadata.restocked_bottles, 1);
+    });
+  });
+
+  describe("order list", () => {
+    it("filters by stage and payment, and pages past the first screen", async () => {
+      const seeds = {
+        fresh: await seedOrder(),
+        repack: await seedOrder({ status: "processing", shipment: "cancelled", paymentState: "partially_refunded" }),
+        refunded: await seedOrder({ paymentState: "refunded" }),
+        packed: await seedOrder({ status: "processing", shipment: "packed" }),
+        shipped: await seedOrder({ status: "shipped", shipment: "shipped" }),
+        pending: await seedOrder({ status: "pending", paymentState: "prepaid_pending", hasPayment: false }),
+      };
+      const mine = new Set(Object.values(seeds).map((seed) => seed.orderNumber));
+      type ListInput = Parameters<typeof listModule.readCommerceOrders>[0];
+      const list = async (filter: Partial<ListInput>) => {
+        const found: string[] = [];
+        for (let page = 1; ; page += 1) {
+          const result = await listModule.readCommerceOrders({ page, canManagePayments: true, ...filter });
+          found.push(...result.items.map((row) => row.orderNumber));
+          if (page >= result.totalPages) {
+            assert.equal(found.length, result.total);
+            assert.equal(new Set(found).size, found.length);
+            return found.filter((orderNumber) => mine.has(orderNumber)).sort();
+          }
+        }
+      };
+      const numbers = (...names: Array<keyof typeof seeds>) => names.map((name) => seeds[name].orderNumber).sort();
+      assert.deepEqual(await list({}), [...mine].sort());
+      assert.deepEqual(await list({ stage: "to_pack" }), numbers("fresh", "repack"));
+      assert.deepEqual(await list({ stage: "packing" }), numbers("packed"));
+      assert.deepEqual(await list({ stage: "with_courier" }), numbers("shipped"));
+      assert.deepEqual(await list({ stage: "awaiting_payment" }), numbers("pending"));
+      assert.deepEqual(await list({ payment: "paid" }), numbers("fresh", "packed", "shipped"));
+      assert.deepEqual(await list({ payment: "unpaid" }), numbers("pending"));
+      assert.deepEqual(await list({ payment: "refunded" }), numbers("repack", "refunded"));
+      assert.deepEqual(await list({ stage: "to_pack", payment: "refunded" }), numbers("repack"));
+      assert.deepEqual(
+        await list({ payment: "refunded", canManagePayments: false }),
+        [...mine].sort(),
+        "staff cannot learn payment state from the address bar",
+      );
+      const staffRows = await listModule.readCommerceOrders({ page: 1, canManagePayments: false });
+      assert.ok(staffRows.items.every((row) => row.paymentState === null && row.totalAmountMinor === null));
+
+      const before = await listModule.readOrdersToPackCount();
+      await seedOrder();
+      assert.equal(await listModule.readOrdersToPackCount(), before + 1);
+    });
+  });
+});

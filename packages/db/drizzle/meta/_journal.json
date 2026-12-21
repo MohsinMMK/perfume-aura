@@ -169,6 +169,13 @@
       "when": 1797841025764,
       "tag": "0023_storefront_make_at_sale",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797843621169,
+      "tag": "0024_ops_order_cancellation",
+      "breakpoints": true
     }
   ]
 }

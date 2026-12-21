@@ -6,6 +6,19 @@ const responseSchema = z.object({
   refund_arn: z.string().nullish(),
 });
 
+function refundConfiguration() {
+  const mode = process.env.CASHFREE_ENV;
+  const clientId = process.env.CASHFREE_CLIENT_ID;
+  const clientSecret = process.env.CASHFREE_CLIENT_SECRET;
+  if ((mode !== "sandbox" && mode !== "production") || !clientId || !clientSecret) return null;
+  return { mode, clientId, clientSecret };
+}
+
+/** Whether Ops can send refunds, checked before an order change promises one. */
+export function isCashfreeRefundConfigured(): boolean {
+  return refundConfiguration() !== null;
+}
+
 export async function requestCashfreeRefund(input: Readonly<{
   providerOrderId: string;
   refundId: string;
@@ -13,12 +26,9 @@ export async function requestCashfreeRefund(input: Readonly<{
   amountMinor: number;
   reason: string;
 }>): Promise<z.infer<typeof responseSchema>> {
-  const mode = process.env.CASHFREE_ENV;
-  const clientId = process.env.CASHFREE_CLIENT_ID;
-  const clientSecret = process.env.CASHFREE_CLIENT_SECRET;
-  if ((mode !== "sandbox" && mode !== "production") || !clientId || !clientSecret) {
-    throw new Error("Cashfree refund configuration is unavailable");
-  }
+  const configuration = refundConfiguration();
+  if (!configuration) throw new Error("Cashfree refund configuration is unavailable");
+  const { mode, clientId, clientSecret } = configuration;
   const baseUrl = mode === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
   const response = await fetch(`${baseUrl}/orders/${encodeURIComponent(input.providerOrderId)}/refunds`, {
     method: "POST",

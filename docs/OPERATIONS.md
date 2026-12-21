@@ -288,6 +288,16 @@ active stock or oil. Storefront and Ops have EXECUTE on
 `storefront_available_quantity` and nothing on `supply_reservations`. Neither
 runtime can roll forward past this commit on a database without `0023`.
 
+`0024_ops_order_cancellation` is reviewed and **not applied**; it needs owner
+approval. It lets the Ops role move a paid `confirmed` or `processing` order to
+`cancelled` (setting `cancelled_at`; an unpaid order still closes only through
+the finalizer) and makes `shipments.order_id` unique. It changes no table
+grants, and the release before it keeps working on the new schema. Before
+applying, confirm no order has two shipments
+(`SELECT order_id FROM shipments GROUP BY 1 HAVING count(*) > 1` returns no
+rows); otherwise it stops and changes nothing. Without it, only cancelling fails:
+the database refuses and the whole cancellation rolls back.
+
 CI blocks deploys only for the merge that adds a migration; the next code merge
 deploys. Apply a merged migration straight away, before any other code merges.
 

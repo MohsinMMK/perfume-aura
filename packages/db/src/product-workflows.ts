@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { DomainError } from "./domain-errors";
+import { recordVariantPricesInTransaction, type AuditActor } from "./ops-audit-log";
 import { products, productVariants } from "./schema";
 import {
   isUniqueViolation,
@@ -16,7 +17,7 @@ type InitialVariantInput = {
   reorderLevel: number;
 };
 
-export type CreateProductWithInitialVariantInput = {
+export type CreateProductWithInitialVariantInput = AuditActor & {
   name: string;
   slug: string;
   brand?: string | null;
@@ -34,7 +35,7 @@ export type UpdateProductInput = {
   description?: string | null;
 };
 
-export type UpdateProductVariantInput = InitialVariantInput & {
+export type UpdateProductVariantInput = InitialVariantInput & AuditActor & {
   productId: string;
   variantId: string;
   expectedVersion: number;
@@ -146,6 +147,14 @@ export async function createProductWithInitialVariant(
       if (!variant) {
         throw new DomainError("CONFLICT", "Failed to create initial variant");
       }
+      await recordVariantPricesInTransaction(tx, {
+        actorUserId: input.actorUserId,
+        variantId: variant.id,
+        productId: product.id,
+        sku: input.initialVariant.sku,
+        from: null,
+        to: input.initialVariant,
+      });
 
       return { productId: product.id, variantId: variant.id };
     });
@@ -156,7 +165,7 @@ export async function createProductWithInitialVariant(
 
 export async function createProductVariant(
   productId: string,
-  input: InitialVariantInput,
+  input: InitialVariantInput & AuditActor,
 ): Promise<{ variantId: string }> {
   try {
     return await runDomainTransaction(async (tx) => {
@@ -193,6 +202,14 @@ export async function createProductVariant(
       if (!variant) {
         throw new DomainError("CONFLICT", "Failed to create variant");
       }
+      await recordVariantPricesInTransaction(tx, {
+        actorUserId: input.actorUserId,
+        variantId: variant.id,
+        productId,
+        sku: input.sku,
+        from: null,
+        to: input,
+      });
       return { variantId: variant.id };
     });
   } catch (error) {
@@ -254,6 +271,8 @@ export async function updateProductVariant(
           id: productVariants.id,
           productId: productVariants.productId,
           version: productVariants.version,
+          costCents: productVariants.costCents,
+          retailCents: productVariants.retailCents,
         })
         .from(productVariants)
         .where(
@@ -282,6 +301,15 @@ export async function updateProductVariant(
           updatedAt: new Date(),
         })
         .where(eq(productVariants.id, input.variantId));
+
+      await recordVariantPricesInTransaction(tx, {
+        actorUserId: input.actorUserId,
+        variantId: variant.id,
+        productId: variant.productId,
+        sku: input.sku,
+        from: variant,
+        to: input,
+      });
 
       return { productId: variant.productId, version };
     });

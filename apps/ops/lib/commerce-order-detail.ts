@@ -7,9 +7,13 @@ import {
   commerceOrderEvents,
   commerceOrderItems,
   commerceOrders,
+  commerceRefunds,
+  commerceReturnItems,
+  commerceReturns,
   db,
   desc,
   eq,
+  paymentAttempts,
   shipmentEvents,
   shipments,
   sql,
@@ -17,11 +21,14 @@ import {
 } from "@perfume-aura/db";
 import { z } from "zod";
 import {
+  canCancelOrder,
+  PARCEL_RECEIVED_EVENT_TYPE,
   readShippingAddressSnapshot,
   visibleOrderEvents,
   type ShipmentStatus,
   type ShippingAddressView,
 } from "./commerce-fulfilment";
+import { canResendRefund } from "./commerce-refunds";
 
 export type CommerceOrderDetail = {
   order: {
@@ -42,7 +49,32 @@ export type CommerceOrderDetail = {
     taxAmountMinor: number;
     discountAmountMinor: number;
     totalAmountMinor: number;
+    /** What was captured less every refund that has not failed. */
+    refundableAmountMinor: number;
+    /** Newest first. */
+    refunds: Array<{
+      id: string;
+      status: string;
+      amountMinor: number;
+      reason: string;
+      arn: string | null;
+      createdAt: Date;
+      processedAt: Date | null;
+      /** Cashfree never confirmed it, so it may be sent again. */
+      canResend: boolean;
+    }>;
   } | null;
+  /** Paid and not dispatched; the page also checks the viewer's capability. */
+  canCancel: boolean;
+  /** A returned-to-origin parcel staff have not yet received back. */
+  awaitsParcel: boolean;
+  returns: Array<{
+    id: string;
+    status: string;
+    reason: string;
+    bottles: number;
+    requestedAt: Date;
+  }>;
   items: Array<{
     id: string;
     productName: string;
@@ -118,7 +150,7 @@ export async function readCommerceOrderDetail(
   }).from(commerceOrders).where(eq(commerceOrders.orderNumber, parsedOrderNumber.data)).limit(1);
   if (!order) return null;
 
-  const [paymentRows, items, events, shipmentRows, shipmentHistory] = await Promise.all([
+  const [paymentRows, refunds, returns, items, events, shipmentRows, shipmentHistory] = await Promise.all([
     // Payment state and totals are read only for payment managers, as the list does.
     canManagePayments
       ? db.select({
@@ -128,8 +160,35 @@ export async function readCommerceOrderDetail(
         taxAmountMinor: commerceOrders.taxAmountMinor,
         discountAmountMinor: commerceOrders.discountAmountMinor,
         totalAmountMinor: commerceOrders.totalAmountMinor,
+        capturedAmountMinor: sql<number>`coalesce((SELECT sum(${paymentAttempts.amountMinor}) FROM ${paymentAttempts} WHERE ${paymentAttempts.orderId} = ${order.id} AND ${paymentAttempts.provider} = 'cashfree' AND ${paymentAttempts.status} = 'succeeded'), 0)::int`,
       }).from(commerceOrders).where(eq(commerceOrders.id, order.id)).limit(1)
       : Promise.resolve([]),
+    canManagePayments
+      ? db.select({
+        id: commerceRefunds.id,
+        status: commerceRefunds.status,
+        amountMinor: commerceRefunds.amountMinor,
+        reason: commerceRefunds.reason,
+        arn: commerceRefunds.arn,
+        providerRefundId: commerceRefunds.providerRefundId,
+        createdAt: commerceRefunds.createdAt,
+        processedAt: commerceRefunds.processedAt,
+      }).from(commerceRefunds)
+        .innerJoin(paymentAttempts, eq(paymentAttempts.id, commerceRefunds.paymentAttemptId))
+        .where(eq(paymentAttempts.orderId, order.id))
+        .orderBy(desc(commerceRefunds.createdAt), desc(commerceRefunds.id))
+      : Promise.resolve([]),
+    db.select({
+      id: commerceReturns.id,
+      status: commerceReturns.status,
+      reason: commerceReturns.reason,
+      bottles: sql<number>`coalesce(sum(${commerceReturnItems.quantity}), 0)::int`,
+      requestedAt: commerceReturns.requestedAt,
+    }).from(commerceReturns)
+      .leftJoin(commerceReturnItems, eq(commerceReturnItems.returnId, commerceReturns.id))
+      .where(eq(commerceReturns.orderId, order.id))
+      .groupBy(commerceReturns.id)
+      .orderBy(desc(commerceReturns.requestedAt)),
     db.select({
       id: commerceOrderItems.id,
       productName: commerceOrderItems.productNameSnapshot,
@@ -190,6 +249,24 @@ export async function readCommerceOrderDetail(
       .limit(100),
   ]);
 
+  const paymentRow = paymentRows[0];
+  const shipment = shipmentRows[0] ?? null;
+  let payment: CommerceOrderDetail["payment"] = null;
+  if (paymentRow) {
+    const { capturedAmountMinor, ...amounts } = paymentRow;
+    const reservedAmountMinor = refunds
+      .filter((refund) => refund.status !== "failed" && refund.status !== "cancelled")
+      .reduce((total, refund) => total + refund.amountMinor, 0);
+    payment = {
+      ...amounts,
+      refundableAmountMinor: Math.max(0, capturedAmountMinor - reservedAmountMinor),
+      refunds: refunds.map(({ providerRefundId, ...refund }) => ({
+        ...refund,
+        canResend: canResendRefund({ status: refund.status, providerRefundId }),
+      })),
+    };
+  }
+
   return {
     order: {
       id: order.id,
@@ -201,10 +278,14 @@ export async function readCommerceOrderDetail(
       cancelledAt: order.cancelledAt,
       shippingAddress: readShippingAddressSnapshot(order.shippingAddressSnapshot),
     },
-    payment: paymentRows[0] ?? null,
+    payment,
+    canCancel: canCancelOrder(order.status, shipment?.status ?? null),
+    awaitsParcel: shipment?.status === "rto"
+      && !events.some((event) => event.eventType === PARCEL_RECEIVED_EVENT_TYPE),
+    returns,
     items,
     events: visibleOrderEvents(events, canManagePayments),
-    shipment: shipmentRows[0] ?? null,
+    shipment,
     shipmentHistory,
   };
 }
