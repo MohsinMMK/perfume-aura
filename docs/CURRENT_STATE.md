@@ -104,10 +104,9 @@ Next dependency pass: run `pnpm outdated -r`, which applies the 24h quarantine,
 and keep `pnpm check` and both audits green. Waiting on the quarantine on
 2026-12-22: Nodemailer `10.6.10` first (a security release for user-supplied
 addresses; take it before customer auth or staff invites open), Astryx `0.7.32`,
-PostHog `1.467.3` and `ip-address` `10.7.8`. Held: `@base-ui/react` `1.10.0`,
-which adds 3 KB to every storefront page and breaks the `/` and `/shop` client
-budgets; and the `deploy/postgres-vps` production database images (`18.6` runs,
-`18.7` is out), which change only with a production verifier run (see Operations).
+PostHog `1.467.3` and `ip-address` `10.7.8`. Held: the `deploy/postgres-vps`
+production database images (`18.6` runs, `18.7` is out), which change only with a
+production verifier run (see Operations).
 
 All remain false: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
