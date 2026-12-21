@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `6791175ae2692a50b8999aba96722d58a28ae72c` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `0fd02e8d161777f24f60d048191c5bd2135c25b0` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6791175ae2692a50b8999aba96722d58a28ae72c` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `0fd02e8d161777f24f60d048191c5bd2135c25b0` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,7 +68,7 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops and the storefront run `6791175a` (push run `50909464551`, both
+- Ops and the storefront run `0fd02e8d` (push run `50926641656`, both
   surfaces, after `0024`). Ops: the orders-to-pack count and alert, order
   filters, cancelling a paid order, refunds, returns with restocking, shipment
   steps, the Telangana PIN import, customer order tracking, and materials held
@@ -89,7 +89,7 @@ outside it is still open.
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
 - Source pin is Node `26.15.1` / npm `11.21.3` / pnpm `12.30.1` on
   `node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e`.
-  Both live apps run Node `26.15.0`.
+  Both live apps run Node `26.15.1`.
 
 ## Active release locks
 
