@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `825dbd56380160c47a6bbe89ebe920ce2ab10bf1` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `bf8f1d36c4d70aa14c1ae37971c96c8f49bccb5a` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6a414a024b8b607e33cba2da0fe18f0bc9cd998c` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `bf8f1d36c4d70aa14c1ae37971c96c8f49bccb5a` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,9 +68,11 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops runs `6a414a02` (dispatch run `50540520525`): shipment steps, the
-  Telangana PIN import and customer order tracking.
-- The storefront runs `825dbd56` (main run `50755435928`, storefront-only):
+- Ops and the storefront run `bf8f1d36` (dispatch run `50761402036`, both
+  surfaces, after `0023`). Ops: shipment steps, the Telangana PIN import,
+  customer order tracking, and materials held by open checkouts shown in
+  Supplies and kept out of sales. Storefront: checkout that follows each
+  series' recipe and refunds in parts;
   the finished customer accounts (paged orders, name, password change and
   reset, confirmed deletion), payment resume and the CSP rule that lets the
   browser reach Cashfree, all closed; the PIN-first checkout, the address book
@@ -79,7 +81,7 @@ outside it is still open.
   are closed), the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
   false) worded for 1 to 15 business days by PIN, order times in IST, and
   `/checkout` 404 while checkout is closed. Storefront and Ops acceptance
-  pass; the Ops container was not restarted.
+  pass.
 - Markdown-only changes must not deploy. Storefront-only releases must not
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
 - Source pin is Node `26.15.0` / npm `11.21.3` / pnpm `12.30.1` on
