@@ -27,7 +27,7 @@ import {
 } from "@perfume-aura/db";
 import { finalizeCashfreePayment } from "./payment-finalization";
 import { reconcilePendingPayments } from "./payment-reconciliation";
-import { reconcilePendingRefunds } from "./refund-reconciliation";
+import { reconcilePendingRefunds, sendUnsentRefunds } from "./refund-reconciliation";
 import { reconcileCustomerOrderPayment } from "./customer-payment-reconciliation";
 import { drainOrderEmailOutbox } from "./order-email-outbox";
 import { lockCommerceForTest } from "./commerce-test-lock";
@@ -555,5 +555,153 @@ describe("Cashfree payment and refund lifecycle", () => {
         eq(commerceOrderEvents.eventType, "refund_succeeded"),
       ));
     assert.deepEqual(event, { from: "cancelled", to: "cancelled" });
+  });
+
+  describe("refunds Ops saved but never recorded as sent", () => {
+    type Call = Readonly<{ method: string; url: string; key: string | null; body: unknown }>;
+    let calls: Call[] = [];
+    const posts = () => calls.filter((call) => call.method === "POST");
+
+    async function seedUnsent(ageMinutes = 11) {
+      // Park every other refund, so each case sees only its own.
+      await db.update(commerceRefunds).set({ nextReconcileAt: new Date("2099-01-01T00:00:00.000Z") });
+      const paymentId = `captured-${randomUUID()}`;
+      const seeded = await seedPayment({ attemptStatus: "succeeded", paymentState: "paid", providerPaymentId: paymentId, withReservation: false });
+      const idempotencyKey = randomUUID();
+      const [refund] = await db.insert(commerceRefunds).values({
+        paymentAttemptId: seeded.attemptId, idempotencyKey, status: "requested", providerStatus: "REQUESTED",
+        amountMinor: 1_234, reason: "Damaged bottle", createdAt: new Date(Date.now() - ageMinutes * 60_000),
+      }).returning({ id: commerceRefunds.id });
+      assert.ok(refund);
+      const reference = cashfreeRefundReference(idempotencyKey);
+      const answer = () => Response.json({
+        cf_payment_id: paymentId, cf_refund_id: `cf-${reference}`, refund_id: reference,
+        order_id: seeded.providerOrderId, entity: "refund", refund_amount: 12.34, refund_currency: "INR",
+        refund_note: "Damaged bottle", refund_status: "SUCCESS", refund_arn: "test-arn",
+      });
+      return { ...seeded, refundId: refund.id, idempotencyKey, reference, answer };
+    }
+
+    function respond(handler: (call: Call) => Response | Promise<Response>) {
+      calls = [];
+      globalThis.fetch = async (request, init) => {
+        const call: Call = {
+          method: init?.method ?? "GET", url: String(request),
+          key: new Headers(init?.headers).get("x-idempotency-key"),
+          body: init?.body ? JSON.parse(String(init.body)) : null,
+        };
+        calls.push(call);
+        return handler(call);
+      };
+    }
+
+    const notFound = () => Response.json({ message: "refund not found" }, { status: 404 });
+
+    async function readRefund(refundId: string) {
+      const [refund] = await db.select({
+        status: commerceRefunds.status, providerStatus: commerceRefunds.providerStatus,
+        providerRefundId: commerceRefunds.providerRefundId, nextReconcileAt: commerceRefunds.nextReconcileAt,
+      }).from(commerceRefunds).where(eq(commerceRefunds.id, refundId));
+      assert.ok(refund);
+      return refund;
+    }
+
+    it("leaves a refund Ops may still be sending", async () => {
+      const seeded = await seedUnsent(5);
+      respond(notFound);
+      assert.deepEqual(await sendUnsentRefunds(), { accepted: 0, unknown: 0, deferred: 0 });
+      assert.equal(calls.length, 0);
+      assert.equal((await readRefund(seeded.refundId)).status, "requested");
+    });
+
+    it("sends one Cashfree does not have, once, then settles it", async () => {
+      const seeded = await seedUnsent();
+      respond((call) => call.method === "GET" && posts().length === 0 ? notFound() : seeded.answer());
+      assert.deepEqual(await sendUnsentRefunds(), { accepted: 1, unknown: 0, deferred: 0 });
+      assert.deepEqual(calls.map((call) => call.method), ["GET", "POST"]);
+      // The exact request Ops sends; `commerce-orders.integration.test.ts` pins the same one.
+      assert.deepEqual(posts()[0]?.body, {
+        refund_amount: 12.34, refund_id: seeded.reference, refund_note: "Damaged bottle", refund_speed: "STANDARD",
+      });
+      assert.equal(posts()[0]?.key, seeded.idempotencyKey);
+      assert.equal((await readRefund(seeded.refundId)).status, "processing");
+
+      assert.deepEqual(await sendUnsentRefunds(), { accepted: 0, unknown: 0, deferred: 0 });
+      const settled = await reconcilePendingRefunds();
+      assert.equal(settled.succeeded, 1);
+      assert.equal(posts().length, 1);
+      assert.equal((await readRefund(seeded.refundId)).status, "succeeded");
+      const events = await db.select({ type: commerceOrderEvents.eventType, mail: notificationOutbox.kind })
+        .from(commerceOrderEvents)
+        .leftJoin(notificationOutbox, eq(notificationOutbox.orderEventId, commerceOrderEvents.id))
+        .where(eq(commerceOrderEvents.orderId, seeded.orderId));
+      assert.deepEqual(events.map(({ type, mail }) => `${type}:${mail}`).sort(), [
+        "refund_processing:refund_processing", "refund_succeeded:refund_succeeded",
+      ]);
+    });
+
+    it("does not send one Cashfree already has", async () => {
+      const seeded = await seedUnsent();
+      respond(() => seeded.answer());
+      assert.deepEqual(await sendUnsentRefunds(), { accepted: 1, unknown: 0, deferred: 0 });
+      assert.equal(posts().length, 0);
+      const refund = await readRefund(seeded.refundId);
+      assert.deepEqual([refund.status, refund.providerRefundId], ["processing", `cf-${seeded.reference}`]);
+    });
+
+    it("sends nothing while Cashfree cannot say whether it has the refund", async () => {
+      const seeded = await seedUnsent();
+      respond(() => Response.json({}, { status: 500 }));
+      assert.deepEqual(await sendUnsentRefunds(), { accepted: 0, unknown: 0, deferred: 1 });
+      const refund = await readRefund(seeded.refundId);
+      assert.equal(refund.status, "requested");
+      assert.ok(refund.nextReconcileAt && refund.nextReconcileAt > new Date());
+      assert.deepEqual(await sendUnsentRefunds(), { accepted: 0, unknown: 0, deferred: 0 }, "it waits its turn");
+      assert.equal(posts().length, 0);
+    });
+
+    it("keeps the amount reserved and does not send again when the answer is lost", async () => {
+      const seeded = await seedUnsent();
+      const logError = console.error;
+      console.error = () => undefined;
+      try {
+        respond((call) => call.method === "GET" ? notFound() : Response.json({}, { status: 500 }));
+        assert.deepEqual(await sendUnsentRefunds(), { accepted: 0, unknown: 1, deferred: 0 });
+        assert.deepEqual(await sendUnsentRefunds(), { accepted: 0, unknown: 0, deferred: 0 });
+      } finally {
+        console.error = logError;
+      }
+      assert.equal(posts().length, 1);
+      const refund = await readRefund(seeded.refundId);
+      assert.deepEqual([refund.status, refund.providerStatus, refund.providerRefundId], ["processing", "REQUEST_UNKNOWN", null]);
+    });
+
+    it("never overwrites a refund that settled while its answer was in flight", async () => {
+      const seeded = await seedUnsent();
+      respond(async (call) => {
+        if (call.method === "GET") return notFound();
+        await db.update(commerceRefunds).set({ status: "succeeded", providerRefundId: `cf-settled-${seeded.reference}` })
+          .where(eq(commerceRefunds.id, seeded.refundId));
+        return seeded.answer();
+      });
+      await sendUnsentRefunds();
+      const refund = await readRefund(seeded.refundId);
+      assert.deepEqual([refund.status, refund.providerRefundId], ["succeeded", `cf-settled-${seeded.reference}`]);
+    });
+
+    it("changes nothing when Cashfree credentials are missing", async () => {
+      const seeded = await seedUnsent();
+      respond(notFound);
+      const clientId = process.env.CASHFREE_CLIENT_ID;
+      delete process.env.CASHFREE_CLIENT_ID;
+      try {
+        await assert.rejects(sendUnsentRefunds(), /credentials are not configured/);
+      } finally {
+        process.env.CASHFREE_CLIENT_ID = clientId;
+      }
+      assert.equal(calls.length, 0);
+      const refund = await readRefund(seeded.refundId);
+      assert.deepEqual([refund.status, refund.providerStatus], ["requested", "REQUESTED"]);
+    });
   });
 });

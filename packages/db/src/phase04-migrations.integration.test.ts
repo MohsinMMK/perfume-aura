@@ -51,7 +51,7 @@ async function recreateDatabase(pool: Pool, name: string): Promise<void> {
 }
 
 async function dropDatabase(pool: Pool, name: string): Promise<void> {
-  await pool.query(`DROP DATABASE IF EXISTS ${quotedDatabase(name)} WITH (FORCE)`);
+  await pool.query(`DROP DATABASE IF EXISTS ${quotedDatabase(name)}`);
 }
 
 async function migrateFolder(url: string, folder: string): Promise<void> {

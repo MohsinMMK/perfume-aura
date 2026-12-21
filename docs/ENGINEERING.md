@@ -360,6 +360,10 @@ node deploy/storefront-vps/test-contract.mjs
 git diff --check
 ```
 
+A test that creates its own database drops it in teardown without `WITH (FORCE)`:
+`pool.end()` returns before the server has closed the connections, and forcing
+them shut fails the file with a late error. Setup may still force the drop.
+
 `pnpm check` runs deployment self-tests, `pnpm commerce:verify`, lint,
 typecheck, unit tests, both production builds, both client-JS budget asserts,
 and the workspace plus ops-runtime audits. Integration tests are **not** inside

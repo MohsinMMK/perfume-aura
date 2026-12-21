@@ -82,7 +82,7 @@ describe("Telangana serviceability migration (0022)", () => {
 
   after(async () => {
     for (const name of databaseNames) {
-      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)} WITH (FORCE)`);
+      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)}`);
     }
     await adminPool.end();
     await rm(through0021, { recursive: true, force: true });

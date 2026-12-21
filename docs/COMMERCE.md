@@ -701,9 +701,11 @@ captured payment. Each is saved with its actor before Cashfree is called and
 keeps one key and one reference (`cashfreeRefundReference`) for life, so a
 repeated click or a lost answer never pays twice. If Cashfree does not confirm,
 the amount stays reserved, the order page warns, and "Send again" repeats the
-same request. The storefront reconciliation decides whether a refund succeeded
-or failed; a failed one frees its amount for a new refund, also on a cancelled
-order.
+same request. A refund still marked `requested` 10 minutes after it was saved
+was left behind by a crash: the storefront maintenance job looks it up at
+Cashfree and, only if Cashfree has none, sends that same request once. The
+storefront reconciliation decides whether a refund succeeded or failed; a
+failed one frees its amount for a new refund, also on a cancelled order.
 
 Coming back: marking a return received (`commerce.support.manage`) or receiving
 an RTO parcel (`commerce.shipments.update`, once per order) asks how many

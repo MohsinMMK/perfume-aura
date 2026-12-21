@@ -90,7 +90,7 @@ describe("Better Auth 1.7 operations identity migration", () => {
 
   after(async () => {
     for (const name of databaseNames) {
-      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)} WITH (FORCE)`);
+      await adminPool.query(`DROP DATABASE IF EXISTS ${quoted(name)}`);
     }
     await adminPool.end();
     await rm(through0012, { recursive: true, force: true });

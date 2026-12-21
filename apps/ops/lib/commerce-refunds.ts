@@ -5,8 +5,9 @@
  *
  * A refund is saved, with its actor, before Cashfree is called, and is sent
  * under one key for its whole life. A crash or a lost answer therefore never
- * loses a refund or pays one twice: the storefront reconciliation settles it,
- * and "send again" repeats the same request.
+ * loses a refund or pays one twice: the storefront reconciliation sends one
+ * that never went out and settles it, and "send again" repeats the same
+ * request.
  */
 import {
   and,

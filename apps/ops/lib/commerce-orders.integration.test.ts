@@ -449,8 +449,14 @@ describe("Ops order handling", { concurrency: false }, () => {
 
       const [call] = calls;
       assert.equal(calls.length, 1);
-      assert.equal(call?.body.refund_amount, 123.45);
-      assert.equal(call?.body.refund_id, api.cashfreeRefundReference(input.requestKey));
+      // The storefront finishes unsent refunds with this exact request, and
+      // `payment-lifecycle.integration.test.ts` pins the same one.
+      assert.deepEqual(call?.body, {
+        refund_amount: 123.45,
+        refund_id: api.cashfreeRefundReference(input.requestKey),
+        refund_note: "Damaged bottle",
+        refund_speed: "STANDARD",
+      });
       assert.ok(String(call?.body.refund_id).length <= 40);
       assert.equal(call?.idempotencyKey, input.requestKey);
       const [refund] = await refundsOf(seeded.orderId);
