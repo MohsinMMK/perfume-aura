@@ -1,4 +1,5 @@
 import type { CustomerShipmentView, CustomerTimelineEntry } from "@/lib/customer-order-tracking";
+import { formatOrderTime } from "@/lib/order-time";
 
 const linkClass =
   "inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)]";
@@ -17,7 +18,7 @@ export function OrderTimeline({ timeline }: Readonly<{ timeline: readonly Custom
         >
           <strong>{entry.label}</strong>
           <time dateTime={entry.at.toISOString()} className="mt-1 block text-[#6a6258]">
-            {entry.at.toLocaleString("en-IN")}
+            {formatOrderTime(entry.at)}
           </time>
         </li>
       ))}

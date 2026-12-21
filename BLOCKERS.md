@@ -33,7 +33,8 @@ wallets or submit KYC. These steps are yours.
 5. **Policy pages** (Cashfree reviews the live site, so do this before Cashfree
    KYC): put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
    storefront env, then set `STOREFRONT_POLICIES_PUBLISHED=true` and deploy.
-   The shipping page's delivery time must match the PIN list first (§2).
+   The shipping page says 1 to 15 business days by PIN code; keep every PIN's
+   range inside that.
 6. **Cashfree, in writing:** ask whether `Inspired by <brand>` listings are
    acceptable (its prohibited list names "replicas or imitations of designer
    goods") and whether a savings account can receive settlements. Decide on a
@@ -60,16 +61,9 @@ wallets or submit KYC. These steps are yours.
 
 Fixes that need no owner input, in order:
 
-- **Policy text vs product:** the shipping page still says a fixed
-  3–7 business days (`lib/policy-content.ts:7`, test
-  `policy-publication.test.ts:49`) against COM-ADR-035's per-PIN 1–15 days.
-  It also promises cancel "from your order page" and a landmark field, which do
-  not exist, and the privacy page omits PostHog and Cloudflare analytics.
-- **Checkout page:** `/checkout` checks only the auth flag, not the checkout
-  release (COMMERCE requires 404), and shows only the subtotal, not delivery
-  charge, total or the PIN's estimate.
-- **Order times show in UTC:** add `timeZone: "Asia/Kolkata"` to order date
-  formatting (`order-tracking.tsx`, `account/orders/[orderNumber]/page.tsx`).
+- **Checkout totals:** checkout shows only the subtotal. The policy pages
+  promise the delivery charge and total before payment, and the PIN's
+  estimate is shown only by the product and cart PIN check.
 - **W2-A addresses-checkout:** the address book on `/account/delivery`, a
   saved-address picker at checkout, landmark, state code and alternate phone in
   the order snapshot. The storefront still writes

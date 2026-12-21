@@ -4,7 +4,7 @@ import type { PolicyOperator } from "./policy-publication";
 /** Locked commerce values (docs/COMMERCE.md, Operating policies). */
 const flatShipping = formatMoney({ currency: "INR", amountMinor: 9_900 });
 const freeShippingThreshold = formatMoney({ currency: "INR", amountMinor: 99_900 });
-const deliveryEstimate = "3–7 business days";
+const deliveryRange = "1 to 15 business days";
 const returnWindowDays = 7;
 
 export type PolicyBlock = string | Readonly<{ list: readonly string[] }>;
@@ -102,7 +102,7 @@ export function shippingDocument(operator: PolicyOperator): PolicyDocument {
       {
         heading: "Dispatch and delivery time",
         blocks: [
-          `Orders are usually packed and handed to the courier within 2 business days of payment confirmation. Delivery is estimated at ${deliveryEstimate} from order confirmation, and checkout shows the estimate for your PIN code.`,
+          `Orders are usually packed and handed to the courier within 2 business days of payment confirmation. Delivery takes ${deliveryRange} from order confirmation, depending on your PIN code. Check your PIN code on a product or the cart page to see its estimate.`,
           "Estimates are not guarantees: weather, holidays and courier delays can extend them. Business days exclude Sundays and public holidays.",
         ],
       },
@@ -113,7 +113,7 @@ export function shippingDocument(operator: PolicyOperator): PolicyDocument {
       {
         heading: "Address and delivery attempts",
         blocks: [
-          "Please give a complete address, a landmark and a reachable phone number. The courier may call before delivery.",
+          "Please give a complete address, including a nearby landmark, and a reachable phone number. The courier may call before delivery.",
           "If delivery fails after the courier's attempts and the parcel returns to us, we contact you. We can re-send it for a fresh delivery charge, or refund the product price; the original delivery charge is not refunded.",
         ],
       },
@@ -133,7 +133,7 @@ export function returnsDocument(operator: PolicyOperator): PolicyDocument {
     sections: [
       {
         heading: "Cancellations",
-        blocks: ["You can cancel an order until it is dispatched, from your order page or by contacting us. Cancelled orders are refunded in full to the original payment method."],
+        blocks: ["You can cancel an order until it is dispatched by contacting us with your order number. Cancelled orders are refunded in full to the original payment method."],
       },
       {
         heading: "Returning an unopened product",
@@ -196,12 +196,13 @@ export function privacyDocument(operator: PolicyOperator): PolicyDocument {
           "Shiprocket and its courier partners, who receive your name, phone number and delivery address to deliver your order.",
           "Google, only if you choose to sign in with Google.",
           "Our email, hosting, security and error-monitoring providers, who process data only on our instructions.",
+          "PostHog and Cloudflare Web Analytics, which count page visits for us without advertising or cross-site tracking.",
           "Authorities, when the law requires it.",
         ] }],
       },
       {
         heading: "Cookies",
-        blocks: ["We use only the cookies the site needs to work: your sign-in session, your cart and security protections. We do not use advertising or cross-site tracking cookies."],
+        blocks: ["We use only the cookies the site needs to work: your sign-in session, your cart and security protections. Visit counting keeps its data in your browser only for the current tab session. We do not use advertising or cross-site tracking cookies."],
       },
       {
         heading: "How long we keep it",

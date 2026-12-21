@@ -12,6 +12,7 @@ import { reconcileCustomerOrderPayment } from "@/lib/customer-payment-reconcilia
 import { formatMoney } from "@/lib/money";
 import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
 import { noIndexRobots } from "@/lib/seo";
+import { formatOrderTime } from "@/lib/order-time";
 
 export const metadata: Metadata = { title: "Order details", robots: noIndexRobots };
 export const dynamic = "force-dynamic";
@@ -64,7 +65,7 @@ export default async function CustomerOrderPage({
     <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
       <div>
         <dl className="grid gap-4 border-y border-black/15 py-5 text-sm sm:grid-cols-3">
-          <div><dt className="text-[#6a6258]">Placed</dt><dd className="mt-1 font-semibold">{order.placedAt.toLocaleString("en-IN")}</dd></div>
+          <div><dt className="text-[#6a6258]">Placed</dt><dd className="mt-1 font-semibold">{formatOrderTime(order.placedAt)}</dd></div>
           <div><dt className="text-[#6a6258]">Order status</dt><dd className="mt-1 font-semibold">{order.statusLabel}</dd></div>
           <div><dt className="text-[#6a6258]">Payment</dt><dd className="mt-1 font-semibold">{order.paymentMethod} · <span className="capitalize">{order.paymentState.replaceAll("_", " ")}</span></dd></div>
         </dl>
@@ -97,7 +98,7 @@ export default async function CustomerOrderPage({
         <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Delivery</h2><address className="mt-3 text-sm not-italic leading-6">{addressLines(order.shippingAddressSnapshot).map((line) => <span key={line} className="block">{line}</span>)}</address></section>
         {order.shipment ? <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Shipment</h2><ShipmentTracking shipment={order.shipment} /></section> : null}
         {order.refunds.length > 0 ? <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Refunds</h2>{order.refunds.map((refund) => <p key={`${refund.createdAt.toISOString()}-${refund.amountMinor}`} className="mt-3 text-sm capitalize">{money(refund.amountMinor)} · {refund.status}</p>)}</section> : null}
-        {order.returns.length > 0 ? <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Return</h2>{order.returns.map((item) => <div key={item.id} className="mt-3 text-sm"><p className="font-semibold capitalize">{item.status}</p><p className="mt-1 text-[#6a6258]">{item.reason}</p><p className="mt-1 text-xs text-[#6a6258]">Requested {item.requestedAt.toLocaleString("en-IN")}</p></div>)}</section> : null}
+        {order.returns.length > 0 ? <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Return</h2>{order.returns.map((item) => <div key={item.id} className="mt-3 text-sm"><p className="font-semibold capitalize">{item.status}</p><p className="mt-1 text-[#6a6258]">{item.reason}</p><p className="mt-1 text-xs text-[#6a6258]">Requested {formatOrderTime(item.requestedAt)}</p></div>)}</section> : null}
         {returnWindowOpen && order.returns.length === 0 ? <CustomerReturnForm orderNumber={order.orderNumber} /> : null}
         <Button render={<Link href="/contact" />} nativeButton={false} variant="outline" className="min-h-12 w-full rounded-none border-black/25 bg-transparent">Contact support</Button>
       </aside>
