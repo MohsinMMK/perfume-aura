@@ -72,8 +72,9 @@ Provisioning and DNS rules:
    Back up Caddy configuration; add only apex/www, validate, then reload Caddy.
 5. Change DNS in Cloudflare only. Apex and app are proxied A records to the VPS
    and www is a proxied CNAME to apex; there is no origin AAAA. Change only the
-   records the task needs; preserve the null MX, SPF and verification TXT
-   records, other hosts and the nameservers. Proxied answers are Cloudflare
+   records the task needs; preserve the Email Routing MX/DKIM/SPF records,
+   `app`'s null MX and SPF, DMARC, the verification TXT records, other hosts
+   and the nameservers. Proxied answers are Cloudflare
    edge IPs, so prove the origin through `/api/health/version`, not `dig`.
    Check `kanye`/`michelle.ns.cloudflare.com` plus public resolvers afterward.
 6. Pass [public acceptance](#production-acceptance), enable public CI verification,
@@ -106,7 +107,10 @@ Public traffic reaches the VPS only through Cloudflare:
   add the new ranges, then remove retired ones. Never open 80/443 to Anywhere.
 - Caddy still terminates origin TLS with its own Let's Encrypt certificates and
   sets `X-Forwarded-For`/`X-Real-IP` from `CF-Connecting-IP`. Trust that only
-  while the firewall restricts origin traffic to Cloudflare. Keep the zone's SSL
+  while the firewall restricts origin traffic to Cloudflare. Better Auth in
+  both apps reads that single-value `X-Forwarded-For` by default for per-IP
+  rate limits; without it every visitor would share one bucket per path (it
+  logs "could not determine a client IP"). Keep the header. Keep the zone's SSL
   mode at Full (strict); check origin renewals in the Caddy journal, since ACME
   now passes through the proxy.
 - Both Perfume Aura `reverse_proxy` blocks set `lb_try_duration 10s` and
@@ -119,6 +123,12 @@ Public traffic reaches the VPS only through Cloudflare:
   injection in Cloudflare before removing it from either CSP.
 - A direct origin request from outside Cloudflare times out by design. Test the
   origin over Tailscale SSH against `127.0.0.1` with the right SNI.
+- Email Routing (zone → Email → Email Routing) receives apex mail. One rule
+  forwards `support@` to the owner's verified business Gmail; the catch-all
+  drops everything else. A new address needs its own rule; a new destination
+  must be verified from its inbox. Cloudflare manages the MX and DKIM records
+  (locked); disabling Email Routing removes them. Check delivery in the
+  Activity log.
 
 ## Ops deployment and recovery
 
@@ -295,7 +305,7 @@ Prerequisites:
 1. Distinct login roles for Ops, storefront and the payment finalizer, each with
    no DDL, TEMP or membership, including through PUBLIC. The runner refuses a
    shared role. Met on the VPS PostgreSQL.
-2. Complete recorded history. Met: `0000`–`0021` are recorded.
+2. Complete recorded history. Met: `0000`–`0022` are recorded.
 3. Reviewed admin install on the VPS: the `perfume-database-release` user with only
    the CI public key and a forced command, root-owned `release-ssh.sh` and
    `release-root.sh` in `/usr/local/libexec/`, the `sudoers` and `sshd.conf`
@@ -420,6 +430,62 @@ email and send inquiry notifications. Ambiguous provider states retain work
 and stock. Do not enable jobs, Cashfree credentials or inquiries in this migration.
 Cashfree TTL must remain 20 minutes; Ops refunds use the same reviewed merchant.
 [Commerce launch gates](COMMERCE.md#launch-gates) own provider/business approval.
+
+## Delivery and payment providers
+
+Telangana first (COM-ADR-035): no GST registration, so no order ships outside
+Telangana (an inter-state sale needs GST from the first sale; within the state
+the goods threshold is ₹20 lakh a year, to be confirmed by a CA). Deliveries go
+by road through Shiprocket's partners; payments are Cashfree UPI into the
+owner's own bank account. Build the PIN list from the India Post directory
+filtered by state, not by the `50` prefix. Live provider status is in
+[BLOCKERS.md](../BLOCKERS.md).
+
+The owner fills every provider form. Agents never enter passwords, OTPs,
+Aadhaar, PAN or bank numbers, never recharge wallets and never submit KYC.
+Keys and webhook secrets go only in the root-owned VPS storefront env.
+
+**Shiprocket** (Lite plan; Individual KYC without GST):
+
+1. KYC: Settings → Domestic KYC → "No, I don't have a GST Number", selfie,
+   then Aadhaar OTP (Express) or two ID documents (Manual, 2–3 business days).
+2. Company details: name `Perfume Aura`, billing address, bank account.
+3. Pickup address: the Kondapur store (PIN `500084`), contact person and phone
+   (OTP).
+4. Wallet: at least ₹500, in multiples of ₹100. Never enable COD.
+5. Until the integration exists, create orders with "Add Order" and record the
+   courier and AWB in Ops. Do not use "Connect My Store".
+6. Ask support in writing which partners carry alcohol-based perfume by road
+   within Telangana, with packaging, declaration and per-parcel limits. Keep
+   the reply; it unlocks the integration.
+7. For the integration only: Settings → API Users, with an email that is not
+   the login email, stored as `SHIPROCKET_API_EMAIL` and
+   `SHIPROCKET_API_PASSWORD`.
+
+**Cashfree** (Individual/unregistered; publish the policy pages first, because
+Cashfree reviews the live site):
+
+1. Business details and solution (website `https://perfumeaura.com`).
+2. KYC: PAN, signatory (Aadhaar via DigiLocker), beneficial owner, principal
+   place of business, two business proofs (Udyam is free). Video KYC may be
+   required; a one-time ₹199 fee may apply without GST.
+3. Bank account in the owner's name (penny test). Ask whether a savings
+   account is accepted.
+4. The site must show the legal name with "Perfume Aura" as trade name, terms,
+   privacy, about, contact (email and phone), refund, shipping and pricing.
+   Choose the real perfume category; ask in writing whether "Inspired by"
+   listings are acceptable.
+5. After approval: whitelist `perfumeaura.com`, enable UPI only, configure the
+   webhook, store keys and secret in the storefront env, verify every payment
+   server-side and run one small live payment.
+
+**Shiprocket integration (after the written perfume answer):** an adapter on
+`apiv2.shiprocket.in` (token login, serviceability with `cod=0`, order create,
+AWB, label, pickup, tracking), a webhook that stores the raw payload and
+re-checks status through the API, env names `SHIPPING_PROVIDER` and
+`SHIPPING_WEBHOOK_TOKEN`, PIN autofill from the India Post directory
+(migration `0023`, applied on its own) and status emails once SMTP exists.
+Confirm every endpoint against apidocs.shiprocket.in before building.
 
 ## Official references
 

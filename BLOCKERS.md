@@ -4,131 +4,145 @@ Read this at the start of every session, after `AGENTS.md`. It lists only what
 is open now. Remove an item in the same change that closes it, and add new
 blockers when you find them. Fresh provider, endpoint and repository evidence
 outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
-and releases.
+and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
+owns the provider checklists.
 
-## 0. Owner decision: Telangana first (2026-12-19)
+**Where things stand (2026-12-21):** both sites are live with every commerce
+and staff flag off. Checkout, Cashfree UPI, order tracking and the Ops
+fulfilment steps are built. Nobody can buy yet. That waits on owner KYC with
+the providers, the Telangana PIN list, the catalog and SMTP, then on launch
+approval.
 
-Deliver only within Telangana for now, through Shiprocket, with no GST
-registration and Cashfree UPI settling to the owner's own bank account. No
-order may ship outside Telangana until GST registration exists: a sale to
-another state needs GST from the first sale. The rules and the owner setup
-checklists for Shiprocket and Cashfree are in
-[the plan](docs/plans/customer-accounts-and-delivery.md).
+## 1. Owner: do next, in this order
 
-## 1. Next engineering work: Wave 2 (accounts and delivery)
+Agents never enter passwords, OTPs, Aadhaar, PAN or bank details, recharge
+wallets or submit KYC. These steps are yours.
 
-Wave 1 has shipped: migration `0021` (applied to production on 2026-12-19),
-Google sign-in hardening, the Ops order page, the courier/AWB fix and the
-shipment audit. From Wave 2, W2-B (Ops shipment steps and customer tracking)
-and W2-C (migration `0022`, applied 2026-12-20: Telangana-only PIN
-serviceability, the Ops PIN import and the storefront PIN check) have shipped.
-Production has no delivery PINs yet, so checkout delivers nowhere until the
-Telangana list is imported (§3). The plan
-and the schema contracts are in
-[docs/plans/customer-accounts-and-delivery.md](docs/plans/customer-accounts-and-delivery.md).
-Remaining:
+1. **Test the support inbox.** From any account except the business Gmail,
+   email `support@perfumeaura.com`. The message should arrive in the business
+   Gmail and show in Cloudflare → Email Routing → Activity log.
+2. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
+   pickup address (Kondapur `500084`), wallet of at least ₹500.
+3. **Shiprocket, in writing:** ask which partners carry alcohol-based perfume
+   by road within Telangana, with packaging and limits. The reply unlocks the
+   integration (§3).
+4. **Telangana PIN list:** run `pnpm --filter @perfume-aura/ops
+   pincodes:telangana` on the India Post directory CSV, set each PIN's courier
+   and 1–15 day range, approve it, then import it in Ops → Commerce →
+   Settings. Until then checkout delivers nowhere.
+5. **Policy pages** (Cashfree reviews the live site, so do this before Cashfree
+   KYC): put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
+   storefront env, then set `STOREFRONT_POLICIES_PUBLISHED=true` and deploy.
+   The shipping page's delivery time must match the PIN list first (§2).
+6. **Cashfree, in writing:** ask whether `Inspired by <brand>` listings are
+   acceptable (its prohibited list names "replicas or imitations of designer
+   goods") and whether a savings account can receive settlements. Decide on a
+   fallback (rename or hide those listings during review).
+7. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
+   business proofs (Udyam is free), then the bank account and submit.
+8. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
+   origins for project `perfume-aura-signin` and publish the consent screen.
+   No real Google sign-in has been tested.
+9. **Outgoing email:** pick an SMTP provider (§2 "SMTP is locked to
+   Hostinger"), then set `CUSTOMER_SMTP_*` and the Ops `SMTP_*`.
 
+## 2. Provider status (read in Chrome, 2026-12-21)
+
+| Provider | State | What is left |
+|---|---|---|
+| Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, no API user, brand name and logo empty |
+| Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
+| Google OAuth | Project exists; consent screen in testing | Origin and publishing (§1.8) |
+| Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Configured, **not yet tested** (§1.1) |
+| Mail send | None. DMARC is `p=reject`, SPF covers only Cloudflare routing | Provider choice, SPF merge and DKIM |
+
+## 3. Engineering: next work
+
+Fixes that need no owner input, in order:
+
+- **Policy text vs product:** the shipping page still says a fixed
+  3–7 business days (`lib/policy-content.ts:7`, test
+  `policy-publication.test.ts:49`) against COM-ADR-035's per-PIN 1–15 days.
+  It also promises cancel "from your order page" and a landmark field, which do
+  not exist, and the privacy page omits PostHog and Cloudflare analytics.
+- **Checkout page:** `/checkout` checks only the auth flag, not the checkout
+  release (COMMERCE requires 404), and shows only the subtotal, not delivery
+  charge, total or the PIN's estimate.
+- **Order times show in UTC:** add `timeZone: "Asia/Kolkata"` to order date
+  formatting (`order-tracking.tsx`, `account/orders/[orderNumber]/page.tsx`).
 - **W2-A addresses-checkout:** the address book on `/account/delivery`, a
   saved-address picker at checkout, landmark, state code and alternate phone in
-  the order snapshot.
-  - **Must re-sync addresses:** the storefront still writes
-    `storefront_customer_profile`, and the `0021` backfill copied it only once.
-    Re-sync, or move the backfill, in the same change that switches reads to
-    `storefront_customer_addresses`.
-- **Shipment emails:** shipped and delivered emails are only queued in
-  `notification_outbox` until customer SMTP exists, and the sender uses only
-  the guest email, so account orders without one are marked invalid. Send to
-  the account email before SMTP opens.
+  the order snapshot. The storefront still writes
+  `storefront_customer_profile`, and the `0021` backfill copied it once:
+  re-sync, or move the backfill, in the same change that switches reads to
+  `storefront_customer_addresses`.
+- **Ops order handling:** an alert for new paid orders; paid/unpaid filters and
+  paging on the order list (it stops at 100); cancelling a paid order (needs a
+  migration: the database blocks Ops from cancelling); restock when a return is
+  received or a parcel returns to origin; allow packing and shipping after a
+  partial refund.
+- **Audit trail gaps:** refunds, invoice voids and cost/retail price changes
+  record no actor.
+- **Notification outbox:** invalid messages retry every 24 hours forever.
+  Close them out instead.
+- **Shiprocket integration (after the written perfume answer):** see
+  [Operations](docs/OPERATIONS.md#delivery-and-payment-providers).
 
-## 2. Engineering defects to fix before accounts or checkout open
+Owner decisions that block code:
 
-- **Rate limiting:** customer auth has no trusted client IP
-  (`advanced.ipAddress`), so Better Auth puts every visitor in one shared
-  rate-limit bucket per path. Password sign-in is limited to 5 a minute across
-  the whole site.
-- **Checkout stock:** storefront checkout still assumes 50% oil and finished
-  stock. Align it with series shares and make-at-sale (see
+- **No-GST tax setting cannot open checkout (launch-critical).** Ops,
+  storefront checkout and the database function
+  (`0017_storefront_sale_settlement.sql:1314`) all require
+  `prices_include_approved_tax`. The no-GST value
+  `no_tax_collected_owner_approved` would need a migration plus a CA's
+  confirmation of no-GST selling. Do not tick "GST-inclusive" to get past it.
+- **SMTP is locked to Hostinger:** customer mail and Ops mail accept only
+  `smtp.hostinger.com:465` (`customer-mail.ts`, `apps/ops/lib/mail.ts`).
+  Once the owner picks a provider, swap that allowlist and merge the
+  provider's SPF and DKIM into DNS.
+- **Payment time limit:** env and docs say 20 minutes, the code uses 15 and 40
+  (`cashfree.ts:6`, `checkout.ts:200-201`). Decide which is right.
+- **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
+  the SSH alias and env paths. Decide whether to make the repository private or
+  remove those details.
+
+Defects to fix before accounts or checkout open:
+
+- **Checkout stock:** checkout still assumes 50% oil and finished stock
+  (`0017`). Align it with series shares and make-at-sale (see
   [Engineering](docs/ENGINEERING.md)).
+- **Refunds (unverified):** a second partial refund that completes the total
+  probably cannot move the order to `refunded`. Add an integration test first.
 - **Test isolation:** `packages/db/src/sale-workflows.integration.test.ts`
   reuses fixed invoice numbers, so `pnpm test:integration` passes only on a
   freshly migrated database.
-- **Hardening:** `shipments.order_id` has no unique constraint. Writers lock the
-  order row first, so a schema-level guarantee is optional.
+- **Hardening:** `shipments.order_id` has no unique constraint (writers lock
+  the order row first). HSTS lacks `includeSubDomains`; both CSPs allow inline
+  scripts; deploy secrets are repository secrets, not a `production`
+  environment.
 - **One Tap notice:** Google's One Tap pop-up cannot show the Terms and Privacy
   line. Only the sign-in page and the fallback panel can.
 
-## 3. Owner-only gates (an agent cannot do these)
+## 4. Owner, not launch-critical
 
-- **Google Cloud:** add `https://perfumeaura.com` to Authorized JavaScript
-  origins for project `perfume-aura-signin`, then publish the consent screen.
-  It is still in testing mode. No real Google sign-in has been tested yet.
-- **SMTP:** provide `CUSTOMER_SMTP_*` in the root-owned VPS storefront env.
-  It is needed for verification, reset and order emails.
-- **Shiprocket:** sign up, finish individual KYC, add the pickup address and
-  fund the wallet (checklist in the plan). Get written confirmation of which
-  courier partners carry alcohol-based perfume by road within Telangana. That
-  confirmation unlocks Wave 3: the Shiprocket API, webhooks, PIN autofill
-  (migration `0023`) and status emails.
-- **Cashfree:** sign up as an individual without GST, with PAN, Aadhaar and
-  the settlement bank account (checklist in the plan). Confirm that a personal
-  savings account is accepted.
-- **Policy pages before Cashfree KYC:** the Telangana-only terms, shipping,
-  returns and privacy text is merged (`lib/policy-content.ts`) but hidden. To
-  publish it:
-  - match the shipping page's fixed 3–7 business days to the per-PIN 1–15 day
-    ranges approved in the PIN list (shorten the list's ranges or reword the
-    page);
-  - put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
-    storefront env;
-  - flip `STOREFRONT_POLICIES_PUBLISHED` to `true` in the compose file and
-    deploy.
-  Counsel and CA review are still advised.
-- **Support mailbox:** `perfumeaura.com` has no MX record, so
-  `support@perfumeaura.com` cannot receive mail. The policies, Cashfree and
-  Google all use it. Set up receiving, for example Cloudflare Email Routing
-  forwarding to the owner's inbox, before publishing the policies. This is a
-  DNS change, so the owner must approve it.
-- **"Inspired by" listings vs Cashfree:** Cashfree's prohibited list includes
-  "replicas or imitations of designer goods". The live catalog lists
-  `Inspired by <brand> <reference>` products (COM-ADR-031/033). Ask Cashfree in
-  writing whether these are acceptable before submitting KYC, and decide on a
-  fallback: rename them, or hide them during review. Rejection or settlement
-  holds are the risk.
-- **Delivery-area list:** build the Telangana PIN list with
-  `pnpm --filter @perfume-aura/ops pincodes:telangana` from the India Post
-  directory CSV, set each PIN's courier and day range, approve it and the
-  pickup PIN, then import it in Ops → Commerce → Settings.
-- **Payments, legal and catalog:** Cashfree approval, India counsel, a CA's
-  confirmation of Telangana-only selling without GST, delivery
-  policies, catalog facts and media, telemetry and maintenance settings, and
-  acceptance of privacy and account deletion. DPDP Rules phase in around
-  May 2027.
+- **Hostinger:** renew or retire the Business plan before **2027-01-01**. It
+  holds unrelated sites (including khanect.com, which may frame the storefront
+  homepage); Perfume Aura no longer depends on it.
+- **Backups:** copy the pgBackRest backups and the cipher passphrase off the
+  VPS. No runbook yet covers rebuilding the VPS itself.
 - **Ops security:** sign in to Ops and enroll TOTP, then prove staff denial.
-- **Backups:** make a copy of the pgBackRest backups and the cipher passphrase
-  outside the VPS.
-- **Neon (optional):** delete the unused Neon project. Nothing uses it.
-- **Hostinger:** renew or retire the expired Business plan before
-  **2027-01-01**. It holds unrelated sites, and Perfume Aura no longer depends
-  on it.
 - **Automated database release:** install it on the VPS and set
-  `VPS_DATABASE_AUTO_RELEASE_ENABLED` (see [Operations](docs/OPERATIONS.md)).
-  Until then, every migration is applied by hand.
-- **Scent tags:** review the live tags. 44 scents have no wearer and 43 have no
-  guide tags.
-- **Launch:** release flags open one at a time, only after explicit launch
-  approval. All of them stay false until then.
+  `VPS_DATABASE_AUTO_RELEASE_ENABLED`. Until then every migration is applied
+  by hand.
+- **Legal:** India counsel and a CA must review the Telangana-only, no-GST
+  policies. The 2026-08-20 counsel packet predates COM-ADR-035 (it still says
+  Delhivery, India Post and 3–7 days). DPDP Rules phase in around May 2027.
+- **Catalog:** facts, media and stock; review scent tags (44 scents have no
+  wearer, 43 no guide tags).
+- **Neon (optional):** delete the unused project.
 
-## 4. Unverified research
+## 5. Launch
 
-DPDP breach-report timing, India Post's handling of flammables and the exact
-marketplace address fields came from memory, not fetched sources. Courier
-perfume policies are unpublished. From 2026-12-19 web searches (snippets, not
-full pages): Shiprocket individual KYC by Aadhaar OTP, its API endpoints and
-token lifetime (sources disagree), Cashfree onboarding without GST and its
-savings-account rule, Telangana's ₹20 lakh goods threshold, and Shiprocket
-Quick and TGSRTC coverage in Hyderabad. On 2026-12-20 the Shiprocket and
-Cashfree help pages were read in full. They leave open:
-- whether a savings account is accepted;
-- perfume on domestic routes;
-- Cashfree's rule for "Inspired by" products.
-Confirm these with the providers.
+Release flags open one at a time, only after explicit launch approval and the
+[Commerce launch gates](docs/COMMERCE.md#launch-gates). All of them stay false
+until then.

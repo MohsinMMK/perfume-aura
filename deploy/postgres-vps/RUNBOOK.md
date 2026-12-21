@@ -271,11 +271,11 @@ docker volume rm perfume-aura-restore-drill
 
 ## 6. Rollback
 
-If either runtime, grants, backup proof, or browser acceptance fails, return the
-affected application connection setting to Neon, redeploy the prior known-good
-application artifact, and re-verify. The storefront `DATABASE_URL` and
-`STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL` must always switch or roll back as
-one unit. Do not delete the VPS data volume, run destructive Docker commands,
+Production data now lives only on the VPS PostgreSQL; never point a runtime
+back at Neon, which holds none of it. If a runtime, grants or acceptance fail,
+redeploy the prior known-good application artifact and re-verify; recover data
+only from pgBackRest per Operations. The storefront `DATABASE_URL` and
+`STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL` must always change as one unit. Do not delete the VPS data volume, run destructive Docker commands,
 or alter the source database during rollback.
 
 ## 7. Ad-hoc database access

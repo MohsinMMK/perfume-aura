@@ -32,11 +32,12 @@ flowchart LR
 
 | Need | Owner |
 |---|---|
-| Live topology, exact releases, locks, next actions | [CURRENT_STATE.md](docs/CURRENT_STATE.md) |
+| What to do next: owner actions, provider status, engineering work | [BLOCKERS.md](BLOCKERS.md) |
+| Live topology, exact releases, locks | [CURRENT_STATE.md](docs/CURRENT_STATE.md) |
 | Commerce launch blockers B01–B07 | [Launch gates](docs/COMMERCE.md#launch-gates) |
 | Users, routes, live vs locked behavior | [Product behavior](docs/COMMERCE.md#product-behavior) |
 | Code, stack, data, tests, CI | [ENGINEERING.md](docs/ENGINEERING.md) |
-| Hostinger, VPS, DNS, database, deploy, recovery | [OPERATIONS.md](docs/OPERATIONS.md) |
+| Hosting, VPS, DNS, database, deploy, recovery | [OPERATIONS.md](docs/OPERATIONS.md) |
 | Commerce requirements, ADRs, checklist | [COMMERCE.md](docs/COMMERCE.md) |
 | Catalog mappings, legal research, design evidence | [REFERENCE.md](docs/REFERENCE.md) |
 | Agent invariants and finish gates | [AGENTS.md](AGENTS.md) |

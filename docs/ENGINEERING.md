@@ -26,7 +26,7 @@ when extraction is incomplete. Documentation is the fallback for missing edges.
 
 - [Repository and boundaries](#repository-layout-and-boundaries)
 - [Runtime and tooling](#locked-runtime-and-tooling)
-- [Shared UI](#shared-ui-contract)
+- [Shared UI](#ui-contracts)
 - [Data, database, and auth](#data-database-and-auth-contracts)
 - [Local validation and CI](#local-development-and-validation)
 - [Performance engineering](#performance-engineering)
@@ -55,7 +55,7 @@ No static marketing app, generated storefront branch, root `tsconfig.json`, or
 `turbo.json` remains.
 
 - Until `STOREFRONT_PUBLIC_RELEASE=true`, `/shop` is the workbook listing in
-  `apps/storefront/lib/listing-catalog.ts`, not the Neon projection.
+  `apps/storefront/lib/listing-catalog.ts`, not the database projection.
 - Public catalog queries omit cost, raw stock, internal notes, and archives.
 - Cart cookie is `pa_storefront_cart`. Customer cookies use prefix `pa_customer`.
 - `www` → apex is `apps/storefront/next.config.ts` `redirects()` (`permanent:
@@ -281,6 +281,31 @@ projection (`lib/customer-order-tracking.ts`) returns status label, courier,
 AWB and a re-validated link and an allow-listed event timeline, never notes,
 actors, payloads or the failure reason.
 
+Address and shipment schema (`0021`):
+
+- `storefront_customer_addresses` (`storefrontCustomerAddresses`): owned by
+  `user_id` (cascade), `address_type` `home|work|other`, `phone` and optional
+  different `alternate_phone` matching `^\+91[6-9]\d{9}$`, `address_line_2`
+  NOT NULL, `landmark` NULL not empty, `state_code` from `indianStateCodes`
+  (no `IN-`), `postal_code` `^[1-9][0-9]{5}$`, `country = 'IN'`. Limits:
+  recipient ≤160, lines ≤240, landmark ≤160, city ≤120; mirror them in zod.
+  One default per user (partial unique index, 23505: clear the old default
+  first in the same transaction); a trigger refuses the 11th address (23514)
+  and any `user_id` change (55000). The storefront still writes
+  `storefront_customer_profile`; the `0021` backfill ran once, so the change
+  that switches reads to addresses must re-sync.
+- `shipments` adds `tracking_url` (https, ≤2048), `packed_at`,
+  `out_for_delivery_at`, `last_delivery_failure_at` and a customer-safe
+  `delivery_failure_reason` (≤280, requires the failure time).
+- `shipment_events` is Ops-only and append-only (55000 on UPDATE/DELETE), with
+  a composite FK on `(shipment_id, order_id)`, `source` `manual|webhook|poll`,
+  `actor_id` exactly for `manual`, `raw_payload` only for webhook/poll,
+  required `occurred_at` and a unique `idempotency_key` (≤200).
+- Grants: storefront reads/writes addresses and reads shipments, with no access
+  to `shipment_events`; Ops reads addresses and selects/inserts
+  `shipment_events`. New order event types that staff should see by name go in
+  `STAFF_VISIBLE_ORDER_EVENT_TYPES`.
+
 ## Local development and validation
 
 ```bash
@@ -435,5 +460,5 @@ Activation procedure:
 ## Pending outcome
 
 Do not treat CI `quality` as `pnpm check`. Capture privacy-safe Core Web Vitals
-only after approved catalog content is live. Next production actions live in
-[`CURRENT_STATE.md`](CURRENT_STATE.md).
+only after approved catalog content is live. Next actions live in
+[`BLOCKERS.md`](../BLOCKERS.md).

@@ -20,6 +20,18 @@ shipping, stock or reviews before the corresponding gates pass.
 
 ### India payment and trademark sources
 
+#### Delivery and payment provider research (unverified)
+
+Until a provider confirms in writing, treat these as open: whether Cashfree
+accepts a savings account for settlement, its rule for `Inspired by`
+products, and which Shiprocket partners carry perfume on domestic road routes.
+Shiprocket individual KYC by Aadhaar OTP, its API endpoints and token
+lifetime, Cashfree onboarding without GST, Telangana's ₹20 lakh goods
+threshold, and Shiprocket Quick and TGSRTC coverage in Hyderabad came from
+search snippets (2026-12-19); the providers' help pages were read in full on
+2026-12-20. DPDP breach-report timing, India Post's handling of flammables and
+marketplace address fields came from memory. Confirm each before relying on it.
+
 #### Cashfree prepaid UPI
 
 COM-ADR-030 supersedes COM-ADR-025: checkout is prepaid-only through Cashfree
@@ -100,7 +112,7 @@ Status: owner-reviewed mapping register for catalog planning. This file is not p
 - `source_name` remains the exact supplied transcription and never changes here.
 - Approved mappings feed the live `Inspired by <brand> <reference>` listing
   titles (COM-ADR-029 / 033). That listing is identity only, not legal
-  clearance or Neon publication.
+  clearance or database publication.
 - Evidence URLs and evidence metadata support identity research only. They do not grant trademark permission or approve a disclaimer.
 - `owner_approved_title_reference` records the exact brand/reference string
   used to generate the storefront listing title and slug. It is not
