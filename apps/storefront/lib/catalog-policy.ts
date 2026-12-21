@@ -12,3 +12,11 @@ export function isPublicCatalogEnabled(
 ): boolean {
   return environment.STOREFRONT_PUBLIC_RELEASE === "true";
 }
+
+/** The environment half of the checkout gate; `checkout_enabled` is the other. */
+export function isCheckoutReleaseApproved(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return isPublicCatalogEnabled(environment) &&
+    environment.STOREFRONT_CHECKOUT_RELEASE_APPROVED === "true";
+}

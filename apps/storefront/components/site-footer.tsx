@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, CallIcon, Location01Icon } from "@hugeicons/core-free-icons";
+import { policyLinks } from "@/lib/policy-links";
 import {
   perfumeAuraGoogleMapsUrl,
   perfumeAuraInstagramUrl,
@@ -29,13 +30,6 @@ const navigation = [
 const profiles = [
   ["Instagram", perfumeAuraInstagramUrl],
   ["Justdial", perfumeAuraJustdialUrl],
-] as const;
-
-const policies = [
-  ["Shipping", "/shipping"],
-  ["Returns", "/returns"],
-  ["Privacy", "/privacy"],
-  ["Terms", "/terms"],
 ] as const;
 
 export function SiteFooter() {
@@ -129,7 +123,7 @@ export function SiteFooter() {
       <div className="mt-3 grid w-full justify-items-center gap-x-6 border-t border-dashed border-[color:var(--aura-rule)] px-[var(--aura-gutter)] pt-3 text-center text-[0.62rem] uppercase tracking-[0.08em] text-[color:rgb(245_228_199_/_65%)] md:grid-cols-[auto_1fr_auto] md:items-center md:text-left lg:grid-cols-[1fr_auto_1fr] lg:px-[var(--aura-gutter-lg)]">
         <p className="flex min-h-11 items-center md:justify-self-start">© {new Date().getFullYear()} Perfume Aura. All rights reserved.</p>
         <div className="flex flex-wrap justify-center gap-x-5 md:gap-x-4">
-          {policies.map(([label, href]) => <Link key={href} href={href} prefetch={false} className="inline-flex min-h-11 items-center hover:text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)]">{label}</Link>)}
+          {policyLinks.map(([label, href]) => <Link key={href} href={href} prefetch={false} className="inline-flex min-h-11 items-center hover:text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)]">{label}</Link>)}
         </div>
         <a
           href="https://khanect.com"

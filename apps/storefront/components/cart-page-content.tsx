@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, MinusSignIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@perfume-aura/ui/components/button";
 import { formatMoney } from "@/lib/money";
+import { cartDeliveryNote } from "@/lib/order-totals";
 import { CartLineImage } from "./cart-line-image";
 import { DeliveryPinCheck } from "./delivery-pin-check";
 import { useCart, useCartQuantityControl } from "./cart-provider";
@@ -63,11 +64,14 @@ export function CartPageContent() {
       </div>
       <aside className="border border-black/20 bg-[#fbf8f2] p-6 lg:sticky lg:top-28 lg:self-start">
         <h2 className="font-display text-3xl">Summary</h2>
-        <div className="mt-6 flex justify-between border-t border-black/20 pt-4 text-sm">
+        <p className="mt-6 border-t border-black/20 pt-4 text-sm leading-5 text-[var(--aura-text-muted-on-ivory)]">{cartDeliveryNote}</p>
+        <div className="mt-3 flex justify-between text-sm">
           <span>Subtotal</span>
           <strong>{formatMoney(cart.subtotal)}</strong>
         </div>
-        <p className="mt-4 text-xs leading-5 text-[var(--aura-text-muted-on-ivory)]">Shipping and tax details are not included in this preview.</p>
+        {!cart.checkoutEnabled ? (
+          <p className="mt-4 text-xs leading-5 text-[var(--aura-text-muted-on-ivory)]">Tax details are not included in this preview.</p>
+        ) : null}
         <div className="mt-5 border-y border-black/20 py-4">
           <p className="text-xs font-semibold uppercase tracking-[0.16em]">How checkout will work</p>
           <ol className="mt-3 grid gap-2 text-sm text-[var(--aura-text-muted-on-ivory)]">

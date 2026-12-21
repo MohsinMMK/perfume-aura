@@ -631,8 +631,8 @@ slides plus editorial studies.
   approval.
 
 Implemented flags-off, not live visitor behavior: verified checkout, Google
-One Tap, Cashfree UPI, one saved delivery profile, reviews, and 7-day
-returns. See [`COMMERCE.md`](COMMERCE.md).
+One Tap, Cashfree UPI, an address book of up to 10 saved addresses, reviews,
+and 7-day returns. See [`COMMERCE.md`](COMMERCE.md).
 
 ### Operations screens
 

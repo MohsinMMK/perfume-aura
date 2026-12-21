@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
+  addressUnavailableMessage,
   checkoutInProgressMessage,
   checkoutPreparingMessage,
   CheckoutUserError,
@@ -25,9 +26,7 @@ import {
   products,
   productVariants,
   reserveCheckoutStock,
-  resolveDeliverableState,
   sql,
-  storefrontCustomerProfile,
   variantPrices,
 } from "@perfume-aura/db";
 import { createCashfreeOrder } from "./cashfree";
@@ -40,23 +39,40 @@ import {
   checkoutCartSnapshotChanged,
   compareCheckoutCartSet,
 } from "./checkout-cart-eligibility";
-import { deliveryProfileInputSchema } from "./customer-profile";
+import { getCustomerAddress, saveCheckoutAddress } from "./customer-addresses";
+import { indianStateNames, newAddressStateCode, type DeliveryAddress } from "./delivery-address";
+import { deliveryAddressInputSchema } from "./delivery-address-input";
 import {
   courierLabel,
   findServiceablePin,
   outsideDeliveryAreaCustomerMessage,
 } from "./delivery-serviceability";
 import { isCustomerAuthEnabled } from "./customer-auth-policy";
+import { orderTotals } from "./order-totals";
 
-const checkoutInputSchema = deliveryProfileInputSchema.extend({
+const checkoutInputSchema = z.object({
   requestId: z.string().uuid(),
   cartLines: z.array(z.object({
     variantId: z.string().uuid(),
     quantity: z.number().int().min(1).max(10),
     amountMinor: z.number().int().positive(),
   })).min(1).max(100),
-  saveAddress: z.boolean().default(false),
+  delivery: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("saved"),
+      addressId: z.uuid(),
+      /** The edit time of the address the shopper was shown. */
+      updatedAt: z.iso.datetime(),
+    }),
+    z.object({
+      kind: z.literal("new"),
+      address: deliveryAddressInputSchema,
+      saveAddress: z.boolean().default(false),
+    }),
+  ]),
 });
+
+type CheckoutInput = z.infer<typeof checkoutInputSchema>;
 
 export type CheckoutCustomerIdentity = Readonly<{ userId: string; email: string }>;
 
@@ -89,8 +105,36 @@ function orderPath(orderNumber: string): string {
   return `/account/orders/${encodeURIComponent(orderNumber)}`;
 }
 
+/**
+ * The address this order ships to. A saved one is read by id and owner, and
+ * only as the shopper last saw it: an edit in another tab must be reviewed.
+ */
+async function resolveDeliveryAddress(
+  userId: string,
+  delivery: CheckoutInput["delivery"],
+): Promise<DeliveryAddress> {
+  if (delivery.kind === "new") return { ...delivery.address, stateCode: newAddressStateCode };
+  const saved = await getCustomerAddress(userId, delivery.addressId);
+  if (!saved || saved.updatedAt !== delivery.updatedAt) {
+    throw new CheckoutUserError("ADDRESS_UNAVAILABLE", addressUnavailableMessage);
+  }
+  return {
+    addressType: saved.addressType,
+    recipientName: saved.recipientName,
+    phone: saved.phone,
+    alternatePhone: saved.alternatePhone,
+    addressLine1: saved.addressLine1,
+    addressLine2: saved.addressLine2,
+    landmark: saved.landmark,
+    city: saved.city,
+    stateCode: saved.stateCode,
+    postalCode: saved.postalCode,
+  };
+}
+
 function payloadDigest(
-  input: z.infer<typeof checkoutInputSchema>,
+  input: CheckoutInput,
+  address: DeliveryAddress,
   identity: CheckoutCustomerIdentity,
   cartToken: string,
 ): string {
@@ -100,8 +144,10 @@ function payloadDigest(
     cart: digest(cartToken),
     userId: identity.userId,
     email: identity.email.trim().toLowerCase(),
-    ...input,
+    requestId: input.requestId,
     cartLines: canonicalCartLines,
+    delivery: input.delivery,
+    address,
   }));
 }
 
@@ -150,7 +196,6 @@ export async function placeCheckoutOrder(
     userId: identity.userId,
     email: z.string().email().max(320).parse(identity.email).toLowerCase(),
   };
-  const requestPayloadDigest = payloadDigest(input, customer, cartToken);
   if (!isCustomerAuthEnabled()) {
     throw new Error("Customer authentication is not available yet");
   }
@@ -160,6 +205,8 @@ export async function placeCheckoutOrder(
   if (Number(process.env.CASHFREE_PAYMENT_TTL_MINUTES) !== 20) {
     throw new Error("Cashfree payment TTL must be configured to 20 minutes");
   }
+  const address = await resolveDeliveryAddress(customer.userId, input.delivery);
+  const requestPayloadDigest = payloadDigest(input, address, customer, cartToken);
   const replay = await replayCheckout(input.requestId, requestPayloadDigest, customer.userId);
   if (replay) return replay;
 
@@ -185,8 +232,10 @@ export async function placeCheckoutOrder(
   ) {
     throw new Error("Checkout shipping policy does not match the approved launch policy");
   }
-  const flatShippingAmountMinor = settings.flatShippingAmountMinor;
-  const freeShippingThresholdMinor = settings.freeShippingThresholdMinor;
+  const deliveryCharge = {
+    flatShippingAmountMinor: settings.flatShippingAmountMinor,
+    freeShippingThresholdMinor: settings.freeShippingThresholdMinor,
+  };
 
   const [cart] = await db.select({ id: commerceCarts.id, status: commerceCarts.status })
     .from(commerceCarts).where(eq(commerceCarts.tokenDigest, digest(cartToken))).limit(1);
@@ -201,13 +250,16 @@ export async function placeCheckoutOrder(
   const finalizationDeadlineAt = new Date(Date.now() + 40 * 60 * 1_000);
   const createdOrderNumber = createOrderNumber();
   const shippingAddress = {
-    recipientName: input.recipientName,
-    phone: input.phone,
-    addressLine1: input.addressLine1,
-    addressLine2: input.addressLine2 || null,
-    city: input.city,
-    state: input.state,
-    postalCode: input.postalCode,
+    recipientName: address.recipientName,
+    phone: address.phone,
+    alternatePhone: address.alternatePhone,
+    addressLine1: address.addressLine1,
+    addressLine2: address.addressLine2,
+    landmark: address.landmark,
+    city: address.city,
+    state: indianStateNames[address.stateCode],
+    stateCode: address.stateCode,
+    postalCode: address.postalCode,
     country: "IN" as const,
     taxTreatment: settings.taxTreatment,
   };
@@ -234,8 +286,8 @@ export async function placeCheckoutOrder(
 
     // COM-ADR-035: an active Telangana PIN with a courier, and an address
     // in the same state (no inter-state supply before GST registration).
-    const serviceability = await findServiceablePin(transaction, input.postalCode);
-    if (!serviceability || resolveDeliverableState(input.state) !== serviceability.stateCode) {
+    const serviceability = await findServiceablePin(transaction, address.postalCode);
+    if (!serviceability || address.stateCode !== serviceability.stateCode) {
       throw new CheckoutUserError("PIN_NOT_SERVICEABLE", outsideDeliveryAreaCustomerMessage);
     }
 
@@ -307,13 +359,10 @@ export async function placeCheckoutOrder(
       return { cartChanged: true as const };
     }
 
-    const subtotalAmountMinor = lines.reduce(
-      (sum, line) => sum + line.amountMinor * line.quantity,
-      0,
+    const { subtotalAmountMinor, shippingAmountMinor, totalAmountMinor } = orderTotals(
+      lines.reduce((sum, line) => sum + line.amountMinor * line.quantity, 0),
+      deliveryCharge,
     );
-    const freeShipping = subtotalAmountMinor >= freeShippingThresholdMinor;
-    const shippingAmountMinor = freeShipping ? 0 : flatShippingAmountMinor;
-    const totalAmountMinor = subtotalAmountMinor + shippingAmountMinor;
     if (totalAmountMinor <= 0) throw new Error("Order total must be positive");
 
     const availableCouriers = [courierLabel(serviceability.courier)];
@@ -379,31 +428,8 @@ export async function placeCheckoutOrder(
     }).returning({ id: paymentAttempts.id });
     if (!attempt) throw new Error("Payment attempt could not be created");
 
-    if (input.saveAddress) {
-      await transaction.insert(storefrontCustomerProfile).values({
-        userId: customer.userId,
-        recipientName: input.recipientName,
-        phone: input.phone,
-        addressLine1: input.addressLine1,
-        addressLine2: input.addressLine2 || null,
-        city: input.city,
-        state: input.state,
-        postalCode: input.postalCode,
-        country: "IN",
-      }).onConflictDoUpdate({
-        target: storefrontCustomerProfile.userId,
-        set: {
-          recipientName: input.recipientName,
-          phone: input.phone,
-          addressLine1: input.addressLine1,
-          addressLine2: input.addressLine2 || null,
-          city: input.city,
-          state: input.state,
-          postalCode: input.postalCode,
-          country: "IN",
-          updatedAt: new Date(),
-        },
-      });
+    if (input.delivery.kind === "new" && input.delivery.saveAddress) {
+      await saveCheckoutAddress(transaction, customer.userId, address);
     }
     await transaction.update(commerceCarts)
       .set({ customerUserId: customer.userId, status: "converted", updatedAt: new Date() })
@@ -439,9 +465,9 @@ export async function placeCheckoutOrder(
       idempotencyKey: input.requestId,
       customer: {
         id: `account-${digest(customer.userId).slice(0, 24)}`,
-        name: input.recipientName,
+        name: address.recipientName,
         email: customer.email,
-        phone: input.phone,
+        phone: address.phone,
       },
       returnUrl: new URL(`${orderPath(createdOrderNumber)}?payment=return`, storefrontUrl).toString(),
       notifyUrl: new URL("/api/payments/cashfree/webhook", storefrontUrl).toString(),

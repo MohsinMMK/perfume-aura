@@ -3,6 +3,8 @@
 
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
 
+@custom-variant checkout (.aura-checkout &);
+
 :root {
   --font-sans: var(--font-inter-tight);
   --font-heading: var(--font-londrina-solid);
@@ -33,6 +35,11 @@
   --aura-wine: #4f1e25;
   --aura-text-muted-on-ink: rgb(245 228 199 / 55%);
   --aura-text-muted-on-ivory: #655f57;
+  /* Form colours for the ivory pages; `.aura-checkout` below replaces them. */
+  --aura-form-rule: rgb(0 0 0 / 25%);
+  --aura-form-muted: var(--aura-text-muted-on-ivory);
+  --aura-form-accent: var(--aura-ink);
+  --aura-form-error: #991b1b;
   --background: #100b06;
   --foreground: #f5e4c7;
   --card: #f5e4c7;
@@ -50,6 +57,15 @@
   --border: rgb(245 228 199 / 35%);
   --input: rgb(245 228 199 / 35%);
   --ring: #be8d3f;
+}
+
+.aura-checkout {
+  --aura-form-rule: #403932;
+  --aura-form-muted: rgb(255 255 255 / 66%);
+  --aura-form-accent: var(--aura-ivory);
+  --aura-form-error: #ffb4a8;
+  color: #fff;
+  color-scheme: dark;
 }
 
 * {

@@ -166,7 +166,10 @@ Never use Vercel deploy skills.
   only `{deliverable, minDays, maxDays}`, the same "no" for every
   non-deliverable case, and 404 without a database read until the catalog is
   public and checkout is approved. Checkout also refuses an address whose state
-  is not the PIN's state.
+  is not the PIN's state. `POST /api/account/delivery-area` gives a signed-in
+  customer the same answer plus the PIN's `district`, which prefills the city.
+  A new address is always saved and ordered as Telangana: the browser never
+  sends a state.
 
 The following database contracts remain operational safeguards; they are not
 legacy deployment behavior:
@@ -216,7 +219,7 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
 - `/api/customer-auth/[...all]` returns 404 before importing Better Auth; it
   caches the loaded handlers, but a failed load is cleared so the next request
   retries instead of returning 503 until restart.
-- Checkout, reviews, returns, claim-order, and delivery-profile **statically
+- Checkout, reviews, returns, claim-order, addresses, and delivery-area **statically
   import** customer auth (claim-order also imports `@perfume-aura/db`) and then
   404. Do not “fix” that without review.
 - Disabled account **pages** render flags-off UX; they do not 404.
@@ -291,9 +294,13 @@ Address and shipment schema (`0021`):
   recipient ≤160, lines ≤240, landmark ≤160, city ≤120; mirror them in zod.
   One default per user (partial unique index, 23505: clear the old default
   first in the same transaction); a trigger refuses the 11th address (23514)
-  and any `user_id` change (55000). The storefront still writes
-  `storefront_customer_profile`; the `0021` backfill ran once, so the change
-  that switches reads to addresses must re-sync.
+  and any `user_id` change (55000). `apps/storefront/lib/customer-addresses.ts`
+  is the only reader and writer. On the first read or new address it moves a
+  leftover `storefront_customer_profile` row into the book (replacing the
+  `0021` copy if the profile is newer) and deletes the row; nothing writes that
+  table any more. While the PIN check is open, a new or changed
+  PIN must be served; while it is closed, addresses are saved unchecked.
+  Checkout re-checks every PIN either way.
 - `shipments` adds `tracking_url` (https, ≤2048), `packed_at`,
   `out_for_delivery_at`, `last_delivery_failure_at` and a customer-safe
   `delivery_failure_reason` (≤280, requires the failure time).
@@ -329,8 +336,8 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 `pnpm check`.
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
-guard: `scripts/check-test-inventory.mjs`. 91 unit files (471
-cases) and 27 integration files (168 cases). DB integration uses
+guard: `scripts/check-test-inventory.mjs`. 93 unit files (483
+cases) and 29 integration files (183 cases). DB integration uses
 `--test-concurrency=1`.
 
 Ops local bootstrap:

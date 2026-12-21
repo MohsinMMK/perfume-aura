@@ -881,7 +881,7 @@ export function StorefrontMotion() {
   return (
     <div
       ref={progressRef}
-      className="pointer-events-none fixed inset-x-0 top-0 z-[80] h-[3px] origin-left scale-x-0 bg-[var(--aura-orange)] motion-reduce:hidden"
+      className={`pointer-events-none fixed inset-x-0 top-0 z-[80] h-[3px] origin-left scale-x-0 bg-[var(--aura-orange)] motion-reduce:hidden ${pathname === "/checkout" ? "hidden" : ""}`}
       aria-hidden="true"
     />
   );

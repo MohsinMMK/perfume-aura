@@ -258,7 +258,8 @@ shipment tracking columns (https-only `tracking_url`, `packed_at`,
 `delivery_failure_reason`) and the append-only, Ops-only `shipment_events`.
 Storefront gets full DML on addresses and no `shipment_events` access; Ops gets
 read on addresses and select/insert on `shipment_events`. Its one-time backfill
-from `storefront_customer_profile` found no rows in production.
+from `storefront_customer_profile` found no rows in production, and the
+storefront now only moves leftover rows out of that table.
 
 `0022_telangana_serviceability` was applied on 2026-12-20 after full backup
 `20261219-210913F`, with all three grant scripts reapplied without drift. It

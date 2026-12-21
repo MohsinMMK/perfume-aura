@@ -1,0 +1,331 @@
+/** Checkout address, totals and snapshot, against a guarded disposable loopback PostgreSQL database. */
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { after, before, describe, it } from "node:test";
+import {
+  checkoutSessions,
+  commerceCartItems,
+  commerceCarts,
+  commerceOrderEvents,
+  commerceOrders,
+  commerceSettings,
+  db,
+  eq,
+  inArray,
+  locations,
+  paymentAttempts,
+  pool,
+  productMedia,
+  productPublications,
+  products,
+  productVariants,
+  receiveOilLot,
+  shippingServiceability,
+  storefrontCustomerAddresses,
+  storefrontUser,
+  variantPrices,
+} from "@perfume-aura/db";
+import { placeCheckoutOrder } from "./checkout";
+import { lockCommerceForTest } from "./commerce-test-lock";
+import { createCustomerAddress, listCustomerAddresses, updateCustomerAddress } from "./customer-addresses";
+import { getCustomerOrder } from "./customer-orders";
+import type { DeliveryAddress } from "./delivery-address";
+
+const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
+assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
+assert.match(integrationDatabaseUrl.pathname, /^\/perfume_aura_phase\d{2}_[a-z0-9_]+$/);
+assert.doesNotMatch(integrationDatabaseUrl.pathname, /(?:^|[_-])prod(?:uction)?(?:[_-]|$)/i);
+
+const testEnvironment = {
+  STOREFRONT_CUSTOMER_AUTH_ENABLED: "true",
+  STOREFRONT_CHECKOUT_RELEASE_APPROVED: "true",
+  CASHFREE_PAYMENT_TTL_MINUTES: "20",
+  CASHFREE_ENV: "sandbox",
+  CASHFREE_CLIENT_ID: "integration-client",
+  CASHFREE_CLIENT_SECRET: "integration-secret",
+};
+
+// Not used by any other integration file.
+const servedPin = "509901";
+const unservedPin = "509902";
+const price = 45_000;
+
+const address = {
+  addressType: "work",
+  recipientName: "A Customer",
+  phone: "+919876543210",
+  alternatePhone: "+919876543211",
+  addressLine1: "Flat 4, Rose Residency",
+  addressLine2: "Kondapur",
+  landmark: "Opposite the park",
+  city: "Hyderabad",
+  stateCode: "TS",
+  postalCode: servedPin,
+} as const satisfies DeliveryAddress;
+
+function typedAddress(postalCode: string = servedPin) {
+  const { stateCode, ...typed } = { ...address, postalCode };
+  assert.equal(stateCode, "TS");
+  return typed;
+}
+
+describe("checkout delivery address", () => {
+  const originalFetch = globalThis.fetch;
+  const previousEnvironment = new Map<string, string | undefined>();
+  const users: string[] = [];
+  const cashfreeAmounts: number[] = [];
+  let unlockCommerce: () => Promise<void>;
+  let variantId: string;
+
+  before(async () => {
+    unlockCommerce = await lockCommerceForTest();
+    for (const [name, value] of Object.entries(testEnvironment)) {
+      previousEnvironment.set(name, process.env[name]);
+      process.env[name] = value;
+    }
+    globalThis.fetch = async (_request, init) => {
+      const body = JSON.parse(String(init?.body)) as { order_id: string; order_amount: number };
+      cashfreeAmounts.push(body.order_amount);
+      return Response.json({
+        cf_order_id: `cf-${body.order_id}`,
+        order_id: body.order_id,
+        order_currency: "INR",
+        order_amount: body.order_amount,
+        order_status: "ACTIVE",
+        payment_session_id: `session-${body.order_id}`,
+      });
+    };
+
+    const approvedAt = new Date();
+    const suffix = randomUUID();
+    const settings = {
+      flatShippingAmountMinor: 9_900,
+      freeShippingThresholdMinor: 99_900,
+      taxTreatment: "prices_include_approved_tax",
+      taxPolicyApproved: true,
+      taxApprovalReference: "test",
+      catalogLegalApproved: true,
+      legalApprovalReference: "test",
+      supportChannel: "support@perfumeaura.com",
+      supportOperationsApproved: true,
+      shippingPolicyApproved: true,
+      returnsPolicyApproved: true,
+      cancellationPolicyApproved: true,
+      checkoutEnabled: true,
+    } as const;
+    await db.insert(commerceSettings).values({ id: "primary", ...settings })
+      .onConflictDoUpdate({ target: commerceSettings.id, set: settings });
+    await db.insert(shippingServiceability).values({
+      postalCode: servedPin,
+      stateCode: "TS",
+      district: "Narayanpet",
+      active: true,
+      courier: "manual",
+      deliveryMinBusinessDays: 2,
+      deliveryMaxBusinessDays: 4,
+    }).onConflictDoNothing();
+    await db.insert(locations).values({ code: "MAIN", name: "Main" }).onConflictDoNothing();
+
+    const [product] = await db.insert(products)
+      .values({ name: `Checkout test ${suffix}`, slug: `checkout-test-${suffix}`, status: "active" })
+      .returning({ id: products.id });
+    assert.ok(product);
+    const [variant] = await db.insert(productVariants).values({
+      productId: product.id, sku: `CHK-${suffix}`, sizeMl: 50,
+      costCents: 2_500, retailCents: price, quantityOnHand: 100, status: "active",
+    }).returning({ id: productVariants.id });
+    assert.ok(variant);
+    variantId = variant.id;
+    await db.insert(productPublications).values({
+      productId: product.id, publicName: "Checkout test", publicSlug: `checkout-test-${suffix}`, status: "published",
+      legalApprovedAt: approvedAt, legalApprovalReference: "test",
+      contentApprovedAt: approvedAt, contentApprovalReference: "test",
+      mediaApprovedAt: approvedAt, mediaApprovalReference: "test", publishedAt: approvedAt,
+    });
+    await db.insert(productMedia).values({
+      productId: product.id, kind: "pack", storageKey: `test/${suffix}.webp`, altText: "Test pack",
+      width: 100, height: 100, position: 0, approvedAt, approvalReference: "test",
+    });
+    await db.insert(variantPrices).values({
+      variantId, amountMinor: price, approvedAt, approvalReference: "test", active: true,
+    });
+    await receiveOilLot({ productId: product.id, kgBottles: 5, idempotencyKey: `oil-checkout-${suffix}` });
+  });
+
+  after(async () => {
+    globalThis.fetch = originalFetch;
+    for (const [name, value] of previousEnvironment) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await db.delete(shippingServiceability).where(eq(shippingServiceability.postalCode, servedPin));
+    if (users.length) {
+      // Orders are kept (they are history); park their attempts so the shared
+      // reconciliation queue other test files count from never picks them up.
+      const orders = await db.select({ id: commerceOrders.id }).from(commerceOrders)
+        .where(inArray(commerceOrders.customerUserId, users));
+      if (orders.length) {
+        await db.update(paymentAttempts).set({ nextReconcileAt: new Date("2099-01-01T00:00:00.000Z") })
+          .where(inArray(paymentAttempts.orderId, orders.map((order) => order.id)));
+      }
+    }
+    await unlockCommerce();
+    await pool.end();
+  });
+
+  async function customer(): Promise<{ userId: string; email: string }> {
+    const userId = `checkout-test-${randomUUID()}`;
+    const email = `${userId}@example.invalid`;
+    await db.insert(storefrontUser).values({ id: userId, name: "Checkout test", email, emailVerified: true });
+    users.push(userId);
+    return { userId, email };
+  }
+
+  async function cart(quantity: number): Promise<string> {
+    const token = randomUUID();
+    const [row] = await db.insert(commerceCarts).values({
+      tokenDigest: createHash("sha256").update(token).digest("hex"),
+      expiresAt: new Date(Date.now() + 3_600_000),
+    }).returning({ id: commerceCarts.id });
+    assert.ok(row);
+    await db.insert(commerceCartItems).values({ cartId: row.id, variantId, quantity });
+    return token;
+  }
+
+  const request = (quantity: number, delivery: unknown) => ({
+    requestId: randomUUID(),
+    cartLines: [{ variantId, quantity, amountMinor: price }],
+    delivery,
+  });
+
+  async function storedOrder(orderNumber: string) {
+    const [order] = await db.select().from(commerceOrders).where(eq(commerceOrders.orderNumber, orderNumber));
+    assert.ok(order);
+    return order;
+  }
+
+  async function ordersOf(userId: string): Promise<number> {
+    return (await db.select({ id: commerceOrders.id }).from(commerceOrders)
+      .where(eq(commerceOrders.customerUserId, userId))).length;
+  }
+
+  it("ships to the saved address and keeps the whole of it on the order", async () => {
+    const shopper = await customer();
+    const saved = await createCustomerAddress(shopper.userId, address);
+    const token = await cart(1);
+    const input = request(1, { kind: "saved", addressId: saved.id, updatedAt: saved.updatedAt });
+    const placed = await placeCheckoutOrder(input, token, shopper);
+    const order = await storedOrder(placed.orderNumber);
+    const snapshot = {
+      recipientName: "A Customer",
+      phone: "+919876543210",
+      alternatePhone: "+919876543211",
+      addressLine1: "Flat 4, Rose Residency",
+      addressLine2: "Kondapur",
+      landmark: "Opposite the park",
+      city: "Hyderabad",
+      state: "Telangana",
+      stateCode: "TS",
+      postalCode: servedPin,
+      country: "IN",
+      taxTreatment: "prices_include_approved_tax",
+      availableCouriers: ["Own rider"],
+      deliveryEstimateBusinessDays: { minimum: 2, maximum: 4 },
+    };
+    assert.deepEqual(order.shippingAddressSnapshot, snapshot);
+    assert.deepEqual(
+      [order.subtotalAmountMinor, order.shippingAmountMinor, order.totalAmountMinor],
+      [45_000, 9_900, 54_900],
+    );
+    assert.equal(cashfreeAmounts.at(-1), 549);
+
+    // Double submit returns the same payment, and a later edit leaves the order alone.
+    assert.deepEqual(await placeCheckoutOrder(input, token, shopper), placed);
+    await updateCustomerAddress(shopper.userId, saved.id, { ...address, city: "Warangal", landmark: null });
+    assert.deepEqual((await storedOrder(placed.orderNumber)).shippingAddressSnapshot, snapshot);
+    assert.equal(await ordersOf(shopper.userId), 1);
+  });
+
+  it("delivers free from ₹999 and saves a new address only when asked", async () => {
+    for (const saveAddress of [true, false]) {
+      const shopper = await customer();
+      const placed = await placeCheckoutOrder(
+        request(3, { kind: "new", address: typedAddress(), saveAddress }), await cart(3), shopper,
+      );
+      const order = await storedOrder(placed.orderNumber);
+      assert.deepEqual([order.shippingAmountMinor, order.totalAmountMinor], [0, 135_000]);
+      assert.equal((await listCustomerAddresses(shopper.userId)).length, saveAddress ? 1 : 0);
+    }
+  });
+
+  it("takes the order when the address book is already full", async () => {
+    const shopper = await customer();
+    for (let index = 0; index < 10; index += 1) {
+      await createCustomerAddress(shopper.userId, { ...address, addressLine1: `House ${index}, Rose Lane` });
+    }
+    await placeCheckoutOrder(
+      request(1, { kind: "new", address: typedAddress(), saveAddress: true }), await cart(1), shopper,
+    );
+    assert.equal(await ordersOf(shopper.userId), 1);
+    assert.equal((await listCustomerAddresses(shopper.userId)).length, 10);
+  });
+
+  it("refuses another customer's address and one edited since it was shown", async () => {
+    const [owner, shopper] = [await customer(), await customer()];
+    const others = await createCustomerAddress(owner.userId, address);
+    const own = await createCustomerAddress(shopper.userId, address);
+    await updateCustomerAddress(shopper.userId, own.id, { ...address, city: "Warangal" });
+    const token = await cart(1);
+    for (const saved of [others, own]) {
+      await assert.rejects(
+        placeCheckoutOrder(
+          request(1, { kind: "saved", addressId: saved.id, updatedAt: saved.updatedAt }), token, shopper,
+        ),
+        { code: "ADDRESS_UNAVAILABLE" },
+      );
+    }
+    assert.equal(await ordersOf(shopper.userId), 0);
+  });
+
+  it("refuses a PIN outside the delivery area and an address in another state, before any order or payment", async () => {
+    const shopper = await customer();
+    const paymentsBefore = cashfreeAmounts.length;
+    const [otherState] = await db.insert(storefrontCustomerAddresses)
+      .values({ ...address, userId: shopper.userId, stateCode: "KA", isDefault: true })
+      .returning({ id: storefrontCustomerAddresses.id, updatedAt: storefrontCustomerAddresses.updatedAt });
+    assert.ok(otherState);
+    const token = await cart(1);
+    for (const delivery of [
+      { kind: "new", address: typedAddress(unservedPin), saveAddress: true },
+      { kind: "saved", addressId: otherState.id, updatedAt: otherState.updatedAt.toISOString() },
+    ]) {
+      await assert.rejects(placeCheckoutOrder(request(1, delivery), token, shopper), { code: "PIN_NOT_SERVICEABLE" });
+    }
+    assert.equal(await ordersOf(shopper.userId), 0);
+    assert.equal(cashfreeAmounts.length, paymentsBefore);
+    assert.equal((await listCustomerAddresses(shopper.userId)).length, 1);
+    const sessions = await db.select({ id: checkoutSessions.id }).from(checkoutSessions)
+      .where(eq(checkoutSessions.email, shopper.email));
+    assert.equal(sessions.length, 0);
+  });
+
+  it("shows the order's shipment steps to its customer only", async () => {
+    const [shopper, stranger] = [await customer(), await customer()];
+    const placed = await placeCheckoutOrder(
+      request(1, { kind: "new", address: typedAddress() }), await cart(1), shopper,
+    );
+    const order = await storedOrder(placed.orderNumber);
+    await db.insert(commerceOrderEvents).values(["packed", "shipped", "out_for_delivery"].map((eventType, index) => ({
+      orderId: order.id,
+      eventType,
+      idempotencyKey: `${eventType}:${order.id}`,
+      createdAt: new Date(Date.now() + (index + 1) * 60_000),
+    })));
+    const shown = await getCustomerOrder(shopper.userId, placed.orderNumber);
+    assert.deepEqual(
+      shown?.timeline.map((entry) => entry.label),
+      ["Order placed", "Packed", "Shipped", "Out for delivery"],
+    );
+    assert.equal(await getCustomerOrder(stranger.userId, placed.orderNumber), null);
+  });
+});

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
+import { cartDeliveryNote } from "./order-totals";
 
 describe("authenticated UPI checkout contract", () => {
   it("derives customer identity on the server and accepts no client payment method or email", async () => {
@@ -27,8 +28,8 @@ describe("authenticated UPI checkout contract", () => {
       readFile(new URL("./checkout.ts", import.meta.url), "utf8"),
       readFile(new URL("../app/api/delivery/pin-check/route.ts", import.meta.url), "utf8"),
     ]);
-    assert.match(checkout, /findServiceablePin\(transaction, input\.postalCode\)/);
-    assert.match(checkout, /resolveDeliverableState\(input\.state\) !== serviceability\.stateCode/);
+    assert.match(checkout, /findServiceablePin\(transaction, address\.postalCode\)/);
+    assert.match(checkout, /address\.stateCode !== serviceability\.stateCode/);
     assert.match(checkout, /"PIN_NOT_SERVICEABLE", outsideDeliveryAreaCustomerMessage/);
     assert.ok(
       checkout.indexOf("findServiceablePin(") < checkout.indexOf("createCashfreeOrder("),
@@ -39,5 +40,55 @@ describe("authenticated UPI checkout contract", () => {
     assert.match(pinRoute, /isTrustedStorefrontMutation/);
     assert.match(pinRoute, /pinCheckResponse\(pin\)/);
     assert.match(pinRoute, /"Cache-Control": "no-store"/);
+  });
+
+  it("closes the page behind the release gate and the address lookups behind sign-in", async () => {
+    const [page, areaRoute, customerApi] = await Promise.all([
+      readFile(new URL("../app/checkout/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../app/api/account/delivery-area/route.ts", import.meta.url), "utf8"),
+      readFile(new URL("./customer-api.ts", import.meta.url), "utf8"),
+    ]);
+    assert.match(page, /const policy = await loadApprovedCommercePolicy\(\);\s*if \(!policy\) notFound\(\);/);
+    assert.ok(page.indexOf("notFound();") < page.indexOf("createCustomerAuth().api"));
+    assert.ok(page.indexOf("!session.user.emailVerified") < page.indexOf("listCustomerAddresses("));
+    assert.ok(areaRoute.indexOf("isPinCheckAvailable()") < areaRoute.indexOf("verifiedCustomer("));
+    assert.match(customerApi, /isTrustedStorefrontMutation/);
+    assert.match(customerApi, /emailVerified/);
+  });
+
+  it("gives an open checkout only the wordmark and the policies, and a closed one the site's own navigation", async () => {
+    const [shell, routeChrome, chrome] = await Promise.all([
+      readFile(new URL("../components/storefront-shell.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/storefront-route-chrome.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/checkout-chrome.tsx", import.meta.url), "utf8"),
+    ]);
+    assert.match(shell, /const checkoutOpen = customerAuthEnabled && isCheckoutReleaseApproved\(\);/);
+    assert.match(shell, /<StorefrontHeaderChrome checkout=\{checkoutOpen \? <CheckoutHeader \/> : null\}>\s*<SiteHeader /);
+    assert.match(shell, /<StorefrontRouteChrome checkout=\{checkoutOpen \? <CheckoutFooter \/> : null\}>\s*<SiteFooter /);
+    assert.match(routeChrome, /usePathname\(\) === "\/checkout" && checkout \? checkout : children/);
+    assert.match(routeChrome, /pathname === "\/checkout" && checkout\) return checkout;/);
+    assert.deepEqual([...chrome.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), ["/"]);
+    assert.match(chrome, /policyLinks\.map/);
+  });
+
+  it("fixes the state, takes the PIN first and holds payment until it is deliverable", async () => {
+    const [fields, form] = await Promise.all([
+      readFile(new URL("../components/address-fields.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/checkout-form.tsx", import.meta.url), "utf8"),
+    ]);
+    assert.match(fields, /value=\{indianStateNames\[stateCode\]\} readOnly/);
+    assert.doesNotMatch(fields, /name="state/);
+    assert.ok(fields.indexOf('name="postalCode"') < fields.indexOf('name="city"'));
+    assert.match(form, /disabled=\{Boolean\(blocked\) \|\| pending \|\| loading\}/);
+    assert.match(form, /if \(blocked \|\| pending \|\| loading \|\| !cart\) return;/);
+  });
+
+  it("tells the shopper in both carts where the delivery charge comes from", async () => {
+    assert.equal(cartDeliveryNote, "Delivery: calculated at checkout from your PIN");
+    for (const file of ["cart-drawer.tsx", "cart-page-content.tsx"]) {
+      const source = await readFile(new URL(`../components/${file}`, import.meta.url), "utf8");
+      const note = source.indexOf("{cartDeliveryNote}");
+      assert.ok(note > 0 && note < source.indexOf("Subtotal"), file);
+    }
   });
 });

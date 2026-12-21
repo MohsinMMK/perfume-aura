@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import {
+  isCheckoutReleaseApproved,
   isPreviewCatalogEnabled,
   isPublicCatalogEnabled,
 } from "@/lib/catalog-policy";
@@ -10,18 +11,20 @@ import {
 } from "@/lib/customer-auth-policy";
 import { CartProvider } from "./cart-provider";
 import { CartDrawer } from "./cart-drawer";
+import { CheckoutFooter, CheckoutHeader } from "./checkout-chrome";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { SmoothScroll } from "./smooth-scroll";
 import { StorefrontMotion } from "./storefront-motion";
 import { GoogleOneTapPrompt } from "./google-one-tap-prompt";
-import { StorefrontRouteChrome } from "./storefront-route-chrome";
+import { StorefrontHeaderChrome, StorefrontRouteChrome } from "./storefront-route-chrome";
 import { WhatsAppContactAction } from "./whatsapp-contact-action";
 
 export function StorefrontShell({ children }: Readonly<{ children: ReactNode }>) {
   const loadRemoteCart =
     isPreviewCatalogEnabled() || isPublicCatalogEnabled();
   const customerAuthEnabled = isCustomerAuthEnabled();
+  const checkoutOpen = customerAuthEnabled && isCheckoutReleaseApproved();
   const googleClientId = customerAuthEnabled
     ? resolveCustomerGoogleClientId()
     : null;
@@ -42,9 +45,11 @@ export function StorefrontShell({ children }: Readonly<{ children: ReactNode }>)
       >
         Skip to content
       </a>
-      <SiteHeader customerAuthEnabled={customerAuthEnabled} />
+      <StorefrontHeaderChrome checkout={checkoutOpen ? <CheckoutHeader /> : null}>
+        <SiteHeader customerAuthEnabled={customerAuthEnabled} />
+      </StorefrontHeaderChrome>
       <main id="main-content">{children}</main>
-      <StorefrontRouteChrome>
+      <StorefrontRouteChrome checkout={checkoutOpen ? <CheckoutFooter /> : null}>
         <SiteFooter />
         <WhatsAppContactAction />
       </StorefrontRouteChrome>

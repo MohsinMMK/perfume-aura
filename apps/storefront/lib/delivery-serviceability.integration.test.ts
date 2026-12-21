@@ -40,6 +40,7 @@ describe("delivery serviceability lookup", { concurrency: false }, () => {
   it("serves an active Telangana PIN with its own day range and courier", async () => {
     assert.deepEqual(await findServiceablePin(db, pins.active), {
       stateCode: "TS",
+      district: "Hanumakonda",
       courier: "shiprocket",
       deliveryMinBusinessDays: 2,
       deliveryMaxBusinessDays: 4,
