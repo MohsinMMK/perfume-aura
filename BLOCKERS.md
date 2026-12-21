@@ -60,12 +60,6 @@ wallets or submit KYC. These steps are yours.
 
 Fixes that need no owner input, in order:
 
-- **Trusted client IP for rate limits (Ops is live):** neither Ops nor
-  customer auth sets `advanced.ipAddress`. If the app cannot resolve a client
-  IP, Better Auth puts every visitor in one shared bucket per path, so Ops
-  sign-in (5 a minute) could be locked for everyone. Confirm from the Ops
-  container log ("could not determine a client IP") and the VPS Caddyfile,
-  then configure `cf-connecting-ip` or trusted proxies for both apps.
 - **Policy text vs product:** the shipping page still says a fixed
   3–7 business days (`lib/policy-content.ts:7`, test
   `policy-publication.test.ts:49`) against COM-ADR-035's per-PIN 1–15 days.

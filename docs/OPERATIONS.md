@@ -107,7 +107,10 @@ Public traffic reaches the VPS only through Cloudflare:
   add the new ranges, then remove retired ones. Never open 80/443 to Anywhere.
 - Caddy still terminates origin TLS with its own Let's Encrypt certificates and
   sets `X-Forwarded-For`/`X-Real-IP` from `CF-Connecting-IP`. Trust that only
-  while the firewall restricts origin traffic to Cloudflare. Keep the zone's SSL
+  while the firewall restricts origin traffic to Cloudflare. Better Auth in
+  both apps reads that single-value `X-Forwarded-For` by default for per-IP
+  rate limits; without it every visitor would share one bucket per path (it
+  logs "could not determine a client IP"). Keep the header. Keep the zone's SSL
   mode at Full (strict); check origin renewals in the Caddy journal, since ACME
   now passes through the proxy.
 - Both Perfume Aura `reverse_proxy` blocks set `lb_try_duration 10s` and
