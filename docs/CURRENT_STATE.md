@@ -7,7 +7,7 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `8804dd7274cc8a2439831a0b80e9fe50bd50ea2f` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `825dbd56380160c47a6bbe89ebe920ce2ab10bf1` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6a414a024b8b607e33cba2da0fe18f0bc9cd998c` |
@@ -70,8 +70,11 @@ outside it is still open.
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
 - Ops runs `6a414a02` (dispatch run `50540520525`): shipment steps, the
   Telangana PIN import and customer order tracking.
-- The storefront runs `8804dd72` (main run `50743823552`, storefront-only):
-  the closed PIN-first checkout and the address book of up to 10 addresses,
+- The storefront runs `825dbd56` (main run `50755435928`, storefront-only):
+  the finished customer accounts (paged orders, name, password change and
+  reset, confirmed deletion), payment resume and the CSP rule that lets the
+  browser reach Cashfree, all closed; the PIN-first checkout, the address book
+  of up to 10 addresses,
   Telangana-only per-PIN delivery (the public PIN check stays 404 while flags
   are closed), the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
   false) worded for 1 to 15 business days by PIN, order times in IST, and
