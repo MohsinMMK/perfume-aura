@@ -17,6 +17,9 @@ describe("Phase 03 transactional workflows", () => {
   const productIds = new Set<string>();
   const invoiceIds = new Set<string>();
   const customerIds = new Set<string>();
+  // This file deletes these years' counters, so they must be years in which no
+  // other suite issues a document, and never the current one. Otherwise
+  // invoices left behind collide with the restarted numbers on the next run.
   const counterYears = new Set<number>();
   let customerId: string;
   let mainLocationId: string;
@@ -248,37 +251,37 @@ describe("Phase 03 transactional workflows", () => {
   it("allocates counter kind/year on the exact Karachi UTC rollover", async () => {
     await api.db
       .delete(api.documentNumberCounters)
-      .where(inArray(api.documentNumberCounters.year, [2026, 2027]));
-    counterYears.add(2026);
-    counterYears.add(2027);
+      .where(inArray(api.documentNumberCounters.year, [2096, 2097]));
+    counterYears.add(2096);
+    counterYears.add(2097);
 
     const before = await api.runDomainTransaction((tx) =>
       api.allocateDocumentNumberInTransaction(
         tx,
         "invoice",
-        new Date("2026-12-31T18:59:59.000Z"),
+        new Date("2096-12-31T18:59:59.000Z"),
       ),
     );
     const after = await api.runDomainTransaction((tx) =>
       api.allocateDocumentNumberInTransaction(
         tx,
         "invoice",
-        new Date("2026-12-31T19:00:00.000Z"),
+        new Date("2096-12-31T19:00:00.000Z"),
       ),
     );
 
-    assert.equal(before, "INV-2026-0001");
-    assert.equal(after, "INV-2027-0001");
+    assert.equal(before, "INV-2096-0001");
+    assert.equal(after, "INV-2097-0001");
     const counters = await api.db
       .select()
       .from(api.documentNumberCounters)
-      .where(inArray(api.documentNumberCounters.year, [2026, 2027]))
+      .where(inArray(api.documentNumberCounters.year, [2096, 2097]))
       .orderBy(api.documentNumberCounters.year);
     assert.deepEqual(
       counters.map(({ kind, year, lastValue }) => ({ kind, year, lastValue })),
       [
-        { kind: "invoice", year: 2026, lastValue: 1 },
-        { kind: "invoice", year: 2027, lastValue: 1 },
+        { kind: "invoice", year: 2096, lastValue: 1 },
+        { kind: "invoice", year: 2097, lastValue: 1 },
       ],
     );
   });
@@ -350,10 +353,10 @@ describe("Phase 03 transactional workflows", () => {
           unitPriceCents: 200,
         }),
         api.issueInvoice(draft.invoiceId, {
-          now: new Date("2094-01-01T10:00:00.000Z"),
+          now: new Date("2095-01-01T10:00:00.000Z"),
         }),
       ]);
-      counterYears.add(2094);
+      counterYears.add(2095);
       assert.equal(issueResult.status, "fulfilled");
       const state = await rowsForInvoice(draft.invoiceId);
       assert.equal(state.invoice?.status, "issued");

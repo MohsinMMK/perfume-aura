@@ -105,9 +105,6 @@ Defects to fix before accounts or checkout open:
   but no real payment session has run; tests use a stand-in for the Cashfree
   API. Run one sandbox payment, abandon one and resume one first, and watch the
   browser console for `form-action` violations.
-- **Test isolation:** `packages/db/src/sale-workflows.integration.test.ts`
-  reuses fixed invoice numbers, so `pnpm test:integration` passes only on a
-  freshly migrated database.
 - **Hardening:** HSTS lacks `includeSubDomains`; both CSPs allow inline
   scripts; deploy secrets are repository secrets, not a `production`
   environment.
