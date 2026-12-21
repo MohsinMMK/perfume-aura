@@ -106,15 +106,6 @@ Owner decisions that block code:
   `smtp.hostinger.com:465` (`customer-mail.ts`, `apps/ops/lib/mail.ts`).
   Once the owner picks a provider, swap that allowlist and merge the
   provider's SPF and DKIM into DNS.
-- **Checkout subdomain (asked for, not built):**
-  - **The conflict:** a `checkout.perfumeaura.com` that runs checkout would
-    need the session and cart cookies on `.perfumeaura.com`. They would then
-    also reach `app.perfumeaura.com`, which breaks the storefront/Ops cookie
-    separation in AGENTS.md. It would also need DNS, Caddy, CSP, the Google
-    origin, the Cashfree domain and the deploy verifier changed, for no speed
-    gain.
-  - **The cheap option:** `checkout.` as a permanent redirect to `/checkout`.
-  - **Decision:** owner, before any DNS change.
 - **Payment time limit:** env and docs say 20 minutes, the code uses 15 and 40
   (`cashfree.ts:6`, `checkout.ts:200-201`). Decide which is right.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,

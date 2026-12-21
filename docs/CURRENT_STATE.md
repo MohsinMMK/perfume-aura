@@ -9,14 +9,15 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 |---|---|---|
 | `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `c15087b913787c0ad4f60c225c8e751d68ed45e8` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
+| `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6a414a024b8b607e33cba2da0fe18f0bc9cd998c` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
 Cloudflare. GoDaddy owns registration. Cloudflare nameservers
-(`kanye`/`michelle.ns.cloudflare.com`) own DNS and proxy apex, www and app to
-the VPS; UFW admits web traffic only from Cloudflare ranges. www CNAME points to
-apex; there is no origin AAAA. Cloudflare Web Analytics injects its beacon,
+(`kanye`/`michelle.ns.cloudflare.com`) own DNS and proxy apex, www, checkout and app to
+the VPS; UFW admits web traffic only from Cloudflare ranges. www and checkout
+are CNAMEs to apex; there is no origin AAAA. Cloudflare Web Analytics injects its beacon,
 which both apps' CSPs allow. See Operations, Cloudflare edge.
 Mail is receive-only through Cloudflare Email Routing: the apex has
 Cloudflare's MX, DKIM (`cf2024-1._domainkey`) and SPF records, and

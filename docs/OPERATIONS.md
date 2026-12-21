@@ -8,7 +8,7 @@ or release work. This file owns procedures, not live SHAs.
 Only Perfume Aura is in scope. Preserve unrelated VPS stacks, Hostinger sites,
 email, DNS records, the unused Neon project, recovery artifacts and closed
 release flags. GoDaddy owns registration; Cloudflare owns DNS and proxies
-apex, www and app ([Cloudflare edge](#cloudflare-edge)). App auth secrets,
+apex, www, checkout and app ([Cloudflare edge](#cloudflare-edge)). App auth secrets,
 tables and cookies stay separate. Each runtime has its own database role; never
 copy Ops auth credentials or database URLs into storefront.
 
@@ -71,7 +71,7 @@ Provisioning and DNS rules:
 4. Check candidate version, homepage, static asset, flags and production env.
    Back up Caddy configuration; add only apex/www, validate, then reload Caddy.
 5. Change DNS in Cloudflare only. Apex and app are proxied A records to the VPS
-   and www is a proxied CNAME to apex; there is no origin AAAA. Change only the
+   and www and checkout are proxied CNAMEs to apex; there is no origin AAAA. Change only the
    records the task needs; preserve the Email Routing MX/DKIM/SPF records,
    `app`'s null MX and SPF, DMARC, the verification TXT records, other hosts
    and the nameservers. Proxied answers are Cloudflare
@@ -117,7 +117,10 @@ Public traffic reaches the VPS only through Cloudflare:
   `lb_try_interval 250ms`, so Caddy retries refused connections while a deploy
   recreates the container (~1s) instead of returning 502. Keep them when
   editing those blocks.
-- The www 308 is answered by Caddy behind the proxy; keep it there.
+- The www 308 and the `checkout.` 308 to `/checkout` are answered by Caddy
+  behind the proxy; keep them there. `checkout.` must stay a redirect: serving
+  the storefront there would need `.perfumeaura.com` cookies, which would also
+  reach `app.perfumeaura.com`.
 - Cloudflare Web Analytics injects `static.cloudflareinsights.com`, which both
   apps' CSPs allow; it reports to same-origin `/cdn-cgi/rum`. Disable the
   injection in Cloudflare before removing it from either CSP.

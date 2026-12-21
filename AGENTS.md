@@ -27,7 +27,9 @@ truth. Do not rebuild the whole graph for a routine question.
 ## Scope and invariants
 
 - Public storefront: `perfumeaura.com`; www permanently redirects preserving
-  path/query. Private Ops: `app.perfumeaura.com`. No shop or www.app domain.
+  path/query; `checkout.` permanently redirects to `/checkout` and serves
+  nothing itself (storefront cookies stay host-only). Private Ops:
+  `app.perfumeaura.com`. No shop or www.app domain.
 - Storefront and Ops share the self-hosted VPS PostgreSQL, each through its own
   pooler and runtime role. Keep app auth tables, cookies, auth secrets and
   database roles separate; never copy Ops credentials into storefront or delete
