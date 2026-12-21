@@ -7,7 +7,7 @@ outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
-**Where things stand (2026-12-21):** both sites are live with every commerce
+**Where things stand (2026-12-22):** both sites are live with every commerce
 and staff flag off. Customer accounts (sign-up, password reset, settings,
 addresses, orders), checkout, Cashfree UPI with payment recovery, order
 tracking and Ops order handling from payment through delivery, cancellation,

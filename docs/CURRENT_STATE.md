@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `bf8f1d36c4d70aa14c1ae37971c96c8f49bccb5a` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `e6973ed4ebb7186d948eb826359936f10873bb8e` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `bf8f1d36c4d70aa14c1ae37971c96c8f49bccb5a` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `e6973ed4ebb7186d948eb826359936f10873bb8e` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,10 +68,12 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops and the storefront run `bf8f1d36` (dispatch run `50761402036`, both
-  surfaces, after `0023`). Ops: shipment steps, the Telangana PIN import,
-  customer order tracking, and materials held by open checkouts shown in
-  Supplies and kept out of sales. Storefront: checkout that follows each
+- Ops and the storefront run `e6973ed4` (dispatch run `50901613238`, both
+  surfaces, after `0024`). Ops: the orders-to-pack count and alert, order
+  filters, cancelling a paid order, refunds, returns with restocking, shipment
+  steps, the Telangana PIN import, customer order tracking, and materials held
+  by open checkouts shown in Supplies and kept out of sales. Cancelling and
+  refunding stay refused until Ops has Cashfree keys. Storefront: checkout that follows each
   series' recipe and refunds in parts;
   the finished customer accounts (paged orders, name, password change and
   reset, confirmed deletion), payment resume and the CSP rule that lets the
