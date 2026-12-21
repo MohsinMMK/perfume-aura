@@ -141,3 +141,23 @@ export function customerShipmentView(
     trackingUrl: isOwnRider ? null : safeCustomerTrackingUrl(shipment.trackingUrl),
   };
 }
+
+/**
+ * The delivery address an order was placed with, as printed lines. Snapshots
+ * are stored JSON, and orders placed before the address book have no landmark
+ * or alternate phone, so every field is checked.
+ */
+export function orderAddressLines(snapshot: unknown): string[] {
+  if (!snapshot || typeof snapshot !== "object") return [];
+  const address = snapshot as Record<string, unknown>;
+  const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
+  const landmark = text(address.landmark);
+  return [
+    text(address.recipientName),
+    text(address.addressLine1),
+    text(address.addressLine2),
+    landmark && `Landmark: ${landmark}`,
+    [address.city, address.state, address.postalCode].map(text).filter(Boolean).join(", "),
+    [address.phone, address.alternatePhone].map(text).filter(Boolean).join(", "),
+  ].filter(Boolean);
+}

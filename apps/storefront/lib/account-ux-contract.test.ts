@@ -56,7 +56,7 @@ describe("customer account experience", () => {
     assert.match(routeChrome, /\/account\/register/u);
     assert.match(routeChrome, /\/account\/recover/u);
     assert.match(routeChrome, /focusedAccountRoutes\.has\(pathname\) \? null : children/u);
-    assert.match(shell, /<StorefrontRouteChrome>/u);
+    assert.match(shell, /<StorefrontRouteChrome checkout=/u);
     assert.match(shell, /<SiteFooter \/>/u);
     assert.match(shell, /<WhatsAppContactAction \/>/u);
   });

@@ -5,6 +5,7 @@ import {
   customerOrderTimeline,
   customerShipmentStatusLabels,
   customerShipmentView,
+  orderAddressLines,
   safeCustomerTrackingUrl,
 } from "./customer-order-tracking";
 
@@ -142,5 +143,38 @@ describe("customer shipment view", () => {
       null,
     );
     assert.equal(customerShipmentView(null), null);
+  });
+});
+
+describe("order delivery address", () => {
+  it("shows the landmark and alternate phone an order was placed with", () => {
+    assert.deepEqual(orderAddressLines({
+      recipientName: "A Customer",
+      phone: "+919876543210",
+      alternatePhone: "+919876543211",
+      addressLine1: "Flat 4, Rose Residency",
+      addressLine2: "Kondapur",
+      landmark: "Opposite the park",
+      city: "Hyderabad",
+      state: "Telangana",
+      stateCode: "TS",
+      postalCode: "500084",
+      availableCouriers: ["Own rider"],
+    }), [
+      "A Customer",
+      "Flat 4, Rose Residency",
+      "Kondapur",
+      "Landmark: Opposite the park",
+      "Hyderabad, Telangana, 500084",
+      "+919876543210, +919876543211",
+    ]);
+  });
+
+  it("still reads an order placed before the address book", () => {
+    assert.deepEqual(orderAddressLines({
+      recipientName: "A Customer", phone: "+919876543210", addressLine1: "10 Test Road",
+      addressLine2: null, city: "Hyderabad", state: "Telangana", postalCode: "500001",
+    }), ["A Customer", "10 Test Road", "Hyderabad, Telangana, 500001", "+919876543210"]);
+    assert.deepEqual(orderAddressLines(null), []);
   });
 });

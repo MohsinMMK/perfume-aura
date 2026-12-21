@@ -7,6 +7,7 @@ import { CustomerReviewForm } from "@/components/customer-review-form";
 import { CustomerReturnForm } from "@/components/customer-return-form";
 import { OrderTimeline, ShipmentTracking } from "@/components/order-tracking";
 import { createCustomerAuth } from "@/lib/customer-auth";
+import { orderAddressLines } from "@/lib/customer-order-tracking";
 import { getCustomerOrder } from "@/lib/customer-orders";
 import { reconcileCustomerOrderPayment } from "@/lib/customer-payment-reconciliation";
 import { formatMoney } from "@/lib/money";
@@ -16,18 +17,6 @@ import { formatOrderTime } from "@/lib/order-time";
 
 export const metadata: Metadata = { title: "Order details", robots: noIndexRobots };
 export const dynamic = "force-dynamic";
-
-function addressLines(value: unknown): string[] {
-  if (!value || typeof value !== "object") return [];
-  const address = value as Record<string, unknown>;
-  return [
-    address.recipientName,
-    address.addressLine1,
-    address.addressLine2,
-    [address.city, address.state, address.postalCode].filter((item) => typeof item === "string" && item).join(", "),
-    address.phone,
-  ].filter((item): item is string => typeof item === "string" && item.length > 0);
-}
 
 export default async function CustomerOrderPage({
   params,
@@ -95,7 +84,7 @@ export default async function CustomerOrderPage({
           <div className="flex justify-between"><dt>Discount</dt><dd>−{money(order.discountAmountMinor)}</dd></div>
           <div className="mt-2 flex justify-between border-t border-black/15 pt-3 font-semibold"><dt>Total</dt><dd>{money(order.totalAmountMinor)}</dd></div>
         </dl></section>
-        <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Delivery</h2><address className="mt-3 text-sm not-italic leading-6">{addressLines(order.shippingAddressSnapshot).map((line) => <span key={line} className="block">{line}</span>)}</address></section>
+        <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Delivery</h2><address className="mt-3 text-sm not-italic leading-6">{orderAddressLines(order.shippingAddressSnapshot).map((line) => <span key={line} className="block">{line}</span>)}</address></section>
         {order.shipment ? <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Shipment</h2><ShipmentTracking shipment={order.shipment} /></section> : null}
         {order.refunds.length > 0 ? <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Refunds</h2>{order.refunds.map((refund) => <p key={`${refund.createdAt.toISOString()}-${refund.amountMinor}`} className="mt-3 text-sm capitalize">{money(refund.amountMinor)} · {refund.status}</p>)}</section> : null}
         {order.returns.length > 0 ? <section className="border border-black/15 p-5"><h2 className="font-display text-2xl">Return</h2>{order.returns.map((item) => <div key={item.id} className="mt-3 text-sm"><p className="font-semibold capitalize">{item.status}</p><p className="mt-1 text-[#6a6258]">{item.reason}</p><p className="mt-1 text-xs text-[#6a6258]">Requested {formatOrderTime(item.requestedAt)}</p></div>)}</section> : null}

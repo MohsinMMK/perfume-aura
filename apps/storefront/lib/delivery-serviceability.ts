@@ -10,13 +10,16 @@ import {
   type DeliverableStateCode,
   type ServiceabilityCourier,
 } from "@perfume-aura/db";
-import { isPublicCatalogEnabled } from "./catalog-policy";
+import { isCheckoutReleaseApproved } from "./catalog-policy";
+import type { SavedAddress } from "./delivery-address";
 
 /** Shown wherever a PIN code is outside the delivery area (COM-ADR-035). */
 export const outsideDeliveryAreaCustomerMessage = "We currently deliver within Telangana only.";
 
 export type ServiceablePin = Readonly<{
   stateCode: DeliverableStateCode;
+  /** From the imported PIN list; not every row names one. */
+  district: string | null;
   courier: ServiceabilityCourier;
   deliveryMinBusinessDays: number;
   deliveryMaxBusinessDays: number;
@@ -34,6 +37,7 @@ export async function findServiceablePin(reader: Reader, postalCode: string): Pr
   if (!serviceablePostalCodePattern.test(postalCode)) return null;
   const [row] = await reader.select({
     stateCode: shippingServiceability.stateCode,
+    district: shippingServiceability.district,
     courier: shippingServiceability.courier,
     deliveryMinBusinessDays: shippingServiceability.deliveryMinBusinessDays,
     deliveryMaxBusinessDays: shippingServiceability.deliveryMaxBusinessDays,
@@ -48,6 +52,7 @@ export async function findServiceablePin(reader: Reader, postalCode: string): Pr
   if (!stateCode) return null;
   return {
     stateCode,
+    district: row.district,
     courier: row.courier,
     deliveryMinBusinessDays: row.deliveryMinBusinessDays,
     deliveryMaxBusinessDays: row.deliveryMaxBusinessDays,
@@ -70,6 +75,27 @@ export function pinCheckResponse(pin: ServiceablePin | null): PinCheckResponse {
     : { deliverable: false, minDays: null, maxDays: null };
 }
 
+export type DeliveryAreaResponse = PinCheckResponse & Readonly<{ district: string | null }>;
+
+/** The signed-in answer adds the district, so an address form can fill it in. */
+export function deliveryAreaResponse(pin: ServiceablePin | null): DeliveryAreaResponse {
+  return { ...pinCheckResponse(pin), district: pin?.district ?? null };
+}
+
+/**
+ * The delivery answer for each saved address, by address id. An address saved
+ * for another state is outside the area whatever its PIN says.
+ */
+export async function deliveryAreaByAddress(
+  reader: Reader,
+  addresses: readonly Pick<SavedAddress, "id" | "postalCode" | "stateCode">[],
+): Promise<Record<string, DeliveryAreaResponse>> {
+  return Object.fromEntries(await Promise.all(addresses.map(async (address) => {
+    const pin = await findServiceablePin(reader, address.postalCode);
+    return [address.id, deliveryAreaResponse(pin?.stateCode === address.stateCode ? pin : null)] as const;
+  })));
+}
+
 /**
  * The PIN check answers only once the catalog is public and checkout is
  * approved, the same planes that publish the delivery policy.
@@ -77,7 +103,5 @@ export function pinCheckResponse(pin: ServiceablePin | null): PinCheckResponse {
 export function isPinCheckAvailable(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ): boolean {
-  return Boolean(environment.DATABASE_URL) &&
-    isPublicCatalogEnabled(environment) &&
-    environment.STOREFRONT_CHECKOUT_RELEASE_APPROVED === "true";
+  return Boolean(environment.DATABASE_URL) && isCheckoutReleaseApproved(environment);
 }

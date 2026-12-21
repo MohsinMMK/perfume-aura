@@ -3,41 +3,9 @@
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
 import { Input } from "@perfume-aura/ui/components/input";
-
-type CheckResult =
-  | Readonly<{ kind: "deliverable"; postalCode: string; minDays: number; maxDays: number }>
-  | Readonly<{ kind: "outside"; postalCode: string }>
-  | Readonly<{ kind: "invalid" | "closed" | "error" }>;
+import { pinCheckMessage, readPinCheck, type PinCheckResult } from "@/lib/pin-check-result";
 
 const fieldFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0";
-
-function readResult(postalCode: string, status: number, body: unknown): CheckResult {
-  if (status === 404) return { kind: "closed" };
-  if (status === 400) return { kind: "invalid" };
-  if (status !== 200 || typeof body !== "object" || body === null) return { kind: "error" };
-  const { deliverable, minDays, maxDays } = body as Record<string, unknown>;
-  if (deliverable === true && typeof minDays === "number" && typeof maxDays === "number") {
-    return { kind: "deliverable", postalCode, minDays, maxDays };
-  }
-  return deliverable === false ? { kind: "outside", postalCode } : { kind: "error" };
-}
-
-function resultMessage(result: CheckResult): string {
-  switch (result.kind) {
-    case "deliverable":
-      return result.minDays === result.maxDays
-        ? `We deliver to ${result.postalCode} in about ${result.minDays} business ${result.minDays === 1 ? "day" : "days"}.`
-        : `We deliver to ${result.postalCode} in ${result.minDays}–${result.maxDays} business days.`;
-    case "outside":
-      return `We currently deliver within Telangana only, and ${result.postalCode} is not in our delivery area yet.`;
-    case "invalid":
-      return "Enter a 6-digit PIN code.";
-    case "closed":
-      return "Delivery checks open with checkout.";
-    case "error":
-      return "Delivery could not be checked. Try again.";
-  }
-}
 
 /**
  * "We deliver within Telangana" with a PIN-code check (COM-ADR-035). The
@@ -50,7 +18,7 @@ export function DeliveryPinCheck({ className = "" }: Readonly<{ className?: stri
   const messageId = `${id}-message`;
   const [postalCode, setPostalCode] = useState("");
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<CheckResult | null>(null);
+  const [result, setResult] = useState<PinCheckResult | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,7 +35,7 @@ export function DeliveryPinCheck({ className = "" }: Readonly<{ className?: stri
         body: JSON.stringify({ postalCode: candidate }),
         cache: "no-store",
       });
-      setResult(readResult(candidate, response.status, await response.json().catch(() => null)));
+      setResult(readPinCheck(candidate, response.status, await response.json().catch(() => null)));
     } catch {
       setResult({ kind: "error" });
     } finally {
@@ -102,7 +70,7 @@ export function DeliveryPinCheck({ className = "" }: Readonly<{ className?: stri
           </Button>
         </div>
         <p id={messageId} role="status" aria-live="polite" className={`mt-2 min-h-5 text-sm ${result?.kind === "deliverable" ? "" : "text-[var(--aura-text-muted-on-ivory)]"}`}>
-          {result ? resultMessage(result) : ""}
+          {result ? pinCheckMessage(result) : ""}
         </p>
       </form>
     </section>

@@ -1,52 +1,128 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { load } from "@cashfreepayments/cashfree-js";
 import { Button } from "@perfume-aura/ui/components/button";
-import { Input } from "@perfume-aura/ui/components/input";
-import type { DeliveryProfileInput } from "@/lib/customer-profile";
+import {
+  addressLines,
+  addressTypeLabels,
+  type SavedAddress,
+} from "@/lib/delivery-address";
+import type { DeliveryAreaResponse } from "@/lib/delivery-serviceability";
 import { formatMoney } from "@/lib/money";
+import { orderTotals, type DeliveryChargePolicy } from "@/lib/order-totals";
+import {
+  deliveryDaysLabel,
+  pinCheckMessage,
+  readPinCheck,
+  type PinCheckResult,
+} from "@/lib/pin-check-result";
+import {
+  AddressFields,
+  readAddressForm,
+  useAddressEntry,
+  type AddressFieldError,
+} from "./address-fields";
 import { useCart } from "./cart-provider";
-
-const fields = [
-  ["checkout-name", "Recipient name", "recipientName", "text", "name"],
-  ["checkout-phone", "Indian mobile number", "phone", "tel", "tel"],
-  ["checkout-address-1", "Address line 1", "addressLine1", "text", "address-line1"],
-  ["checkout-address-2", "Address line 2 (optional)", "addressLine2", "text", "address-line2"],
-  ["checkout-city", "City", "city", "text", "address-level2"],
-  ["checkout-state", "State", "state", "text", "address-level1"],
-  ["checkout-postal", "PIN code", "postalCode", "text", "postal-code"],
-] as const;
+import { CheckoutSummary, CheckoutSummaryBar } from "./checkout-summary";
 
 type CheckoutResponse = Readonly<{
   orderNumber?: string;
   accountOrderPath?: string;
   cashfreePaymentSessionId?: string;
   cashfreeMode?: "sandbox" | "production";
-  code?: "CART_CHANGED" | "CHECKOUT_RESTART" | "CHECKOUT_IN_PROGRESS" | "PIN_NOT_SERVICEABLE";
+  code?: "CART_CHANGED" | "CHECKOUT_RESTART" | "CHECKOUT_IN_PROGRESS" | "PIN_NOT_SERVICEABLE" | "ADDRESS_UNAVAILABLE";
   error?: string;
+  field?: string;
 }>;
+
+const newAddress = "new";
+const focusClass = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-form-accent)]";
+const radioClass = `mt-0.5 size-5 shrink-0 appearance-none rounded-full border border-[var(--aura-form-rule)] checked:border-[6px] checked:border-[var(--aura-form-accent)] ${focusClass}`;
+const choiceClass = "relative -mt-px flex min-h-14 gap-3 border border-[var(--aura-form-rule)] p-4 first-of-type:mt-0 first-of-type:rounded-t-xl last-of-type:rounded-b-xl has-checked:z-10 has-checked:border-[var(--aura-form-accent)]";
+const headingClass = "text-xl font-semibold tracking-normal";
+const payClass = `min-h-12 w-full rounded-xl bg-[var(--aura-form-accent)] text-sm font-semibold text-[var(--aura-ink)] hover:bg-white focus-visible:ring-0 aria-disabled:opacity-50 ${focusClass}`;
+
+/** Why payment cannot start yet, or null once the PIN is deliverable. */
+function deliveryBlock(result: PinCheckResult | null, checking: boolean): string | null {
+  if (checking) return "Checking delivery to your PIN code.";
+  if (!result) return "Enter your PIN code to check delivery.";
+  return result.kind === "deliverable" ? null : pinCheckMessage(result);
+}
 
 export function CheckoutForm({
   email,
-  initialProfile,
+  addresses,
+  deliveryAreas,
+  addressLimitReached,
+  deliveryCharge,
 }: Readonly<{
   email: string;
-  initialProfile: DeliveryProfileInput | null;
+  /** Default first. */
+  addresses: readonly SavedAddress[];
+  deliveryAreas: Readonly<Record<string, DeliveryAreaResponse>>;
+  addressLimitReached: boolean;
+  deliveryCharge: DeliveryChargePolicy;
 }>) {
+  const router = useRouter();
   const { cart, loading, refreshCart } = useCart();
   const requestId = useRef<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const enabled = Boolean(cart?.checkoutEnabled && cart.lines.length > 0);
+  const [fieldError, setFieldError] = useState<AddressFieldError | null>(null);
+  const [choice, setChoice] = useState<string>(addresses[0]?.id ?? newAddress);
+  const entry = useAddressEntry();
+
+  // The browser can restore this page from memory after the payment window.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setPending(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  if (!cart?.lines.length) {
+    return (
+      <div className="mx-auto min-h-[50svh] max-w-[35rem] px-4 py-10 text-center">
+        <h1 className={headingClass}>Checkout</h1>
+        <p role="status" className="mt-3 text-sm leading-6 text-[var(--aura-form-muted)]">
+          {loading ? "Loading your cart…" : cart ? "Your cart is empty." : "Your cart could not be loaded. Reload the page to try again."}
+        </p>
+        {!loading && cart ? (
+          <Button render={<Link href="/shop" />} nativeButton={false} className={`mt-6 max-w-72 ${payClass}`}>Shop the collection</Button>
+        ) : null}
+      </div>
+    );
+  }
+
+  // A refreshed page can drop the chosen address, so fall back to the default.
+  const chosen = choice === newAddress
+    ? null
+    : addresses.find((address) => address.id === choice) ?? addresses[0] ?? null;
+  const area: PinCheckResult | null = chosen
+    ? readPinCheck(chosen.postalCode, 200, deliveryAreas[chosen.id])
+    : entry.result;
+  const blocked = cart.checkoutEnabled
+    ? deliveryBlock(area, !chosen && entry.checking)
+    : cart.checkoutBlockReason;
+  const totals = orderTotals(cart.subtotal.amountMinor, deliveryCharge);
+  const estimate = area?.kind === "deliverable"
+    ? `Estimated delivery ${deliveryDaysLabel(area.minDays, area.maxDays)}.`
+    : area?.kind === "outside"
+      ? pinCheckMessage(area)
+      : "Enter your PIN code to see the delivery estimate.";
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!enabled || !cart) return;
+    if (blocked || pending || loading || !cart) return;
     setPending(true);
     setError(null);
+    setFieldError(null);
     requestId.current ??= crypto.randomUUID();
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
@@ -58,14 +134,13 @@ export function CheckoutForm({
             quantity: line.quantity,
             amountMinor: line.unitPrice.amountMinor,
           })),
-          recipientName: formData.get("recipientName"),
-          phone: formData.get("phone"),
-          addressLine1: formData.get("addressLine1"),
-          addressLine2: formData.get("addressLine2"),
-          city: formData.get("city"),
-          state: formData.get("state"),
-          postalCode: formData.get("postalCode"),
-          saveAddress: formData.get("saveAddress") === "on",
+          delivery: chosen
+            ? { kind: "saved", addressId: chosen.id, updatedAt: chosen.updatedAt }
+            : {
+                kind: "new",
+                address: readAddressForm(form),
+                saveAddress: new FormData(form).get("saveAddress") === "on",
+              },
         }),
       });
       const result = (await response.json()) as CheckoutResponse;
@@ -79,7 +154,11 @@ export function CheckoutForm({
           result.error ?? "Your checkout changed. Review your cart before continuing.",
         );
       }
-      if (!response.ok) throw new Error(result.error ?? "Checkout failed");
+      if (result.code === "ADDRESS_UNAVAILABLE") router.refresh();
+      if (!response.ok) {
+        if (result.field && result.error) setFieldError({ field: result.field, message: result.error });
+        throw new Error(result.error ?? "Checkout failed");
+      }
       if (!result.cashfreePaymentSessionId || !result.cashfreeMode) {
         throw new Error("Cashfree payment session was not returned");
       }
@@ -99,73 +178,82 @@ export function CheckoutForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_24rem]">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#79633e]">Cart · Delivery · UPI</p>
-        <h1 className="mt-3 font-display text-6xl sm:text-8xl">Almost yours.</h1>
-        {!enabled ? (
-          <div id="checkout-gate" role="status" className="mt-7 border border-[var(--aura-brass)] bg-[var(--aura-ivory)] p-4 text-sm leading-6">
-            {cart?.checkoutBlockReason ?? "Checkout is loading or the cart is empty."}
-          </div>
-        ) : null}
-        <div className="mt-9 grid gap-5 sm:grid-cols-2" aria-describedby={!enabled ? "checkout-gate" : undefined}>
-          <div className="sm:col-span-2">
-            <label htmlFor="checkout-email" className="mb-2 block text-xs font-semibold uppercase tracking-[0.16em]">Verified email</label>
-            <Input id="checkout-email" value={email} readOnly aria-readonly="true" className="min-h-12 rounded-none border-black/25 bg-black/5" />
-          </div>
-          {fields.map(([id, label, name, type, autoComplete], index) => (
-            <div key={id} className={index === 2 || index === 3 ? "sm:col-span-2" : undefined}>
-              <label htmlFor={id} className="mb-2 block text-xs font-semibold uppercase tracking-[0.16em]">{label}</label>
-              <Input
-                id={id}
-                name={name}
-                type={type}
-                autoComplete={autoComplete}
-                defaultValue={initialProfile?.[name] ?? ""}
-                className="min-h-12 rounded-none border-black/25 bg-transparent"
-                required={name !== "addressLine2"}
-                disabled={!enabled || pending}
-              />
-            </div>
-          ))}
-          <label className="flex min-h-12 items-center gap-3 text-sm sm:col-span-2">
-            <input type="checkbox" name="saveAddress" disabled={!enabled || pending} />
-            Save this as my delivery address
-          </label>
-        </div>
+    <div className="lg:grid lg:min-h-[70svh] lg:grid-cols-[55%_45%]">
+      <h1 className="sr-only">Checkout</h1>
+      <CheckoutSummaryBar cart={cart} totals={totals} estimate={estimate} />
+      <div className="px-4 pb-10 pt-8 lg:flex lg:justify-end lg:border-r lg:border-[var(--aura-form-rule)] lg:px-10 lg:pt-2">
+        <form onSubmit={onSubmit} className="w-full min-w-0 max-w-[35rem] text-sm max-lg:mx-auto">
+          <section aria-labelledby="checkout-contact">
+            <h2 id="checkout-contact" className={headingClass}>Contact</h2>
+            <p className="mt-2 text-sm leading-6 text-[var(--aura-form-muted)]">
+              Signed in as <strong className="break-all font-medium text-white">{email}</strong>
+            </p>
+          </section>
+          <section aria-labelledby="checkout-delivery" className="mt-8">
+            <h2 id="checkout-delivery" className={headingClass}>Delivery</h2>
+            {addresses.length > 0 ? (
+              <fieldset disabled={pending} className="mt-1">
+                <legend className="mb-3 text-[var(--aura-form-muted)]">Deliver to</legend>
+                {addresses.map((address) => {
+                  const saved = readPinCheck(address.postalCode, 200, deliveryAreas[address.id]);
+                  return (
+                    <label key={address.id} className={choiceClass}>
+                      <input type="radio" name="addressChoice" value={address.id} checked={chosen?.id === address.id} onChange={() => setChoice(address.id)} className={radioClass} />
+                      <span className="min-w-0 leading-6">
+                        <strong className="block break-words font-semibold">
+                          {address.recipientName}
+                          <span className="font-normal text-[var(--aura-form-muted)]"> · {addressTypeLabels[address.addressType]}{address.isDefault ? " · Default" : ""}</span>
+                        </strong>
+                        {addressLines(address).map((line) => <span key={line} className="block break-words">{line}</span>)}
+                        <span className="block">{address.phone}{address.alternatePhone ? `, ${address.alternatePhone}` : ""}</span>
+                        <span className={`mt-1 block ${saved.kind === "deliverable" ? "text-[var(--aura-form-muted)]" : "text-[var(--aura-form-error)]"}`}>
+                          {saved.kind === "deliverable" ? `Arrives ${deliveryDaysLabel(saved.minDays, saved.maxDays)}` : "Outside our delivery area"}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+                <label className={choiceClass}>
+                  <input type="radio" name="addressChoice" value={newAddress} checked={!chosen} onChange={() => setChoice(newAddress)} className={radioClass} />
+                  <span className="font-semibold leading-6">Use a new address</span>
+                </label>
+              </fieldset>
+            ) : null}
+            {/* Kept in place while hidden, so a half-typed address survives a look at a saved one. */}
+            <fieldset hidden={Boolean(chosen)} disabled={Boolean(chosen) || pending} className="mt-6">
+              <legend className="sr-only">New delivery address</legend>
+              <AddressFields entry={entry} error={fieldError} />
+              {addressLimitReached ? (
+                <p className="mt-4 text-sm leading-6 text-[var(--aura-form-muted)]">Your address book is full, so this address is used for this order only.</p>
+              ) : (
+                <label className="mt-4 flex min-h-12 items-center gap-3 text-sm">
+                  <input type="checkbox" name="saveAddress" className={`size-5 accent-[var(--aura-form-accent)] ${focusClass}`} />
+                  Save this address for next time
+                </label>
+              )}
+            </fieldset>
+          </section>
+          <section aria-labelledby="checkout-payment" className="mt-8">
+            <h2 id="checkout-payment" className={headingClass}>Payment</h2>
+            <p className="mt-3 rounded-xl border border-[var(--aura-form-accent)] p-4 leading-6 text-[var(--aura-form-muted)]">
+              <strong className="block font-semibold text-white">UPI</strong>
+              Cashfree opens next with the UPI apps or QR code available on your device. Cash on delivery is unavailable.
+            </p>
+            <Button
+              type="submit"
+              className={`mt-6 ${payClass}`}
+              disabled={Boolean(blocked) || pending || loading}
+              focusableWhenDisabled
+              aria-describedby="checkout-block"
+            >
+              {pending ? "Opening UPI…" : `Pay ${formatMoney({ currency: "INR", amountMinor: totals.totalAmountMinor })} by UPI`}
+            </Button>
+            <p id="checkout-block" className="mt-3 min-h-5 text-sm leading-5 text-[var(--aura-form-muted)]">{blocked}</p>
+            {error ? <p className="mt-1 text-sm text-[var(--aura-form-error)]" role="alert">{error}</p> : null}
+          </section>
+        </form>
       </div>
-      <aside className="border border-black/20 bg-[#fbf8f2] p-6 lg:sticky lg:top-28 lg:self-start">
-        <h2 className="font-display text-3xl">Pay by UPI</h2>
-        <p className="mt-3 text-sm leading-6 text-[#5f584f]">
-          After delivery details are verified, Cashfree opens the UPI intent or QR options available for your device.
-        </p>
-        {cart?.lines.length ? (
-          <ul className="mt-6 grid gap-3 border-t border-black/20 pt-4">
-            {cart.lines.map((line) => (
-              <li key={line.variantId} className="flex items-start justify-between gap-4 text-sm">
-                <span>
-                  <strong className="block font-medium">{line.productName}</strong>
-                  <span className="text-xs text-[#655f57]">{line.sizeMl} ml · Qty {line.quantity}</span>
-                </span>
-                <span className="whitespace-nowrap font-medium">
-                  {formatMoney({
-                    currency: "INR",
-                    amountMinor: line.unitPrice.amountMinor * line.quantity,
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <div className="mt-6 flex justify-between border-t border-black/20 pt-4 text-sm">
-          <span>Subtotal</span><strong>{cart ? formatMoney(cart.subtotal) : "—"}</strong>
-        </div>
-        <p className="mt-3 text-xs leading-5 text-[#655f57]">Totals are verified before order creation. Available UPI apps depend on Cashfree and the customer’s device. Cash on delivery is unavailable.</p>
-        <Button type="submit" className="mt-6 min-h-12 w-full rounded-none" disabled={!enabled || pending || loading} focusableWhenDisabled={pending}>
-          {pending ? "Opening UPI…" : "Continue to UPI"}
-        </Button>
-        {error ? <p className="mt-3 text-sm text-red-800" role="alert">{error}</p> : null}
-      </aside>
-    </form>
+      <CheckoutSummary cart={cart} totals={totals} estimate={estimate} />
+    </div>
   );
 }

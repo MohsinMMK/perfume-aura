@@ -13,7 +13,7 @@ export class CheckoutRestartError extends Error {
 /** A checkout refusal whose message is safe and useful to show the shopper. */
 export class CheckoutUserError extends Error {
   constructor(
-    readonly code: "CHECKOUT_IN_PROGRESS" | "PIN_NOT_SERVICEABLE",
+    readonly code: "CHECKOUT_IN_PROGRESS" | "PIN_NOT_SERVICEABLE" | "ADDRESS_UNAVAILABLE",
     message: string,
   ) {
     super(message);
@@ -27,6 +27,8 @@ export const checkoutInProgressMessage =
   "A payment for this cart is already open. Finish it in the payment window. If you left it, the cart is released within an hour; try again then.";
 export const earlierDetailsOpenMessage =
   "A payment with your earlier details is still open. Submit those details to finish it. If you left it, it is released within an hour; try again then.";
+export const addressUnavailableMessage =
+  "That saved address was changed or removed. Check the delivery address, then continue.";
 export const checkoutPreparingMessage =
   "This checkout is still being prepared. Wait a moment, then try again.";
 export const paymentWindowClosedMessage =

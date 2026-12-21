@@ -34,7 +34,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof ZodError) {
-      return NextResponse.json({ error: error.issues[0]?.message ?? "Invalid checkout details." }, { status: 400 });
+      const issue = error.issues[0];
+      const field = issue?.path[1] === "address" ? issue.path[2] : undefined;
+      return NextResponse.json({ error: issue?.message ?? "Invalid checkout details.", field }, { status: 400 });
     }
     if (
       error instanceof CheckoutCartChangedError ||

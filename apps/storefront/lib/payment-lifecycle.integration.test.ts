@@ -26,6 +26,7 @@ import { finalizeCashfreePayment } from "./payment-finalization";
 import { reconcilePendingPayments } from "./payment-reconciliation";
 import { reconcilePendingRefunds } from "./refund-reconciliation";
 import { drainOrderEmailOutbox } from "./order-email-outbox";
+import { lockCommerceForTest } from "./commerce-test-lock";
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
@@ -196,14 +197,17 @@ function capturedPayment(orderId: string, paymentId: string) {
 
 describe("Cashfree payment and refund lifecycle", () => {
   const originalFetch = globalThis.fetch;
+  let unlockCommerce: () => Promise<void>;
 
-  before(() => {
+  before(async () => {
+    unlockCommerce = await lockCommerceForTest();
     process.env.CASHFREE_ENV = "sandbox";
     process.env.CASHFREE_CLIENT_ID = "integration-client";
     process.env.CASHFREE_CLIENT_SECRET = "integration-secret";
   });
 
-  after(() => {
+  after(async () => {
+    await unlockCommerce();
     globalThis.fetch = originalFetch;
     delete process.env.CASHFREE_ENV;
     delete process.env.CASHFREE_CLIENT_ID;
