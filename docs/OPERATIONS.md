@@ -244,7 +244,7 @@ Unexpected effective privileges fail acceptance: no runtime DDL, TEMP, role
 membership or broad sequence power. Finalizer has function-only access, no table
 grants. Preserve append-only stock/audit/invitation records.
 
-Migrations `0000`–`0023` are applied and recorded in the production journal.
+Migrations `0000`–`0024` are applied and recorded in the production journal.
 `0018` keys Better Auth accounts by provider identity and stops on duplicate
 provider identities; `0019` revokes PUBLIC EXECUTE from the `0010` trigger
 functions. `0020` adds series, supplies and the append-only supply ledger.
@@ -288,20 +288,16 @@ active stock or oil. Storefront and Ops have EXECUTE on
 `storefront_available_quantity` and nothing on `supply_reservations`. Neither
 runtime can roll forward past this commit on a database without `0023`.
 
-`0024_ops_order_cancellation` is reviewed and **not applied**; it needs owner
-approval. It lets the Ops role move a paid `confirmed` or `processing` order to
-`cancelled` (setting `cancelled_at`; an unpaid order still closes only through
+`0024_ops_order_cancellation` was applied on 2026-12-21 after full backup
+`20261221-093340F`, with all three grant scripts reapplied without drift. It
+lets the Ops role move a paid `confirmed` or `processing` order to `cancelled` (setting `cancelled_at`; an unpaid order still closes only through
 the finalizer) and makes `shipments.order_id` unique. It changes no table
-grants, and the release before it keeps working on the new schema. Before
-applying, confirm no order has two shipments
-(`SELECT order_id FROM shipments GROUP BY 1 HAVING count(*) > 1` returns no
-rows); otherwise it stops and changes nothing. Without it, only cancelling fails:
-the database refuses and the whole cancellation rolls back.
+grants, and the release before it keeps working on the new schema.
 
 CI blocks deploys only for the merge that adds a migration; the next code merge
 deploys. Apply a merged migration straight away, before any other code merges.
 
-Manual apply sequence (used for `0020`–`0023`): pgBackRest full backup →
+Manual apply sequence (used for `0020`–`0024`): pgBackRest full backup →
 confirm the journal ends at the previous migration → apply the file and its
 journal row in one transaction over the loopback owner connection → reapply
 `ops-runtime-grants.sql`, `storefront-runtime-grants.sql` and
@@ -333,7 +329,7 @@ Prerequisites:
 1. Distinct login roles for Ops, storefront and the payment finalizer, each with
    no DDL, TEMP or membership, including through PUBLIC. The runner refuses a
    shared role. Met on the VPS PostgreSQL.
-2. Complete recorded history. Met: `0000`–`0023` are recorded.
+2. Complete recorded history. Met: `0000`–`0024` are recorded.
 3. Reviewed admin install on the VPS: the `perfume-database-release` user with only
    the CI public key and a forced command, root-owned `release-ssh.sh` and
    `release-root.sh` in `/usr/local/libexec/`, the `sudoers` and `sshd.conf`

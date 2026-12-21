@@ -144,9 +144,7 @@ Never use Vercel deploy skills.
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
 - Repo migrations: `0000`–`0024` (25 files). Production (VPS PostgreSQL) has
-  applied and recorded `0000`–`0023`; `0024` waits for owner approval (see
-  Operations).
-  See [`CURRENT_STATE.md`](CURRENT_STATE.md).
+  applied and recorded all of them. See [`CURRENT_STATE.md`](CURRENT_STATE.md).
 - `oil_reservations` (`0017`) and the reservation and settlement routines
   (latest bodies in `0023`) are SQL, not Drizzle TS tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
   has no table grants.

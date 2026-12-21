@@ -65,9 +65,6 @@ Fixes that need no owner input, in order:
 
 - **Account sign-in extras (optional):** one-time email codes would use Better
   Auth's bundled email-OTP plugin and need a mail provider first (§2).
-- **Apply migration `0024` (needs the owner's approval):** Ops cannot cancel a
-  paid order in production until it is applied. Apply it before any other code
-  merges, per [Operations](docs/OPERATIONS.md#schema-changes).
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
   the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
   `CASHFREE_CLIENT_SECRET`. Set them with the storefront's once Cashfree
@@ -77,6 +74,11 @@ Fixes that need no owner input, in order:
   treats it like an unanswered one: the amount stays reserved and only "Send
   again" is offered. Learn the real error responses in the sandbox, then mark
   definite refusals as failed so a new refund can be made.
+- **Refund left unsent by a crash:** if Ops stops between saving a refund and
+  sending it, the refund stays `requested`. The storefront reconciliation only
+  picks up `processing` refunds, so it waits until staff press "Send again";
+  the comment at the top of `apps/ops/lib/commerce-refunds.ts` says otherwise.
+  Let reconciliation pick these up or correct the comment.
 - **Sending a returned parcel again:** a parcel that came back to the shop can
   be restocked and refunded, but the same order cannot be shipped a second time.
 - **Shiprocket integration (after the written perfume answer):** see
@@ -109,6 +111,10 @@ Defects to fix before accounts or checkout open:
 - **Test isolation:** `packages/db/src/sale-workflows.integration.test.ts`
   reuses fixed invoice numbers, so `pnpm test:integration` passes only on a
   freshly migrated database.
+- **Flaky cancellation test:** `packages/db/src/phase27-migrations.integration.test.ts`
+  can fail with "terminating connection due to administrator command" after its
+  assertions pass (push run `50771052132`; the same code passed on the pull
+  request and on dispatch). It can block a deploy; find the cause and fix it.
 - **Hardening:** HSTS lacks `includeSubDomains`; both CSPs allow inline
   scripts; deploy secrets are repository secrets, not a `production`
   environment.
