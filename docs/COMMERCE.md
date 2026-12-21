@@ -690,6 +690,19 @@ as "Perfume Aura delivery rider" with no link). They never see the failure
 reason, internal notes, staff identities, cost, stock or raw payloads; the
 storefront role cannot read `shipment_events`.
 
+Paying online: checkout and the order page both open Cashfree through
+`openCashfreeCheckout`. Cashfree returns the customer to
+`/account/orders/[orderNumber]?payment=return`, which asks Cashfree for the
+result (at most once every 30 seconds per order) and then shows one of four
+notices: paid, being confirmed (asks them not to pay again and refreshes by
+itself for two minutes), not completed (order closed, stock released), or still
+payable until the session expires, with the same payment to resume. Checkout
+points a customer whose cart already has an open payment to their orders. The
+order list shows ten per page. An unpaid order that closes sends the
+"payment not completed" email, not "order cancelled"; an email that can never
+be sent is marked failed and not retried. Until dispatch the order page offers
+"Ask to cancel this order", an email to support; nothing cancels by itself.
+
 Ops flow: receive oil (1 kg/1 L bottles), base and packaging; each series sets
 its oil share and per-size bottle/box; a local sale makes missing bottles from
 those materials. Products show how many more each size can make and the first

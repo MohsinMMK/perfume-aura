@@ -83,7 +83,7 @@ export function AccountPasswordForm({ email, hasPassword }: Readonly<{ email: st
         <form onSubmit={changePassword} className="mt-4 grid gap-4">
           <PasswordField id="current-password" name="currentPassword" label="Current password" autoComplete="current-password" disabled={pending} error={errorFor("current")} />
           <PasswordField id="settings-new-password" name="newPassword" label="New password" autoComplete="new-password" disabled={pending} error={errorFor("new")} />
-          <PasswordField id="settings-confirm-password" name="confirmPassword" label="Confirm new password" autoComplete="new-password" disabled={pending} error={errorFor("confirm")} />
+          <PasswordField id="settings-confirm-password" name="confirmPassword" label="Confirm new password" confirms autoComplete="new-password" disabled={pending} error={errorFor("confirm")} />
           <Button type="submit" variant="outline" className={`justify-self-start ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled>{pending ? "Saving…" : "Change password"}</Button>
         </form>
       ) : (

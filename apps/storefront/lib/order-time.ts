@@ -4,5 +4,9 @@ export function formatOrderDate(at: Date): string {
 }
 
 export function formatOrderTime(at: Date): string {
-  return at.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+  return at.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 }

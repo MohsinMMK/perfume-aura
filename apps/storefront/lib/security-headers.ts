@@ -23,7 +23,9 @@ export function contentSecurityPolicy(
     "frame-src https://sdk.cashfree.com https://api.cashfree.com https://sandbox.cashfree.com https://payments.cashfree.com https://payments-test.cashfree.com https://accounts.google.com/gsi/",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    // Cashfree's SDK opens its payment page by posting a form to it, and browsers
+    // apply this list to the redirects that follow. Without these hosts no one can pay.
+    "form-action 'self' https://api.cashfree.com https://sandbox.cashfree.com https://payments.cashfree.com https://payments-test.cashfree.com",
     portfolioPreview
       ? "frame-ancestors 'self' https://khanect.com https://www.khanect.com"
       : "frame-ancestors 'none'",

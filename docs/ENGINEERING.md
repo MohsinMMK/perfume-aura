@@ -216,6 +216,12 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
 - `/account/settings` (`resolveCustomerSettingsState`) redirects signed-out
   visitors to sign-in with `callbackURL`; sign-in links keep the requested
   destination. Auth pages ignore repeated query parameters.
+- `/account/recover` both requests a reset link and, with the `?token=` that
+  link carries, sets the new password (it sends no referrer and removes the
+  token from the address bar). A reset signs out every device; a change in
+  Settings signs out the others. Verification links return to sign-in through
+  `customerVerificationEmailUrl`, so an expired link explains itself. Change
+  password, name and account deletion have their own rate limits.
 - `/api/customer-auth/[...all]` returns 404 before importing Better Auth; it
   caches the loaded handlers, but a failed load is cleared so the next request
   retries instead of returning 503 until restart.
@@ -225,6 +231,9 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
 - Disabled account **pages** render flags-off UX; they do not 404.
 - Browser mutations require the exact storefront `Origin`; `sec-fetch-site:
   cross-site` is rejected (`isTrustedStorefrontMutation`).
+- The CSP (`apps/storefront/lib/security-headers.ts`) must keep the Cashfree
+  hosts in `form-action`: the SDK opens the payment page by posting a form, and
+  a blocked form fails silently.
 - Password length 12–256. Generic reset responses. Never expose
   `BETTER_AUTH_SECRET`, `CUSTOMER_AUTH_SECRET`, SMTP passwords, or database URLs.
 
@@ -336,8 +345,8 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 `pnpm check`.
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
-guard: `scripts/check-test-inventory.mjs`. 93 unit files (483
-cases) and 29 integration files (183 cases). DB integration uses
+guard: `scripts/check-test-inventory.mjs`. 93 unit files (493
+cases) and 30 integration files (189 cases). DB integration uses
 `--test-concurrency=1`.
 
 Ops local bootstrap:

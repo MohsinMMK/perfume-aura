@@ -67,6 +67,7 @@ export function ResetPasswordForm({ token }: Readonly<{ token: string }>) {
           id="confirm-password"
           name="confirmPassword"
           label="Confirm new password"
+          confirms
           autoComplete="new-password"
           disabled={pending}
           error={mismatch ? "The two passwords do not match." : null}

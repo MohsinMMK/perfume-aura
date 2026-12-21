@@ -17,6 +17,7 @@ export function PasswordField({
   autoComplete,
   disabled,
   labelAction,
+  confirms = false,
   error,
 }: Readonly<{
   id: string;
@@ -25,12 +26,15 @@ export function PasswordField({
   autoComplete: "new-password" | "current-password";
   disabled: boolean;
   labelAction?: ReactNode;
+  /** Repeats a new password above it, so the length rule is not shown twice. */
+  confirms?: boolean;
   error?: string | null;
 }>) {
   const [visible, setVisible] = useState(false);
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const isNew = autoComplete === "new-password";
+  const showHint = isNew && !confirms;
 
   return (
     <Field data-invalid={Boolean(error) || undefined}>
@@ -47,7 +51,7 @@ export function PasswordField({
           maxLength={256}
           autoComplete={autoComplete}
           aria-invalid={Boolean(error) || undefined}
-          aria-describedby={[isNew && hintId, error && errorId].filter(Boolean).join(" ") || undefined}
+          aria-describedby={[showHint && hintId, error && errorId].filter(Boolean).join(" ") || undefined}
           className="min-h-13 rounded-[var(--aura-radius)] border-black/25 bg-transparent px-4 pr-20 text-[var(--aura-ink)] placeholder:text-[#6f675d] focus-visible:border-[var(--aura-ink)] focus-visible:ring-black/15"
           required
           disabled={disabled}
@@ -62,7 +66,7 @@ export function PasswordField({
           {visible ? "Hide" : "Show"}
         </button>
       </div>
-      {isNew ? (
+      {showHint ? (
         <FieldDescription id={hintId} className="text-[var(--aura-text-muted-on-ivory)]">
           Use 12–256 characters.
         </FieldDescription>

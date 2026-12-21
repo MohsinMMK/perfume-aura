@@ -79,6 +79,7 @@ export default async function CustomerOrderPage({
           : payment && order.paymentState === "paid"
             ? { kind: "paid" }
             : null;
+  const cancellable = customerCanAskToCancel(order.status, order.shipment?.status);
   const cancelHref = `mailto:${supportEmail}?subject=${encodeURIComponent(`Cancel order ${order.orderNumber}`)}`;
   const helpHref = `mailto:${supportEmail}?subject=${encodeURIComponent(`Help with order ${order.orderNumber}`)}`;
 
@@ -133,10 +134,16 @@ export default async function CustomerOrderPage({
           {returnWindowOpen && order.returns.length === 0 ? <CustomerReturnForm orderNumber={order.orderNumber} /> : null}
           <section className={accountPanel}>
             <h2 className={accountPanelTitle}>Need help?</h2>
-            {customerCanAskToCancel(order.status, order.shipment?.status) ? (
-              <p className="mt-2 text-sm leading-6">You can cancel until we hand the parcel to the courier. <a href={cancelHref} className={accountTextLink}>Email us to cancel</a></p>
-            ) : null}
-            <p className="mt-2 text-sm leading-6">Write to <a href={helpHref} className={`break-all ${accountTextLink}`}>{supportEmail}</a> about this order, or see <Link href="/contact" className={accountTextLink}>other ways to reach us</Link>.</p>
+            <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>
+              {cancellable
+                ? "You can cancel until we hand the parcel to the courier. Email us, and we will confirm it."
+                : "Email us about this order. The order number is filled in for you."}
+            </p>
+            <ul className="mt-2 text-sm">
+              {cancellable ? <li><a href={cancelHref} className={accountTextLink}>Ask to cancel this order</a></li> : null}
+              <li><a href={helpHref} className={accountTextLink}>Email {supportEmail}</a></li>
+              <li><Link href="/contact" className={accountTextLink}>Other ways to reach us</Link></li>
+            </ul>
           </section>
         </aside>
       </div>

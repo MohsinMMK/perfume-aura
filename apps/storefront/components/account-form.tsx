@@ -228,7 +228,7 @@ export function AccountForm({
     >
       <FieldGroup className="gap-5">
         {notice ? (
-          <p className="border-y border-[var(--aura-brass)]/55 bg-black/[0.025] py-3 text-sm leading-6">
+          <p className="rounded-[var(--aura-radius)] border border-[var(--aura-brass)]/55 bg-black/[0.025] px-4 py-3 text-sm leading-6">
             {notice}
           </p>
         ) : null}
