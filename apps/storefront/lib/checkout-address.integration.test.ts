@@ -9,6 +9,8 @@ import {
   commerceOrderEvents,
   commerceOrders,
   commerceSettings,
+  createProductSeries,
+  createSupplyItem,
   db,
   eq,
   inArray,
@@ -20,14 +22,18 @@ import {
   products,
   productVariants,
   receiveOilLot,
+  receiveSupply,
   shippingServiceability,
   storefrontCustomerAddresses,
   storefrontUser,
+  supplyItems,
+  upsertSeriesSize,
   variantPrices,
 } from "@perfume-aura/db";
 import { placeCheckoutOrder } from "./checkout";
 import { lockCommerceForTest } from "./commerce-test-lock";
 import { createCustomerAddress, listCustomerAddresses, updateCustomerAddress } from "./customer-addresses";
+import { setDurableCartLine } from "./durable-cart";
 import { customerOrdersPageSize, getCustomerOrder, listCustomerOrders } from "./customer-orders";
 import type { DeliveryAddress } from "./delivery-address";
 
@@ -96,8 +102,6 @@ describe("checkout delivery address", () => {
       });
     };
 
-    const approvedAt = new Date();
-    const suffix = randomUUID();
     const settings = {
       flatShippingAmountMinor: 9_900,
       freeShippingThresholdMinor: 99_900,
@@ -126,30 +130,7 @@ describe("checkout delivery address", () => {
     }).onConflictDoNothing();
     await db.insert(locations).values({ code: "MAIN", name: "Main" }).onConflictDoNothing();
 
-    const [product] = await db.insert(products)
-      .values({ name: `Checkout test ${suffix}`, slug: `checkout-test-${suffix}`, status: "active" })
-      .returning({ id: products.id });
-    assert.ok(product);
-    const [variant] = await db.insert(productVariants).values({
-      productId: product.id, sku: `CHK-${suffix}`, sizeMl: 50,
-      costCents: 2_500, retailCents: price, quantityOnHand: 100, status: "active",
-    }).returning({ id: productVariants.id });
-    assert.ok(variant);
-    variantId = variant.id;
-    await db.insert(productPublications).values({
-      productId: product.id, publicName: "Checkout test", publicSlug: `checkout-test-${suffix}`, status: "published",
-      legalApprovedAt: approvedAt, legalApprovalReference: "test",
-      contentApprovedAt: approvedAt, contentApprovalReference: "test",
-      mediaApprovedAt: approvedAt, mediaApprovalReference: "test", publishedAt: approvedAt,
-    });
-    await db.insert(productMedia).values({
-      productId: product.id, kind: "pack", storageKey: `test/${suffix}.webp`, altText: "Test pack",
-      width: 100, height: 100, position: 0, approvedAt, approvalReference: "test",
-    });
-    await db.insert(variantPrices).values({
-      variantId, amountMinor: price, approvedAt, approvalReference: "test", active: true,
-    });
-    await receiveOilLot({ productId: product.id, kgBottles: 5, idempotencyKey: `oil-checkout-${suffix}` });
+    variantId = (await sellableVariant()).variantId;
   });
 
   after(async () => {
@@ -173,6 +154,35 @@ describe("checkout delivery address", () => {
     await pool.end();
   });
 
+  async function sellableVariant(seriesId: string | null = null, quantityOnHand = 100) {
+    const approvedAt = new Date();
+    const suffix = randomUUID();
+    const [product] = await db.insert(products)
+      .values({ name: `Checkout test ${suffix}`, slug: `checkout-test-${suffix}`, seriesId, status: "active" })
+      .returning({ id: products.id });
+    assert.ok(product);
+    const [variant] = await db.insert(productVariants).values({
+      productId: product.id, sku: `CHK-${suffix}`, sizeMl: 50,
+      costCents: 2_500, retailCents: price, quantityOnHand, status: "active",
+    }).returning({ id: productVariants.id });
+    assert.ok(variant);
+    await db.insert(productPublications).values({
+      productId: product.id, publicName: "Checkout test", publicSlug: `checkout-test-${suffix}`, status: "published",
+      legalApprovedAt: approvedAt, legalApprovalReference: "test",
+      contentApprovedAt: approvedAt, contentApprovalReference: "test",
+      mediaApprovedAt: approvedAt, mediaApprovalReference: "test", publishedAt: approvedAt,
+    });
+    await db.insert(productMedia).values({
+      productId: product.id, kind: "pack", storageKey: `test/${suffix}.webp`, altText: "Test pack",
+      width: 100, height: 100, position: 0, approvedAt, approvalReference: "test",
+    });
+    await db.insert(variantPrices).values({
+      variantId: variant.id, amountMinor: price, approvedAt, approvalReference: "test", active: true,
+    });
+    await receiveOilLot({ productId: product.id, kgBottles: 5, idempotencyKey: `oil-checkout-${suffix}` });
+    return { productId: product.id, variantId: variant.id };
+  }
+
   async function customer(): Promise<{ userId: string; email: string }> {
     const userId = `checkout-test-${randomUUID()}`;
     const email = `${userId}@example.invalid`;
@@ -181,20 +191,21 @@ describe("checkout delivery address", () => {
     return { userId, email };
   }
 
-  async function cart(quantity: number): Promise<string> {
+  async function cart(quantity: number, variantIds = [variantId]): Promise<string> {
     const token = randomUUID();
     const [row] = await db.insert(commerceCarts).values({
       tokenDigest: createHash("sha256").update(token).digest("hex"),
       expiresAt: new Date(Date.now() + 3_600_000),
     }).returning({ id: commerceCarts.id });
     assert.ok(row);
-    await db.insert(commerceCartItems).values({ cartId: row.id, variantId, quantity });
+    await db.insert(commerceCartItems)
+      .values(variantIds.map((id) => ({ cartId: row.id, variantId: id, quantity })));
     return token;
   }
 
-  const request = (quantity: number, delivery: unknown) => ({
+  const request = (quantity: number, delivery: unknown, variantIds = [variantId]) => ({
     requestId: randomUUID(),
-    cartLines: [{ variantId, quantity, amountMinor: price }],
+    cartLines: variantIds.map((id) => ({ variantId: id, quantity, amountMinor: price })),
     delivery,
   });
 
@@ -335,6 +346,48 @@ describe("checkout delivery address", () => {
       [placed.orderNumber, "Awaiting payment", 1],
     ]);
     assert.equal((await listCustomerOrders(stranger.userId)).total, 0);
+  });
+
+  it("sells bottles still to be made, and asks for a smaller cart when two lines need the last bottle", async () => {
+    const suffix = randomUUID();
+    const [base] = await db.select({ id: supplyItems.id }).from(supplyItems).where(eq(supplyItems.kind, "base"));
+    assert.ok(base);
+    await receiveSupply({ supplyId: base.id, quantity: 1_000, idempotencyKey: `base-${suffix}` });
+    const { supplyId: bottleId } = await createSupplyItem({
+      kind: "bottle", name: `Checkout bottle ${suffix}`, sizeMl: 50, reorderLevel: 0,
+    });
+    await receiveSupply({ supplyId: bottleId, quantity: 1, idempotencyKey: `bottle-${suffix}` });
+    const { seriesId } = await createProductSeries({
+      name: `Checkout ${suffix}`, slug: `checkout-${suffix}`, oilConcentrationPercent: 30, oilReorderLevelMl: 0,
+    });
+    await upsertSeriesSize({
+      seriesId, sizeMl: 50, defaultRetailCents: price, bottleSupplyId: bottleId, boxSupplyId: null, isActive: true,
+    });
+    const variantIds = [
+      (await sellableVariant(seriesId, 0)).variantId,
+      (await sellableVariant(seriesId, 0)).variantId,
+    ];
+    const heldBottles = async () => (await db.select({ held: supplyItems.reservedQuantity }).from(supplyItems)
+      .where(eq(supplyItems.id, bottleId)))[0]?.held;
+
+    const shopper = await customer();
+    const delivery = { kind: "new", address: typedAddress() };
+    const paymentsBefore = cashfreeAmounts.length;
+    const token = await cart(1, variantIds);
+    await assert.rejects(
+      placeCheckoutOrder(request(1, delivery, variantIds), token, shopper),
+      { code: "CART_CHANGED", message: /have enough left for everything in your cart/ },
+    );
+    assert.equal(cashfreeAmounts.length, paymentsBefore);
+    assert.equal(await heldBottles(), 0);
+
+    // The same cart is open again: take one line out and the other sells.
+    const kept = await setDurableCartLine(token, variantIds[1]!, 0);
+    assert.deepEqual(kept.lines.map((line) => line.variantId), [variantIds[0]]);
+    await placeCheckoutOrder(request(1, delivery, [variantIds[0]!]), token, shopper);
+    assert.equal(cashfreeAmounts.length, paymentsBefore + 1);
+    assert.equal(await heldBottles(), 1);
+    await assert.rejects(setDurableCartLine(randomUUID(), variantIds[1]!, 1), /unavailable in the requested quantity/);
   });
 
   it("pages a long order history without repeating or losing an order", async () => {

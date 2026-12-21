@@ -9,6 +9,7 @@ describe("customer commerce runtime grant matrices", () => {
       paymentFinalizer,
       ops,
       migration,
+      makeAtSale,
       reservations,
       paymentFinalization,
       finalizerClient,
@@ -20,6 +21,7 @@ describe("customer commerce runtime grant matrices", () => {
       readFile(new URL("../sql/storefront-payment-finalizer-grants.sql", import.meta.url), "utf8"),
       readFile(new URL("../sql/ops-runtime-grants.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0017_storefront_sale_settlement.sql", import.meta.url), "utf8"),
+      readFile(new URL("../drizzle/0023_storefront_make_at_sale.sql", import.meta.url), "utf8"),
       readFile(new URL("./commerce-reservations.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalization.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalizer-client.ts", import.meta.url), "utf8"),
@@ -164,6 +166,29 @@ describe("customer commerce runtime grant matrices", () => {
       migration,
       /REVOKE ALL ON FUNCTION public\.cancel_storefront_cashfree_payment_attempt\(uuid, text, timestamptz\) FROM PUBLIC/,
     );
+    // 0023 replaces four of those routines. A dropped SECURITY DEFINER or
+    // search_path would either break checkout or widen what it can reach.
+    for (const routine of [
+      "reserve_storefront_checkout_stock",
+      "release_storefront_checkout_reservations",
+      "settle_storefront_checkout_reservations",
+      "bind_storefront_cashfree_payment_attempt",
+      "enforce_storefront_payment_state_transition",
+      "storefront_available_quantity",
+    ]) {
+      assert.match(makeAtSale, new RegExp(
+        `CREATE (?:OR REPLACE )?FUNCTION public\\.${routine}\\([^$]*?SECURITY DEFINER\\s+SET search_path = pg_catalog, public, pg_temp`,
+      ));
+    }
+    assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_available_quantity\(uuid\) FROM PUBLIC/);
+    assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_checkout_holds_match\(uuid\) FROM PUBLIC/);
+    assert.match(storefront, /GRANT EXECUTE ON FUNCTION public\.storefront_available_quantity\(uuid\)/);
+    assert.match(ops, /GRANT EXECUTE ON FUNCTION public\.storefront_available_quantity\(uuid\)/);
+    for (const grants of [storefront, ops]) {
+      assert.match(grants, /REVOKE ALL PRIVILEGES ON TABLE[\s\S]*?"supply_reservations"[\s\S]*?FROM :"runtime_role";/);
+      assert.match(grants, /\('supply_reservations', ARRAY\[\]::text\[\]\)/);
+      assert.doesNotMatch(grants, /GRANT EXECUTE ON FUNCTION public\.storefront_checkout_holds_match/);
+    }
     assert.match(migration, /runtime_capability_roles/);
     assert.match(migration, /checkout_sessions_storefront_payment_transition_guard/);
     assert.match(migration, /commerce_orders_storefront_payment_transition_guard/);

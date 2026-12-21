@@ -360,13 +360,46 @@ async function seedCheckout(ownerPool: Pool): Promise<SeededCheckout> {
     [`tax-${suffix}`, `catalog-${suffix}`],
   );
 
-  const product = await ownerPool.query<IdRow>(
+  // One bottle is finished; the second is made at sale at this series' 40%
+  // share: 20 ml of oil, 30 ml of base and one empty bottle.
+  await ownerPool.query(
+    "UPDATE public.supply_items SET quantity_on_hand = quantity_on_hand + 30 WHERE kind = 'base' AND status = 'active'",
+  );
+  const series = await ownerPool.query<IdRow>(
     `
-      INSERT INTO public.products (name, slug, status)
-      VALUES ($1, $2, 'active')
+      INSERT INTO public.product_series (name, slug, oil_concentration_percent)
+      VALUES ($1, $2, 40)
       RETURNING id
     `,
-    [`Restricted role test ${suffix}`, `restricted-role-test-${suffix}`],
+    [`Role series ${suffix}`, `role-series-${suffix}`],
+  );
+  const seriesId = series.rows[0]?.id;
+  assert.ok(seriesId);
+  const bottle = await ownerPool.query<IdRow>(
+    `
+      INSERT INTO public.supply_items (kind, name, size_ml, quantity_on_hand)
+      VALUES ('bottle', $1, 50, 1)
+      RETURNING id
+    `,
+    [`Role bottle ${suffix}`],
+  );
+  const bottleId = bottle.rows[0]?.id;
+  assert.ok(bottleId);
+  await ownerPool.query(
+    `
+      INSERT INTO public.series_sizes (series_id, size_ml, default_retail_cents, bottle_supply_id)
+      VALUES ($1, 50, 120000, $2)
+    `,
+    [seriesId, bottleId],
+  );
+
+  const product = await ownerPool.query<IdRow>(
+    `
+      INSERT INTO public.products (name, slug, status, series_id)
+      VALUES ($1, $2, 'active', $3)
+      RETURNING id
+    `,
+    [`Restricted role test ${suffix}`, `restricted-role-test-${suffix}`, seriesId],
   );
   const productId = product.rows[0]?.id;
   assert.ok(productId);
@@ -377,7 +410,7 @@ async function seedCheckout(ownerPool: Pool): Promise<SeededCheckout> {
         product_id, sku, size_ml, cost_cents, retail_cents,
         quantity_on_hand, qty_reserved, reorder_level, status
       )
-      VALUES ($1, $2, 50, 70000, 120000, 10, 0, 0, 'active')
+      VALUES ($1, $2, 50, 70000, 120000, 1, 0, 0, 'active')
       RETURNING id
     `,
     [productId, `ROLE-TEST-${suffix}`],
@@ -982,6 +1015,19 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       "SELECT * FROM public.oil_reservations LIMIT 1",
     ));
     await expectPermissionDenied(() => storefrontPool.query(
+      "SELECT * FROM public.supply_reservations LIMIT 1",
+    ));
+    await expectPermissionDenied(() => storefrontPool.query(
+      "SELECT public.storefront_checkout_holds_match($1::uuid)",
+      [seeded.checkoutSessionId],
+    ));
+    // The one bottle and the one empty are both held, so nothing is left.
+    const availability = await storefrontPool.query<QueryResultRow & { available: number }>(
+      "SELECT public.storefront_available_quantity($1::uuid) AS available",
+      [seeded.variantId],
+    );
+    assert.deepEqual(availability.rows, [{ available: 0 }]);
+    await expectPermissionDenied(() => storefrontPool.query(
       "UPDATE public.product_variants SET quantity_on_hand = 0 WHERE id = $1::uuid",
       [seeded.variantId],
     ));
@@ -1037,7 +1083,7 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
     assert.ok(finalizerPool);
     const seeded = await seedCheckout(ownerPool);
     await ownerPool.query(
-      "UPDATE public.oil_lots SET remaining_quantity_ml = 49 WHERE id = $1::uuid",
+      "UPDATE public.oil_lots SET remaining_quantity_ml = 19 WHERE id = $1::uuid",
       [seeded.oilLotId],
     );
 
@@ -1053,7 +1099,7 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       provider_order_id: null,
       provider_session_id: null,
       qty_reserved: 0,
-      remaining_quantity_ml: 49,
+      remaining_quantity_ml: 19,
       reserved_quantity_ml: 0,
       oil_reservation_count: 0,
     });
@@ -1076,7 +1122,7 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       provider_order_id: null,
       provider_session_id: null,
       qty_reserved: 0,
-      remaining_quantity_ml: 49,
+      remaining_quantity_ml: 19,
       reserved_quantity_ml: 0,
       oil_reservation_count: 0,
     });
@@ -1142,8 +1188,8 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       payment_state: "prepaid_pending",
       payment_attempt_status: "pending",
       provider_payment_id: null,
-      quantity_on_hand: 10,
-      qty_reserved: 2,
+      quantity_on_hand: 1,
+      qty_reserved: 1,
       reservation_status: "active",
       remaining_quantity_ml: 1000,
       stock_sale_count: "0",
@@ -1169,7 +1215,7 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       payment_state: "failed",
       payment_attempt_status: "failed",
       provider_payment_id: null,
-      quantity_on_hand: 10,
+      quantity_on_hand: 1,
       qty_reserved: 0,
       reservation_status: "released",
       remaining_quantity_ml: 1000,
@@ -1179,7 +1225,7 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
     assert.deepEqual(await oilReservationState(ownerPool, seeded), {
       remaining_quantity_ml: 1000,
       reserved_quantity_ml: 0,
-      reservation_quantity_ml: 50,
+      reservation_quantity_ml: 20,
       reservation_status: "released",
       oil_sale_quantity_delta_ml: null,
     });
@@ -1209,8 +1255,8 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
     await reserveAsStorefront(storefrontPool, seeded);
     assert.deepEqual(await oilReservationState(ownerPool, seeded), {
       remaining_quantity_ml: 1000,
-      reserved_quantity_ml: 50,
-      reservation_quantity_ml: 50,
+      reserved_quantity_ml: 20,
+      reservation_quantity_ml: 20,
       reservation_status: "active",
       oil_sale_quantity_delta_ml: null,
     });
@@ -1336,8 +1382,8 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       payment_state: "unpaid",
       payment_attempt_status: "created",
       provider_payment_id: null,
-      quantity_on_hand: 10,
-      qty_reserved: 2,
+      quantity_on_hand: 1,
+      qty_reserved: 1,
       reservation_status: "active",
       remaining_quantity_ml: 1000,
       stock_sale_count: "0",
@@ -1370,8 +1416,8 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       payment_state: "unpaid",
       payment_attempt_status: "created",
       provider_payment_id: null,
-      quantity_on_hand: 10,
-      qty_reserved: 2,
+      quantity_on_hand: 1,
+      qty_reserved: 1,
       reservation_status: "active",
       remaining_quantity_ml: 1000,
       stock_sale_count: "0",
@@ -1422,8 +1468,8 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       payment_state: "prepaid_pending",
       payment_attempt_status: "pending",
       provider_payment_id: null,
-      quantity_on_hand: 10,
-      qty_reserved: 2,
+      quantity_on_hand: 1,
+      qty_reserved: 1,
       reservation_status: "active",
       remaining_quantity_ml: 1000,
       stock_sale_count: "0",
@@ -1446,11 +1492,11 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
     );
     assert.deepEqual(first.rows, [{ newly_finalized: true, order_id: seeded.orderId }]);
     assert.deepEqual(await oilReservationState(ownerPool, seeded), {
-      remaining_quantity_ml: 950,
+      remaining_quantity_ml: 980,
       reserved_quantity_ml: 0,
-      reservation_quantity_ml: 50,
+      reservation_quantity_ml: 20,
       reservation_status: "consumed",
-      oil_sale_quantity_delta_ml: -50,
+      oil_sale_quantity_delta_ml: -20,
     });
 
     assert.deepEqual(await settledState(ownerPool, seeded), {
@@ -1459,10 +1505,10 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       payment_state: "paid",
       payment_attempt_status: "succeeded",
       provider_payment_id: paymentId,
-      quantity_on_hand: 8,
+      quantity_on_hand: 0,
       qty_reserved: 0,
       reservation_status: "consumed",
-      remaining_quantity_ml: 950,
+      remaining_quantity_ml: 980,
       stock_sale_count: "1",
       oil_sale_count: "1",
     });
@@ -1487,13 +1533,58 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       payment_state: "paid",
       payment_attempt_status: "succeeded",
       provider_payment_id: paymentId,
-      quantity_on_hand: 8,
+      quantity_on_hand: 0,
       qty_reserved: 0,
       reservation_status: "consumed",
-      remaining_quantity_ml: 950,
+      remaining_quantity_ml: 980,
       stock_sale_count: "1",
       oil_sale_count: "1",
     });
+  });
+
+  it("lets the storefront complete a refund in parts but never reopen a refunded order", async () => {
+    assert.ok(storefrontPool);
+    assert.ok(finalizerPool);
+    const storefront = storefrontPool;
+    const seeded = await seedCheckout(ownerPool);
+    await reserveAsStorefront(storefront, seeded);
+    await finalizerPool.query(
+      "SELECT * FROM public.bind_storefront_cashfree_payment_attempt($1::uuid, $2, $3, now())",
+      [seeded.paymentAttemptId, seeded.providerOrderId, seeded.providerSessionId],
+    );
+    await finalizerPool.query(
+      "SELECT * FROM public.finalize_storefront_cashfree_payment($1::uuid, $2::uuid, $3, $4::integer, $5, now())",
+      [
+        seeded.paymentAttemptId,
+        seeded.orderId,
+        seeded.providerOrderId,
+        orderAmountMinor,
+        `cashfree-payment-${randomUUID()}`,
+      ],
+    );
+    const setPaymentState = async (paymentState: string): Promise<string | undefined> => {
+      const updated = await storefront.query<QueryResultRow & { payment_state: string }>(
+        `
+          UPDATE public.commerce_orders
+          SET payment_state = $2::public.order_payment_state, updated_at = now()
+          WHERE id = $1::uuid
+          RETURNING payment_state
+        `,
+        [seeded.orderId, paymentState],
+      );
+      return updated.rows[0]?.payment_state;
+    };
+    const isStateRefused = isPostgresStateWithMessage(
+      "42501",
+      /Storefront runtime cannot change unpaid or prepaid order payment state/,
+    );
+
+    assert.equal(await setPaymentState("partially_refunded"), "partially_refunded");
+    await assert.rejects(() => setPaymentState("paid"), isStateRefused);
+    // The refund that completes the total.
+    assert.equal(await setPaymentState("refunded"), "refunded");
+    await assert.rejects(() => setPaymentState("partially_refunded"), isStateRefused);
+    await assert.rejects(() => setPaymentState("paid"), isStateRefused);
   });
 
   it("lets the storefront manage saved addresses but never read the shipment audit trail", async () => {

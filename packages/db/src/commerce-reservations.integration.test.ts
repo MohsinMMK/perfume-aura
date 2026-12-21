@@ -194,7 +194,8 @@ describe("commerce reservation state transitions", () => {
     assert.deepEqual(variant, { quantityOnHand: 10, qtyReserved: 0 });
   });
 
-  it("returns stable shortage codes without parsing database messages", async () => {
+  // Oil and supply shortages: storefront-make-at-sale.integration.test.ts.
+  it("returns a stable shortage code when there is no recipe to make more", async () => {
     const stockShortage = await seedSellableVariant(1);
     await assert.rejects(
       () => reserveCheckoutStock({
@@ -204,17 +205,6 @@ describe("commerce reservation state transitions", () => {
       }),
       (error: unknown) =>
         error instanceof DomainError && error.code === "INSUFFICIENT_STOCK",
-    );
-
-    const oilShortage = await seedSellableVariant(30);
-    await assert.rejects(
-      () => reserveCheckoutStock({
-        checkoutSessionId: oilShortage.checkoutSessionId,
-        items: [{ variantId: oilShortage.variantId, quantity: 21 }],
-        expiresAt: new Date(Date.now() + 30 * 60_000),
-      }),
-      (error: unknown) =>
-        error instanceof DomainError && error.code === "INSUFFICIENT_OIL",
     );
   });
 
@@ -239,5 +229,14 @@ describe("commerce reservation state transitions", () => {
       .from(stockReservations)
       .where(eq(stockReservations.checkoutSessionId, seeded.checkoutSessionId));
     assert.equal(reservation?.status, "active");
+
+    // Put the balance back: the same checkout then expires, and the shared
+    // expiry queue is not left blocked for other test files.
+    await db.update(productVariants).set({ qtyReserved: 2 })
+      .where(eq(productVariants.id, seeded.variantId));
+    await expireAbandonedCheckouts({ now: new Date(), limit: 20 });
+    const [variant] = await db.select({ qtyReserved: productVariants.qtyReserved })
+      .from(productVariants).where(eq(productVariants.id, seeded.variantId));
+    assert.equal(variant?.qtyReserved, 0);
   });
 });

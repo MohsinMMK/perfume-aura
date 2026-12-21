@@ -143,12 +143,12 @@ Never use Vercel deploy skills.
 - Money persists as integer INR paise. Ops/invoice columns often `*_cents`;
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
-- Repo migrations: `0000`–`0022` (23 files). Production (VPS PostgreSQL) has
-  applied and recorded `0000`–`0022` (`0022` applied manually on 2026-12-20,
-  see Operations).
+- Repo migrations: `0000`–`0023` (24 files). Production (VPS PostgreSQL) has
+  applied and recorded `0000`–`0022`; `0023` waits for owner approval (see
+  Operations).
   See [`CURRENT_STATE.md`](CURRENT_STATE.md).
-- `oil_reservations` and settlement routines are SQL in `0017`, not Drizzle TS
-  tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
+- `oil_reservations` (`0017`) and the reservation and settlement routines
+  (latest bodies in `0023`) are SQL, not Drizzle TS tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
   has no table grants.
 - Legacy COD enum values stay for historical rows only. Active flows must not
   create or advertise COD.
@@ -272,8 +272,20 @@ Inventory rules that remain in force:
    shortfall at sale: oil from FIFO `oil_lots` at the product series' share
    (ceiled ml; Signature 105 ml at 50% uses 53 ml), base mixture for the rest,
    plus the size's linked bottle and optional box, all in one transaction.
-   Storefront checkout (`0017` SQL) still reserves finished stock and oil at a
-   fixed 50%; align it before any checkout release.
+   Storefront checkout (`0023`, replacing the `0017` routines) follows the same
+   rule in two steps: reserving holds finished bottles
+   (`product_variants.qty_reserved`), then oil (`oil_reservations`), base,
+   bottles and boxes (`supply_reservations`, `supply_items.reserved_quantity`)
+   for the shortfall; settling consumes exactly those holds. What each line
+   will make is frozen on `stock_reservations`, so a later recipe change does
+   not alter an open checkout. Every other consumer uses unreserved amounts:
+   Ops make-at-sale and stock corrections cannot take held material.
+   `storefront_available_quantity` (`availableToOrder()`) is the only
+   availability check for the catalog, cart, checkout and Ops readiness. It
+   answers per variant and is capped at 10, so the storefront role never sees
+   raw stock. Lines that fit alone can still compete for the same material;
+   the reservation then fails, the cart reopens and checkout returns
+   `CART_CHANGED`.
 3. Owner-authorized local invoice-line returns restore finished stock, never
    restore consumed oil, and never imply a provider refund.
 4. `0013_silly_vanisher` added the Better Auth 1.7.0 issuer column;
@@ -350,8 +362,8 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 `pnpm check`.
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
-guard: `scripts/check-test-inventory.mjs`. 93 unit files (493
-cases) and 30 integration files (190 cases). DB integration uses
+guard: `scripts/check-test-inventory.mjs`. 93 unit files (495
+cases) and 32 integration files (205 cases). DB integration uses
 `--test-concurrency=1`.
 
 Ops local bootstrap:

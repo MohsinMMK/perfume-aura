@@ -195,6 +195,7 @@ export {
 } from "./seed";
 
 export {
+  availableToOrder,
   normalizeReservationItems,
   reserveCheckoutStock,
   releaseCheckoutReservations,

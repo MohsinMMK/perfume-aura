@@ -12,6 +12,7 @@ import {
   commerceReturnItems,
   commerceSettings,
   and,
+  availableToOrder,
   count,
   db,
   desc,
@@ -162,7 +163,7 @@ export async function listCommerceCatalog(): Promise<CommerceCatalogRow[]> {
           and vp.approval_reference is not null
           and vp.amount_minor > 0
           and pv.cost_cents > 0
-          and pv.quantity_on_hand - pv.qty_reserved > 0
+          and ${availableToOrder(sql`pv.id`)} > 0
       )`,
       activeVariantCount: sql<number>`(
         select count(*)::int from product_variants pv
@@ -613,7 +614,7 @@ export async function updateCatalogPublicationAction(
       const [readiness] = await transaction
         .select({
           activeVariants: sql<number>`count(*) filter (where ${productVariants.status} = 'active')::int`,
-          pricedVariants: sql<number>`count(*) filter (where ${productVariants.status} = 'active' and ${variantPrices.active} = true and ${variantPrices.approvedAt} is not null and ${variantPrices.approvalReference} is not null and ${variantPrices.amountMinor} > 0 and ${productVariants.costCents} > 0 and ${productVariants.quantityOnHand} - ${productVariants.qtyReserved} > 0)::int`,
+          pricedVariants: sql<number>`count(*) filter (where ${productVariants.status} = 'active' and ${variantPrices.active} = true and ${variantPrices.approvedAt} is not null and ${variantPrices.approvalReference} is not null and ${variantPrices.amountMinor} > 0 and ${productVariants.costCents} > 0 and ${availableToOrder(productVariants.id)} > 0)::int`,
         })
         .from(productVariants)
         .leftJoin(variantPrices, eq(variantPrices.variantId, productVariants.id))
@@ -1345,7 +1346,7 @@ export async function updateCommerceSettingsAction(
           eq(productVariants.productId, products.id),
           eq(productVariants.status, "active"),
           sql`${productVariants.costCents} > 0`,
-          sql`${productVariants.quantityOnHand} - ${productVariants.qtyReserved} > 0`,
+          sql`${availableToOrder(productVariants.id)} > 0`,
         ))
         .innerJoin(variantPrices, and(
           eq(variantPrices.variantId, productVariants.id),

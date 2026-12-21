@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, sql, type SQLWrapper } from "drizzle-orm";
 import { DomainError } from "./domain-errors";
 import {
   checkoutSessions,
@@ -103,8 +103,18 @@ function normalizedRoutineError(error: unknown): DomainError {
         ? "INSUFFICIENT_OIL"
         : state === "P1001"
           ? "INSUFFICIENT_STOCK"
-          : "INVALID_STATE";
+          : state === "P1003"
+            ? "INSUFFICIENT_SUPPLIES"
+            : "INVALID_STATE";
   return new DomainError(code, message, { cause: error });
+}
+
+/**
+ * Bottles of a variant a shopper can order now, from finished stock or made from
+ * unreserved materials. Capped at a cart line's 10, so it never shows stock levels.
+ */
+export function availableToOrder(variantId: SQLWrapper) {
+  return sql<number>`public.storefront_available_quantity(${variantId})`;
 }
 
 export function normalizeReservationItems(

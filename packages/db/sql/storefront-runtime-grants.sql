@@ -14,7 +14,7 @@ REVOKE ALL PRIVILEGES ON TABLE
   "storefront_customer_addresses", "shipment_events",
   "products", "product_variants", "locations", "stock_movements",
   "oil_lots", "oil_movements", "oil_reservations", "stock_reservations",
-  "product_series", "series_sizes", "supply_items", "supply_movements",
+  "product_series", "series_sizes", "supply_items", "supply_movements", "supply_reservations",
   "commerce_bundle_items",
   "commerce_bundles", "checkout_sessions", "commerce_cart_items",
   "commerce_carts", "commerce_collection_products", "commerce_collections",
@@ -147,9 +147,15 @@ BEGIN
     RAISE EXCEPTION
       'apply migration 0017_storefront_sale_settlement before storefront runtime grants';
   END IF;
+  IF to_regprocedure('public.storefront_available_quantity(uuid)') IS NULL THEN
+    RAISE EXCEPTION
+      'apply migration 0023_storefront_make_at_sale before storefront runtime grants';
+  END IF;
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.storefront_available_quantity(uuid)
+FROM :"runtime_role";
 REVOKE ALL ON FUNCTION public.reserve_storefront_checkout_stock(uuid, uuid[], integer[], timestamptz)
 FROM :"runtime_role";
 REVOKE ALL ON FUNCTION public.release_storefront_checkout_reservations(uuid, text, timestamptz)
@@ -162,6 +168,8 @@ REVOKE ALL ON FUNCTION public.finalize_storefront_cashfree_payment(uuid, uuid, t
 FROM :"runtime_role";
 REVOKE ALL ON FUNCTION public.cancel_storefront_cashfree_payment_attempt(uuid, text, timestamptz)
 FROM :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.storefront_available_quantity(uuid)
+TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.reserve_storefront_checkout_stock(uuid, uuid[], integer[], timestamptz)
 TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.release_storefront_checkout_reservations(uuid, text, timestamptz)
@@ -225,6 +233,7 @@ WITH matrix(table_name, allowed) AS (
     ('series_sizes', ARRAY[]::text[]),
     ('supply_items', ARRAY[]::text[]),
     ('supply_movements', ARRAY[]::text[]),
+    ('supply_reservations', ARRAY[]::text[]),
     ('commerce_order_events', ARRAY['SELECT','INSERT']),
     ('commerce_order_items', ARRAY['SELECT']),
     ('customer_order_claims', ARRAY['SELECT','INSERT']),
@@ -383,12 +392,13 @@ WHERE column_info.table_schema = 'public'
       AND allowed_inserts.column_name = column_info.column_name
   );
 
--- The two reviewed reservation routines are the only storefront database
--- functions beyond the bootstrap-granted UUID default helper. Cashfree
+-- The two reviewed reservation routines and the capped availability lookup are
+-- the only storefront database functions beyond the bootstrap-granted UUID default helper. Cashfree
 -- provider binding and settlement are isolated to the separate
 -- payment-finalizer role.
 WITH matrix(function_name, allowed) AS (
   VALUES
+    ('public.storefront_available_quantity(uuid)', ARRAY['EXECUTE']),
     ('public.reserve_storefront_checkout_stock(uuid,uuid[],integer[],timestamp with time zone)', ARRAY['EXECUTE']),
     ('public.release_storefront_checkout_reservations(uuid,text,timestamp with time zone)', ARRAY['EXECUTE'])
 ), privileges(privilege) AS (
@@ -406,6 +416,7 @@ WHERE has_function_privilege(:'runtime_role', matrix.function_name, privileges.p
 -- cannot silently widen the customer database capability.
 WITH allowed(function_oid) AS (
   VALUES
+    (to_regprocedure('public.storefront_available_quantity(uuid)')),
     (to_regprocedure('public.reserve_storefront_checkout_stock(uuid,uuid[],integer[],timestamp with time zone)')),
     (to_regprocedure('public.release_storefront_checkout_reservations(uuid,text,timestamp with time zone)')),
     (to_regprocedure('public.gen_random_uuid()'))

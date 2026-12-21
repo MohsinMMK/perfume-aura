@@ -12,7 +12,7 @@ REVOKE ALL PRIVILEGES ON TABLE
   "two_factor", "staff_invitation_events", "ops_audit_events",
   "inquiry_notification_outbox", "notification_outbox", "shipping_serviceability",
   "oil_lots", "oil_movements", "oil_reservations", "ops_sales", "runtime_capability_roles",
-  "product_series", "series_sizes", "supply_items", "supply_movements",
+  "product_series", "series_sizes", "supply_items", "supply_movements", "supply_reservations",
   "storefront_customer_addresses", "shipment_events"
 FROM :"runtime_role";
 
@@ -49,6 +49,11 @@ GRANT SELECT ON TABLE
   "storefront_customer_addresses"
 TO :"runtime_role";
 
+-- Publication and checkout readiness ask the same question the storefront does:
+-- can a shopper order this size now, from the shelf or from materials?
+GRANT EXECUTE ON FUNCTION public.storefront_available_quantity(uuid)
+TO :"runtime_role";
+
 COMMIT;
 
 -- All returned rows are privilege drift.
@@ -69,6 +74,7 @@ WITH matrix(table_name, allowed) AS (
     ('series_sizes', ARRAY['SELECT','INSERT','UPDATE']),
     ('supply_items', ARRAY['SELECT','INSERT','UPDATE']),
     ('supply_movements', ARRAY['SELECT','INSERT']),
+    ('supply_reservations', ARRAY[]::text[]),
     ('shipment_events', ARRAY['SELECT','INSERT']),
     ('storefront_customer_addresses', ARRAY['SELECT'])
 ), privileges(privilege) AS (
