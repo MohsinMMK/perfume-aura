@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { AccountPage } from "@/components/account-page";
+import { AccountPasswordForm } from "@/components/account-password-form";
+import { AccountProfileForm } from "@/components/account-profile-form";
 import { AccountSettingsControls } from "@/components/account-settings-controls";
 import {
   customerAuthProviderReadiness,
@@ -38,16 +41,23 @@ export default async function AccountSettingsPage({
   if (state.kind === "redirect") redirect(state.href);
 
   return (
-    <>
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#79633e]">Customer account</p>
-      <h1 className="mt-3 font-display text-6xl sm:text-8xl">Settings</h1>
-      <AccountSettingsControls
-        enabled={enabled}
-        googleAvailable={customerAuthProviderReadiness().google}
-        googleConnected={state.googleConnected}
-        linkError={state.linkError}
-        linkedNotice={state.linkedNotice}
-      />
-    </>
+    <AccountPage section="/account/settings" title="Settings" description="Your details, password and where you are signed in.">
+      <div className="mt-8 grid max-w-xl gap-4">
+        {enabled ? (
+          <>
+            <AccountProfileForm name={state.name} email={state.email} />
+            <AccountPasswordForm email={state.email} hasPassword={state.hasPassword} />
+          </>
+        ) : null}
+        <AccountSettingsControls
+          enabled={enabled}
+          googleAvailable={customerAuthProviderReadiness().google}
+          googleConnected={state.googleConnected}
+          hasPassword={state.hasPassword}
+          linkError={state.linkError}
+          linkedNotice={state.linkedNotice}
+        />
+      </div>
+    </AccountPage>
   );
 }

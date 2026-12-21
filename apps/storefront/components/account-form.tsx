@@ -7,13 +7,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
 } from "@perfume-aura/ui/components/field";
 import { Input } from "@perfume-aura/ui/components/input";
 import { Spinner } from "@perfume-aura/ui/components/spinner";
+import { PasswordField } from "./password-field";
 
 const genericRecoveryMessage =
   "If an eligible account exists, a recovery email will be sent.";
@@ -73,7 +73,6 @@ export function AccountForm({
   const router = useRouter();
   const register = mode === "register";
   const [pending, setPending] = useState(false);
-  const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [verificationEmail, setVerificationEmail] = useState<string | null>(
@@ -298,49 +297,20 @@ export function AccountForm({
         </Field>
 
         {mode !== "recover" ? (
-          <Field>
-            <div className="flex min-h-6 items-center justify-between gap-4">
-              <FieldLabel htmlFor="account-password" className="text-sm font-semibold">
-                Password
-              </FieldLabel>
-              {/* /account/recover is a 404 while customer accounts are off. */}
-              {mode === "sign-in" && enabled ? (
-                <Link
-                  href="/account/recover"
-                  className="text-sm font-medium text-[var(--aura-text-muted-on-ivory)] underline-offset-4 hover:text-[var(--aura-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ink)]"
-                >
-                  Forgot password?
-                </Link>
-              ) : null}
-            </div>
-            <div className="relative">
-              <Input
-                id="account-password"
-                name="password"
-                type={passwordVisible ? "text" : "password"}
-                minLength={12}
-                maxLength={256}
-                autoComplete={register ? "new-password" : "current-password"}
-                className="min-h-13 rounded-[var(--aura-radius)] border-black/25 bg-transparent px-4 pr-20 text-[var(--aura-ink)] placeholder:text-[#6f675d] focus-visible:border-[var(--aura-ink)] focus-visible:ring-black/15"
-                required
-                disabled={!enabled || pending}
-              />
-              <button
-                type="button"
-                className="absolute inset-y-0 right-1 min-w-16 rounded-md px-3 text-sm font-semibold text-[var(--aura-text-muted-on-ivory)] hover:text-[var(--aura-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--aura-ink)] disabled:cursor-not-allowed disabled:opacity-50"
-                aria-label={passwordVisible ? "Hide password" : "Show password"}
-                disabled={!enabled || pending}
-                onClick={() => setPasswordVisible((visible) => !visible)}
+          <PasswordField
+            id="account-password"
+            autoComplete={register ? "new-password" : "current-password"}
+            disabled={!enabled || pending}
+            // /account/recover is a 404 while customer accounts are off.
+            labelAction={mode === "sign-in" && enabled ? (
+              <Link
+                href="/account/recover"
+                className="text-sm font-medium text-[var(--aura-text-muted-on-ivory)] underline-offset-4 hover:text-[var(--aura-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ink)]"
               >
-                {passwordVisible ? "Hide" : "Show"}
-              </button>
-            </div>
-            {register ? (
-              <FieldDescription className="text-[var(--aura-text-muted-on-ivory)]">
-                Use 12–256 characters.
-              </FieldDescription>
+                Forgot password?
+              </Link>
             ) : null}
-          </Field>
+          />
         ) : null}
 
         {register ? (

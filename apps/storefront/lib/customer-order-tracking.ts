@@ -31,6 +31,8 @@ export const customerShipmentStatusLabels: Readonly<Record<CustomerShipmentStatu
   cancelled: "Cancelled",
 };
 
+const paymentNotCompletedLabel = "Payment not completed";
+
 const customerOrderStatusLabels: Readonly<Record<string, string>> = {
   pending: "Awaiting payment",
   confirmed: "Confirmed",
@@ -41,14 +43,98 @@ const customerOrderStatusLabels: Readonly<Record<string, string>> = {
   returned: "Returned",
 };
 
-export function customerOrderStatusLabel(status: string): string {
+/**
+ * An unpaid checkout closes as a cancelled order with a failed payment. The
+ * customer never cancelled anything, so it reads as an unfinished payment.
+ */
+export function customerOrderStatusLabel(status: string, paymentState?: string): string {
+  if (status === "cancelled" && paymentState === "failed") return paymentNotCompletedLabel;
   return customerOrderStatusLabels[status] ?? "In progress";
+}
+
+const customerPaymentLabels: Readonly<Record<string, string>> = {
+  unpaid: "Awaiting payment",
+  prepaid_pending: "Awaiting payment",
+  paid: "Paid",
+  cod_due: "Due on delivery",
+  cod_collected: "Paid",
+  partially_refunded: "Partly refunded",
+  refunded: "Refunded",
+  failed: "Not completed",
+};
+
+export function customerPaymentLabel(paymentState: string): string {
+  return customerPaymentLabels[paymentState] ?? "Being checked";
+}
+
+const customerRefundLabels: Readonly<Record<string, string>> = {
+  requested: "Requested",
+  processing: "Processing",
+  succeeded: "Completed",
+  failed: "Needs review",
+  cancelled: "Cancelled",
+};
+
+export function customerRefundLabel(status: string): string {
+  return customerRefundLabels[status] ?? "Being checked";
+}
+
+/** Staff cannot stop a parcel once it has left, so the offer ends there. */
+export function customerCanAskToCancel(
+  orderStatus: string,
+  shipmentStatus: CustomerShipmentStatus | undefined,
+): boolean {
+  return (orderStatus === "confirmed" || orderStatus === "processing") &&
+    (shipmentStatus === undefined || shipmentStatus === "pending" ||
+      shipmentStatus === "packed" || shipmentStatus === "booked");
+}
+
+export type CustomerPaymentStep =
+  | Readonly<{ kind: "payable"; providerSessionId: string; expiresAt: Date }>
+  | Readonly<{ kind: "confirming" | "not_completed" | "settled" }>;
+
+/**
+ * What the customer can do about an order's payment. Only an open attempt
+ * whose Cashfree order has not expired can be resumed. After that a payment
+ * begun in time may still settle, so the order waits instead of failing.
+ */
+export function customerPaymentStep(
+  input: Readonly<{
+    orderStatus: string;
+    paymentState: string;
+    attempt: Readonly<{
+      status: string;
+      providerSessionId: string | null;
+      providerOrderExpiresAt: Date | null;
+    }> | null | undefined;
+  }>,
+  now: Date = new Date(),
+): CustomerPaymentStep {
+  if (input.orderStatus === "cancelled" && input.paymentState === "failed") {
+    return { kind: "not_completed" };
+  }
+  if (input.orderStatus !== "pending") return { kind: "settled" };
+  const attempt = input.attempt;
+  if (
+    (attempt?.status === "created" || attempt?.status === "pending") &&
+    attempt.providerSessionId && attempt.providerOrderExpiresAt &&
+    attempt.providerOrderExpiresAt.getTime() > now.getTime()
+  ) {
+    return {
+      kind: "payable",
+      providerSessionId: attempt.providerSessionId,
+      expiresAt: attempt.providerOrderExpiresAt,
+    };
+  }
+  return { kind: "confirming" };
 }
 
 /** Order events a customer may see, with their wording. Anything else is hidden. */
 const customerEventLabels: Readonly<Record<string, string>> = {
   order_placed: "Order placed",
   payment_confirmed: "Payment confirmed",
+  payment_failed: paymentNotCompletedLabel,
+  checkout_expired: paymentNotCompletedLabel,
   order_confirmed: "Order confirmed",
   processing: "Preparing your order",
   packed: "Packed",

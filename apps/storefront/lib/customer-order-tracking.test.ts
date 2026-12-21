@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  customerCanAskToCancel,
   customerOrderStatusLabel,
   customerOrderTimeline,
+  customerPaymentLabel,
+  customerPaymentStep,
   customerShipmentStatusLabels,
   customerShipmentView,
   orderAddressLines,
@@ -29,6 +32,54 @@ describe("customer shipment labels", () => {
   it("never shows a raw order status code", () => {
     assert.equal(customerOrderStatusLabel("processing"), "Preparing your order");
     assert.equal(customerOrderStatusLabel("some_future_status"), "In progress");
+  });
+});
+
+describe("customer payment state", () => {
+  const now = at(30);
+  const open = { status: "pending", providerSessionId: "session", providerOrderExpiresAt: at(31) };
+  const pending = { orderStatus: "pending", paymentState: "prepaid_pending" };
+
+  it("calls an unpaid checkout an unfinished payment, not a cancellation", () => {
+    assert.equal(customerOrderStatusLabel("cancelled", "failed"), "Payment not completed");
+    assert.equal(customerOrderStatusLabel("cancelled", "refunded"), "Cancelled");
+    assert.equal(customerPaymentLabel("prepaid_pending"), "Awaiting payment");
+    assert.equal(customerPaymentLabel("some_future_state"), "Being checked");
+    assert.deepEqual(customerPaymentStep({
+      orderStatus: "cancelled", paymentState: "failed", attempt: { ...open, status: "failed" },
+    }, now), { kind: "not_completed" });
+  });
+
+  it("lets the customer pay only while the Cashfree order is open", () => {
+    assert.deepEqual(customerPaymentStep({ ...pending, attempt: open }, now), {
+      kind: "payable", providerSessionId: "session", expiresAt: at(31),
+    });
+    for (const attempt of [
+      { ...open, providerOrderExpiresAt: now },
+      { ...open, providerOrderExpiresAt: null },
+      { ...open, providerSessionId: null },
+      { ...open, status: "failed" },
+      undefined,
+    ]) {
+      assert.deepEqual(customerPaymentStep({ ...pending, attempt }, now), { kind: "confirming" });
+    }
+  });
+
+  it("offers nothing to pay once the order has moved on", () => {
+    for (const orderStatus of ["confirmed", "processing", "delivered"]) {
+      assert.deepEqual(
+        customerPaymentStep({ orderStatus, paymentState: "paid", attempt: open }, now),
+        { kind: "settled" },
+      );
+    }
+  });
+
+  it("offers cancellation only before the parcel leaves", () => {
+    assert.equal(customerCanAskToCancel("confirmed", undefined), true);
+    assert.equal(customerCanAskToCancel("processing", "booked"), true);
+    assert.equal(customerCanAskToCancel("processing", "shipped"), false);
+    assert.equal(customerCanAskToCancel("pending", undefined), false);
+    assert.equal(customerCanAskToCancel("delivered", "delivered"), false);
   });
 });
 

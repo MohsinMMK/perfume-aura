@@ -4,16 +4,16 @@ import { describe, it } from "node:test";
 
 describe("customer account experience", () => {
   it("keeps sign-in familiar and removes internal release language", async () => {
-    const accountForm = await readFile(
-      new URL("../components/account-form.tsx", import.meta.url),
-      "utf8",
-    );
+    const [accountForm, passwordField] = await Promise.all([
+      readFile(new URL("../components/account-form.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/password-field.tsx", import.meta.url), "utf8"),
+    ]);
 
     assert.match(accountForm, /Continue with Google/u);
     assert.match(accountForm, /Forgot password\?/u);
     assert.match(accountForm, /mode === "sign-in" && enabled \? \(\s*<Link\s+href="\/account\/recover"/u);
-    assert.match(accountForm, /Show password/u);
-    assert.match(accountForm, /Use 12–256 characters/u);
+    assert.match(passwordField, /visible \? "Hide" : "Show"\} \$\{label\.toLowerCase\(\)\}/u);
+    assert.match(passwordField, /Use 12–256 characters/u);
     assert.match(accountForm, /Resend verification email/u);
     assert.match(accountForm, /If an eligible account exists/u);
     assert.doesNotMatch(accountForm, /production secret|callback domains|provider credentials/u);
@@ -132,6 +132,29 @@ describe("customer account experience", () => {
       assert.match(source, /signOutCustomer\(\)/u);
       assert.doesNotMatch(source, /customerAuthClient\.signOut\(/u);
     }
+  });
+
+  it("finishes a password reset without leaving the token in the address", async () => {
+    const [page, form] = await Promise.all([
+      readFile(new URL("../app/account/recover/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/reset-password-form.tsx", import.meta.url), "utf8"),
+    ]);
+    assert.match(page, /if \(!enabled\) notFound\(\);/u);
+    assert.match(page, /<ResetPasswordForm token=\{token\} \/>/u);
+    assert.match(page, /referrer: "no-referrer"/u);
+    assert.match(form, /history\.replaceState\(window\.history\.state, "", recoverPath\)/u);
+    assert.doesNotMatch(form, /^import .*customer-auth-client/mu);
+  });
+
+  it("closes the header account menu on Escape, outside presses and navigation", async () => {
+    const header = await readFile(
+      new URL("../components/customer-header-navigation.tsx", import.meta.url),
+      "utf8",
+    );
+    assert.match(header, /event\.key !== "Escape"/u);
+    assert.match(header, /querySelector\("summary"\)\?\.focus\(\)/u);
+    assert.match(header, /addEventListener\("pointerdown", closeOutside\)/u);
+    assert.match(header, /\}, \[pathname\]\);/u);
   });
 
   it("shows the account owner and links to orders, addresses and settings", async () => {

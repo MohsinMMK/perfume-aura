@@ -5,6 +5,7 @@ import { resolveApprovedCommercePolicy } from "./commerce-policy";
 const approvedSettings = {
   flatShippingAmountMinor: 9_900,
   freeShippingThresholdMinor: 99_900,
+  taxTreatment: "prices_include_approved_tax",
   taxPolicyApproved: true,
   taxApprovalReference: "CA-GST-2026-08-23",
   catalogLegalApproved: true,
@@ -33,6 +34,14 @@ describe("public commerce policy projection", () => {
     assert.equal(resolveApprovedCommercePolicy({
       ...approvedSettings,
       taxApprovalReference: " ",
+    }, {
+      publicRelease: true,
+      checkoutReleaseApproved: true,
+    }), null);
+    // The cart and checkout refuse any other treatment, so the page must too.
+    assert.equal(resolveApprovedCommercePolicy({
+      ...approvedSettings,
+      taxTreatment: null,
     }, {
       publicRelease: true,
       checkoutReleaseApproved: true,

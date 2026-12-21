@@ -104,6 +104,21 @@ export function normalizeCustomerCallbackURL(value: string | undefined): string 
 }
 
 /**
+ * Sends the verification link back to sign-in instead of straight to the page
+ * the customer wanted. Verifying does not sign anyone in, and Better Auth
+ * reports an expired link as `?error=` on this address, so sign-in is the one
+ * page that can explain both. The wanted page travels along as `callbackURL`.
+ */
+export function customerVerificationEmailUrl(value: string): string {
+  const url = new URL(value);
+  const destination = normalizeCustomerCallbackURL(url.searchParams.get("callbackURL") ?? undefined);
+  const signIn = new URLSearchParams({ verification: "done" });
+  if (destination !== "/account" && destination !== "/") signIn.set("callbackURL", destination);
+  url.searchParams.set("callbackURL", `/account/sign-in?${signIn.toString()}`);
+  return url.toString();
+}
+
+/**
  * Google provider settings. `select_account` lets a customer pick the right
  * Google account when connecting it. `requireEmailVerification` is a second
  * line behind `validateCustomerUserInfo`, which refuses an unverified Google

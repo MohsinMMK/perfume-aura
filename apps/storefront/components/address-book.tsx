@@ -19,8 +19,8 @@ import {
 } from "./address-fields";
 
 const focusClass = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0";
-const outlineClass = `min-h-11 rounded-none border-black/25 bg-transparent px-4 hover:bg-black/5 ${focusClass}`;
-const solidClass = `min-h-12 rounded-none bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black ${focusClass}`;
+const outlineClass = `min-h-11 rounded-[var(--aura-radius)] border-black/25 bg-transparent px-4 hover:bg-black/5 ${focusClass}`;
+const solidClass = `min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black ${focusClass}`;
 
 type Failure = Readonly<{ message: string; field: string | null }>;
 
@@ -104,7 +104,7 @@ export function AddressBook({
       {error ? <p role="alert" className="mt-2 text-sm text-red-800">{error}</p> : null}
 
       {addresses.length === 0 && panel?.kind !== "add" ? (
-        <p className="mt-2 border border-dashed border-black/30 p-6 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">
+        <p className="mt-2 rounded-[var(--aura-radius)] border border-dashed border-black/30 p-6 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">
           No saved addresses yet. Add one to choose it at checkout.
         </p>
       ) : null}
@@ -116,7 +116,7 @@ export function AddressBook({
           const isPanel = (kind: "edit" | "delete") => panel?.kind === kind && panel.id === address.id;
           if (isPanel("edit")) {
             return (
-              <li key={address.id} className="border border-black/20 p-5">
+              <li key={address.id} className="rounded-[var(--aura-radius)] border border-black/20 p-5">
                 <h3 className="mb-5 font-display text-2xl">Edit address</h3>
                 <AddressForm
                   address={address}
@@ -129,7 +129,7 @@ export function AddressBook({
           }
           const area = deliveryAreas?.[address.id];
           return (
-            <li key={address.id} className="border border-black/20 p-5 text-sm leading-6">
+            <li key={address.id} className="rounded-[var(--aura-radius)] border border-black/20 p-5 text-sm leading-6">
               <h3 className="break-words text-base font-semibold">
                 {address.recipientName}
                 <span className="font-normal text-[var(--aura-text-muted-on-ivory)]"> · {addressTypeLabels[address.addressType]}{address.isDefault ? " · Default" : ""}</span>
@@ -174,7 +174,7 @@ export function AddressBook({
       </ul>
 
       {panel?.kind === "add" ? (
-        <section aria-labelledby="address-add-title" className="mt-6 border border-black/20 p-5">
+        <section aria-labelledby="address-add-title" className="mt-6 rounded-[var(--aura-radius)] border border-black/20 p-5">
           <h3 id="address-add-title" className="mb-5 font-display text-2xl">New address</h3>
           <AddressForm busy={busy} onCancel={() => close("address-add")} onSaved={() => finish("Address saved.")} />
         </section>

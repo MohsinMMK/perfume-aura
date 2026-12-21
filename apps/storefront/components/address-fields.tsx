@@ -16,7 +16,7 @@ import { isPinCode, pinCheckMessage, readPinCheck, type PinCheckResult } from "@
 const headingClass = "mb-2 block text-xs font-semibold uppercase tracking-[0.16em] checkout:text-sm checkout:font-normal checkout:normal-case checkout:tracking-normal checkout:text-[var(--aura-form-muted)]";
 const labelClass = `${headingClass} checkout:pointer-events-none checkout:absolute checkout:left-3 checkout:top-2 checkout:z-10 checkout:mb-0 checkout:text-xs checkout:leading-4`;
 const focusClass = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-form-accent)] focus-visible:ring-0";
-const inputClass = `min-h-12 rounded-none border-[var(--aura-form-rule)] bg-transparent checkout:min-h-14 checkout:rounded-xl checkout:pb-1.5 checkout:pt-6 ${focusClass}`;
+const inputClass = `min-h-12 rounded-[var(--aura-radius)] border-[var(--aura-form-rule)] bg-transparent checkout:min-h-14 checkout:rounded-xl checkout:pb-1.5 checkout:pt-6 ${focusClass}`;
 
 export type AddressFieldError = Readonly<{ field: string; message: string }>;
 
@@ -213,7 +213,7 @@ export function AddressFields({
               : "We deliver within Telangana. Your PIN fills in the district."}
         </p>
         {result?.kind === "error" ? (
-          <Button type="button" variant="outline" onClick={entry.checkAgain} className={`mt-2 min-h-11 rounded-none border-[var(--aura-form-rule)] bg-transparent px-4 checkout:rounded-xl checkout:text-white checkout:hover:bg-white/10 ${focusClass}`}>
+          <Button type="button" variant="outline" onClick={entry.checkAgain} className={`mt-2 min-h-11 rounded-[var(--aura-radius)] border-[var(--aura-form-rule)] bg-transparent px-4 checkout:rounded-xl checkout:text-white checkout:hover:bg-white/10 ${focusClass}`}>
             Check again
           </Button>
         ) : null}

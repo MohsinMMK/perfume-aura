@@ -9,6 +9,7 @@ import {
   db,
   desc,
   eq,
+  inArray,
   paymentAttempts,
   reviews,
   shipments,
@@ -17,20 +18,50 @@ import {
 import {
   customerOrderStatusLabel,
   customerOrderTimeline,
+  customerPaymentLabel,
+  customerPaymentStep,
   customerShipmentView,
 } from "./customer-order-tracking";
 
-export async function listCustomerOrders(userId: string) {
-  return db.select({
+export const customerOrdersPageSize = 10;
+
+/** One page of the customer's orders, newest first, with the names of what is in each. */
+export async function listCustomerOrders(userId: string, requestedPage = 1) {
+  const owned = eq(commerceOrders.customerUserId, userId);
+  const total = await db.$count(commerceOrders, owned);
+  const pageCount = Math.max(1, Math.ceil(total / customerOrdersPageSize));
+  const page = Math.min(Math.max(1, requestedPage), pageCount);
+  const rows = await db.select({
+    id: commerceOrders.id,
     orderNumber: commerceOrders.orderNumber,
     status: commerceOrders.status,
     paymentState: commerceOrders.paymentState,
     totalAmountMinor: commerceOrders.totalAmountMinor,
     placedAt: commerceOrders.placedAt,
   }).from(commerceOrders)
-    .where(eq(commerceOrders.customerUserId, userId))
-    .orderBy(desc(commerceOrders.placedAt))
-    .limit(100);
+    .where(owned)
+    .orderBy(desc(commerceOrders.placedAt), desc(commerceOrders.id))
+    .limit(customerOrdersPageSize)
+    .offset((page - 1) * customerOrdersPageSize);
+  const items = rows.length === 0 ? [] : await db.select({
+    orderId: commerceOrderItems.orderId,
+    productName: commerceOrderItems.productNameSnapshot,
+    sizeMl: commerceOrderItems.sizeMlSnapshot,
+    quantity: commerceOrderItems.quantity,
+  }).from(commerceOrderItems)
+    .where(inArray(commerceOrderItems.orderId, rows.map((row) => row.id)))
+    .orderBy(commerceOrderItems.productNameSnapshot, commerceOrderItems.id);
+  return {
+    total,
+    page,
+    pageCount,
+    orders: rows.map(({ id, ...order }) => ({
+      ...order,
+      statusLabel: customerOrderStatusLabel(order.status, order.paymentState),
+      items: items.filter((item) => item.orderId === id)
+        .map(({ productName, sizeMl, quantity }) => ({ productName, sizeMl, quantity })),
+    })),
+  };
 }
 
 export async function getCustomerOrder(userId: string, orderNumber: string) {
@@ -53,7 +84,7 @@ export async function getCustomerOrder(userId: string, orderNumber: string) {
   )).limit(1);
   if (!order) return null;
 
-  const [items, eventRows, shipmentRows, refundRows, returnRows] = await Promise.all([
+  const [items, eventRows, shipmentRows, refundRows, returnRows, attemptRows] = await Promise.all([
     db.select({
       id: commerceOrderItems.id,
       productName: commerceOrderItems.productNameSnapshot,
@@ -89,11 +120,24 @@ export async function getCustomerOrder(userId: string, orderNumber: string) {
     }).from(commerceReturns)
       .where(eq(commerceReturns.orderId, order.id))
       .orderBy(desc(commerceReturns.requestedAt)),
+    db.select({
+      status: paymentAttempts.status,
+      providerSessionId: paymentAttempts.providerSessionId,
+      providerOrderExpiresAt: paymentAttempts.providerOrderExpiresAt,
+    }).from(paymentAttempts)
+      .where(and(eq(paymentAttempts.orderId, order.id), eq(paymentAttempts.provider, "cashfree")))
+      .orderBy(desc(paymentAttempts.createdAt)).limit(1),
   ]);
   const shipmentRow = shipmentRows[0];
   return {
     ...order,
-    statusLabel: customerOrderStatusLabel(order.status),
+    statusLabel: customerOrderStatusLabel(order.status, order.paymentState),
+    paymentLabel: customerPaymentLabel(order.paymentState),
+    paymentStep: customerPaymentStep({
+      orderStatus: order.status,
+      paymentState: order.paymentState,
+      attempt: attemptRows[0],
+    }),
     paymentMethod: "UPI" as const,
     items,
     shipment: customerShipmentView(shipmentRow),
@@ -158,8 +202,8 @@ export async function getOrderStatusByAccessToken(token: string) {
   return {
     orderNumber: order.orderNumber,
     status: order.status,
-    statusLabel: customerOrderStatusLabel(order.status),
-    paymentState: order.paymentState,
+    statusLabel: customerOrderStatusLabel(order.status, order.paymentState),
+    paymentLabel: customerPaymentLabel(order.paymentState),
     totalAmountMinor: order.totalAmountMinor,
     placedAt: order.placedAt,
     lines,

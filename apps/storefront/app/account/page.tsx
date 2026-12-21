@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Button } from "@perfume-aura/ui/components/button";
+import { AccountPage as AccountFrame } from "@/components/account-page";
 import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
 import { noIndexRobots } from "@/lib/seo";
 
@@ -22,7 +23,7 @@ const accountDestinations = [
   {
     href: "/account/settings",
     title: "Sign-in and security",
-    description: "Manage connected sign-in methods, sessions, and account access.",
+    description: "Change your name or password, connect Google, and sign out other devices.",
   },
 ] as const;
 
@@ -37,12 +38,11 @@ export default async function AccountPage() {
   if (session?.user) {
     const firstName = session.user.name.trim().split(/\s+/u)[0] || "there";
     return (
-      <div className="mx-auto max-w-5xl">
-        <p className="text-sm font-semibold text-[var(--aura-text-muted-on-ivory)]">Customer account</p>
-        <h1 className="mt-4 text-balance font-display text-5xl leading-[0.92] sm:text-6xl">Welcome, {firstName}</h1>
-        <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--aura-text-muted-on-ivory)]">
-          Your orders, delivery details, and account security are kept together here.
-        </p>
+      <AccountFrame
+        section="/account"
+        title={`Welcome, ${firstName}`}
+        description="Your orders, delivery details, and account security are kept together here."
+      >
         <dl className="mt-8 grid max-w-2xl gap-4 border-y border-black/20 py-5 text-sm sm:grid-cols-2">
           <div>
             <dt className="font-semibold text-[var(--aura-text-muted-on-ivory)]">Name</dt>
@@ -68,7 +68,7 @@ export default async function AccountPage() {
             </Link>
           ))}
         </nav>
-      </div>
+      </AccountFrame>
     );
   }
 

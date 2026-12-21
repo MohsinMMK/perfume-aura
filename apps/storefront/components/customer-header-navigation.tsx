@@ -2,12 +2,21 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserCircleIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@perfume-aura/ui/components/button";
 import { customerSignInHrefFromPath } from "@/lib/google-one-tap-policy";
 import { NavWaveLabel } from "./nav-wave-label";
+
+const accountMenuLinks = [
+  ["/account", "Account overview"],
+  ["/account/orders", "Orders"],
+  ["/account/delivery", "Delivery addresses"],
+  ["/account/settings", "Settings"],
+] as const;
+const accountMenuItemClass =
+  "min-h-11 content-center rounded-sm px-3 font-display hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--aura-ivory)]";
 
 export function CustomerHeaderNavigation({
   mobile = false,
@@ -17,7 +26,9 @@ export function CustomerHeaderNavigation({
   closeMenu?: () => void;
 }>) {
   const router = useRouter();
-  const signInHref = customerSignInHrefFromPath(usePathname());
+  const pathname = usePathname();
+  const signInHref = customerSignInHrefFromPath(pathname);
+  const menuRef = useRef<HTMLDetailsElement>(null);
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -33,11 +44,40 @@ export function CustomerHeaderNavigation({
     return () => controller.abort();
   }, []);
 
+  const closeAccountMenu = () => {
+    if (menuRef.current) menuRef.current.open = false;
+  };
+
+  // A <details> stays open until its summary is pressed again, and the header
+  // outlives navigation, so the menu has to close itself.
+  useEffect(() => {
+    closeAccountMenu();
+    const closeOutside = (event: Event) => {
+      const menu = menuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      const menu = menuRef.current;
+      if (event.key !== "Escape" || !menu?.open) return;
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [pathname]);
+
   const signOut = async () => {
     const { signOutCustomer } = await import("@/lib/customer-auth-client");
     const result = await signOutCustomer();
     if (result.error) return;
     closeMenu?.();
+    closeAccountMenu();
     setSignedIn(false);
     try {
       const [Sentry, { resetStorefrontPostHog }] = await Promise.all([
@@ -66,5 +106,15 @@ export function CustomerHeaderNavigation({
   if (!signedIn) {
     return <Link href={signInHref} prefetch={false} aria-label="Sign in to customer account" className="aura-nav-action inline-flex min-h-20 items-center font-display text-[clamp(1.6rem,2vw,2rem)] tracking-[0.01em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)]"><NavWaveLabel label="Account" /></Link>;
   }
-  return <details className="group relative min-h-20"><summary aria-label="Open customer account menu" className="aura-nav-action inline-flex min-h-20 cursor-pointer list-none items-center font-display text-[clamp(1.6rem,2vw,2rem)] tracking-[0.01em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)]"><NavWaveLabel label="Account" /></summary><div className="absolute right-0 top-full grid w-56 overflow-hidden rounded-[var(--aura-radius)] border border-[color:rgb(245_228_199_/_55%)] bg-[var(--aura-ink)] p-2 shadow-2xl"><Link href="/account" className="min-h-11 content-center rounded-sm px-3 font-display hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)]">Account overview</Link><Link href="/account/orders" className="min-h-11 content-center rounded-sm px-3 font-display hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)]">Orders</Link><Link href="/account/delivery" className="min-h-11 content-center rounded-sm px-3 font-display hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)]">Delivery details</Link><Link href="/account/settings" className="min-h-11 content-center rounded-sm px-3 font-display hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)]">Settings</Link><button type="button" className="min-h-11 rounded-sm px-3 text-left font-display hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)]" onClick={signOut}>Sign out</button></div></details>;
+  return (
+    <details ref={menuRef} className="group relative min-h-20">
+      <summary aria-label="Customer account menu" className="aura-nav-action inline-flex min-h-20 cursor-pointer list-none items-center font-display text-[clamp(1.6rem,2vw,2rem)] tracking-[0.01em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)]"><NavWaveLabel label="Account" /></summary>
+      <div className="absolute right-0 top-full grid w-56 overflow-hidden rounded-[var(--aura-radius)] border border-[color:rgb(245_228_199_/_55%)] bg-[var(--aura-ink)] p-2 shadow-2xl">
+        {accountMenuLinks.map(([href, label]) => (
+          <Link key={href} href={href} prefetch={false} onClick={closeAccountMenu} className={accountMenuItemClass}>{label}</Link>
+        ))}
+        <button type="button" className={`text-left ${accountMenuItemClass}`} onClick={signOut}>Sign out</button>
+      </div>
+    </details>
+  );
 }

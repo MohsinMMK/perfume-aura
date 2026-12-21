@@ -14,6 +14,7 @@ export type ApprovedCommercePolicy = Readonly<{
 type CommercePolicySettings = Readonly<{
   flatShippingAmountMinor: number | null;
   freeShippingThresholdMinor: number | null;
+  taxTreatment: string | null;
   taxPolicyApproved: boolean;
   taxApprovalReference: string | null;
   catalogLegalApproved: boolean;
@@ -34,6 +35,8 @@ export function resolveApprovedCommercePolicy(
     !release.publicRelease ||
     !release.checkoutReleaseApproved ||
     !settings?.checkoutEnabled ||
+    // The only treatment checkout and the settlement function accept.
+    settings.taxTreatment !== "prices_include_approved_tax" ||
     !settings.taxPolicyApproved ||
     !settings.taxApprovalReference?.trim() ||
     !settings.catalogLegalApproved ||
@@ -68,6 +71,7 @@ export async function loadApprovedCommercePolicy(): Promise<ApprovedCommercePoli
   const [settings] = await db.select({
     flatShippingAmountMinor: commerceSettings.flatShippingAmountMinor,
     freeShippingThresholdMinor: commerceSettings.freeShippingThresholdMinor,
+    taxTreatment: commerceSettings.taxTreatment,
     taxPolicyApproved: commerceSettings.taxPolicyApproved,
     taxApprovalReference: commerceSettings.taxApprovalReference,
     catalogLegalApproved: commerceSettings.catalogLegalApproved,

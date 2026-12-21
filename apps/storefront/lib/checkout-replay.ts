@@ -24,9 +24,9 @@ export class CheckoutUserError extends Error {
 const changedDetailsMessage =
   "Your details changed since this checkout started. Submit again to start a new checkout.";
 export const checkoutInProgressMessage =
-  "A payment for this cart is already open. Finish it in the payment window. If you left it, the cart is released within an hour; try again then.";
+  "A payment for this cart is already open. Finish it from your orders, or the cart is released within an hour.";
 export const earlierDetailsOpenMessage =
-  "A payment with your earlier details is still open. Submit those details to finish it. If you left it, it is released within an hour; try again then.";
+  "A payment with your earlier details is still open. Finish it from your orders, or the cart is released within an hour.";
 export const addressUnavailableMessage =
   "That saved address was changed or removed. Check the delivery address, then continue.";
 export const checkoutPreparingMessage =

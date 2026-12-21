@@ -20,11 +20,13 @@ import {
   sql,
   stockMovements,
   stockReservations,
+  storefrontUser,
   variantPrices,
 } from "@perfume-aura/db";
 import { finalizeCashfreePayment } from "./payment-finalization";
 import { reconcilePendingPayments } from "./payment-reconciliation";
 import { reconcilePendingRefunds } from "./refund-reconciliation";
+import { reconcileCustomerOrderPayment } from "./customer-payment-reconciliation";
 import { drainOrderEmailOutbox } from "./order-email-outbox";
 import { lockCommerceForTest } from "./commerce-test-lock";
 
@@ -294,6 +296,76 @@ describe("Cashfree payment and refund lifecycle", () => {
       status: notificationOutbox.status,
     }).from(notificationOutbox).where(eq(notificationOutbox.id, outbox.id));
     assert.deepEqual(stored, { attemptCount: 2, status: "processing" });
+  });
+
+  it("tells an unpaid customer the payment was not completed and drops an unsendable message", async () => {
+    await db.update(notificationOutbox).set({ status: "sent", sentAt: new Date() });
+    const seeded = await seedPayment({ withReservation: false });
+    const now = new Date("2026-08-20T12:15:00.000Z");
+    const queue = async (kind: string, eventType: string) => {
+      const [event] = await db.insert(commerceOrderEvents).values({
+        orderId: seeded.orderId, eventType, idempotencyKey: `${eventType}-${randomUUID()}`,
+      }).returning({ id: commerceOrderEvents.id });
+      assert.ok(event);
+      const [row] = await db.insert(notificationOutbox).values({
+        orderEventId: event.id, kind, nextAttemptAt: new Date("2026-08-20T12:00:00.000Z"),
+      }).returning({ id: notificationOutbox.id });
+      assert.ok(row);
+      return row.id;
+    };
+    await queue("order_cancelled", "checkout_expired");
+    await queue("order_cancelled", "cancelled");
+    const unsendable = await queue("unknown_kind", "payment_confirmed");
+    const kinds: string[] = [];
+    const drain = (at: Date) => drainOrderEmailOutbox({
+      now: at,
+      sendImplementation: async (message) => { kinds.push(message.kind); },
+    });
+    assert.deepEqual(await drain(now), { sent: 2, failed: 1 });
+    assert.deepEqual(kinds.sort(), ["order_cancelled", "payment_not_completed"]);
+    assert.deepEqual(await drain(new Date(now.getTime() + 48 * 60 * 60 * 1_000)), { sent: 0, failed: 0 });
+    const [stored] = await db.select({
+      attemptCount: notificationOutbox.attemptCount, errorCode: notificationOutbox.errorCode,
+    }).from(notificationOutbox).where(eq(notificationOutbox.id, unsendable));
+    assert.deepEqual(stored, { attemptCount: 1, errorCode: "invalid_message" });
+  });
+
+  it("settles a payment the customer resumed after a first unpaid check", async () => {
+    const seeded = await seedPayment();
+    const userId = `payment-customer-${randomUUID()}`;
+    await db.insert(storefrontUser).values({
+      id: userId, name: "Payment Test", email: `${userId}@example.invalid`, emailVerified: true,
+    });
+    await db.update(commerceOrders).set({ customerUserId: userId })
+      .where(eq(commerceOrders.id, seeded.orderId));
+    const paymentId = `payment-${randomUUID()}`;
+    let paid = false;
+    let lookups = 0;
+    globalThis.fetch = async (request) => {
+      const url = String(request);
+      if (url.endsWith(`/orders/${encodeURIComponent(seeded.providerOrderId)}/payments`)) {
+        lookups += 1;
+        return Response.json(paid ? [capturedPayment(seeded.providerOrderId, paymentId)] : []);
+      }
+      if (url.endsWith(`/payments/${paymentId}`)) {
+        return Response.json(capturedPayment(seeded.providerOrderId, paymentId));
+      }
+      return Response.json(paidOrder(seeded.providerOrderId));
+    };
+    const check = () => reconcileCustomerOrderPayment(userId, seeded.providerOrderId);
+
+    assert.equal(await reconcileCustomerOrderPayment("someone-else", seeded.providerOrderId), "checked");
+    assert.equal(lookups, 0, "another customer's order is never looked up");
+    assert.equal(await check(), "checked");
+    paid = true;
+    assert.equal(await check(), "pending", "a check moments later waits instead of asking again");
+    assert.equal(lookups, 1);
+    await db.update(paymentAttempts).set({ customerReconciledAt: new Date(Date.now() - 31_000) })
+      .where(eq(paymentAttempts.id, seeded.attemptId));
+    assert.equal(await check(), "checked");
+    const [order] = await db.select({ status: commerceOrders.status, paymentState: commerceOrders.paymentState })
+      .from(commerceOrders).where(eq(commerceOrders.id, seeded.orderId));
+    assert.deepEqual(order, { status: "confirmed", paymentState: "paid" });
   });
 
   it("isolates a failed provider lookup so a later payment still reconciles", async () => {

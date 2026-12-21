@@ -187,7 +187,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         return refuse(
           durable,
           "CART_CHECKOUT_OPEN",
-          "A payment for this cart is open. Finish it, or wait until it is released, then change your cart.",
+          "A payment for this cart is open. Finish it from your account orders, or wait until the cart is released within an hour.",
         );
       }
     }
