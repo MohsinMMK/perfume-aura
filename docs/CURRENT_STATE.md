@@ -7,9 +7,9 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `08c7839b8b7c6408edb2d1f254a724f07c5c24d7` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `6a414a024b8b607e33cba2da0fe18f0bc9cd998c` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `08c7839b8b7c6408edb2d1f254a724f07c5c24d7` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6a414a024b8b607e33cba2da0fe18f0bc9cd998c` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -17,21 +17,23 @@ Cloudflare. GoDaddy owns registration. Cloudflare nameservers
 (`kanye`/`michelle.ns.cloudflare.com`) own DNS and proxy apex, www and app to
 the VPS; UFW admits web traffic only from Cloudflare ranges. www CNAME points to
 apex; there is no origin AAAA. Cloudflare Web Analytics injects its beacon,
-which both apps' CSPs allow. See Operations, Cloudflare edge. Preserve the
-null MX, SPF and verification TXT records.
+which both apps' CSPs allow. See Operations, Cloudflare edge.
+Mail is receive-only through Cloudflare Email Routing: the apex has
+Cloudflare's MX, DKIM (`cf2024-1._domainkey`) and SPF records, and
+`support@perfumeaura.com` forwards to the owner's business Gmail; every other
+address is dropped. `app` keeps its null MX and `v=spf1 -all`. DMARC is
+`p=reject` with strict alignment, so nothing can send as `@perfumeaura.com`
+yet; a future SMTP provider must be merged into the single apex SPF record and
+publish its own DKIM. Preserve these records and the verification TXT.
 Do not create `shop` or `www.app`.
 
 Both apps use the self-hosted VPS PostgreSQL; Neon is no longer used by any
-runtime. The Neon project still exists unused; it was not copied (quota-locked),
-so production started from a fresh schema: migrations `0000`–`0019` applied and
-recorded, the `MAIN` location seeded and one Ops owner seeded; no products or
-customers yet. `0020_series_supplies` (2026-10-25, after full pgBackRest backup
-`20261025-181006F`), `0021_customer_addresses_shipment_tracking`
-(2026-12-19, after full backup `20261219-144127F`) and
-`0022_telangana_serviceability` (2026-12-20, after full backup
-`20261219-210913F`) were applied manually, each with all three grant scripts
-reapplied without drift; the journal records `0000`–`0022`. No delivery PINs
-are loaded yet, so nothing is deliverable.
+runtime. The Neon project still exists unused; production started from a
+fresh schema, so it holds no Neon data. The journal records `0000`–`0022`;
+`0020`–`0022` were applied manually per Operations, each after a full
+pgBackRest backup and with all three grant scripts reapplied without drift
+(latest backup before a migration: `20261219-210913F`). No delivery PINs are
+loaded yet, so nothing is deliverable.
 
 PostgreSQL 18.6 from `deploy/postgres-vps/` listens on loopback
 `127.0.0.1:55442` (55432 belongs to another project); there is no pgAdmin. Each app reaches it only through its own PgBouncer
@@ -65,17 +67,11 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Both apps run `6a414a02`, deployed after migration `0022` from dispatch run
-  `50540520525`. Since Wave 1 this adds the Ops shipment steps and customer
-  order tracking (W2-B), Telangana-only per-PIN delivery with the Ops PIN
-  import and a public PIN check that stays 404 while the flags are closed
-  (W2-C), and the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
-  false). Storefront and Ops acceptance pass, and www redirects to the apex
-  preserving path and query. The storefront also carries the Men/Women/Unisex
-  rails, the Shop Wearer filter and the Scent guide.
-- The homepage hero cycles only through Inspired Series and Signature Series.
-  The cream guide section is removed; the two featured cards are centered on
-  desktop. Desktop/tablet/mobile browser checks pass.
+- Both apps run `6a414a02` (dispatch run `50540520525`), which includes Ops
+  shipment steps and customer order tracking, Telangana-only per-PIN delivery
+  with the Ops PIN import (the public PIN check stays 404 while flags are
+  closed) and the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
+  false). Storefront and Ops acceptance pass.
 - Markdown-only changes must not deploy. Storefront-only releases must not
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
 - Source pin is Node `26.15.0` / npm `11.21.3` / pnpm `12.30.1` on
@@ -172,9 +168,8 @@ recovery artifacts.
 
 ## Next actions
 
-Open blockers, the next engineering wave (Wave 2: address book, checkout
-picker and fulfilment tracking) and owner-only gates live in
-[BLOCKERS.md](../BLOCKERS.md).
+Owner actions in order, provider status, the next engineering work and
+owner-only gates live in [BLOCKERS.md](../BLOCKERS.md).
 
 ## Find the owner
 

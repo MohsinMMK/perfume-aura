@@ -167,7 +167,7 @@ blank public names, zero `family_approved_exact_pending`, zero `unresolved`.
 
 | ID | Status | Requirement | Acceptance criteria |
 |---|---|---|---|
-| PAY-001 | Blocked | Prove approved India payment methods before production enablement. | Cashfree prepaid UPI is selected, including provider-supported intent/QR flows such as Google Pay where eligible; COD is excluded. Production remains blocked until merchant eligibility, account-specific fees, approved UPI methods, refund operations, signed webhook behavior, sandbox evidence, live credentials, and Hostinger runtime compatibility pass. |
+| PAY-001 | Blocked | Prove approved India payment methods before production enablement. | Cashfree prepaid UPI is selected, including provider-supported intent/QR flows such as Google Pay where eligible; COD is excluded. Production remains blocked until merchant eligibility, account-specific fees, approved UPI methods, refund operations, signed webhook behavior, sandbox evidence, live credentials, and VPS runtime compatibility pass. |
 | PAY-002 | Proposed | Process payment callbacks idempotently. | Authentic duplicate or reordered callbacks cannot create duplicate payment, order, invoice, or stock effects. |
 | PAY-003 | Proposed | Never trust browser payment success alone. | Server verifies provider state before marking order paid. |
 | AUTH-001 | Accepted | Keep owner authentication separate from public customer identity. | Customer routes cannot use or weaken owner-only Better Auth configuration. |
@@ -501,8 +501,8 @@ and a private operations app. Persisted money is integer INR paise. Public
 money uses `{ currency: "INR", amountMinor: number }` and is always
 server-authoritative.
 
-Live SHAs, flags, and next actions belong in
-[`CURRENT_STATE.md`](CURRENT_STATE.md). Commerce ADRs belong in
+Live SHAs and flags belong in [`CURRENT_STATE.md`](CURRENT_STATE.md); next
+actions belong in [`BLOCKERS.md`](../BLOCKERS.md). Commerce ADRs belong in
 [`COMMERCE.md`](COMMERCE.md).
 
 ### Who uses what
@@ -766,7 +766,7 @@ They are requests for professional review, not approvals.
 | Consent version | Pending owner privacy approval |
 | Purpose | Respond to the submitted contact or wholesale inquiry only |
 | Required public link | `/privacy` |
-| Notification recipient | Pending approved Hostinger mailbox |
+| Notification recipient | Pending approved support mailbox |
 | Retention and deletion owner | Pending |
 | Response-time claim | Disabled until staffing and evidence are approved |
 
