@@ -7,7 +7,7 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `c15087b913787c0ad4f60c225c8e751d68ed45e8` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `8804dd7274cc8a2439831a0b80e9fe50bd50ea2f` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6a414a024b8b607e33cba2da0fe18f0bc9cd998c` |
@@ -70,7 +70,8 @@ outside it is still open.
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
 - Ops runs `6a414a02` (dispatch run `50540520525`): shipment steps, the
   Telangana PIN import and customer order tracking.
-- The storefront runs `c15087b9` (main run `50734944234`, storefront-only):
+- The storefront runs `8804dd72` (main run `50743823552`, storefront-only):
+  the closed PIN-first checkout and the address book of up to 10 addresses,
   Telangana-only per-PIN delivery (the public PIN check stays 404 while flags
   are closed), the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
   false) worded for 1 to 15 business days by PIN, order times in IST, and

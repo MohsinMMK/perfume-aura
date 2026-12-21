@@ -88,13 +88,18 @@ Owner decisions that block code:
   Once the owner picks a provider, swap that allowlist and merge the
   provider's SPF and DKIM into DNS.
 - **Payment time limit:** env and docs say 20 minutes, the code uses 15 and 40
-  (`cashfree.ts:6`, `checkout.ts:200-201`). Decide which is right.
+  (`cashfree.ts:6`, `checkout.ts:249-250`). Decide which is right.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.
 
 Defects to fix before accounts or checkout open:
 
+- **Checkout payment (untested):** no real Cashfree payment has run through the
+  rebuilt checkout; tests use a stand-in. Run one sandbox payment first.
+- **Closed checkout header:** the bare checkout header follows only the env
+  flags (`storefront-shell.tsx`). With those open and the database's
+  `checkout_enabled` off, the `/checkout` 404 loses the site navigation.
 - **Checkout stock:** checkout still assumes 50% oil and finished stock
   (`0017`). Align it with series shares and make-at-sale (see
   [Engineering](docs/ENGINEERING.md)).
