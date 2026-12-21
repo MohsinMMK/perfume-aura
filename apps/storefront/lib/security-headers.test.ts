@@ -36,6 +36,13 @@ describe("storefront security headers", () => {
     assert.match(policy, /connect-src[^;]+https:\/\/\*\.posthog\.com/);
     assert.match(policy, /connect-src[^;]+https:\/\/\*\.ingest\.sentry\.io/);
     assert.match(policy, /frame-src[^;]+https:\/\/payments\.cashfree\.com/);
+    for (const host of ["api", "sandbox", "payments", "payments-test"]) {
+      assert.match(
+        policy,
+        new RegExp(`form-action 'self'[^;]* https://${host}\\.cashfree\\.com( |;)`),
+        "the browser may open Cashfree's payment page",
+      );
+    }
     assert.match(
       policy,
       /frame-src[^;]+https:\/\/accounts\.google\.com\/gsi\//,

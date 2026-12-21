@@ -14,6 +14,7 @@ import {
   NativeSelectOption,
 } from "@perfume-aura/ui/components/native-select";
 import { Textarea } from "@perfume-aura/ui/components/textarea";
+import { accountOutlineAction, accountSolidAction } from "./account-styles";
 
 export function CustomerReviewForm({
   orderItemId,
@@ -62,11 +63,11 @@ export function CustomerReviewForm({
   }
 
   if (!open) {
-    return <Button type="button" variant="outline" size="sm" className="mt-3 min-h-11 rounded-none border-black/25 bg-transparent" onClick={() => setOpen(true)}>Review this item</Button>;
+    return <Button type="button" variant="outline" size="sm" className="mt-3 min-h-11 rounded-[var(--aura-radius)] border-black/25 bg-transparent" onClick={() => setOpen(true)}>Review this item</Button>;
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 border border-black/15 p-4">
+    <form onSubmit={submit} className="mt-4 rounded-[var(--aura-radius)] border border-black/20 p-4">
       <p className="font-semibold">Review {productName}</p>
       <FieldGroup className="mt-4 gap-4">
         <Field data-disabled={pending || undefined}>
@@ -77,17 +78,17 @@ export function CustomerReviewForm({
         </Field>
         <Field data-disabled={pending || undefined}>
           <FieldLabel htmlFor={`review-title-${orderItemId}`}>Title (optional)</FieldLabel>
-          <Input id={`review-title-${orderItemId}`} name="title" maxLength={160} disabled={pending} className="rounded-none border-black/25 bg-transparent" />
+          <Input id={`review-title-${orderItemId}`} name="title" maxLength={160} disabled={pending} className="min-h-12 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
         </Field>
         <Field data-disabled={pending || undefined} data-invalid={Boolean(error) || undefined}>
           <FieldLabel htmlFor={`review-body-${orderItemId}`}>Your review</FieldLabel>
-          <Textarea id={`review-body-${orderItemId}`} name="body" minLength={10} maxLength={2000} required disabled={pending} aria-invalid={Boolean(error) || undefined} className="min-h-28 rounded-none border-black/25 bg-transparent" />
+          <Textarea id={`review-body-${orderItemId}`} name="body" minLength={10} maxLength={2000} required disabled={pending} aria-invalid={Boolean(error) || undefined} className="min-h-28 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
           {error ? <FieldError>{error}</FieldError> : null}
         </Field>
       </FieldGroup>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button type="submit" size="sm" disabled={pending} focusableWhenDisabled={pending}>{pending ? "Submitting…" : "Submit review"}</Button>
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>
+        <Button type="submit" className={accountSolidAction} disabled={pending} focusableWhenDisabled={pending}>{pending ? "Submitting…" : "Submit review"}</Button>
+        <Button type="button" variant="outline" className={`${accountOutlineAction} min-h-12`} disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>
       </div>
     </form>
   );

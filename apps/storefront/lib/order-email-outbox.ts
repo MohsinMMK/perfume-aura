@@ -23,6 +23,9 @@ const supportedKinds = new Set<OrderMailKind>([
   "refund_failed",
 ]);
 
+/** Unpaid checkouts queue `order_cancelled`, but the customer cancelled nothing. */
+const unpaidOrderEvents = new Set(["payment_failed", "checkout_expired"]);
+
 function isOrderMailKind(value: string): value is OrderMailKind {
   return supportedKinds.has(value as OrderMailKind);
 }
@@ -43,6 +46,8 @@ export async function drainOrderEmailOutbox(input: Readonly<{
       .from(notificationOutbox)
       .where(and(
         inArray(notificationOutbox.status, ["pending", "failed", "processing"]),
+        // A message that can never be sent stays failed; it is not retried.
+        sql`${notificationOutbox.errorCode} IS DISTINCT FROM 'invalid_message'`,
         lte(notificationOutbox.nextAttemptAt, now),
         or(
           sql`${notificationOutbox.leaseExpiresAt} IS NULL`,
@@ -73,6 +78,7 @@ export async function drainOrderEmailOutbox(input: Readonly<{
   for (const claim of claimed) {
     const [message] = await db.select({
       kind: notificationOutbox.kind,
+      eventType: commerceOrderEvents.eventType,
       email: commerceOrders.guestEmail,
       orderNumber: commerceOrders.orderNumber,
       courier: shipments.courier,
@@ -92,7 +98,6 @@ export async function drainOrderEmailOutbox(input: Readonly<{
         status: "failed",
         leaseExpiresAt: null,
         errorCode: "invalid_message",
-        nextAttemptAt: new Date(now.getTime() + 24 * 60 * 60 * 1_000),
         updatedAt: new Date(),
       }).where(and(
         eq(notificationOutbox.id, claim.id),
@@ -109,7 +114,9 @@ export async function drainOrderEmailOutbox(input: Readonly<{
         : undefined;
       await (input.sendImplementation ?? sendCommerceOrderEmail)({
         to: message.email,
-        kind: message.kind,
+        kind: message.kind === "order_cancelled" && unpaidOrderEvents.has(message.eventType)
+          ? "payment_not_completed"
+          : message.kind,
         orderNumber: message.orderNumber,
         orderUrl: new URL(`/account/orders/${encodeURIComponent(message.orderNumber)}`, storefrontUrl).toString(),
         details,

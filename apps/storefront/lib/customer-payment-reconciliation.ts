@@ -12,16 +12,24 @@ import {
 import { cashfreeMajorToAmountMinor, listCashfreePayments } from "./cashfree";
 import { finalizeCashfreePayment } from "./payment-finalization";
 
+/** How long one check answers for, so reloading the page cannot flood Cashfree. */
+const recheckAfterMs = 30_000;
+
+/**
+ * Asks Cashfree about the customer's own unsettled order and settles it when
+ * the money was captured. A customer may come back more than once (they can
+ * resume a payment), so this repeats, at most once per `recheckAfterMs`.
+ * Answers "pending" while a payment may still be undecided.
+ */
 export async function reconcileCustomerOrderPayment(
   userId: string,
   orderNumber: string,
-): Promise<void> {
+): Promise<"pending" | "checked"> {
   const [attempt] = await db.select({
     id: paymentAttempts.id,
     status: paymentAttempts.status,
     providerOrderId: paymentAttempts.providerOrderId,
     amountMinor: paymentAttempts.amountMinor,
-    customerReconciledAt: paymentAttempts.customerReconciledAt,
   }).from(paymentAttempts)
     .innerJoin(commerceOrders, and(
       eq(commerceOrders.id, paymentAttempts.orderId),
@@ -32,9 +40,8 @@ export async function reconcileCustomerOrderPayment(
     .limit(1);
   if (
     !attempt?.providerOrderId ||
-    attempt.status === "succeeded" ||
-    attempt.customerReconciledAt
-  ) return;
+    attempt.status === "succeeded"
+  ) return "checked";
 
   const claimedAt = new Date();
   const leaseUntil = new Date(claimedAt.getTime() + 30_000);
@@ -44,13 +51,17 @@ export async function reconcileCustomerOrderPayment(
   }).where(and(
     eq(paymentAttempts.id, attempt.id),
     inArray(paymentAttempts.status, ["created", "pending"]),
-    sql`${paymentAttempts.customerReconciledAt} IS NULL`,
+    or(
+      sql`${paymentAttempts.customerReconciledAt} IS NULL`,
+      lte(paymentAttempts.customerReconciledAt, new Date(claimedAt.getTime() - recheckAfterMs)),
+    ),
     or(
       sql`${paymentAttempts.customerReconcileLeaseUntil} IS NULL`,
       lte(paymentAttempts.customerReconcileLeaseUntil, claimedAt),
     ),
   )).returning({ id: paymentAttempts.id });
-  if (!claim) return;
+  // Checked moments ago, or being checked now: do not invite a second payment.
+  if (!claim) return "pending";
 
   try {
     const payments = await listCashfreePayments(attempt.providerOrderId);
@@ -60,11 +71,14 @@ export async function reconcileCustomerOrderPayment(
       payment.payment_currency === "INR" &&
       cashfreeMajorToAmountMinor(payment.payment_amount) === attempt.amountMinor,
     );
-    if (!successful) return;
+    if (!successful) {
+      return payments.some((payment) => payment.payment_status === "PENDING") ? "pending" : "checked";
+    }
     await finalizeCashfreePayment({
       paymentAttemptId: attempt.id,
       paymentId: successful.cf_payment_id,
     });
+    return "checked";
   } finally {
     const completedAt = new Date();
     await db.update(paymentAttempts).set({
@@ -74,7 +88,6 @@ export async function reconcileCustomerOrderPayment(
     }).where(and(
       eq(paymentAttempts.id, attempt.id),
       eq(paymentAttempts.customerReconcileLeaseUntil, leaseUntil),
-      sql`${paymentAttempts.customerReconciledAt} IS NULL`,
     ));
   }
 }

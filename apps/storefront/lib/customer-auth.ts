@@ -14,6 +14,8 @@ import {
   createLazyCustomerAuthSingleton,
   customerAccountLinkingPolicy,
   customerAuthProviderReadiness,
+  customerDeletionEmailUrl,
+  customerVerificationEmailUrl,
   resolveCustomerAuthBaseUrl,
   resolveCustomerAuthSecret,
   resolveCustomerAuthTrustedOrigins,
@@ -60,7 +62,11 @@ function buildCustomerAuth() {
       autoSignInAfterVerification: false,
       expiresIn: 60 * 60,
       sendVerificationEmail: async ({ user, url }) => {
-        await sendCustomerAuthEmail({ to: user.email, actionUrl: url, purpose: "verify" });
+        await sendCustomerAuthEmail({
+          to: user.email,
+          actionUrl: customerVerificationEmailUrl(url),
+          purpose: "verify",
+        });
       },
     },
     socialProviders,
@@ -79,7 +85,11 @@ function buildCustomerAuth() {
         enabled: true,
         deleteTokenExpiresIn: 60 * 60,
         sendDeleteAccountVerification: async ({ user, url }) => {
-          await sendCustomerAuthEmail({ to: user.email, actionUrl: url, purpose: "delete" });
+          await sendCustomerAuthEmail({
+            to: user.email,
+            actionUrl: customerDeletionEmailUrl(url),
+            purpose: "delete",
+          });
         },
       },
     },
@@ -94,6 +104,9 @@ function buildCustomerAuth() {
         "/sign-up/email": { window: 60, max: 3 },
         "/request-password-reset": { window: 60, max: 3 },
         "/reset-password": { window: 60, max: 5 },
+        "/change-password": { window: 60, max: 5 },
+        "/update-user": { window: 60, max: 10 },
+        "/delete-user": { window: 60, max: 3 },
         "/send-verification-email": { window: 60, max: 3 },
         "/sign-in/social": { window: 60, max: 10 },
         "/one-tap/callback": { window: 60, max: 10 },

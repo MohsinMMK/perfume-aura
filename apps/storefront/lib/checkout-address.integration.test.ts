@@ -28,7 +28,7 @@ import {
 import { placeCheckoutOrder } from "./checkout";
 import { lockCommerceForTest } from "./commerce-test-lock";
 import { createCustomerAddress, listCustomerAddresses, updateCustomerAddress } from "./customer-addresses";
-import { getCustomerOrder } from "./customer-orders";
+import { customerOrdersPageSize, getCustomerOrder, listCustomerOrders } from "./customer-orders";
 import type { DeliveryAddress } from "./delivery-address";
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
@@ -327,5 +327,50 @@ describe("checkout delivery address", () => {
       ["Order placed", "Packed", "Shipped", "Out for delivery"],
     );
     assert.equal(await getCustomerOrder(stranger.userId, placed.orderNumber), null);
+    assert.equal(shown?.paymentStep.kind, "payable");
+
+    const listed = await listCustomerOrders(shopper.userId);
+    assert.equal(listed.total, 1);
+    assert.deepEqual(listed.orders.map((row) => [row.orderNumber, row.statusLabel, row.items.length]), [
+      [placed.orderNumber, "Awaiting payment", 1],
+    ]);
+    assert.equal((await listCustomerOrders(stranger.userId)).total, 0);
+  });
+
+  it("pages a long order history without repeating or losing an order", async () => {
+    const shopper = await customer();
+    const placedAt = new Date("2026-08-20T12:00:00.000Z");
+    const numbers = Array.from({ length: customerOrdersPageSize + 2 }, () => `PA-PAGE-${randomUUID()}`);
+    for (const orderNumber of numbers) {
+      const expiresAt = new Date(Date.now() + 3_600_000);
+      const [ownCart] = await db.insert(commerceCarts)
+        .values({ tokenDigest: `cart-${orderNumber}`, expiresAt }).returning({ id: commerceCarts.id });
+      assert.ok(ownCart);
+      const [checkout] = await db.insert(checkoutSessions).values({
+        cartId: ownCart.id, tokenDigest: `checkout-${orderNumber}`,
+        requestId: randomUUID(), payloadDigest: orderNumber, expiresAt,
+      }).returning({ id: checkoutSessions.id });
+      assert.ok(checkout);
+      await db.insert(commerceOrders).values({
+        orderNumber,
+        accessTokenDigest: `access-${orderNumber}`,
+        checkoutSessionId: checkout.id,
+        customerUserId: shopper.userId,
+        guestEmail: shopper.email,
+        subtotalAmountMinor: price,
+        totalAmountMinor: price,
+        shippingAddressSnapshot: { postalCode: servedPin },
+        placedAt,
+      });
+    }
+    const first = await listCustomerOrders(shopper.userId, 1);
+    const second = await listCustomerOrders(shopper.userId, 2);
+    assert.deepEqual([first.orders.length, second.orders.length, first.pageCount], [customerOrdersPageSize, 2, 2]);
+    assert.deepEqual(
+      [...first.orders, ...second.orders].map((row) => row.orderNumber).sort(),
+      [...numbers].sort(),
+    );
+    assert.equal((await listCustomerOrders(shopper.userId, 99)).page, 2);
+    assert.equal((await listCustomerOrders(shopper.userId, -4)).page, 1);
   });
 });

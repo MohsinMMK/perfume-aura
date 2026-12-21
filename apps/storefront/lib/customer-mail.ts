@@ -116,6 +116,7 @@ const orderMailLabels = {
   order_shipped: ["Your Perfume Aura order has shipped", "Your order is on its way."],
   order_delivered: ["Your Perfume Aura order was delivered", "Your order has been marked delivered."],
   order_cancelled: ["Your Perfume Aura order was cancelled", "Your order was cancelled. Contact support if you need help."],
+  payment_not_completed: ["Your Perfume Aura payment was not completed", "We did not receive a payment for this order, so it is closed and nothing will be sent. You can order again whenever you like. If money left your account, contact support@perfumeaura.com with this order number."],
   refund_succeeded: ["Your Perfume Aura refund is complete", "Cashfree has confirmed your refund."],
   refund_processing: ["Your Perfume Aura refund is processing", "Your refund request was accepted and is being processed."],
   refund_failed: ["Your Perfume Aura refund needs attention", "The refund could not be completed. Our support team can help."],

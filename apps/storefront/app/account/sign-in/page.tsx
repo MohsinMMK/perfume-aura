@@ -24,6 +24,8 @@ export default async function SignInPage({
     callbackURL?: CustomerSearchParamValue;
     google?: CustomerSearchParamValue;
     verification?: CustomerSearchParamValue;
+    password?: CustomerSearchParamValue;
+    error?: CustomerSearchParamValue;
   }>;
 }>) {
   const enabled = isCustomerAuthEnabled();
@@ -33,9 +35,16 @@ export default async function SignInPage({
     ? "/account/register"
     : `/account/register?callbackURL=${encodeURIComponent(callbackURL)}`;
   const checkoutIntent = callbackURL === "/checkout";
+  const verification = singleSearchParam(params.verification);
   const notice = singleSearchParam(params.google) === customerGoogleLinkRequiredNotice
     ? "This email already has a Perfume Aura account with a password. Sign in with that password to continue. Not verified yet? Use the link in your verification email, or reset your password. Once signed in, choose Connect Google in Settings to use Google next time."
-    : singleSearchParam(params.verification) === "required"
+    : singleSearchParam(params.password) === "changed"
+    ? "Your new password is saved. Sign in with it to continue."
+    : verification === "done"
+    ? singleSearchParam(params.error)
+      ? "That verification link has expired or is no longer valid. Sign in with your email and password, and we will send a new one if you still need it."
+      : "Your email is verified. Sign in to continue."
+    : verification === "required"
     ? "Verify your email before continuing. We will return you to the page you requested after sign-in."
     : checkoutIntent
       ? "Sign in to continue checkout. Your cart is saved."

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { load } from "@cashfreepayments/cashfree-js";
 import { Button } from "@perfume-aura/ui/components/button";
 import {
   addressLines,
@@ -11,6 +10,7 @@ import {
   type SavedAddress,
 } from "@/lib/delivery-address";
 import type { DeliveryAreaResponse } from "@/lib/delivery-serviceability";
+import { openCashfreeCheckout } from "@/lib/cashfree-checkout-client";
 import { formatMoney } from "@/lib/money";
 import { orderTotals, type DeliveryChargePolicy } from "@/lib/order-totals";
 import {
@@ -71,6 +71,7 @@ export function CheckoutForm({
   const requestId = useRef<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paymentOpen, setPaymentOpen] = useState(false);
   const [fieldError, setFieldError] = useState<AddressFieldError | null>(null);
   const [choice, setChoice] = useState<string>(addresses[0]?.id ?? newAddress);
   const entry = useAddressEntry();
@@ -120,6 +121,7 @@ export function CheckoutForm({
     if (blocked || pending || loading || !cart) return;
     setPending(true);
     setError(null);
+    setPaymentOpen(false);
     setFieldError(null);
     requestId.current ??= crypto.randomUUID();
     const form = event.currentTarget;
@@ -155,6 +157,7 @@ export function CheckoutForm({
         );
       }
       if (result.code === "ADDRESS_UNAVAILABLE") router.refresh();
+      setPaymentOpen(result.code === "CHECKOUT_IN_PROGRESS");
       if (!response.ok) {
         if (result.field && result.error) setFieldError({ field: result.field, message: result.error });
         throw new Error(result.error ?? "Checkout failed");
@@ -162,15 +165,10 @@ export function CheckoutForm({
       if (!result.cashfreePaymentSessionId || !result.cashfreeMode) {
         throw new Error("Cashfree payment session was not returned");
       }
-      const cashfree = await load({ mode: result.cashfreeMode });
-      if (!cashfree) throw new Error("Cashfree checkout could not be loaded");
-      const checkoutResult = await cashfree.checkout({
+      await openCashfreeCheckout({
         paymentSessionId: result.cashfreePaymentSessionId,
-        redirectTarget: "_self",
+        mode: result.cashfreeMode,
       });
-      if (checkoutResult.error) {
-        throw new Error(checkoutResult.error.message ?? "Cashfree checkout failed");
-      }
     } catch (caughtError: unknown) {
       setError(caughtError instanceof Error ? caughtError.message : "Checkout failed");
       setPending(false);
@@ -250,6 +248,9 @@ export function CheckoutForm({
             </Button>
             <p id="checkout-block" className="mt-3 min-h-5 text-sm leading-5 text-[var(--aura-form-muted)]">{blocked}</p>
             {error ? <p className="mt-1 text-sm text-[var(--aura-form-error)]" role="alert">{error}</p> : null}
+            {paymentOpen ? (
+              <Link href="/account/orders" prefetch={false} className={`mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--aura-form-accent)] underline underline-offset-4 ${focusClass}`}>Go to your orders</Link>
+            ) : null}
           </section>
         </form>
       </div>

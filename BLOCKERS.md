@@ -8,8 +8,9 @@ and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
 **Where things stand (2026-12-21):** both sites are live with every commerce
-and staff flag off. Checkout, Cashfree UPI, order tracking and the Ops
-fulfilment steps are built. Nobody can buy yet. That waits on owner KYC with
+and staff flag off. Customer accounts (sign-up, password reset, settings,
+addresses, orders), checkout, Cashfree UPI with payment recovery, order
+tracking and the Ops fulfilment steps are built. Nobody can buy yet. That waits on owner KYC with
 the providers, the Telangana PIN list, the catalog and SMTP, then on launch
 approval.
 
@@ -70,8 +71,6 @@ Fixes that need no owner input, in order:
   partial refund.
 - **Audit trail gaps:** refunds, invoice voids and cost/retail price changes
   record no actor.
-- **Notification outbox:** invalid messages retry every 24 hours forever.
-  Close them out instead.
 - **Shiprocket integration (after the written perfume answer):** see
   [Operations](docs/OPERATIONS.md#delivery-and-payment-providers).
 
@@ -95,11 +94,10 @@ Owner decisions that block code:
 
 Defects to fix before accounts or checkout open:
 
-- **Checkout payment (untested):** no real Cashfree payment has run through the
-  rebuilt checkout; tests use a stand-in. Run one sandbox payment first.
-- **Closed checkout header:** the bare checkout header follows only the env
-  flags (`storefront-shell.tsx`). With those open and the database's
-  `checkout_enabled` off, the `/checkout` 404 loses the site navigation.
+- **Checkout payment (untested):** the browser reaches Cashfree's sandbox page,
+  but no real payment session has run; tests use a stand-in for the Cashfree
+  API. Run one sandbox payment, abandon one and resume one first, and watch the
+  browser console for `form-action` violations.
 - **Checkout stock:** checkout still assumes 50% oil and finished stock
   (`0017`). Align it with series shares and make-at-sale (see
   [Engineering](docs/ENGINEERING.md)).
@@ -137,4 +135,6 @@ Defects to fix before accounts or checkout open:
 
 Release flags open one at a time, only after explicit launch approval and the
 [Commerce launch gates](docs/COMMERCE.md#launch-gates). All of them stay false
-until then.
+until then. Set the GitHub variable `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`
+to `true` in the same release that opens checkout: that job closes unpaid
+orders, releases their stock and sends the order emails.

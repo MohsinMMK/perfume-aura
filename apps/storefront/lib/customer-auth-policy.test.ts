@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import {
   createLazyCustomerAuthSingleton,
   customerAccountLinkingPolicy,
+  customerDeletionEmailUrl,
   customerSignInHref,
+  customerVerificationEmailUrl,
   normalizeCustomerCallbackURL,
   resolveCustomerGoogleProviderOptions,
   validateCustomerUserInfo,
@@ -143,8 +145,40 @@ describe("unverified Google identity gate", () => {
   });
 });
 
+describe("emailed verification link", () => {
+  const rewrite = (callbackURL: string) => {
+    const url = new URL("https://perfumeaura.com/api/customer-auth/verify-email");
+    url.searchParams.set("token", "signed.token");
+    url.searchParams.set("callbackURL", callbackURL);
+    const result = new URL(customerVerificationEmailUrl(url.toString()));
+    assert.equal(result.origin + result.pathname, url.origin + url.pathname);
+    assert.equal(result.searchParams.get("token"), "signed.token");
+    return result.searchParams.get("callbackURL");
+  };
+
+  it("returns to sign-in and carries the page the customer wanted", () => {
+    assert.equal(rewrite("/account"), "/account/sign-in?verification=done");
+    assert.equal(rewrite("/checkout"), "/account/sign-in?verification=done&callbackURL=%2Fcheckout");
+  });
+
+  it("drops a destination on another site", () => {
+    assert.equal(rewrite("https://evil.example/x"), "/account/sign-in?verification=done");
+  });
+});
+
+describe("customer deletion email link", () => {
+  it("opens the confirmation page instead of deleting on click", () => {
+    assert.equal(
+      customerDeletionEmailUrl("https://perfumeaura.com/api/customer-auth/delete-user/callback?token=abc123&callbackURL=%2F"),
+      "https://perfumeaura.com/account/delete?token=abc123",
+    );
+  });
+});
+
 describe("customer Settings access", () => {
-  function loaders(session: { user?: unknown } | null, providers: string[] = []) {
+  const customer = { email: "customer@example.test", name: "Customer" };
+
+  function loaders(session: { user?: { email: string; name: string } } | null, providers: string[] = []) {
     const calls: string[] = [];
     return {
       calls,
@@ -163,7 +197,10 @@ describe("customer Settings access", () => {
     const { calls, ...load } = loaders(null);
     assert.deepEqual(
       await resolveCustomerSettingsState({ enabled: false, params: { error: "access_denied" }, ...load }),
-      { kind: "render", googleConnected: false, linkError: null, linkedNotice: null },
+      {
+        kind: "render", email: "", name: "", hasPassword: false,
+        googleConnected: false, linkError: null, linkedNotice: null,
+      },
     );
     assert.deepEqual(calls, []);
   });
@@ -178,17 +215,19 @@ describe("customer Settings access", () => {
   });
 
   it("shows the connected notice only when Google really is connected", async () => {
-    const connected = loaders({ user: { id: "u1" } }, ["credential", "google"]);
+    const connected = loaders({ user: customer }, ["credential", "google"]);
     assert.deepEqual(
       await resolveCustomerSettingsState({ enabled: true, params: { linked: "google" }, ...connected }),
       {
         kind: "render",
+        ...customer,
+        hasPassword: true,
         googleConnected: true,
         linkError: null,
         linkedNotice: "Google sign-in connected. You can now continue with Google.",
       },
     );
-    const notConnected = loaders({ user: { id: "u1" } }, ["credential"]);
+    const notConnected = loaders({ user: customer }, ["credential"]);
     const state = await resolveCustomerSettingsState({
       enabled: true,
       params: { linked: "google" },
@@ -197,8 +236,17 @@ describe("customer Settings access", () => {
     assert.equal(state.kind === "render" && state.linkedNotice, null);
   });
 
+  it("knows a Google-only customer has no password to change", async () => {
+    const state = await resolveCustomerSettingsState({
+      enabled: true,
+      params: {},
+      ...loaders({ user: customer }, ["google"]),
+    });
+    assert.equal(state.kind === "render" && state.hasPassword, false);
+  });
+
   it("maps a link error and ignores repeated query parameters", async () => {
-    const signedIn = () => loaders({ user: { id: "u1" } }, ["credential"]);
+    const signedIn = () => loaders({ user: customer }, ["credential"]);
     const single = await resolveCustomerSettingsState({
       enabled: true,
       params: { error: "access_denied" },
@@ -212,6 +260,8 @@ describe("customer Settings access", () => {
     });
     assert.deepEqual(repeated, {
       kind: "render",
+      ...customer,
+      hasPassword: true,
       googleConnected: false,
       linkError: null,
       linkedNotice: null,

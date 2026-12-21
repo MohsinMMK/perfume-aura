@@ -65,8 +65,10 @@ describe("authenticated UPI checkout contract", () => {
     assert.match(shell, /const checkoutOpen = customerAuthEnabled && isCheckoutReleaseApproved\(\);/);
     assert.match(shell, /<StorefrontHeaderChrome checkout=\{checkoutOpen \? <CheckoutHeader \/> : null\}>\s*<SiteHeader /);
     assert.match(shell, /<StorefrontRouteChrome checkout=\{checkoutOpen \? <CheckoutFooter \/> : null\}>\s*<SiteFooter /);
-    assert.match(routeChrome, /usePathname\(\) === "\/checkout" && checkout \? checkout : children/);
-    assert.match(routeChrome, /pathname === "\/checkout" && checkout\) return checkout;/);
+    // The database can close checkout too; only the shopper's cart knows that.
+    assert.match(routeChrome, /usePathname\(\) === "\/checkout" && Boolean\(checkout\) && cart\?\.checkoutEnabled !== false/);
+    assert.match(routeChrome, /useBareCheckout\(checkout\) \? checkout : children/);
+    assert.match(routeChrome, /if \(useBareCheckout\(checkout\)\) return checkout;/);
     assert.deepEqual([...chrome.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), ["/"]);
     assert.match(chrome, /policyLinks\.map/);
   });
@@ -81,6 +83,22 @@ describe("authenticated UPI checkout contract", () => {
     assert.ok(fields.indexOf('name="postalCode"') < fields.indexOf('name="city"'));
     assert.match(form, /disabled=\{Boolean\(blocked\) \|\| pending \|\| loading\}/);
     assert.match(form, /if \(blocked \|\| pending \|\| loading \|\| !cart\) return;/);
+  });
+
+  it("offers payment again only on the owner's order page, never through the private link", async () => {
+    const [orders, page, tokenPage, notice] = await Promise.all([
+      readFile(new URL("./customer-orders.ts", import.meta.url), "utf8"),
+      readFile(new URL("../app/account/orders/[orderNumber]/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../app/order/[token]/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/order-payment-notice.tsx", import.meta.url), "utf8"),
+    ]);
+    const tokenQuery = orders.slice(orders.indexOf("function getOrderStatusByAccessToken"));
+    assert.ok(tokenQuery.length > 0);
+    assert.doesNotMatch(tokenQuery, /providerSessionId/);
+    assert.doesNotMatch(tokenPage, /OrderPaymentNotice/);
+    // Payment result pages come from the database, never from the address.
+    assert.match(page, /payment && order\.paymentState === "paid"/);
+    assert.doesNotMatch(notice, /^import .*cashfree-js/m);
   });
 
   it("tells the shopper in both carts where the delivery charge comes from", async () => {
