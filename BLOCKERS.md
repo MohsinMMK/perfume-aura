@@ -108,12 +108,6 @@ Defects to fix before accounts or checkout open:
 - **Test isolation:** `packages/db/src/sale-workflows.integration.test.ts`
   reuses fixed invoice numbers, so `pnpm test:integration` passes only on a
   freshly migrated database.
-- **Same-millisecond shipment saves:** Ops spots a stale shipment form by
-  comparing `updated_at` in milliseconds (`assertShipmentUnchanged`), so two
-  saves in one millisecond look like one. It is unlikely for staff, but the
-  "opened before a colleague's change" test in
-  `apps/ops/lib/commerce-shipments.integration.test.ts` fails now and then and
-  can block a deploy. Make each save move `updated_at` forward.
 - **Hardening:** HSTS lacks `includeSubDomains`; both CSPs allow inline
   scripts; deploy secrets are repository secrets, not a `production`
   environment.

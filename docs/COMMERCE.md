@@ -667,9 +667,11 @@ AWB without a new link drops the old link. Delivery failed needs a reason (280
 characters at most). A blank courier or AWB field keeps the saved value; "Clear
 courier and AWB" (also clears the link) is the only way to remove them and is
 refused once shipped. Each save or clear sends the shipment's `updated_at` as
-rendered; if the row changed since, it is refused and staff refresh. Payment
-and order-status rules apply only when the status changes: every step needs
-`paid` or `partially_refunded`. Packed moves
+rendered; if the row changed since, it is refused and staff refresh. Every
+write to a shipment therefore moves `updated_at` forward
+(`nextShipmentUpdateTime`), never back or not at all. Payment and order-status
+rules apply only when the status changes: every step needs `paid` or
+`partially_refunded`. Packed moves
 a confirmed order to processing, shipped to shipped, delivered to delivered and
 RTO to returned; out for delivery and delivery failed leave the order status as
 is. Correcting courier, AWB, link or failure reason is always possible.
