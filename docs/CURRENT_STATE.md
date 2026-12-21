@@ -7,7 +7,7 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `6a414a024b8b607e33cba2da0fe18f0bc9cd998c` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `c15087b913787c0ad4f60c225c8e751d68ed45e8` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6a414a024b8b607e33cba2da0fe18f0bc9cd998c` |
 
@@ -67,11 +67,14 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Both apps run `6a414a02` (dispatch run `50540520525`), which includes Ops
-  shipment steps and customer order tracking, Telangana-only per-PIN delivery
-  with the Ops PIN import (the public PIN check stays 404 while flags are
-  closed) and the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
-  false). Storefront and Ops acceptance pass.
+- Ops runs `6a414a02` (dispatch run `50540520525`): shipment steps, the
+  Telangana PIN import and customer order tracking.
+- The storefront runs `c15087b9` (main run `50734944234`, storefront-only):
+  Telangana-only per-PIN delivery (the public PIN check stays 404 while flags
+  are closed), the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
+  false) worded for 1 to 15 business days by PIN, order times in IST, and
+  `/checkout` 404 while checkout is closed. Storefront and Ops acceptance
+  pass; the Ops container was not restarted.
 - Markdown-only changes must not deploy. Storefront-only releases must not
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
 - Source pin is Node `26.15.0` / npm `11.21.3` / pnpm `12.30.1` on
