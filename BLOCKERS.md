@@ -76,11 +76,6 @@ Fixes that need no owner input, in order:
 
 Owner decisions that block code:
 
-- **Apply migration `0023` to production.** It makes checkout follow each
-  series' oil share, sell bottles made at sale and hold their materials, and
-  lets a second partial refund complete an order. Merge no other code until it
-  is applied: CI would deploy it and break the live catalog (see
-  [Operations](docs/OPERATIONS.md#migrations-and-runtime-grants)).
 - **No-GST tax setting cannot open checkout (launch-critical).** Ops,
   storefront checkout and the database function
   (`bind_storefront_cashfree_payment_attempt`, `0023_storefront_make_at_sale.sql:1584`) all require

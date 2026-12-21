@@ -144,7 +144,7 @@ Never use Vercel deploy skills.
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
 - Repo migrations: `0000`–`0023` (24 files). Production (VPS PostgreSQL) has
-  applied and recorded `0000`–`0022`; `0023` waits for owner approval (see
+  applied and recorded all of them (`0023` manually on 2026-12-21, see
   Operations).
   See [`CURRENT_STATE.md`](CURRENT_STATE.md).
 - `oil_reservations` (`0017`) and the reservation and settlement routines
