@@ -39,13 +39,12 @@ describe("public commerce policy projection", () => {
       checkoutReleaseApproved: true,
     }), null);
     // The cart and checkout refuse any other treatment, so the page must too.
-    assert.equal(resolveApprovedCommercePolicy({
-      ...approvedSettings,
-      taxTreatment: null,
-    }, {
-      publicRelease: true,
-      checkoutReleaseApproved: true,
-    }), null);
+    for (const taxTreatment of [null, "", "no_tax"]) {
+      assert.equal(resolveApprovedCommercePolicy({ ...approvedSettings, taxTreatment }, {
+        publicRelease: true,
+        checkoutReleaseApproved: true,
+      }), null);
+    }
     assert.equal(resolveApprovedCommercePolicy({
       ...approvedSettings,
       legalApprovalReference: null,
@@ -53,6 +52,14 @@ describe("public commerce policy projection", () => {
       publicRelease: true,
       checkoutReleaseApproved: true,
     }), null);
+  });
+
+  it("accepts the no-GST treatment only with its approval and reference", () => {
+    const release = { publicRelease: true, checkoutReleaseApproved: true };
+    const noGst = { ...approvedSettings, taxTreatment: "no_tax_collected_owner_approved" };
+    assert.ok(resolveApprovedCommercePolicy(noGst, release));
+    assert.equal(resolveApprovedCommercePolicy({ ...noGst, taxPolicyApproved: false }, release), null);
+    assert.equal(resolveApprovedCommercePolicy({ ...noGst, taxApprovalReference: null }, release), null);
   });
 
   it("projects only the locked approved values", () => {

@@ -85,7 +85,7 @@ export function CatalogVariantPriceControl({ value }: Readonly<{ value: {
     <input type="hidden" name="expectedUpdatedAt" value={value.expectedUpdatedAt} />
     <Text as="p" weight="medium">{value.sizeMl} ml · {value.sku}</Text>
     <div className="grid gap-3 sm:grid-cols-2">
-      <FormField id={`amount-${value.variantId}`} label="GST-inclusive retail price (INR)" name="amount" type="number" min="0.01" step="0.01" required defaultValue={value.amountMinor == null ? "" : value.amountMinor / 100} />
+      <FormField id={`amount-${value.variantId}`} label="Full customer price (INR)" name="amount" type="number" min="0.01" step="0.01" required defaultValue={value.amountMinor == null ? "" : value.amountMinor / 100} />
       <FormField id={`price-ref-${value.variantId}`} label="CA/owner price approval reference" name="approvalReference" defaultValue={value.approvalReference ?? ""} />
     </div>
     <HStack gap={5} wrap="wrap">

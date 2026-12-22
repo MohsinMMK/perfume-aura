@@ -105,7 +105,7 @@ describe("checkout delivery address", () => {
     const settings = {
       flatShippingAmountMinor: 9_900,
       freeShippingThresholdMinor: 99_900,
-      taxTreatment: "prices_include_approved_tax",
+      taxTreatment: "no_tax_collected_owner_approved",
       taxPolicyApproved: true,
       taxApprovalReference: "test",
       catalogLegalApproved: true,
@@ -239,7 +239,7 @@ describe("checkout delivery address", () => {
       stateCode: "TS",
       postalCode: servedPin,
       country: "IN",
-      taxTreatment: "prices_include_approved_tax",
+      taxTreatment: "no_tax_collected_owner_approved",
       availableCouriers: ["Own rider"],
       deliveryEstimateBusinessDays: { minimum: 2, maximum: 4 },
     };

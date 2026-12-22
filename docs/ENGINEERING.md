@@ -143,10 +143,14 @@ Never use Vercel deploy skills.
 - Money persists as integer INR paise. Ops/invoice columns often `*_cents`;
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
-- Repo migrations: `0000`–`0024` (25 files). Production (VPS PostgreSQL) has
-  applied and recorded all of them. See [`CURRENT_STATE.md`](CURRENT_STATE.md).
+- Repo migrations: `0000`–`0025` (26 files). What production has applied is in
+  [`CURRENT_STATE.md`](CURRENT_STATE.md).
+- Checkout tax: `checkoutTaxTreatments` (`packages/db/src/tax-treatment.ts`) is
+  the one list Ops, the policy page, cart and checkout use; the payment binding
+  routine names the same values. Both need the tax approval and its reference,
+  and orders carry no tax amount.
 - `oil_reservations` (`0017`) and the reservation and settlement routines
-  (latest bodies in `0023`) are SQL, not Drizzle TS tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
+  (latest bodies in `0023`; payment binding in `0025`) are SQL, not Drizzle TS tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
   has no table grants.
 - Legacy COD enum values stay for historical rows only. Active flows must not
   create or advertise COD.

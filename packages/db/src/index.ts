@@ -15,6 +15,12 @@ export {
 } from "./serviceability-rules";
 
 export {
+  checkoutTaxTreatments,
+  isCheckoutTaxTreatment,
+  type CheckoutTaxTreatment,
+} from "./tax-treatment";
+
+export {
   applyMovement,
   applyMovementInTransaction,
   InventoryError,

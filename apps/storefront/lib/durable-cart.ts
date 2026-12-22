@@ -8,6 +8,7 @@ import {
   commerceSettings,
   db,
   eq,
+  isCheckoutTaxTreatment,
   productMedia,
   productPublications,
   products,
@@ -180,7 +181,7 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
     settings?.checkoutEnabled === true &&
     settings.flatShippingAmountMinor === 9_900 &&
     settings.freeShippingThresholdMinor === 99_900 &&
-    settings.taxTreatment === "prices_include_approved_tax" &&
+    isCheckoutTaxTreatment(settings.taxTreatment) &&
     settings.taxPolicyApproved && Boolean(settings.taxApprovalReference) &&
     settings.catalogLegalApproved && Boolean(settings.legalApprovalReference) &&
     Boolean(settings.supportChannel) && settings.supportOperationsApproved &&

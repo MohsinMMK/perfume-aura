@@ -25,9 +25,10 @@ wallets or submit KYC. These steps are yours.
    Gmail and show in Cloudflare → Email Routing → Activity log.
 2. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
    pickup address (Kondapur `500084`), wallet of at least ₹500.
-3. **Shiprocket, in writing:** ask which partners carry alcohol-based perfume
-   by road within Telangana, with packaging and limits. The reply unlocks the
-   integration (§3).
+3. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
+   whether alcohol-based perfume may go by road within Telangana, with which
+   partners, packaging, limits and cover. Acknowledged with a ticket; watch that
+   inbox for the answer. It unlocks the integration (§3).
 4. **Telangana PIN list:** run `pnpm --filter @perfume-aura/ops
    pincodes:telangana` on the India Post directory CSV, set each PIN's courier
    and 1–15 day range, approve it, then import it in Ops → Commerce →
@@ -63,6 +64,10 @@ wallets or submit KYC. These steps are yours.
 
 Fixes that need no owner input, in order:
 
+- **Apply `0025_no_gst_checkout` to production** by hand per
+  [Operations](docs/OPERATIONS.md#schema-changes), straight after its merge and
+  with owner approval. It lets checkout accept the no-GST tax setting; until
+  then the live database refuses that setting when a payment starts.
 - **Account sign-in extras (optional):** one-time email codes would use Better
   Auth's bundled email-OTP plugin and need a mail provider first (§2).
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
@@ -83,12 +88,10 @@ Fixes that need no owner input, in order:
 
 Owner decisions that block code:
 
-- **No-GST tax setting cannot open checkout (launch-critical).** Ops,
-  storefront checkout and the database function
-  (`bind_storefront_cashfree_payment_attempt`, `0023_storefront_make_at_sale.sql:1584`) all require
-  `prices_include_approved_tax`. The no-GST value
-  `no_tax_collected_owner_approved` would need a migration plus a CA's
-  confirmation of no-GST selling. Do not tick "GST-inclusive" to get past it.
+- **CA confirmation of no-GST selling (launch-critical).** Once `0025` is
+  applied, checkout can open with "No tax collected", but Ops still needs the
+  approval ticked with the CA's reference. Do not tick it without the CA's
+  answer, and do not choose "included in listed prices" to get past it.
 - **SMTP is locked to Hostinger:** customer mail and Ops mail accept only
   `smtp.hostinger.com:465` (`customer-mail.ts`, `apps/ops/lib/mail.ts`).
   Once the owner picks a provider, swap that allowlist and merge the

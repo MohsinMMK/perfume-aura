@@ -1128,6 +1128,46 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
     });
   });
 
+  it("binds a no-GST order only with an approved, referenced tax treatment", async () => {
+    assert.ok(storefrontPool);
+    assert.ok(finalizerPool);
+    const seeded = await seedCheckout(ownerPool);
+    await reserveAsStorefront(storefrontPool, seeded);
+    const bindSql = `
+      SELECT order_id, checkout_session_id, idempotent
+      FROM public.bind_storefront_cashfree_payment_attempt($1::uuid, $2, $3, now())
+    `;
+    const bindValues = [seeded.paymentAttemptId, seeded.providerOrderId, seeded.providerSessionId];
+    const setTax = (treatment: string | null, approved: boolean, reference: string | null) => ownerPool.query(
+      `UPDATE public.commerce_settings
+       SET tax_treatment = $1, tax_policy_approved = $2, tax_approval_reference = $3
+       WHERE id = 'primary'`,
+      [treatment, approved, reference],
+    );
+
+    for (const [treatment, approved, reference] of [
+      [null, true, "tax-review"],
+      ["no_tax", true, "tax-review"],
+      ["no_tax_collected_owner_approved", false, "tax-review"],
+      ["no_tax_collected_owner_approved", true, null],
+    ] as const) {
+      await setTax(treatment, approved, reference);
+      await assert.rejects(
+        () => finalizerPool.query(bindSql, bindValues),
+        isPostgresStateWithMessage("P0001", /requires the approved checkout policy/),
+        `${treatment} ${approved} ${reference}`,
+      );
+    }
+
+    await setTax("no_tax_collected_owner_approved", true, "tax-review");
+    const binding = await finalizerPool.query<BindingResultRow>(bindSql, bindValues);
+    assert.deepEqual(binding.rows, [{
+      order_id: seeded.orderId,
+      checkout_session_id: seeded.checkoutSessionId,
+      idempotent: false,
+    }]);
+  });
+
   it("limits payment-pending cancellation to the finalizer and rejects later settlement", async () => {
     assert.ok(storefrontPool);
     assert.ok(finalizerPool);

@@ -1,4 +1,4 @@
-import { commerceSettings, db, eq } from "@perfume-aura/db";
+import { commerceSettings, db, eq, isCheckoutTaxTreatment } from "@perfume-aura/db";
 import { isPublicCatalogEnabled } from "./catalog-policy";
 
 export type ApprovedCommercePolicy = Readonly<{
@@ -35,8 +35,7 @@ export function resolveApprovedCommercePolicy(
     !release.publicRelease ||
     !release.checkoutReleaseApproved ||
     !settings?.checkoutEnabled ||
-    // The only treatment checkout and the settlement function accept.
-    settings.taxTreatment !== "prices_include_approved_tax" ||
+    !isCheckoutTaxTreatment(settings.taxTreatment) ||
     !settings.taxPolicyApproved ||
     !settings.taxApprovalReference?.trim() ||
     !settings.catalogLegalApproved ||

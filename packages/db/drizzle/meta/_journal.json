@@ -176,6 +176,13 @@
       "when": 1797843621169,
       "tag": "0024_ops_order_cancellation",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797919524343,
+      "tag": "0025_no_gst_checkout",
+      "breakpoints": true
     }
   ]
 }
