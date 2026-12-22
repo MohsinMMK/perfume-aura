@@ -13,7 +13,7 @@ const refreshLimit = 24;
 export type OrderPaymentNoticeProps = Readonly<{
   orderPath: string;
   notice:
-    | Readonly<{ kind: "paid" | "confirming" | "not_completed" }>
+    | Readonly<{ kind: "paid" | "confirming" | "not_completed" | "refund_due" }>
     | Readonly<{
         kind: "payable";
         paymentSessionId: string;
@@ -88,6 +88,11 @@ export function OrderPaymentNotice({ orderPath, notice }: OrderPaymentNoticeProp
           <>
             <h2 className={accountPanelTitle}>Payment not completed</h2>
             <p className="mt-2 text-sm leading-6">We did not receive a payment, so this order is closed and nothing will be sent. You can order again at any time. If money left your account, contact support with this order number.</p>
+          </>
+        ) : notice.kind === "refund_due" ? (
+          <>
+            <h2 className={accountPanelTitle}>We have your payment and will refund it</h2>
+            <p className="mt-2 text-sm leading-6">This order is closed and nothing will be sent. We refund the full amount to the account you paid from.</p>
           </>
         ) : notice.kind !== "payable" ? (
           <>

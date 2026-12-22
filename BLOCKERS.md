@@ -115,10 +115,12 @@ Defects to fix before accounts or checkout open:
   webhook version and idempotency headers, and how late a retried webhook
   arrives: one signed more than 5 minutes earlier is refused, and the payment
   then settles through the maintenance job.
-- **Payment after cancellation:** the expiry job waits for unsettled payments,
-  but money captured on an order already cancelled cannot be recorded or
-  refunded from Ops. It needs a database change; until then refund it in the
-  Cashfree dashboard.
+- **Payment after cancellation:** built, waiting for migration `0026` to be
+  applied to production (owner approval, then Operations). Until then such money
+  cannot be recorded or refunded from Ops; refund it in the Cashfree dashboard.
+  To learn in the sandbox run: whether Cashfree marks an expired order `PAID`
+  when a payment lands late, or returns the money itself. Ops records and
+  refunds only the first kind, and flags the second for a manual check.
 - **Hardening:** HSTS lacks `includeSubDomains`; both CSPs allow inline
   scripts; deploy secrets are repository secrets, not a `production`
   environment.

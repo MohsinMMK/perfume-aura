@@ -65,6 +65,20 @@ describe("customer payment state", () => {
     }
   });
 
+  it("tells a customer whose order closed with their money here that it will be refunded", () => {
+    const attempt = { ...open, status: "succeeded" };
+    for (const paymentState of ["paid", "partially_refunded"]) {
+      assert.deepEqual(
+        customerPaymentStep({ orderStatus: "cancelled", paymentState, attempt }, now),
+        { kind: "refund_due" },
+      );
+    }
+    assert.deepEqual(
+      customerPaymentStep({ orderStatus: "cancelled", paymentState: "refunded", attempt }, now),
+      { kind: "settled" },
+    );
+  });
+
   it("offers nothing to pay once the order has moved on", () => {
     for (const orderStatus of ["confirmed", "processing", "delivered"]) {
       assert.deepEqual(

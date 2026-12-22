@@ -1286,6 +1286,61 @@ describe("storefront and Cashfree finalizer runtime roles", () => {
       ),
       isPostgresStateWithMessage("P0001", /Cashfree payment attempt is not eligible for finalization/),
     );
+
+    // The money can still be recorded for a refund, by the finalizer only, and
+    // without selling anything.
+    const closed = await settledState(ownerPool, seeded);
+    const paymentId = `cashfree-late-${randomUUID()}`;
+    const recordLate = (pool: Pool, change: Readonly<{ amount?: number; paymentId?: string }> = {}) =>
+      pool.query<QueryResultRow & { newly_recorded: boolean; order_id: string }>(
+        `
+          SELECT newly_recorded, order_id
+          FROM public.record_late_storefront_cashfree_payment($1::uuid, $2::uuid, $3, $4::integer, $5, now())
+        `,
+        [
+          seeded.paymentAttemptId,
+          seeded.orderId,
+          seeded.providerOrderId,
+          change.amount ?? orderAmountMinor,
+          change.paymentId ?? paymentId,
+        ],
+      );
+    const runtimePool = storefrontPool;
+    const latePool = finalizerPool;
+    await expectPermissionDenied(() => recordLate(runtimePool));
+    await assert.rejects(
+      () => runtimePool.query("UPDATE public.commerce_orders SET payment_state = 'paid' WHERE id = $1::uuid", [seeded.orderId]),
+      isPostgresStateWithMessage("42501", /Storefront runtime cannot change/),
+    );
+    await assert.rejects(
+      () => recordLate(latePool, { amount: orderAmountMinor + 1 }),
+      isPostgresStateWithMessage("P0001", /does not match the verified order/),
+    );
+    assert.deepEqual(await settledState(ownerPool, seeded), closed, "a refused payment changes nothing");
+    assert.deepEqual((await recordLate(latePool)).rows, [{ newly_recorded: true, order_id: seeded.orderId }]);
+    assert.deepEqual((await recordLate(latePool)).rows, [{ newly_recorded: false, order_id: seeded.orderId }]);
+    await assert.rejects(
+      () => recordLate(latePool, { paymentId: `${paymentId}-other` }),
+      isPostgresStateWithMessage("P0001", /already bound to another payment/),
+    );
+    assert.deepEqual(await settledState(ownerPool, seeded), {
+      ...closed, payment_state: "paid", payment_attempt_status: "succeeded", provider_payment_id: paymentId,
+    });
+
+    // An order that is still open must settle normally, never through here.
+    const open = await seedCheckout(ownerPool);
+    await reserveAsStorefront(runtimePool, open);
+    await latePool.query(
+      "SELECT order_id FROM public.bind_storefront_cashfree_payment_attempt($1::uuid, $2, $3, now())",
+      [open.paymentAttemptId, open.providerOrderId, open.providerSessionId],
+    );
+    await assert.rejects(
+      () => latePool.query(
+        "SELECT * FROM public.record_late_storefront_cashfree_payment($1::uuid, $2::uuid, $3, $4::integer, $5, now())",
+        [open.paymentAttemptId, open.orderId, open.providerOrderId, orderAmountMinor, `${paymentId}-open`],
+      ),
+      isPostgresStateWithMessage("P0001", /is not closed, so it cannot take a late payment/),
+    );
   });
 
   it("lets the finalizer atomically settle a verified Cashfree attempt without raw DML", async () => {

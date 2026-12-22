@@ -42,6 +42,7 @@ export const paymentWindowClosedMessage =
 export function replayablePaymentSession(existing: Readonly<{
   sameCustomer: boolean;
   sameDetails: boolean;
+  orderStatus: string;
   paymentStatus: "created" | "pending" | "succeeded" | "failed" | "cancelled";
   providerSessionId: string | null;
   providerOrderExpiresAt: Date | null;
@@ -62,6 +63,9 @@ export function replayablePaymentSession(existing: Readonly<{
     throw new CheckoutRestartError(changedDetailsMessage);
   }
   if (existing.paymentStatus === "succeeded") {
+    if (existing.orderStatus === "cancelled") {
+      throw new CheckoutRestartError("That order was cancelled, so its payment goes back to you. Submit again to start a new checkout.");
+    }
     throw new CheckoutRestartError("This order is already paid. You can find it in your account orders.");
   }
   if (!attemptOpen) {

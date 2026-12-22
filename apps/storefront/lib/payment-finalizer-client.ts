@@ -129,6 +129,46 @@ export async function finalizeVerifiedCashfreePayment(input: Readonly<{
   return { newlyFinalized: row.newly_finalized, orderId: row.order_id };
 }
 
+/**
+ * Records verified money on an order that is already closed. The order stays
+ * cancelled and nothing is sold; Ops refunds it.
+ */
+export async function recordLateCashfreePayment(input: Readonly<{
+  paymentAttemptId: string;
+  orderId: string;
+  providerOrderId: string;
+  expectedAmountMinor: number;
+  paymentId: string;
+  recordedAt: Date;
+}>): Promise<Readonly<{ newlyRecorded: boolean; orderId: string }>> {
+  const result = await getPaymentFinalizerPool().query<{ newly_recorded: boolean; order_id: string }>(
+    `
+      SELECT newly_recorded, order_id
+      FROM public.record_late_storefront_cashfree_payment(
+        $1::uuid,
+        $2::uuid,
+        $3::text,
+        $4::integer,
+        $5::text,
+        $6::timestamptz
+      )
+    `,
+    [
+      input.paymentAttemptId,
+      input.orderId,
+      input.providerOrderId,
+      input.expectedAmountMinor,
+      input.paymentId,
+      input.recordedAt,
+    ],
+  );
+  const row = result.rows[0];
+  if (result.rowCount !== 1 || !row) {
+    throw new Error("Late Cashfree payment recording returned an invalid result");
+  }
+  return { newlyRecorded: row.newly_recorded, orderId: row.order_id };
+}
+
 export async function bindCreatedCashfreePaymentAttempt(input: Readonly<{
   paymentAttemptId: string;
   providerOrderId: string;

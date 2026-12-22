@@ -435,6 +435,44 @@ describe("Ops order handling", { concurrency: false }, () => {
     });
   });
 
+  describe("cancelled orders that still hold money", () => {
+    const isListed = async (orderNumber: string) => (await api.db.select({ id: api.commerceOrders.id })
+      .from(api.commerceOrders)
+      .where(api.and(api.eq(api.commerceOrders.orderNumber, orderNumber), listModule.isRefundDue))).length === 1;
+
+    it("lists one until its refund is on the way, then keeps the order cancelled", async () => {
+      const seeded = await seedOrder();
+      assert.equal(await isListed(seeded.orderNumber), false, "a live paid order owes nothing");
+      await api.db.update(api.commerceOrders).set({ status: "cancelled", cancelledAt: new Date() })
+        .where(api.eq(api.commerceOrders.id, seeded.orderId));
+      assert.equal(await isListed(seeded.orderNumber), true);
+      assert.ok(await listModule.readRefundsDueCount() >= 1);
+      respond = async (call) => accept(call);
+      const { refundId } = await refundModule.prepareRefund(refundInput(seeded.orderId, seeded.total), ownerId);
+      assert.equal(await isListed(seeded.orderNumber), false);
+      await api.db.update(api.commerceRefunds).set({ status: "failed" }).where(api.eq(api.commerceRefunds.id, refundId));
+      assert.equal(await isListed(seeded.orderNumber), true, "a failed refund is owed again");
+      assert.equal((await orderRow(seeded.orderId)).status, "cancelled");
+    });
+
+    it("lists a late payment Cashfree has not confirmed", async () => {
+      const seeded = await seedOrder();
+      await api.db.update(api.commerceOrders).set({ status: "cancelled", paymentState: "failed", cancelledAt: new Date() })
+        .where(api.eq(api.commerceOrders.id, seeded.orderId));
+      await api.db.update(api.paymentAttempts).set({ status: "cancelled", providerPaymentId: null, verifiedAt: null })
+        .where(api.eq(api.paymentAttempts.orderId, seeded.orderId));
+      const flag = async () => (await detailModule.readCommerceOrderDetail(
+        seeded.orderNumber, { canManagePayments: true },
+      ))?.payment?.hasUnconfirmedLatePayment;
+      assert.equal(await isListed(seeded.orderNumber), false, "an unpaid order owes nothing");
+      assert.equal(await flag(), false);
+      await api.db.update(api.paymentAttempts).set({ lastReconciliationErrorCode: "late_payment_unconfirmed" })
+        .where(api.eq(api.paymentAttempts.orderId, seeded.orderId));
+      assert.equal(await isListed(seeded.orderNumber), true);
+      assert.equal(await flag(), true);
+    });
+  });
+
   describe("refunds", () => {
     it("records who asked before calling Cashfree, within its field limits", async () => {
       const seeded = await seedOrder();

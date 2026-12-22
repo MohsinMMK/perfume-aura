@@ -739,7 +739,11 @@ same request. A refund still marked `requested` 10 minutes after it was saved
 was left behind by a crash: the storefront maintenance job looks it up at
 Cashfree and, only if Cashfree has none, sends that same request once. The
 storefront reconciliation decides whether a refund succeeded or failed; a
-failed one frees its amount for a new refund, also on a cancelled order.
+failed one frees its amount for a new refund, also on a cancelled order. The
+"Refund due" payment filter, its Commerce tile and a notice on the order page
+show cancelled orders whose money has no refund on its way, and late payments
+Cashfree has not confirmed (listed for 14 days; check those in Cashfree).
+A late payment is never refunded automatically.
 
 Coming back: marking a return received (`commerce.support.manage`) or receiving
 an RTO parcel (`commerce.shipments.update`, once per order) asks how many
@@ -772,14 +776,16 @@ storefront role cannot read `shipment_events`.
 Paying online: checkout and the order page both open Cashfree through
 `openCashfreeCheckout`. Cashfree returns the customer to
 `/account/orders/[orderNumber]?payment=return`, which asks Cashfree for the
-result (at most once every 30 seconds per order) and then shows one of four
+result (at most once every 30 seconds per order) and then shows one of five
 notices: paid, being confirmed (asks them not to pay again and refreshes by
-itself for two minutes), not completed (order closed, stock released), or still
-payable until the session expires, with the same payment to resume. Checkout
+itself for two minutes), not completed (order closed, stock released), closed
+with a refund coming, or still payable until the session expires, with the same payment to resume. Checkout
 points a customer whose cart already has an open payment to their orders. The
 order list shows ten per page. An unpaid order that closes sends the
 "payment not completed" email, not "order cancelled"; an email that can never
-be sent is marked failed and not retried. Until dispatch the order page offers
+be sent is marked failed and not retried. A payment that lands after the order
+closed never reopens it: nothing is sent, the customer is told a refund is
+coming, and support is emailed to make it. Until dispatch the order page offers
 "Ask to cancel this order", an email to support; nothing cancels by itself.
 
 Ops flow: receive oil (1 kg/1 L bottles), base and packaging; each series sets

@@ -10,6 +10,7 @@ import {
 const open = {
   sameCustomer: true,
   sameDetails: true,
+  orderStatus: "pending",
   paymentStatus: "pending",
   providerSessionId: "session_1",
   providerOrderExpiresAt: null,
@@ -54,6 +55,12 @@ describe("checkout request replay", () => {
       assert.equal(refusal({ ...open, paymentStatus }), "CHECKOUT_RESTART");
       assert.equal(refusal({ ...open, paymentStatus, sameDetails: false }), "CHECKOUT_RESTART");
     }
+  });
+
+  it("never calls a cancelled order with money on it a finished purchase", () => {
+    const succeeded = { ...open, paymentStatus: "succeeded" } as const;
+    assert.throws(() => replayablePaymentSession({ ...succeeded, orderStatus: "confirmed" }), /already paid/);
+    assert.throws(() => replayablePaymentSession({ ...succeeded, orderStatus: "cancelled" }), /payment goes back to you/);
   });
 
   it("does not replay a payment session past its provider expiry", () => {

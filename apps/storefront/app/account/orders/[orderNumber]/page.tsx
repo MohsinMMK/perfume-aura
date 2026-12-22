@@ -71,8 +71,8 @@ export default async function CustomerOrderPage({
           closesAt: formatOrderTime(step.expiresAt),
           amount: money(order.totalAmountMinor),
         }
-      : step.kind === "not_completed"
-        ? { kind: "not_completed" }
+      : step.kind === "not_completed" || step.kind === "refund_due"
+        ? { kind: step.kind }
         // Cashfree still holds an undecided payment, so paying again is not offered.
         : step.kind !== "settled"
           ? { kind: "confirming" }

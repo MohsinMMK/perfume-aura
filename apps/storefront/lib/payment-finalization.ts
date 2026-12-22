@@ -1,16 +1,37 @@
 import {
+  and,
   commerceOrders,
   db,
   eq,
+  inArray,
   paymentAttempts,
 } from "@perfume-aura/db";
-import { verifyCashfreePaymentSucceeded } from "./cashfree";
-import { finalizeVerifiedCashfreePayment } from "./payment-finalizer-client";
+import { getCashfreeOrder, verifyCashfreePaymentSucceeded } from "./cashfree";
+import {
+  finalizeVerifiedCashfreePayment,
+  recordLateCashfreePayment,
+} from "./payment-finalizer-client";
 
+/**
+ * Cashfree captured a payment on a closed order but does not call its order
+ * paid. It may be returning the money itself, so it is not recorded as ours to
+ * refund; Ops shows the order for a person to check in the Cashfree dashboard.
+ */
+export const LATE_PAYMENT_UNCONFIRMED = "late_payment_unconfirmed";
+
+/**
+ * Settles a payment Cashfree says succeeded. `paid` means the order is now a
+ * live paid order. Money that arrives after the order was closed is `late`: it
+ * is recorded for a refund, and the order stays cancelled.
+ */
 export async function finalizeCashfreePayment(input: Readonly<{
   paymentAttemptId: string;
   paymentId: string;
-}>): Promise<Readonly<{ paid: boolean; orderId: string }>> {
+}>): Promise<Readonly<{
+  paid: boolean;
+  orderId: string;
+  late?: "recorded" | "unconfirmed";
+}>> {
   const [payment] = await db.select({
     attemptId: paymentAttempts.id,
     attemptStatus: paymentAttempts.status,
@@ -28,11 +49,36 @@ export async function finalizeCashfreePayment(input: Readonly<{
     }
     return { paid: false, orderId: payment.orderId };
   }
+  const isClosed = payment.attemptStatus === "failed" || payment.attemptStatus === "cancelled";
+  if (isClosed && (await getCashfreeOrder(payment.providerOrderId)).order_status !== "PAID") {
+    await db.update(paymentAttempts).set({
+      lastReconciliationErrorCode: LATE_PAYMENT_UNCONFIRMED,
+      updatedAt: new Date(),
+    }).where(and(
+      eq(paymentAttempts.id, payment.attemptId),
+      inArray(paymentAttempts.status, ["failed", "cancelled"]),
+    ));
+    console.warn("[late payment] captured on a closed order Cashfree does not call paid", {
+      paymentAttemptId: payment.attemptId,
+    });
+    return { paid: false, orderId: payment.orderId, late: "unconfirmed" };
+  }
   await verifyCashfreePaymentSucceeded({
     orderId: payment.providerOrderId,
     paymentId: input.paymentId,
     expectedAmountMinor: payment.amountMinor,
   });
+  if (isClosed) {
+    await recordLateCashfreePayment({
+      paymentAttemptId: payment.attemptId,
+      orderId: payment.orderId,
+      providerOrderId: payment.providerOrderId,
+      expectedAmountMinor: payment.amountMinor,
+      paymentId: input.paymentId,
+      recordedAt: new Date(),
+    });
+    return { paid: false, orderId: payment.orderId, late: "recorded" };
+  }
   const finalized = await finalizeVerifiedCashfreePayment({
     paymentAttemptId: payment.attemptId,
     orderId: payment.orderId,

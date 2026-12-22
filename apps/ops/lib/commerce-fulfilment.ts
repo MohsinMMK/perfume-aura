@@ -160,7 +160,7 @@ export const ORDER_STAGE_LABELS: Readonly<Record<OrderStage, string>> = {
 };
 
 /** Payment filters of the order list, for `commerce.refunds.manage` only. */
-export const ORDER_PAYMENT_FILTERS = ["paid", "unpaid", "refunded"] as const;
+export const ORDER_PAYMENT_FILTERS = ["paid", "unpaid", "refunded", "refund_due"] as const;
 
 export type OrderPaymentFilter = (typeof ORDER_PAYMENT_FILTERS)[number];
 
@@ -168,6 +168,7 @@ export const ORDER_PAYMENT_FILTER_LABELS: Readonly<Record<OrderPaymentFilter, st
   paid: "Paid",
   unpaid: "Unpaid",
   refunded: "Refunded",
+  refund_due: "Refund due",
 };
 
 /** An unknown or missing filter value in the address bar means no filter. */
