@@ -64,10 +64,6 @@ wallets or submit KYC. These steps are yours.
 
 Fixes that need no owner input, in order:
 
-- **Apply `0025_no_gst_checkout` to production** by hand per
-  [Operations](docs/OPERATIONS.md#schema-changes), straight after its merge and
-  with owner approval. It lets checkout accept the no-GST tax setting; until
-  then the live database refuses that setting when a payment starts.
 - **Account sign-in extras (optional):** one-time email codes would use Better
   Auth's bundled email-OTP plugin and need a mail provider first (§2).
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
@@ -88,8 +84,8 @@ Fixes that need no owner input, in order:
 
 Owner decisions that block code:
 
-- **CA confirmation of no-GST selling (launch-critical).** Once `0025` is
-  applied, checkout can open with "No tax collected", but Ops still needs the
+- **CA confirmation of no-GST selling (launch-critical).** Checkout can
+  open with "No tax collected" (`0025` is live), but Ops still needs the
   approval ticked with the CA's reference. Do not tick it without the CA's
   answer, and do not choose "included in listed prices" to get past it.
 - **SMTP is locked to Hostinger:** customer mail and Ops mail accept only
