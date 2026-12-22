@@ -3,7 +3,7 @@
  * present, and it books road couriers only: perfume contains alcohol, so no
  * parcel may travel by air. Nothing here logs a request, a reply or a customer.
  */
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { ShipmentStatus } from "./commerce-fulfilment";
 import { CommerceRefusal } from "./commerce-refusal";
@@ -33,9 +33,10 @@ export function isShiprocketConfigured(): boolean {
 }
 
 /** Compares the webhook's `x-api-key` in constant time. */
-export function isShippingWebhookToken(received: string | null, config: ShiprocketConfig): boolean {
-  const digest = (value: string) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(received ?? ""), digest(config.webhookToken));
+export function isShippingWebhookToken(supplied: string | null, config: ShiprocketConfig): boolean {
+  const received = Buffer.from(supplied ?? "");
+  const expected = Buffer.from(config.webhookToken);
+  return received.length === expected.length && timingSafeEqual(received, expected);
 }
 
 /** Shiprocket answered and refused; its own reason is shown to staff only. */
