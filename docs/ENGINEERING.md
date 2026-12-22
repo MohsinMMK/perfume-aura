@@ -80,7 +80,7 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 | Auth | Better Auth `1.7.31`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
 | Database | drizzle-orm `0.45.4`, drizzle-kit `^0.31.11`, `pg` `8.23.1` Pool (`max: 10`) |
 | Validation | Zod `4.6.7` |
-| Telemetry | `posthog-js` `1.467.2`, `@sentry/nextjs` `11.28.0` |
+| Telemetry | `posthog-js` `1.467.3`, `@sentry/nextjs` `11.28.0` |
 | Lint | ESLint `10`; `peerDependencyRules` admits it for import/jsx-a11y/react plugins still capped at 9 |
 | Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes; stock held 40 minutes, so the hold outlasts both |
 

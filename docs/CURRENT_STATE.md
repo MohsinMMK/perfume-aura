@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `5a2a5091e92612cce327df727f7fc9b06aa398dc` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `65cf26403e6d59ada6b9c1ef106302c01646155e` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `5a2a5091e92612cce327df727f7fc9b06aa398dc` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `65cf26403e6d59ada6b9c1ef106302c01646155e` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,12 +68,16 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops and the storefront run `5a2a5091` (dispatch run `50989081319`, both
-  surfaces, after `0025`). Ops: the approved no-GST tax setting, the orders-to-pack count and alert, order
+- Ops and the storefront run `65cf2640`. Ops: the approved no-GST tax setting, the orders-to-pack count and alert, order
   filters, cancelling a paid order, refunds, returns with restocking, shipment
   steps, the Telangana PIN import, customer order tracking, and materials held
   by open checkouts shown in Supplies and kept out of sales. Cancelling and
-  refunding stay refused until Ops has Cashfree keys. Storefront: checkout that
+  refunding stay refused until Ops has Cashfree keys. Shiprocket booking,
+  label, tracking and cancelling are hidden until its settings exist. Staff can
+  set product photos, and a refused publish names what is missing. Customers get
+  an email for each parcel and return step once mail is set up. Storefront: the
+  launch check (closed to anyone without the maintenance secret), wording that
+  follows whether checkout is open, returns of chosen bottles; checkout that
   follows each series' recipe and refunds in parts; sending a refund Ops left
   unsent (the maintenance job that does it is still off);
   the finished customer accounts (paged orders, name, password change and
