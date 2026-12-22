@@ -474,7 +474,9 @@ filtered by state, not by the `50` prefix. Live provider status is in
 
 The owner fills every provider form. Agents never enter passwords, OTPs,
 Aadhaar, PAN or bank numbers, never recharge wallets and never submit KYC.
-Keys and webhook secrets go only in the root-owned VPS storefront env.
+Cashfree keys go in the root-owned VPS storefront env, and in the Ops env for
+refunds. Shiprocket keys go only in the Ops env
+(`/etc/khanect/perfume-aura-ops.env`); the storefront never needs them.
 
 **Shiprocket** (Lite plan; Individual KYC without GST):
 
@@ -484,12 +486,12 @@ Keys and webhook secrets go only in the root-owned VPS storefront env.
 3. Pickup address: the Kondapur store (PIN `500084`), contact person and phone
    (OTP).
 4. Wallet: at least ₹500, in multiples of ₹100. Never enable COD.
-5. Until the integration exists, create orders with "Add Order" and record the
+5. Until the keys below are set, create orders with "Add Order" and record the
    courier and AWB in Ops. Do not use "Connect My Store".
 6. Ask support in writing which partners carry alcohol-based perfume by road
    within Telangana, with packaging, declaration and per-parcel limits. Keep
-   the reply; it unlocks the integration.
-7. For the integration only: Settings → API Users, with an email that is not
+   the reply; it unlocks the connection.
+7. To connect: Settings → API Users, with an email that is not
    the login email, stored as `SHIPROCKET_API_EMAIL` and
    `SHIPROCKET_API_PASSWORD`.
 
@@ -510,13 +512,25 @@ Cashfree reviews the live site):
    webhook, store keys and secret in the storefront env, verify every payment
    server-side and run one small live payment.
 
-**Shiprocket integration (after the written perfume answer):** an adapter on
-`apiv2.shiprocket.in` (token login, serviceability with `cod=0`, order create,
-AWB, label, pickup, tracking), a webhook that stores the raw payload and
-re-checks status through the API, env names `SHIPPING_PROVIDER` and
-`SHIPPING_WEBHOOK_TOKEN`, PIN autofill from the India Post directory
-(its own migration, applied on its own) and status emails once SMTP exists.
-Confirm every endpoint against apidocs.shiprocket.in before building.
+**Connecting Shiprocket (after the written perfume answer).** The code is in
+Ops and off: with any of these four names missing, Ops shows no Shiprocket
+controls and the webhook answers 404.
+
+1. Finish steps 1–4 above. The pickup address must be verified and be the main
+   one; Ops reads its name and PIN from Shiprocket.
+2. Set in the Ops env and redeploy Ops: `SHIPPING_PROVIDER=shiprocket`,
+   `SHIPROCKET_API_EMAIL`, `SHIPROCKET_API_PASSWORD` and
+   `SHIPPING_WEBHOOK_TOKEN` (32 or more random characters, ours).
+3. In Shiprocket → Settings → API → Webhooks, set the address
+   `https://app.perfumeaura.com/api/webhooks/parcel-updates` and the same token
+   as `x-api-key`. Its test message must answer 200.
+4. Prove it with one real parcel: find couriers, book, pickup, label, a
+   tracking update, then cancel a second booking. The client follows
+   Shiprocket's published API; it has not run against a real account.
+
+To stop using it, cancel or finish open bookings first, then clear
+`SHIPPING_PROVIDER`: a booked parcel's cancel button needs the keys. Manual
+entry always works. [Commerce](COMMERCE.md#product-behavior) owns the rules.
 
 ## Official references
 

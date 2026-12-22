@@ -28,6 +28,11 @@ function instant(value: Date | string): Date {
   return parseBusinessDateTime(value, new Date(0), BUSINESS_TIMEZONE);
 }
 
+/** The business-calendar day as `yyyy-mm-dd`, for services that need a date. */
+export function businessDate(value: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: BUSINESS_TIMEZONE }).format(value);
+}
+
 export function formatBusinessDate(value: Date | string): string {
   return businessDateFormatter.format(instant(value));
 }

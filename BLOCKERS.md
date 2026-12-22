@@ -28,7 +28,7 @@ wallets or submit KYC. These steps are yours.
 3. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
    whether alcohol-based perfume may go by road within Telangana, with which
    partners, packaging, limits and cover. Acknowledged with a ticket; watch that
-   inbox for the answer. It unlocks the integration (§3).
+   inbox for the answer. It unlocks the connection (§3).
 4. **Telangana PIN list:** run `pnpm --filter @perfume-aura/ops
    pincodes:telangana` on the India Post directory CSV, set each PIN's courier
    and 1–15 day range, approve it, then import it in Ops → Commerce →
@@ -80,8 +80,11 @@ Fixes that need no owner input, in order:
   job sends a refund left unsent by a crash only on that answer.
 - **Sending a returned parcel again:** a parcel that came back to the shop can
   be restocked and refunded, but the same order cannot be shipped a second time.
-- **Shiprocket integration (after the written perfume answer):** see
-  [Operations](docs/OPERATIONS.md#delivery-and-payment-providers).
+- **Connect Shiprocket (after KYC, pickup, wallet and the written perfume
+  answer):** booking, pickup, label, tracking and cancelling are built in Ops
+  and off. Set four env names and the webhook per
+  [Operations](docs/OPERATIONS.md#delivery-and-payment-providers), then prove one
+  real parcel; tests use a stand-in for the Shiprocket API.
 
 Owner decisions that block code:
 

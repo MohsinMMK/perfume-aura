@@ -4,6 +4,7 @@
  * `commerce.ts` may reach it.
  */
 import {
+  and,
   commerceOrderEvents,
   commerceOrderItems,
   commerceOrders,
@@ -29,6 +30,8 @@ import {
   type ShippingAddressView,
 } from "./commerce-fulfilment";
 import { canResendRefund } from "./commerce-refunds";
+import { isShiprocketConfigured } from "./shiprocket";
+import { readBookingState } from "./shiprocket-booking-state";
 
 export type CommerceOrderDetail = {
   order: {
@@ -117,9 +120,19 @@ export type CommerceOrderDetail = {
     toStatus: ShipmentStatus;
     courier: string | null;
     trackingNumber: string | null;
+    /** The courier's own words; null for a staff save. */
+    carrierStatusText: string | null;
     actorName: string | null;
     occurredAt: Date;
   }>;
+  /** What staff can do with Shiprocket here; null while it is not connected. */
+  booking: {
+    /** `none`, a booking that stopped half way, or one with its AWB. */
+    stage: "none" | "unfinished" | "booked";
+    isPickupRequested: boolean;
+    /** The unfinished booking's parcel, which must be used to finish it. */
+    parcel: { weightGrams: number; lengthCm: number; breadthCm: number; heightCm: number } | null;
+  } | null;
 };
 
 const orderNumberSchema = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9-]+$/);
@@ -218,6 +231,7 @@ export async function readCommerceOrderDetail(
       .orderBy(commerceOrderEvents.createdAt, commerceOrderEvents.id)
       .limit(200),
     db.select({
+      id: shipments.id,
       status: shipments.status,
       courier: shipments.courier,
       trackingNumber: shipments.trackingNumber,
@@ -240,17 +254,41 @@ export async function readCommerceOrderDetail(
       toStatus: shipmentEvents.toStatus,
       courier: shipmentEvents.courier,
       trackingNumber: shipmentEvents.trackingNumber,
+      carrierStatusText: shipmentEvents.carrierStatusText,
       actorName: user.name,
       occurredAt: shipmentEvents.occurredAt,
     }).from(shipmentEvents)
       .leftJoin(user, eq(user.id, shipmentEvents.actorId))
-      .where(eq(shipmentEvents.orderId, order.id))
+      .where(and(
+        eq(shipmentEvents.orderId, order.id),
+        // Booking bookkeeping is not a shipment change.
+        sql`(NOT ${shipmentEvents.metadata} ? 'shiprocket_step' OR ${shipmentEvents.fromStatus} IS DISTINCT FROM ${shipmentEvents.toStatus})`,
+      ))
       .orderBy(desc(shipmentEvents.occurredAt), desc(shipmentEvents.recordedAt))
       .limit(100),
   ]);
 
   const paymentRow = paymentRows[0];
-  const shipment = shipmentRows[0] ?? null;
+  const shipmentRow = shipmentRows[0];
+  let shipment: CommerceOrderDetail["shipment"] = null;
+  let booking: CommerceOrderDetail["booking"] = null;
+  if (shipmentRow) {
+    const { id: shipmentId, ...savedShipment } = shipmentRow;
+    shipment = savedShipment;
+    if (isShiprocketConfigured()) {
+      const { active } = await readBookingState(db, shipmentId);
+      booking = {
+        stage: !active ? "none" : active.awb ? "booked" : "unfinished",
+        isPickupRequested: active?.isPickupRequested ?? false,
+        parcel: active && !active.awb ? {
+          weightGrams: active.weightGrams,
+          lengthCm: active.lengthCm,
+          breadthCm: active.breadthCm,
+          heightCm: active.heightCm,
+        } : null,
+      };
+    }
+  }
   let payment: CommerceOrderDetail["payment"] = null;
   if (paymentRow) {
     const { capturedAmountMinor, ...amounts } = paymentRow;
@@ -287,5 +325,6 @@ export async function readCommerceOrderDetail(
     events: visibleOrderEvents(events, canManagePayments),
     shipment,
     shipmentHistory,
+    booking,
   };
 }

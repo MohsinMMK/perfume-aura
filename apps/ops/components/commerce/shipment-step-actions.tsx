@@ -26,7 +26,7 @@ type StepField = "courier" | "trackingNumber" | "trackingUrl" | "deliveryFailure
 
 const STEP_DESCRIPTIONS: Readonly<Record<ShipmentStepStatus, string>> = {
   packed: "The parcel is packed and waiting to be booked with a courier.",
-  booked: "Booked in the Shiprocket panel, or handed to our own rider.",
+  booked: "Already booked with a courier, or handed to our own rider.",
   shipped: "The courier or rider has picked the parcel up. Payment must be confirmed.",
   out_for_delivery: "The courier reports the parcel is out for delivery today.",
   delivery_failed: "The courier could not deliver. The order stays shipped and can go out again.",

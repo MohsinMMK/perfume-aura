@@ -40,6 +40,14 @@ describe("direct operations action capability boundaries", () => {
         capability: "commerce.shipments.update",
         input: "shipmentTrackingClearSchema.safeParse",
       },
+      ...[
+        { name: "findRoadCouriersAction", input: "courierSearchSchema.safeParse" },
+        { name: "bookShipmentAction", input: "shipmentBookingSchema.safeParse" },
+        { name: "cancelBookingAction", input: "bookingCancelSchema.safeParse" },
+        { name: "schedulePickupAction", input: "bookedParcelSchema.safeParse" },
+        { name: "refreshTrackingAction", input: "bookedParcelSchema.safeParse" },
+        { name: "getShippingLabelAction", input: "bookedParcelSchema.safeParse" },
+      ].map((action) => ({ ...action, source: commerce, capability: "commerce.shipments.update" })),
       {
         source: commerce,
         name: "requestRefundAction",
@@ -171,7 +179,7 @@ describe("direct operations action capability boundaries", () => {
       sourceFile("commerce-shipments.ts"),
     ]);
     const action = exportedFunction(commerce, "updateShipmentAction");
-    const shipment = exportedFunction(shipmentsSource, "applyShipmentUpdate");
+    const shipment = exportedFunction(shipmentsSource, "applyShipmentChange");
     const clear = exportedFunction(shipmentsSource, "clearShipmentTracking");
 
     assert.match(action, /applyShipmentUpdate\(parsed\.data, session\.user\.id\)/);
@@ -202,7 +210,7 @@ describe("direct operations action capability boundaries", () => {
     const clearAction = exportedFunction(commerce, "clearShipmentTrackingAction");
     assert.match(clearAction, /runCommerceChange\(\(\) => clearShipmentTracking\(parsed\.data, session\.user\.id\)\)/);
     // Both core functions refuse a stale form against the locked row.
-    for (const name of ["applyShipmentUpdate", "clearShipmentTracking"]) {
+    for (const name of ["applyShipmentChange", "clearShipmentTracking"]) {
       assert.match(exportedFunction(shipmentsSource, name), /assertShipmentUnchanged\(shipment, input\.expectedUpdatedAt\)/);
     }
   });
@@ -224,11 +232,15 @@ describe("direct operations action capability boundaries", () => {
   it("audits every shipment change inside the shipment transaction", async () => {
     const shipmentsSource = await sourceFile("commerce-shipments.ts");
     for (const name of ["applyShipmentUpdate", "clearShipmentTracking"]) {
+      assert.match(exportedFunction(shipmentsSource, name), /return db\.transaction\(/, `${name} must use one transaction`);
+    }
+    assert.match(
+      exportedFunction(shipmentsSource, "applyShipmentUpdate"),
+      /db\.transaction\(\(transaction\) => applyShipmentChange\(transaction, input,/,
+    );
+    for (const name of ["applyShipmentChange", "clearShipmentTracking"]) {
       const body = exportedFunction(shipmentsSource, name);
-      const transaction = body.indexOf("db.transaction(");
-      const audit = body.indexOf("transaction.insert(opsAuditEvents)");
-      assert.ok(transaction >= 0, `${name} must use one transaction`);
-      assert.ok(audit > transaction, `${name} must audit inside its transaction`);
+      assert.match(body, /transaction\.insert\(opsAuditEvents\)/, `${name} must audit inside its transaction`);
       assert.doesNotMatch(body, /appendOpsAuditEvent/);
     }
     for (const action of [

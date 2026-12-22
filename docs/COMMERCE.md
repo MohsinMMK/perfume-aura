@@ -692,6 +692,22 @@ milestones (placed, cancelled, packed, booked, shipped, out for delivery,
 delivery failed, delivered, returned); any other event that changed the order
 status shows as "Status changed", and the rest are hidden.
 
+Shiprocket booking (`commerce.shipments.update`, shown only when connected):
+staff enter a packed parcel's weight and size, see road couriers with prices,
+choose one and book. Only a paid, unshipped order whose PIN is active for
+`shiprocket` in Telangana can be booked; air couriers are never offered, and a
+courier other than the chosen one is cancelled at once. Booking saves courier,
+AWB and link and moves the parcel to booked; then staff request the pickup and
+open the label. An unanswered call leaves an unfinished booking that the next
+try finishes with the same weight and size, so no parcel is booked twice. While
+Shiprocket holds a booking, cancelling the order or shipment, changing the AWB
+or taking a manual step from packed is refused until "Cancel booking"
+succeeds; that ends a booked shipment as cancelled, and staff mark it packed to
+book again. Courier updates (`source` `webhook`, or `poll` for "Refresh
+tracking") are read back from Shiprocket, move a parcel forward only and are
+saved once. A report we cannot act on (lost, damaged, cancelled by the courier)
+is kept in shipment history and changes nothing.
+
 Cancelling (`commerce.refunds.manage`): a paid order can be cancelled with a
 reason until it ships. One transaction cancels the order and its shipment, puts
 every bottle back in stock, saves a refund of whatever is still unrefunded and
