@@ -45,11 +45,15 @@ wallets or submit KYC. These steps are yours.
    ([Operations](docs/OPERATIONS.md#launch-check)).
    The shipping page says 1 to 15 business days by PIN code; keep every PIN's
    range inside that.
-6. **Cashfree, in writing:** asked on 2026-12-22 by dashboard ticket whether
-   `Inspired by <brand>` listings are acceptable (its prohibited list names
-   "replicas or imitations of designer goods") and whether a savings account can
-   receive settlements. Wait for the answer before KYC. Decide on a fallback
-   (rename or hide those listings during review).
+6. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510). KYC can
+   start once the policy pages are live (step 5).
+   - `Inspired by <brand>` is "not a concern by itself", but this is not
+     approval: they review the listings and the business after KYC and may still
+     refuse.
+   - Settlements may go to a savings account in the owner's name, once the bank
+     check passes. No current account is needed.
+   - Not answered: whether a "not affiliated" line is enough. Decide on a
+     fallback (rename or hide the 79 inspired listings) in case they refuse.
 7. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
    business proofs (Udyam is free), then the bank account and submit.
 8. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
