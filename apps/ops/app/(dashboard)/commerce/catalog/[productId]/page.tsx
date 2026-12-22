@@ -6,7 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CatalogPublicationForm, type CatalogPublicationInitial } from "@/components/commerce/catalog-publication-form";
-import { CatalogMediaControl, CatalogVariantPriceControl } from "@/components/commerce/catalog-commercial-controls";
+import { CatalogMediaControl, CatalogVariantPriceControl, ProductPhotoControl } from "@/components/commerce/catalog-commercial-controls";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { getCommerceCatalogProduct } from "@/lib/commerce";
 import { safeDbQuery } from "@/lib/db-safe";
@@ -22,6 +22,7 @@ export default async function CatalogProductReviewPage({ params }: Readonly<{ pa
   if (result.error) return <DbUnavailableState message={result.error} />;
   if (!result.data) notFound();
   const { product, variants, media } = result.data;
+  const mainPhoto = media.find((asset) => asset.kind === "pack" && asset.position === 0);
   const initial: CatalogPublicationInitial = {
     productId: product.productId,
     expectedUpdatedAt: product.updatedAt?.toISOString() ?? "missing",
@@ -80,8 +81,9 @@ export default async function CatalogProductReviewPage({ params }: Readonly<{ pa
         </Card>
         <Card>
           <VStack gap={3}>
-            <Heading level={2}>Media metadata approvals</Heading>
-            {media.length === 0 ? <Text as="p" color="secondary">No product media exists.</Text> : media.map((asset) => <CatalogMediaControl key={asset.id} value={{ productId: product.productId, mediaId: asset.id, kind: asset.kind, storageKey: asset.storageKey, altText: asset.altText, dimensions: `${asset.width}×${asset.height}`, position: asset.position, approvedAt: asset.approvedAt, approvalReference: asset.approvalReference, expectedUpdatedAt: asset.updatedAt.toISOString() }} />)}
+            <Heading level={2}>Photos and approvals</Heading>
+            <ProductPhotoControl productId={product.productId} currentPath={mainPhoto?.storageKey ?? null} currentAltText={mainPhoto?.altText ?? null} />
+            {media.map((asset) => <CatalogMediaControl key={asset.id} value={{ productId: product.productId, mediaId: asset.id, kind: asset.kind, storageKey: asset.storageKey, altText: asset.altText, dimensions: `${asset.width}×${asset.height}`, position: asset.position, approvedAt: asset.approvedAt, approvalReference: asset.approvalReference, expectedUpdatedAt: asset.updatedAt.toISOString() }} />)}
           </VStack>
         </Card>
       </div>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { editorialGuides } from "./editorial-guides";
-import { faqItems } from "./faq";
+import { createFaqItems } from "./faq";
 import {
   createAboutStructuredData,
   createFaqStructuredData,
@@ -163,6 +163,20 @@ describe("storefront SEO contracts", () => {
     assert.equal(product["@graph"][0].brand.name, "Perfume Aura");
     assert.equal("offers" in product["@graph"][0], false);
     assert.equal("aggregateRating" in product["@graph"][0], false);
+
+    const onSale = createProductStructuredData({
+      id: "product-1", name: "Launch One", slug: "launch-one", description: "A complete fragrance.",
+      image: "/images/regent-noir-50ml.webp", publicSku: null,
+      offers: [
+        { sizeMl: 50, sku: "LAUNCH-ONE-50", amountMinor: 120_050, isAvailable: true },
+        { sizeMl: 100, sku: null, amountMinor: 220_000, isAvailable: false },
+      ],
+    }, origin)["@graph"][0];
+    assert.ok("offers" in onSale && onSale.offers);
+    assert.deepEqual(onSale.offers.map(({ price, availability }) => [price, availability]), [
+      ["1200.50", "https://schema.org/InStock"],
+      ["2200.00", "https://schema.org/OutOfStock"],
+    ]);
   });
 
   it("describes the Kondapur store with only the facts the site shows", () => {
@@ -218,6 +232,7 @@ describe("storefront SEO contracts", () => {
     () => {
       const origin = "https://perfumeaura.com";
       const about = createAboutStructuredData(origin);
+      const faqItems = createFaqItems(false);
       const faq = createFaqStructuredData(faqItems, origin);
       assert.equal(about["@graph"][0]["@type"], "AboutPage");
       assert.equal(about["@graph"][0].url, `${origin}/about`);

@@ -559,12 +559,17 @@ sellable products.
 
 | Flag | Visitor/staff effect while false |
 |---|---|
-| `STOREFRONT_PUBLIC_RELEASE` | Workbook listing, not the database projection. Shop/product stay `noindex`. No Product/Offer JSON-LD. |
+| `STOREFRONT_PUBLIC_RELEASE` | Workbook listing, not the database projection. Shop/product stay `noindex`. No Product JSON-LD; it gains an Offer per size only while checkout is open. |
 | `STOREFRONT_PREVIEW_CATALOG` | Add to cart disabled. Cart lines empty, subtotal zero, checkout unavailable. Also true automatically in local `development`. |
 | `STOREFRONT_CUSTOMER_AUTH_ENABLED` | `/api/customer-auth/*` returns `404` before Better Auth or the database. `/account` and `/account/sign-in` still render “not open yet”. Register/recover are `404`. |
 | `STOREFRONT_CHECKOUT_RELEASE_APPROVED` and DB `checkout_enabled` | `/checkout` is `404`. Either plane false keeps checkout locked. |
 | `STOREFRONT_INQUIRIES_ENABLED` | Contact form replaced by call and WhatsApp links; wholesale form disabled. Posted inquiries return `503`. |
 | `OPS_TWO_FACTOR_REQUIRED` / `OPS_STAFF_INVITES_ENABLED` | Ops login works; mandatory 2FA and staff invites stay off. |
+
+Customer wording follows the same check as checkout (`loadApprovedCommercePolicy`):
+the home, About and FAQ text switches by itself when checkout opens. A published
+size that cannot be bought reads "Sold out". A page that fails keeps the header
+and cart, and tells a customer who was paying to check their orders first.
 
 WhatsApp is the live order/contact path while checkout is closed. Product pages
 can still build a prefilled WhatsApp message with selected size and quantity.
@@ -692,6 +697,15 @@ milestones (placed, cancelled, packed, booked, shipped, out for delivery,
 delivery failed, delivered, returned); any other event that changed the order
 status shows as "Status changed", and the rest are hidden.
 
+Publishing a product (`catalog.manage-commercials`): staff give the path of a
+WebP photo that the storefront already serves (`/images/….webp`); Ops reads its
+real size and saves it as the main photo, unapproved. Changing a photo removes
+its approval, so the product leaves sale until it is approved again. Publishing
+is refused with the full list of what is missing: public text, price, cost,
+opening stock, main photo or an approval. A product already on sale may sell
+out. Publishing also puts it on its series page (`/collections/signature` or
+`/collections/inspired`), and moves it when its series changes.
+
 Shiprocket booking (`commerce.shipments.update`, shown only when connected):
 staff enter a packed parcel's weight and size, see road couriers with prices,
 choose one and book. Only a paid, unshipped order whose PIN is active for
@@ -807,7 +821,7 @@ release flag. Record approval references, never privileged advice or secret valu
 | B03 Operations | Owner / CA / counsel / logistics | GST/entity/HSN, inclusive prices and rounding, invoices/credit notes, fees/refunds, PIN serviceability, delivery estimates, shipping/returns/cancellations, support staffing and wholesale terms |
 | B04 Providers | Owner / providers | Production Google OAuth + One Tap fallback; real SMTP delivery; Cashfree KYC, UPI intent/QR, sandbox success/pending/failure/cancel/duplicate/reordered webhook/expiry/refund/reconciliation; 20-minute payment TTL |
 | B05 Staff security | Owner | SMTP, owner TOTP and recovery, mandatory 2FA denial checks, then one invited staff journey and direct owner-only action denials |
-| B06 Telemetry/jobs | Engineering / owner | Correct Sentry release/readable stack and privacy-safe PostHog events for both apps; same maintenance secret on runtime/Actions; five bounded maintenance streams accepted after B04 |
+| B06 Telemetry/jobs | Engineering / owner | Correct Sentry release/readable stack and privacy-safe PostHog events for both apps; same maintenance secret on runtime/Actions; four order workers and the contact-mail worker accepted after B04 |
 | B07 Activation | Owner | B01–B06; separately authorize auth, catalog, inquiries, dual-plane checkout; desktop/mobile journeys; separately authorized low-value UPI purchase/refund and zero-drift reconciliation |
 
 Counsel input: [114-name review](review-packets/2026-08-29-b01-114-name-review.csv)

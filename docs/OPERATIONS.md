@@ -455,12 +455,32 @@ session replay, and a fresh production check. SDK presence alone is not acceptan
 
 Commerce maintenance stays off until provider and launch gates pass.
 `.github/workflows/storefront-commerce-maintenance.yml` uses the same 32+
-character `STOREFRONT_MAINTENANCE_SECRET` as storefront runtime. Its five POST
-workers reconcile payments, expire checkouts, reconcile refunds, send order
-email and send inquiry notifications. Ambiguous provider states retain work
-and stock. Do not enable jobs, Cashfree credentials or inquiries in this migration.
+character `STOREFRONT_MAINTENANCE_SECRET` as storefront runtime. Four POST
+workers, switched on by the GitHub variable
+`STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`, reconcile payments, expire checkouts,
+reconcile refunds and send order email. A fifth sends contact-form mail on its
+own switch, `STOREFRONT_INQUIRY_EMAIL_ENABLED`, because the form can open before
+checkout. Ambiguous provider states retain work and stock. Do not enable jobs, Cashfree credentials or inquiries in this migration.
 Cashfree TTL must remain 20 minutes; Ops refunds use the same reviewed merchant.
 [Commerce launch gates](COMMERCE.md#launch-gates) own provider/business approval.
+
+### Launch check
+
+`GET https://perfumeaura.com/api/internal/launch-readiness` with
+`Authorization: Bearer <STOREFRONT_MAINTENANCE_SECRET>` lists what still blocks
+checkout: missing or wrong settings by name, Commerce settings, published
+products and delivery PINs. It returns names and counts, never values, changes
+nothing and works while the store is closed. `isReadyToOpen` ignores the release
+switches; `isOpen` includes them. It cannot see a real payment, the webhook,
+email delivery, Shiprocket or the maintenance schedule: prove those by hand.
+Read the secret from the root-owned env on the VPS; never paste it in chat or
+logs.
+
+The storefront release switches in the env file have no effect:
+`deploy/storefront-vps/compose.yaml` sets all six to `"false"`, and a CI deploy
+does not install a new Compose file. Opening one, `STOREFRONT_POLICIES_PUBLISHED`
+included, needs a reviewed change to that file (and `test-contract.mjs`), the
+file installed on the VPS, then a deploy.
 
 ## Delivery and payment providers
 

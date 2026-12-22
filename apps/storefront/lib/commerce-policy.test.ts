@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { resolveApprovedCommercePolicy } from "./commerce-policy";
+import { commercePolicyIssues, resolveApprovedCommercePolicy } from "./commerce-policy";
 
 const approvedSettings = {
   flatShippingAmountMinor: 9_900,
@@ -19,6 +19,12 @@ const approvedSettings = {
 } as const;
 
 describe("public commerce policy projection", () => {
+  it("names each setting that still blocks checkout", () => {
+    assert.deepEqual(commercePolicyIssues(null), ["Commerce settings are not saved"]);
+    assert.deepEqual(commercePolicyIssues(approvedSettings), []);
+    assert.deepEqual(commercePolicyIssues({ ...approvedSettings, taxTreatment: null, checkoutEnabled: false }), ["Tax treatment is not chosen", "Checkout is off"]);
+  });
+
   it("requires both runtime release planes and every approved setting", () => {
     assert.equal(resolveApprovedCommercePolicy(approvedSettings, {
       publicRelease: false,

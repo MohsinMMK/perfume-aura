@@ -7,10 +7,11 @@ import FaqPage from "../app/faq/page";
 import manifest from "../app/manifest";
 import { SiteFooter } from "../components/site-footer";
 import { discoverySitemapEntries } from "./seo";
-import { faqItems } from "./faq";
+import { createFaqItems } from "./faq";
 
-it("renders every structured FAQ answer as readable HTML without JavaScript", () => {
-  const html = renderToStaticMarkup(createElement(FaqPage));
+it("renders every structured FAQ answer as readable HTML without JavaScript", async () => {
+  const faqItems = createFaqItems(false);
+  const html = renderToStaticMarkup(await FaqPage());
   const details = html.split("<details ").slice(1).map((part) => part.split("</details>")[0]);
   assert.equal(details.length, faqItems.length);
   assert.equal((html.match(/<summary\b/gu) ?? []).length, faqItems.length);
@@ -19,6 +20,13 @@ it("renders every structured FAQ answer as readable HTML without JavaScript", ()
     assert.ok(details[index].includes(escapedAnswer), `Missing HTML answer: ${item.question}`);
   }
   assert.ok(html.includes('href="/fragrance-guide"'));
+});
+
+it("drops every closed-store answer once checkout is open", () => {
+  const open = createFaqItems(true).map((item) => `${item.question} ${item.answer}`).join("\n");
+  assert.doesNotMatch(open, /not available|not yet|planned|will be/iu);
+  assert.match(open, /within Telangana/u);
+  assert.equal(createFaqItems(true).length, createFaqItems(false).length);
 });
 
 it("uses the exact header bottle geometry for the square favicon", async () => {

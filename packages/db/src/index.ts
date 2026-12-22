@@ -257,6 +257,7 @@ export {
   like,
   lt,
   lte,
+  ne,
   or,
   sql,
 } from "drizzle-orm";

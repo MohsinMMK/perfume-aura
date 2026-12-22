@@ -95,6 +95,7 @@ export function ProductCard({
   const selectedVariant =
     product.variants.find((variant) => variant.id === selectedVariantId) ??
     defaultVariant;
+  const isSoldOut = product.publicationState === "published" && selectedVariant?.purchasable === false;
   const canPurchase = Boolean(
     selectedVariant?.purchasable && selectedVariant.price,
   );
@@ -434,7 +435,7 @@ export function ProductCard({
               disabled={!canPurchase || loading}
               data-added={added ? "true" : "false"}
               aria-label={
-                canPurchase ? "Add to cart" : "Add to cart is not available yet"
+                canPurchase ? "Add to cart" : isSoldOut ? "Sold out" : "Add to cart is not available yet"
               }
               className="product-card-add-button aura-cream-action pointer-events-auto min-h-11 w-full justify-between rounded-[var(--aura-radius)] px-3 font-display text-sm tracking-[0.03em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] focus-visible:ring-0 disabled:cursor-not-allowed sm:min-h-12 sm:px-4 sm:text-base"
             >
@@ -445,7 +446,9 @@ export function ProductCard({
                     ? "Adding…"
                     : canPurchase
                       ? "Add to cart"
-                      : selectedVariant
+                      : isSoldOut
+                        ? "Sold out"
+                        : selectedVariant
                         ? "Cart opens soon"
                         : "Price pending"}
               </span>
