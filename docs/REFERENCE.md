@@ -22,9 +22,9 @@ shipping, stock or reviews before the corresponding gates pass.
 
 #### Delivery and payment provider research (unverified)
 
-Until a provider confirms in writing, treat these as open: whether Cashfree
-accepts a savings account for settlement, its rule for `Inspired by`
-products, and which Shiprocket partners carry perfume on domestic road routes.
+Until a provider confirms in writing, treat these as open: Cashfree's decision
+on `Inspired by` products (made in its review after KYC), and which
+Shiprocket partners carry perfume on domestic road routes.
 Shiprocket individual KYC by Aadhaar OTP, its API endpoints and token
 lifetime, Cashfree onboarding without GST, Telangana's ₹20 lakh goods
 threshold, and Shiprocket Quick and TGSRTC coverage in Hyderabad came from
