@@ -1,7 +1,7 @@
 @AGENTS.md
 
 <!-- ASTRYX:START -->
-Astryx v0.7.31 · 180 components
+Astryx v0.7.32 · 180 components
 CLI: run every command as `pnpm exec astryx <cmd>` (shown below as `astryx ...`).
 
 SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:

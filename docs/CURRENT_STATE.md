@@ -101,17 +101,13 @@ outside it is still open.
 
 Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.31`, ESLint `10.17`,
 Sentry `11.28.0`, Sharp `0.35.6`, Nodemailer `10.6.10`, PostHog `1.467.3`, Astryx
-`0.7.31` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
-(GHSA-rfgr-cjwv-66j6). The production audit passes. The full audit that `pnpm check`
-runs fails on `domutils` 3.2.2 (fixed in 4.1.0), a development-only dependency of
-`@astryxdesign/cli`. CI integration runs the production `postgres:18.6-trixie` base digest;
+`0.7.32` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
+(GHSA-rfgr-cjwv-66j6). The production and full audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
 the protected context keeps its `postgresql-16-integration` name. Docker Hub has
 since republished that tag under a new digest: review the image lock deliberately.
 
 Next dependency pass: run `pnpm outdated -r`, which applies the 24h quarantine,
-and keep `pnpm check` and both audits green. Waiting on the quarantine, with the
-time each clears: Astryx `0.7.32` (2026-12-22
-17:53 UTC) and `ip-address` `10.7.8` (2026-12-22 22:15 UTC). Held: the `deploy/postgres-vps`
+and keep `pnpm check` and both audits green. Held: the `deploy/postgres-vps`
 production database images (`18.6` runs, `18.7` is out), which change only with a
 production verifier run (see Operations).
 
