@@ -1040,10 +1040,10 @@ async function verifyCommerceFoundation() {
   const decisionIds = decisionRows.map(([id]) => id);
   assert.deepEqual(
     decisionIds,
-    Array.from({ length: 35 }, (_, index) =>
+    Array.from({ length: 36 }, (_, index) =>
       `COM-ADR-${String(index + 1).padStart(3, "0")}`,
     ),
-    "commerce decision IDs must be unique and sequential through COM-ADR-035",
+    "commerce decision IDs must be unique and sequential through COM-ADR-036",
   );
   for (const [id, date, status, decision, reason] of decisionRows) {
     assertCalendarDate(date, `${id} decision date`);
@@ -1090,6 +1090,7 @@ async function verifyCommerceFoundation() {
     ["COM-ADR-033", "Accepted"],
     ["COM-ADR-034", "Accepted"],
     ["COM-ADR-035", "Accepted"],
+    ["COM-ADR-036", "Accepted"],
   ]) {
     assert.equal(
       decisionStatuses.get(id),
@@ -1157,6 +1158,10 @@ async function verifyCommerceFoundation() {
     [
       "COM-ADR-033",
       "Research the 49 replacement main-list rows without storefront titles; map 34 rows with a defensible or owner-directed potential brand/reference to Inspired, place the remaining 15 generic, brand-only, conflicting, multi-brand, or non-exact names in a temporary `Unknown` collection using their supplied literal names, and expose all 114 products without changing any supplied price.",
+    ],
+    [
+      "COM-ADR-036",
+      "Change main-list retail prices only: rows 1–16 (premium) to ₹700/₹1,000/₹1,500 for 30/50/100 ml, and rows 17–94 to ₹480/₹680 for 30/50 ml with 100 ml unchanged at ₹1,200. Signature prices do not change.",
     ],
   ]);
   for (const [id, , , decision] of decisionRows) {
@@ -2128,9 +2133,9 @@ async function verifyCommerceFoundation() {
       const mainNumber = Number(variant.source_key.split(":")[1]);
       const premiumMain = mainNumber <= 16;
       const expectedRetailPriceMinor = new Map([
-        ["30", premiumMain ? "60000" : "45000"],
-        ["50", premiumMain ? "80000" : "65000"],
-        ["100", premiumMain ? "140000" : "120000"],
+        ["30", premiumMain ? "70000" : "48000"],
+        ["50", premiumMain ? "100000" : "68000"],
+        ["100", premiumMain ? "150000" : "120000"],
       ]).get(variant.size_ml);
       assert.equal(
         variant.retail_price_minor,

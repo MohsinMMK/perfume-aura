@@ -238,6 +238,7 @@ reading. Do not silently rewrite a frozen decision cell.
 | COM-ADR-033 | 2026-08-29 | Accepted | Research the 49 replacement main-list rows without storefront titles; map 34 rows with a defensible or owner-directed potential brand/reference to Inspired, place the remaining 15 generic, brand-only, conflicting, multi-brand, or non-exact names in a temporary `Unknown` collection using their supplied literal names, and expose all 114 products without changing any supplied price. | The owner explicitly requested the research-led split and temporary Unknown label. The resulting catalog is 79 Inspired, 15 Unknown, and 20 Signature. Exact row evidence and reasons are recorded in the B03 reconciliation packet and `REFERENCE.md`. The approved Inspired mapping digest is `e248eed86501021ef5b2719aa1db335173c08c531473f1d9a047a02bbc03e864`; legal clearance, permanent naming for Unknown, bottle/packaging references, production Neon import, publication, checkout, and every release flag remain separate fail-closed gates. |
 | COM-ADR-034 | 2026-10-25 | Accepted | Recreate the reference site's opening, stacking claim cards and arc narrative with Perfume Aura assets, and smooth wheel scrolling with Lenis wired to ScrollTrigger. The opening stays short, skippable and once per session; smoothing is wheel-only and off for reduced motion. | The owner asked for the reference motion after reviewing it. This supersedes the REFERENCE motion contract's "no Lenis" choice; COM-ADR-026's ban on long blocking intros and every accessibility boundary remain. |
 | COM-ADR-035 | 2026-12-19 | Accepted | Launch delivery within Telangana only, by road through Shiprocket courier partners or the owner's own rider (`manual`). Checkout and the public PIN check serve a PIN only when it is active, in Telangana (`TS`) and has a courier; each PIN carries its own 1–15 business-day range, and the delivery address must be in Telangana. Delhivery and India Post are no longer launch couriers. | No GST registration yet, so no inter-state supply; Cashfree prepaid UPI only, no COD. The PIN list is built from the India Post All India Pincode Directory (data.gov.in, GODL-India) filtered by state, never by the `50` prefix, then reviewed and imported in Ops. The database admits every state code, so widening the area is one constant change plus a new decision, with no migration. |
+| COM-ADR-036 | 2026-12-23 | Accepted | Change main-list retail prices only: rows 1–16 (premium) to ₹700/₹1,000/₹1,500 for 30/50/100 ml, and rows 17–94 to ₹480/₹680 for 30/50 ml with 100 ml unchanged at ₹1,200. Signature prices do not change. | The owners sent the premium prices in the owners' group and the project owner set the other two on 2026-12-23. This replaces only the main-list retail prices in COM-ADR-032; names, sizes, legal, import, publication, checkout and release gates are unchanged. |
 
 Field-level supersession rules: COM-ADR-027 replaces only COM-ADR-023's
 temporary `shop.perfumeaura.com` staging-domain field. COM-ADR-023's separate
@@ -256,6 +257,7 @@ COM-ADR-033 completes the discovery-listing identity split for all 94 main
 rows. It does not supersede COM-ADR-022's bottle/packaging restriction or any
 legal, import, publication, checkout, or release gate.
 
+COM-ADR-036 replaces only the main-list retail prices in COM-ADR-032.
 COM-ADR-035 replaces only COM-ADR-010's India-wide delivery reach for launch,
 and COM-ADR-030's Delhivery/India Post couriers and fixed 3–7 business-day
 estimate. COM-ADR-010's INR market and planning facts, and COM-ADR-030's
@@ -589,11 +591,13 @@ legal clearance, import approval, or sale approval.
 114 products, 322 variants, 39 Inspired brands. Shop query: `q`, `collection`,
 `brand`, `size`, `sort`.
 
-Prices (owner-supplied, complete):
+Prices (owner-supplied, complete; COM-ADR-036). `launch-variants.csv` is the
+only source: edit it, then run `node scripts/generate-listing-workbook-data.mjs`.
+The dated review packets and intake workbooks keep the earlier prices:
 
 - Main-list rows 1–16 (includes Unknown Heaven Rose and Rose Elegance):
-  ₹600 / ₹800 / ₹1,400
-- Main-list rows 17–94: ₹450 / ₹650 / ₹1,200
+  ₹700 / ₹1,000 / ₹1,500
+- Main-list rows 17–94: ₹480 / ₹680 / ₹1,200
 - Signature: ₹1,200 / ₹2,200 except Oud of Dubai and Visionnaire at
   ₹1,800 / ₹3,000
 

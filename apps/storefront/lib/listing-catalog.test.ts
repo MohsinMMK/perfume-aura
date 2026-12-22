@@ -68,16 +68,16 @@ describe("storefront listing workbook", () => {
     assert.deepEqual(
       premiumMain.variants.map((variant) => [variant.sizeMl, variant.price?.amountMinor]),
       [
-        [30, 60_000],
-        [50, 80_000],
-        [100, 140_000],
+        [30, 70_000],
+        [50, 100_000],
+        [100, 150_000],
       ],
     );
     assert.deepEqual(
       standardMain.variants.map((variant) => [variant.sizeMl, variant.price?.amountMinor]),
       [
-        [30, 45_000],
-        [50, 65_000],
+        [30, 48_000],
+        [50, 68_000],
         [100, 120_000],
       ],
     );
@@ -171,5 +171,22 @@ describe("storefront listing workbook", () => {
         .filter((product) => product.collectionSlug !== "inspired")
         .every((product) => product.brand == null),
     );
+  });
+
+  it("prices every main-list product as the owners approved (COM-ADR-036)", () => {
+    const seen = { premium: 0, regular: 0 };
+    for (const product of loadListedWorkbookProducts()) {
+      if (product.collectionSlug === "signature") continue;
+      const tier = Number(product.id.split(":")[1]) <= 16 ? "premium" : "regular";
+      seen[tier] += 1;
+      assert.deepEqual(
+        product.variants.map((variant) => [variant.sizeMl, variant.price?.amountMinor]),
+        tier === "premium"
+          ? [[30, 70_000], [50, 100_000], [100, 150_000]]
+          : [[30, 48_000], [50, 68_000], [100, 120_000]],
+        product.slug,
+      );
+    }
+    assert.deepEqual(seen, { premium: 16, regular: 78 });
   });
 });
