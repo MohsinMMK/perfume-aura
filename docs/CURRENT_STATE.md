@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `0fd02e8d161777f24f60d048191c5bd2135c25b0` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `6435e600a3be5db00514615bef7e0e107f70aebc` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `0fd02e8d161777f24f60d048191c5bd2135c25b0` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6435e600a3be5db00514615bef7e0e107f70aebc` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,7 +68,7 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops and the storefront run `0fd02e8d` (push run `50926641656`, both
+- Ops and the storefront run `6435e600` (push run `50930992619`, both
   surfaces, after `0024`). Ops: the orders-to-pack count and alert, order
   filters, cancelling a paid order, refunds, returns with restocking, shipment
   steps, the Telangana PIN import, customer order tracking, and materials held
@@ -81,7 +81,7 @@ outside it is still open.
   browser reach Cashfree, all closed; the PIN-first checkout, the address book
   of up to 10 addresses,
   Telangana-only per-PIN delivery (the public PIN check stays 404 while flags
-  are closed), the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
+  are closed), the cart drawer loading after the page, the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
   false) worded for 1 to 15 business days by PIN, order times in IST, and
   `/checkout` 404 while checkout is closed. Storefront and Ops acceptance
   pass.
@@ -101,10 +101,11 @@ the protected context keeps its `postgresql-16-integration` name. Docker Hub has
 since republished that tag under a new digest: review the image lock deliberately.
 
 Next dependency pass: run `pnpm outdated -r`, which applies the 24h quarantine,
-and keep `pnpm check` and both audits green. Waiting on the quarantine on
-2026-12-22: Nodemailer `10.6.10` first (a security release for user-supplied
-addresses; take it before customer auth or staff invites open), Astryx `0.7.32`,
-PostHog `1.467.3` and `ip-address` `10.7.8`. Held: the `deploy/postgres-vps`
+and keep `pnpm check` and both audits green. Waiting on the quarantine, with the
+time each clears: Nodemailer `10.6.10` (2026-12-22 08:15 UTC; a security release
+for user-supplied addresses, so take it before customer auth or staff invites
+open), PostHog `1.467.3` (2026-12-22 02:41 UTC), Astryx `0.7.32` (2026-12-22
+17:53 UTC) and `ip-address` `10.7.8` (2026-12-22 22:15 UTC). Held: the `deploy/postgres-vps`
 production database images (`18.6` runs, `18.7` is out), which change only with a
 production verifier run (see Operations).
 
