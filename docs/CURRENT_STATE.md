@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `65cf26403e6d59ada6b9c1ef106302c01646155e` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `3506231d6e84cb2c5309631993a723bf9b2f28d6` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `65cf26403e6d59ada6b9c1ef106302c01646155e` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `3506231d6e84cb2c5309631993a723bf9b2f28d6` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,13 +68,15 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops and the storefront run `65cf2640`. Ops: the approved no-GST tax setting, the orders-to-pack count and alert, order
+- Ops and the storefront run `3506231d`. Ops: the approved no-GST tax setting, the orders-to-pack count and alert, order
   filters, cancelling a paid order, refunds, returns with restocking, shipment
   steps, the Telangana PIN import, customer order tracking, and materials held
   by open checkouts shown in Supplies and kept out of sales. Cancelling and
   refunding stay refused until Ops has Cashfree keys. Shiprocket booking,
   label, tracking and cancelling are hidden until its settings exist. Staff can
-  set product photos, and a refused publish names what is missing. Customers get
+  set product photos, and a refused publish names what is missing. A payment that
+  lands after its order closed is recorded and listed under Refund due; staff
+  refund it by hand. Customers get
   an email for each parcel and return step once mail is set up. Storefront: the
   launch check (closed to anyone without the maintenance secret), wording that
   follows whether checkout is open, returns of chosen bottles; checkout that
@@ -100,7 +102,9 @@ outside it is still open.
 Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.31`, ESLint `10.17`,
 Sentry `11.28.0`, Sharp `0.35.6`, Nodemailer `10.6.10`, PostHog `1.467.3`, Astryx
 `0.7.31` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
-(GHSA-rfgr-cjwv-66j6) and both audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
+(GHSA-rfgr-cjwv-66j6). The production audit passes. The full audit that `pnpm check`
+runs fails on `domutils` 3.2.2 (fixed in 4.1.0), a development-only dependency of
+`@astryxdesign/cli`. CI integration runs the production `postgres:18.6-trixie` base digest;
 the protected context keeps its `postgresql-16-integration` name. Docker Hub has
 since republished that tag under a new digest: review the image lock deliberately.
 

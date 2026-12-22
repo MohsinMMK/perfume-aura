@@ -27,15 +27,13 @@ wallets or submit KYC. These steps are yours.
 2. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
    pickup address (Kondapur `500084`), wallet of at least ₹500.
 3. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
-   whether alcohol-based perfume may go by road within Telangana, with which
-   partners, packaging, limits and cover. Only a ticket acknowledgement and a
-   sales template came back, so nothing is answered. **Email still to send:** a
-   reply in the same thread with a contact name, mobile number, "shop open,
-   online orders not started" and expected monthly orders, repeating the
-   questions and asking for the answers by email. It waits on the owners, who
-   were asked for the name, number and estimate on WhatsApp on 2026-12-23. Keep
-   those details out of this public repository. Shiprocket's written answer
-   unlocks the connection (§3).
+   (ticket 10236495) whether alcohol-based perfume may go by road within
+   Telangana, with which partners, packaging, limits and cover. On 2026-12-23
+   we sent the contact name, mobile and order estimate they asked for, and
+   repeated the questions. Their team may phone the owners' contact within 24
+   to 48 hours; a phone answer is not enough. Keep the contact details out of
+   this public repository. Shiprocket's written answer unlocks the connection
+   (§3).
 4. **Telangana PIN list:** run `pnpm --filter @perfume-aura/ops
    pincodes:telangana` on the India Post directory CSV, set each PIN's courier
    and 1–15 day range, approve it, then import it in Ops → Commerce →
@@ -115,10 +113,11 @@ Defects to fix before accounts or checkout open:
   webhook version and idempotency headers, and how late a retried webhook
   arrives: one signed more than 5 minutes earlier is refused, and the payment
   then settles through the maintenance job.
-- **Payment after cancellation:** built, and migration `0026` is applied. Not
-  proven with a real late payment. To learn in the sandbox run: whether Cashfree marks an expired order `PAID`
-  when a payment lands late, or returns the money itself. Ops records and
-  refunds only the first kind, and flags the second for a manual check.
+- **Payment after cancellation:** built and live, with migration `0026`
+  applied. Not proven with a real late payment. To learn in the sandbox run:
+  whether Cashfree marks an expired order `PAID` when a payment lands late, or
+  returns the money itself. Ops records and refunds only the first kind, and
+  flags the second for a manual check.
 - **Hardening:** HSTS lacks `includeSubDomains`; both CSPs allow inline
   scripts; deploy secrets are repository secrets, not a `production`
   environment.
