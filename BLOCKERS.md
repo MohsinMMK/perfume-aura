@@ -28,8 +28,11 @@ wallets or submit KYC. These steps are yours.
    pickup address (Kondapur `500084`), wallet of at least ₹500.
 3. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
    whether alcohol-based perfume may go by road within Telangana, with which
-   partners, packaging, limits and cover. Acknowledged with a ticket; watch that
-   inbox for the answer. It unlocks the connection (§3).
+   partners, packaging, limits and cover. Only a ticket acknowledgement and a
+   sales template came back, so nothing is answered. The template wants a
+   contact name, phone, whether the business has started and monthly orders;
+   reply with those and repeat the questions. The answer unlocks the
+   connection (§3).
 4. **Telangana PIN list:** run `pnpm --filter @perfume-aura/ops
    pincodes:telangana` on the India Post directory CSV, set each PIN's courier
    and 1–15 day range, approve it, then import it in Ops → Commerce →
@@ -41,10 +44,11 @@ wallets or submit KYC. These steps are yours.
    ([Operations](docs/OPERATIONS.md#launch-check)).
    The shipping page says 1 to 15 business days by PIN code; keep every PIN's
    range inside that.
-6. **Cashfree, in writing:** ask whether `Inspired by <brand>` listings are
-   acceptable (its prohibited list names "replicas or imitations of designer
-   goods") and whether a savings account can receive settlements. Decide on a
-   fallback (rename or hide those listings during review).
+6. **Cashfree, in writing:** asked on 2026-12-22 by dashboard ticket whether
+   `Inspired by <brand>` listings are acceptable (its prohibited list names
+   "replicas or imitations of designer goods") and whether a savings account can
+   receive settlements. Wait for the answer before KYC. Decide on a fallback
+   (rename or hide those listings during review).
 7. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
    business proofs (Udyam is free), then the bank account and submit.
 8. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
