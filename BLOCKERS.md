@@ -7,7 +7,7 @@ outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
-**Where things stand (2026-12-22):** both sites are live with every commerce
+**Where things stand (2026-12-23):** both sites are live with every commerce
 and staff flag off. Customer accounts (sign-up, password reset, settings,
 addresses, orders), checkout, Cashfree UPI with payment recovery, order
 tracking and Ops order handling from payment through delivery, cancellation,
@@ -29,10 +29,13 @@ wallets or submit KYC. These steps are yours.
 3. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
    whether alcohol-based perfume may go by road within Telangana, with which
    partners, packaging, limits and cover. Only a ticket acknowledgement and a
-   sales template came back, so nothing is answered. The template wants a
-   contact name, phone, whether the business has started and monthly orders;
-   reply with those and repeat the questions. The answer unlocks the
-   connection (§3).
+   sales template came back, so nothing is answered. **Email still to send:** a
+   reply in the same thread with a contact name, mobile number, "shop open,
+   online orders not started" and expected monthly orders, repeating the
+   questions and asking for the answers by email. It waits on the owners, who
+   were asked for the name, number and estimate on WhatsApp on 2026-12-23. Keep
+   those details out of this public repository. Shiprocket's written answer
+   unlocks the connection (§3).
 4. **Telangana PIN list:** run `pnpm --filter @perfume-aura/ops
    pincodes:telangana` on the India Post directory CSV, set each PIN's courier
    and 1–15 day range, approve it, then import it in Ops → Commerce →
