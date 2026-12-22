@@ -294,6 +294,11 @@ lets the Ops role move a paid `confirmed` or `processing` order to `cancelled` (
 the finalizer) and makes `shipments.order_id` unique. It changes no table
 grants, and the release before it keeps working on the new schema.
 
+`0025_no_gst_checkout` is **not yet applied**. It replaces only
+`bind_storefront_cashfree_payment_attempt`, so a payment can also start under the
+approved no-GST tax setting and is refused when none is set. It changes no
+tables or grants, and the release before it keeps working on the new function.
+
 CI blocks deploys only for the merge that adds a migration; the next code merge
 deploys. Apply a merged migration straight away, before any other code merges.
 

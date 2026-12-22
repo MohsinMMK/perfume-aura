@@ -22,6 +22,7 @@ import {
   DomainError,
   eq,
   inArray,
+  isCheckoutTaxTreatment,
   paymentAttempts,
   productMedia,
   productPublications,
@@ -234,7 +235,7 @@ export async function placeCheckoutOrder(
   ) {
     throw new Error("Checkout policy settings are incomplete");
   }
-  if (settings.taxTreatment !== "prices_include_approved_tax") {
+  if (!isCheckoutTaxTreatment(settings.taxTreatment)) {
     throw new Error("Checkout tax treatment is not a supported approved code");
   }
   if (

@@ -12,6 +12,7 @@ import {
   commerceSettings,
   and,
   availableToOrder,
+  checkoutTaxTreatments,
   count,
   db,
   desc,
@@ -1192,10 +1193,7 @@ const settingsSchema = z
   .object({
     flatShippingAmountMinor: z.number().int().nonnegative(),
     freeShippingThresholdMinor: z.number().int().nonnegative().nullable(),
-    taxTreatment: z.enum([
-      "prices_include_approved_tax",
-      "no_tax_collected_owner_approved",
-    ]),
+    taxTreatment: z.enum(checkoutTaxTreatments),
     taxPolicyApproved: z.boolean(),
     taxApprovalReference: z.string().trim().max(240),
     catalogLegalApproved: z.boolean(),
@@ -1220,13 +1218,12 @@ const settingsSchema = z
         value.legalApprovalReference.length < 3 ||
         value.flatShippingAmountMinor !== 9_900 ||
         value.freeShippingThresholdMinor !== 99_900 ||
-        value.taxTreatment !== "prices_include_approved_tax" ||
         value.supportChannel.toLowerCase() !== "support@perfumeaura.com")
     ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["checkoutEnabled"],
-        message: "Checkout requires every approval plus the locked INR 99/999 shipping, GST-inclusive pricing, and support@perfumeaura.com policy.",
+        message: "Checkout requires every approval plus the locked INR 99/999 shipping and support@perfumeaura.com policy.",
       });
     }
   });

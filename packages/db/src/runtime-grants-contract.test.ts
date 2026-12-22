@@ -11,6 +11,7 @@ describe("customer commerce runtime grant matrices", () => {
       migration,
       makeAtSale,
       orderCancellation,
+      noGstCheckout,
       reservations,
       paymentFinalization,
       finalizerClient,
@@ -24,6 +25,7 @@ describe("customer commerce runtime grant matrices", () => {
       readFile(new URL("../drizzle/0017_storefront_sale_settlement.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0023_storefront_make_at_sale.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0024_ops_order_cancellation.sql", import.meta.url), "utf8"),
+      readFile(new URL("../drizzle/0025_no_gst_checkout.sql", import.meta.url), "utf8"),
       readFile(new URL("./commerce-reservations.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalization.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalizer-client.ts", import.meta.url), "utf8"),
@@ -186,6 +188,11 @@ describe("customer commerce runtime grant matrices", () => {
     assert.match(
       orderCancellation,
       /CREATE OR REPLACE FUNCTION public\.enforce_storefront_payment_state_transition\([^$]*?SECURITY DEFINER\s+SET search_path = pg_catalog, public, pg_temp/,
+    );
+    // 0025 replaces the payment binding once more, changing only the tax line.
+    assert.match(
+      noGstCheckout,
+      /CREATE OR REPLACE FUNCTION public\.bind_storefront_cashfree_payment_attempt\([^$]*?SECURITY DEFINER\s+SET search_path = pg_catalog, public, pg_temp/,
     );
     assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_available_quantity\(uuid\) FROM PUBLIC/);
     assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_checkout_holds_match\(uuid\) FROM PUBLIC/);
