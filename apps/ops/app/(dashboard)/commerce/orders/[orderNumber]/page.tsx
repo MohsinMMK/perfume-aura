@@ -274,13 +274,7 @@ export default async function CommerceOrderDetailPage({
               <Heading level={2}>Payment</Heading>
               <Token size="sm" label={humanizeCode(payment.paymentState)} color="gray" />
             </HStack>
-            {order.status === "cancelled" && payment.refundableAmountMinor > 0 ? (
-              <Banner
-                status="warning"
-                title="Refund the customer"
-                description="This order is cancelled but its money is still here. Nothing will be sent."
-              />
-            ) : payment.hasUnconfirmedLatePayment ? (
+            {payment.hasUnconfirmedLatePayment ? (
               <Banner
                 status="warning"
                 title="Check this payment in Cashfree"
