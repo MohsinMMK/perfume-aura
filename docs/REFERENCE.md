@@ -94,6 +94,7 @@ Transcription facts:
 - Premium Segment image supplies main rows 1–16 with 30/50/100 ml prices of ₹600/₹800/₹1,400.
 - Price-list PDF supplies main rows 17–94 with 30/50/100 ml prices of ₹450/₹650/₹1,200.
 - Signature Series image supplies 20 exact names and 50/105 ml prices: ₹1,200/₹2,200 for rows 1–12 and 14–19; ₹1,800/₹3,000 for Oud of Dubai and Visionnaire.
+- Since 2026-12-23 the main-list prices follow COM-ADR-036, not these artifacts.
 - Active replacement scope is 94 main rows plus 20 Signature rows: 114 products and 322 size variants.
 - The owner-supplied artifacts authorize exact catalog names and retail prices only. They do not approve reference mappings, trademark use, SKUs, costs, stock, product copy, media rights, publication, checkout, or release flags.
 
