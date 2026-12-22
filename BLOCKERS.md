@@ -47,8 +47,9 @@ wallets or submit KYC. These steps are yours.
 8. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
    origins for project `perfume-aura-signin` and publish the consent screen.
    No real Google sign-in has been tested.
-9. **Outgoing email:** pick an SMTP provider (§2 "SMTP is locked to
-   Hostinger"), then set `CUSTOMER_SMTP_*` and the Ops `SMTP_*`.
+9. **Outgoing email:** pick Resend, Brevo or Hostinger mail (all three are
+   accepted by the code), add its SPF and DKIM to DNS, then set
+   `CUSTOMER_SMTP_*`, `CUSTOMER_INQUIRY_NOTIFICATION_TO` and the Ops `SMTP_*`.
 
 ## 2. Provider status (read in Chrome, 2026-12-21)
 
@@ -88,10 +89,6 @@ Owner decisions that block code:
   open with "No tax collected" (`0025` is live), but Ops still needs the
   approval ticked with the CA's reference. Do not tick it without the CA's
   answer, and do not choose "included in listed prices" to get past it.
-- **SMTP is locked to Hostinger:** customer mail and Ops mail accept only
-  `smtp.hostinger.com:465` (`customer-mail.ts`, `apps/ops/lib/mail.ts`).
-  Once the owner picks a provider, swap that allowlist and merge the
-  provider's SPF and DKIM into DNS.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.

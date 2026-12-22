@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   and,
+  commerceOrderEvents,
   commerceOrderItems,
   commerceOrders,
   commerceReturnItems,
@@ -8,9 +9,11 @@ import {
   db,
   desc,
   eq,
+  notificationOutbox,
   shipments,
   sql,
 } from "@perfume-aura/db";
+import { RETURN_ALERT_KIND } from "./order-email-outbox";
 
 const returnWindowMilliseconds = 7 * 24 * 60 * 60 * 1_000;
 
@@ -18,6 +21,10 @@ export const customerReturnRequestSchema = z.object({
   orderNumber: z.string().trim().min(3).max(64),
   reason: z.string().trim().min(5).max(240),
   customerNotes: z.string().trim().max(2_000).optional(),
+  items: z.array(z.object({
+    orderItemId: z.string().uuid(),
+    quantity: z.number().int().min(1).max(1_000),
+  })).min(1, "Choose at least one item to return.").max(100),
 });
 
 export async function requestCustomerOrderReturn(
@@ -82,6 +89,13 @@ export async function requestCustomerOrderReturn(
     ) {
       throw new Error("Every order item must be fulfilled before requesting a return");
     }
+    const chosen = new Map(input.items.map((item) => [item.orderItemId, item.quantity]));
+    if (
+      chosen.size !== input.items.length ||
+      [...chosen].some(([id, quantity]) => quantity > (items.find((item) => item.id === id)?.quantity ?? 0))
+    ) {
+      throw new Error("The chosen items do not match this order");
+    }
 
     const [created] = await transaction.insert(commerceReturns).values({
       orderId: order.id,
@@ -90,11 +104,23 @@ export async function requestCustomerOrderReturn(
     }).returning({ id: commerceReturns.id });
     if (!created) throw new Error("Return request was not created");
 
-    await transaction.insert(commerceReturnItems).values(items.map((item) => ({
+    await transaction.insert(commerceReturnItems).values([...chosen].map(([orderItemId, quantity]) => ({
       returnId: created.id,
-      orderItemId: item.id,
-      quantity: item.quantity,
+      orderItemId,
+      quantity,
     })));
+    const [event] = await transaction.insert(commerceOrderEvents).values({
+      orderId: order.id,
+      eventType: "return_requested",
+      fromStatus: order.status,
+      toStatus: order.status,
+      idempotencyKey: `return:${created.id}:requested`,
+    }).returning({ id: commerceOrderEvents.id });
+    if (!event) throw new Error("Return request was not recorded");
+    await transaction.insert(notificationOutbox).values([
+      { orderEventId: event.id, kind: "return_requested" },
+      { orderEventId: event.id, kind: RETURN_ALERT_KIND },
+    ]);
     return { returnId: created.id };
   });
 }

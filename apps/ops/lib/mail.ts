@@ -1,14 +1,19 @@
 import nodemailer, { type SendMailOptions } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
+import { resolveSmtp, type SmtpProblem } from "@perfume-aura/db/smtp-policy";
 import {
   type AuthEnvironment,
   RESET_PASSWORD_TOKEN_EXPIRES_IN_SECONDS,
   resolveAuthTrustedOrigins,
 } from "./auth-policy";
 
-const HOSTINGER_SMTP_HOST = "smtp.hostinger.com";
-const HOSTINGER_SMTP_SSL_PORT = 465;
-const HOSTINGER_SMTP_STARTTLS_PORT = 587;
+const smtpProblems: Readonly<Record<SmtpProblem, string>> = {
+  incomplete: "Password reset email is not configured",
+  host: "SMTP_HOST is not an approved mail provider",
+  port: "SMTP_PORT must be 465 or 587",
+  secure: "SMTP_SECURE must be true for port 465 and false for port 587",
+  from: "SMTP_FROM must be one @perfumeaura.com mailbox",
+};
 
 type MailEnvironment = AuthEnvironment & {
   [key: string]: string | undefined;
@@ -55,68 +60,16 @@ export type ResolvedSmtpConfig = {
 export function resolveSmtpConfig(
   environment: MailEnvironment = process.env,
 ): ResolvedSmtpConfig {
-  const host = environment.SMTP_HOST?.trim() || HOSTINGER_SMTP_HOST;
-  const user = environment.SMTP_USER?.trim();
-  const password = environment.SMTP_PASSWORD;
-  const from = environment.SMTP_FROM?.trim();
-  const rawPort =
-    environment.SMTP_PORT?.trim() || String(HOSTINGER_SMTP_SSL_PORT);
-  const rawSecure = environment.SMTP_SECURE?.trim().toLowerCase();
-  const port = Number(rawPort);
-
-  if (host !== HOSTINGER_SMTP_HOST) {
-    throw new MailConfigurationError(
-      "SMTP_HOST must be smtp.hostinger.com for the approved transport",
-    );
-  }
-  if (!user || !password || !from || !rawSecure) {
-    throw new MailConfigurationError();
-  }
-  if (
-    !Number.isInteger(port) ||
-    (port !== HOSTINGER_SMTP_SSL_PORT &&
-      port !== HOSTINGER_SMTP_STARTTLS_PORT)
-  ) {
-    throw new MailConfigurationError(
-      "SMTP_PORT must be 465, or 587 only after provider verification",
-    );
-  }
-
-  const usesStartTls = port === HOSTINGER_SMTP_STARTTLS_PORT;
-  if (
-    (port === HOSTINGER_SMTP_SSL_PORT && rawSecure !== "true") ||
-    (usesStartTls && rawSecure !== "false")
-  ) {
-    throw new MailConfigurationError(
-      "SMTP_SECURE must be true for port 465 and false for port 587",
-    );
-  }
-
-  return {
-    from,
-    transport: {
-      host,
-      port,
-      secure: rawSecure === "true",
-      requireTLS: usesStartTls,
-      auth: {
-        user,
-        pass: password,
-      },
-      tls: {
-        minVersion: "TLSv1.2",
-        rejectUnauthorized: true,
-        servername: HOSTINGER_SMTP_HOST,
-      },
-      logger: false,
-      debug: false,
-      disableFileAccess: true,
-      disableUrlAccess: true,
-      connectionTimeout: 15_000,
-      greetingTimeout: 15_000,
-      socketTimeout: 30_000,
-    },
-  };
+  const resolved = resolveSmtp({
+    host: environment.SMTP_HOST,
+    port: environment.SMTP_PORT,
+    secure: environment.SMTP_SECURE,
+    user: environment.SMTP_USER,
+    password: environment.SMTP_PASSWORD,
+    from: environment.SMTP_FROM,
+  });
+  if (!resolved.ok) throw new MailConfigurationError(smtpProblems[resolved.problem]);
+  return { from: resolved.value.from, transport: resolved.value.options };
 }
 
 function escapeHtml(value: string): string {
@@ -184,7 +137,7 @@ export function buildPasswordResetMessage(
 }
 
 /**
- * Send through the approved Hostinger SMTP transport. Errors are deliberately
+ * Send through the approved SMTP provider. Errors are deliberately
  * replaced with a stable message so credentials, provider responses, reset
  * tokens, and complete reset URLs cannot escape into application logs.
  */

@@ -71,9 +71,11 @@ export function ReturnStatusForm({
         ) : null}
         <TextAreaField
           id={`return-resolution-${returnId}`}
-          label="Resolution notes"
+          label="Message to the customer"
           name="resolutionNotes"
-          placeholder="Required when rejecting or cancelling"
+          placeholder={nextStatus === "approved"
+            ? "Say where and how to send the bottles back"
+            : "The customer sees this. Required when rejecting or cancelling"}
           rows={3}
         />
         {error ? <Banner status="error" title={error} role="alert" /> : null}

@@ -167,6 +167,15 @@ const orderTransition = {
   rto: { status: "returned", eventType: "returned" },
 } as const;
 
+/** The email each step queues. The storefront's drain must know the kind first. */
+const shipmentMailKinds = {
+  shipped: "order_shipped",
+  out_for_delivery: "order_out_for_delivery",
+  delivery_failed: "order_delivery_failed",
+  delivered: "order_delivered",
+  rto: "order_returning",
+} as const;
+
 function hasKey<T extends object>(record: T, key: PropertyKey): key is keyof T {
   return Object.hasOwn(record, key);
 }
@@ -392,10 +401,11 @@ export async function applyShipmentUpdate(
       }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });
       // Email seam: the storefront outbox drain sends these once SMTP is
       // configured (`CUSTOMER_SMTP_*`); until then they wait and nothing is sent.
-      if (orderEvent && orderMoves && (input.status === "shipped" || input.status === "delivered")) {
+      const isAttempt = input.status === "out_for_delivery" || input.status === "delivery_failed";
+      if (orderEvent && (orderMoves || isAttempt) && hasKey(shipmentMailKinds, input.status)) {
         await transaction.insert(notificationOutbox).values({
           orderEventId: orderEvent.id,
-          kind: input.status === "shipped" ? "order_shipped" : "order_delivered",
+          kind: shipmentMailKinds[input.status],
         }).onConflictDoNothing();
       }
     }

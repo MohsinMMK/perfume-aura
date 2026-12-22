@@ -149,7 +149,33 @@ const customerEventLabels: Readonly<Record<string, string>> = {
   refund_processing: "Refund processing",
   refund_succeeded: "Refund completed",
   refund_failed: "Refund needs review",
+  return_requested: "Return requested",
+  return_approved: "Return approved",
+  return_received: "Return received",
+  return_rejected: "Return not approved",
+  return_cancelled: "Return cancelled",
 };
+
+const customerReturnLabels: Readonly<Record<string, string>> = {
+  requested: "Waiting for our answer",
+  approved: "Approved",
+  received: "Received, being checked",
+  refunded: "Refunded",
+  rejected: "Not approved",
+  cancelled: "Cancelled",
+};
+
+/** A return as the customer sees it; staff notes show only as an answer. */
+export function customerReturnView(
+  request: Readonly<{ status: string; resolutionNotes: string | null }>,
+): Readonly<{ label: string; note: string | null }> {
+  return {
+    label: customerReturnLabels[request.status] ?? "Being checked",
+    note: ["approved", "rejected", "cancelled"].includes(request.status)
+      ? request.resolutionNotes?.trim() || null
+      : null,
+  };
+}
 
 export type CustomerTimelineEntry = Readonly<{ label: string; at: Date }>;
 

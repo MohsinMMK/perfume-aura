@@ -625,6 +625,20 @@ describe("Ops order handling", { concurrency: false }, () => {
         returnsModule.updateReturnStatus({ returnId: seeded.returnId, expectedStatus: "received", status: "refunded", sellable: {} }, staffId),
         isRefusal(/only after Cashfree confirms/),
       );
+
+      // The delivery charge is kept, so a confirmed partial refund settles it.
+      const { refundId } = await refundModule.prepareRefund(refundInput(seeded.orderId, 100), ownerId);
+      await api.db.update(api.commerceOrders).set({ paymentState: "partially_refunded" })
+        .where(api.eq(api.commerceOrders.id, seeded.orderId));
+      const settle = () => returnsModule.updateReturnStatus(
+        { returnId: seeded.returnId, expectedStatus: "received", status: "refunded", sellable: {} }, staffId);
+      await assert.rejects(settle(), isRefusal(/only after Cashfree confirms/));
+      await api.db.update(api.commerceRefunds).set({ status: "succeeded" }).where(api.eq(api.commerceRefunds.id, refundId));
+      await settle();
+      const mail = await api.db.select({ kind: api.notificationOutbox.kind }).from(api.notificationOutbox)
+        .innerJoin(api.commerceOrderEvents, api.eq(api.commerceOrderEvents.id, api.notificationOutbox.orderEventId))
+        .where(api.eq(api.commerceOrderEvents.orderId, seeded.orderId));
+      assert.deepEqual(mail.map((row) => row.kind).filter((kind) => kind.startsWith("return_")).sort(), ["return_approved", "return_received"]);
     });
 
     it("receives an RTO parcel once and never restocks more than was sold", async () => {

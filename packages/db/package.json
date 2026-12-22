@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./refund-reference": "./src/refund-reference.ts"
+    "./refund-reference": "./src/refund-reference.ts",
+    "./smtp-policy": "./src/smtp-policy.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",

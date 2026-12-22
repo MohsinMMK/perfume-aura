@@ -130,8 +130,8 @@ export default async function CustomerOrderPage({
           </section>
           {order.shipment ? <section className={accountPanel}><h2 className={accountPanelTitle}>Shipment</h2><ShipmentTracking shipment={order.shipment} /></section> : null}
           {order.refunds.length > 0 ? <section className={accountPanel}><h2 className={accountPanelTitle}>Refunds</h2>{order.refunds.map((refund) => <p key={`${refund.createdAt.toISOString()}-${refund.amountMinor}`} className="mt-3 text-sm">{money(refund.amountMinor)} · {customerRefundLabel(refund.status)}</p>)}</section> : null}
-          {order.returns.length > 0 ? <section className={accountPanel}><h2 className={accountPanelTitle}>Return</h2>{order.returns.map((item) => <div key={item.id} className="mt-3 text-sm leading-6"><p className="font-semibold capitalize">{item.status}</p><p className={`break-words ${accountMuted}`}>{item.reason}</p><p className={accountMuted}>Requested {formatOrderTime(item.requestedAt)}</p></div>)}</section> : null}
-          {returnWindowOpen && order.returns.length === 0 ? <CustomerReturnForm orderNumber={order.orderNumber} /> : null}
+          {order.returns.length > 0 ? <section className={accountPanel}><h2 className={accountPanelTitle}>Return</h2>{order.returns.map((item) => <div key={item.id} className="mt-3 text-sm leading-6"><p className="font-semibold">{item.label}</p>{item.note ? <p className="whitespace-pre-wrap break-words">{item.note}</p> : null}<p className={`break-words ${accountMuted}`}>{item.reason}</p><p className={accountMuted}>Requested {formatOrderTime(item.requestedAt)}</p></div>)}</section> : null}
+          {returnWindowOpen && order.returns.length === 0 ? <CustomerReturnForm orderNumber={order.orderNumber} items={order.items.map(({ id, productName, sizeMl, quantity }) => ({ id, productName, sizeMl, quantity }))} /> : null}
           <section className={accountPanel}>
             <h2 className={accountPanelTitle}>Need help?</h2>
             <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>

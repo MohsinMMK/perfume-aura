@@ -9,14 +9,19 @@
  * Refunds stay a separate owner action.
  */
 import {
+  and,
   commerceOrderEvents,
   commerceOrderItems,
   commerceOrders,
+  commerceRefunds,
   commerceReturnItems,
   commerceReturns,
   db,
   eq,
+  gte,
+  notificationOutbox,
   opsAuditEvents,
+  paymentAttempts,
   restockOrderItemsInTransaction,
   runDomainTransaction,
   shipments,
@@ -73,7 +78,7 @@ export const returnStatusSchema = z.object({
   sellable: sellableSchema,
 }).superRefine((value, context) => {
   if (["rejected", "cancelled"].includes(value.status) && !value.resolutionNotes) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["resolutionNotes"], message: "Resolution notes are required for rejection or cancellation." });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["resolutionNotes"], message: "Write the reason the customer will see." });
   }
 });
 
@@ -102,9 +107,10 @@ export async function updateReturnStatus(input: ReturnStatusInput, actorUserId: 
     const [order] = await tx.select({
       id: commerceOrders.id,
       orderNumber: commerceOrders.orderNumber,
+      status: commerceOrders.status,
       paymentState: commerceOrders.paymentState,
     }).from(commerceOrders).where(eq(commerceOrders.id, found.orderId)).for("update").limit(1);
-    const [current] = await tx.select({ status: commerceReturns.status })
+    const [current] = await tx.select({ status: commerceReturns.status, requestedAt: commerceReturns.requestedAt })
       .from(commerceReturns).where(eq(commerceReturns.id, input.returnId)).for("update").limit(1);
     if (!order || !current) throw new CommerceRefusal("Return request was not found.");
     if (current.status !== input.expectedStatus) {
@@ -115,10 +121,22 @@ export async function updateReturnStatus(input: ReturnStatusInput, actorUserId: 
     }
     if (current.status === input.status) return;
     if (input.status === "refunded" && order.paymentState !== "refunded") {
-      throw new CommerceRefusal(
-        "Mark a return refunded only after Cashfree confirms the full refund of the order.",
-        ["status"],
-      );
+      // The delivery charge, or items the customer kept, are not refunded, so a
+      // partial refund confirmed since the request also settles the return.
+      const [confirmed] = order.paymentState !== "partially_refunded" ? [] : await tx
+        .select({ id: commerceRefunds.id }).from(commerceRefunds)
+        .innerJoin(paymentAttempts, eq(paymentAttempts.id, commerceRefunds.paymentAttemptId))
+        .where(and(
+          eq(paymentAttempts.orderId, order.id),
+          eq(commerceRefunds.status, "succeeded"),
+          gte(commerceRefunds.createdAt, current.requestedAt),
+        )).limit(1);
+      if (!confirmed) {
+        throw new CommerceRefusal(
+          "Mark a return refunded only after Cashfree confirms a refund made for it.",
+          ["status"],
+        );
+      }
     }
 
     let restockedBottles: number | null = null;
@@ -143,9 +161,23 @@ export async function updateReturnStatus(input: ReturnStatusInput, actorUserId: 
     const isTerminal = ["refunded", "rejected", "cancelled"].includes(input.status);
     await tx.update(commerceReturns).set({
       status: input.status,
-      resolutionNotes: input.resolutionNotes ?? null,
+      // A step without a new message keeps the last one the customer was sent.
+      resolutionNotes: input.resolutionNotes ?? undefined,
       resolvedAt: isTerminal ? new Date() : null,
     }).where(eq(commerceReturns.id, input.returnId));
+    // Cashfree's confirmation already emails the customer about the refund.
+    if (input.status !== "refunded") {
+      const kind = `return_${input.status}`;
+      const [event] = await tx.insert(commerceOrderEvents).values({
+        orderId: order.id,
+        eventType: kind,
+        fromStatus: order.status,
+        toStatus: order.status,
+        idempotencyKey: `return:${input.returnId}:${input.status}`,
+        actorId: actorUserId,
+      }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });
+      if (event) await tx.insert(notificationOutbox).values({ orderEventId: event.id, kind });
+    }
     await tx.insert(opsAuditEvents).values({
       id: randomUUID(),
       actorUserId,

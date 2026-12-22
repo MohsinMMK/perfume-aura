@@ -88,6 +88,7 @@ export default async function CommerceSupportPage() {
                       </Text>
                     ))}
                     {item.customerNotes ? <Text as="p" color="secondary" className="whitespace-pre-wrap">{item.customerNotes}</Text> : null}
+                    {item.resolutionNotes ? <Text as="p" color="secondary" className="whitespace-pre-wrap">Told the customer: {item.resolutionNotes}</Text> : null}
                     <Text as="p" type="supporting">Requested {item.requestedAt.toLocaleString("en-IN")}</Text>
                     <div className="mt-1">
                       <ReturnStatusForm returnId={item.id} status={item.status} items={item.items} />
