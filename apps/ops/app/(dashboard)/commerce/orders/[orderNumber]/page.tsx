@@ -18,6 +18,7 @@ import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CancelOrderButton, ReceiveParcelButton, ResendRefundButton } from "@/components/commerce/order-actions";
 import { RefundRequestForm } from "@/components/commerce/refund-request-form";
+import { ShiprocketBooking } from "@/components/commerce/shiprocket-booking";
 import { ShipmentStepActions } from "@/components/commerce/shipment-step-actions";
 import { ShipmentUpdateForm, type ShipmentFormValue } from "@/components/commerce/shipment-update-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
@@ -121,6 +122,16 @@ function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
           <Text as="p" color="secondary">This order is cancelled, so its shipment is closed.</Text>
         ) : (
           <>
+            {detail.booking && shipment ? (
+              <ShiprocketBooking
+                key={shipment.updatedAt.toISOString()}
+                orderId={order.id}
+                orderNumber={order.orderNumber}
+                status={shipment.status}
+                updatedAt={shipment.updatedAt.toISOString()}
+                booking={detail.booking}
+              />
+            ) : null}
             <ShipmentStepActions shipment={formValue} />
             <Heading level={3}>{isBeforeDispatch ? "Correct or cancel the shipment" : "Correct the shipment"}</Heading>
             {isBeforeDispatch ? (
@@ -387,6 +398,7 @@ export default async function CommerceOrderDetailPage({
                       {event.fromStatus && event.fromStatus !== event.toStatus
                         ? `${humanizeCode(event.fromStatus)} → ${humanizeCode(event.toStatus)}`
                         : humanizeCode(event.toStatus)}
+                      {event.carrierStatusText ? <Text as="p" type="supporting">Courier says: {event.carrierStatusText}</Text> : null}
                     </TableCell>
                     <TableCell>{[event.courier, event.trackingNumber].filter(Boolean).join(" · ") || "—"}</TableCell>
                     <TableCell>{event.actorName ?? (event.source === "manual" ? "Staff" : "Courier update")}</TableCell>

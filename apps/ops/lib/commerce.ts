@@ -79,6 +79,20 @@ import {
   shippingServiceabilityFormSchema,
   type ServiceabilityImportCounts,
 } from "@/lib/commerce-serviceability";
+import {
+  bookedParcelSchema,
+  bookingCancelSchema,
+  bookShipment,
+  cancelBooking,
+  courierSearchSchema,
+  getShippingLabel,
+  listRoadCouriers,
+  readBookingForm,
+  refreshTracking,
+  schedulePickup,
+  shipmentBookingSchema,
+} from "@/lib/commerce-booking";
+import type { RoadCourier } from "@/lib/shiprocket";
 import { readCommerceOrderDetail, type CommerceOrderDetail } from "@/lib/commerce-order-detail";
 import {
   applyShipmentUpdate,
@@ -788,6 +802,73 @@ export async function clearShipmentTrackingAction(formData: FormData): Promise<A
   const result = await runCommerceChange(() => clearShipmentTracking(parsed.data, session.user.id));
   if (result.ok) revalidateOrderScreens();
   return result;
+}
+
+/** Road couriers and prices for a packed parcel; saves nothing. */
+export async function findRoadCouriersAction(formData: FormData): Promise<ActionResult<RoadCourier[]>> {
+  await requireCapability("commerce.shipments.update");
+  const parsed = courierSearchSchema.safeParse(readBookingForm(formData));
+  if (!parsed.success) return actionError("Check the parcel's weight and size.", zodFieldErrors(parsed.error));
+
+  let couriers: RoadCourier[] = [];
+  const result = await runCommerceChange(async () => {
+    couriers = await listRoadCouriers(parsed.data);
+  });
+  return result.ok ? actionOk(couriers) : result;
+}
+
+export async function bookShipmentAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("commerce.shipments.update");
+  const parsed = shipmentBookingSchema.safeParse(readBookingForm(formData));
+  if (!parsed.success) return actionError("The parcel was not booked.", zodFieldErrors(parsed.error));
+
+  const result = await runCommerceChange(() => bookShipment(parsed.data, session.user.id));
+  // A refused booking may still have left an unfinished one to show.
+  revalidateOrderScreens();
+  return result;
+}
+
+export async function cancelBookingAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("commerce.shipments.update");
+  const parsed = bookingCancelSchema.safeParse(readBookingForm(formData));
+  if (!parsed.success) return actionError("The booking was not cancelled.", zodFieldErrors(parsed.error));
+
+  const result = await runCommerceChange(() => cancelBooking(parsed.data, session.user.id));
+  revalidateOrderScreens();
+  return result;
+}
+
+export async function schedulePickupAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("commerce.shipments.update");
+  const parsed = bookedParcelSchema.safeParse(readBookingForm(formData));
+  if (!parsed.success) return actionError("The pickup was not requested.");
+
+  const result = await runCommerceChange(() => schedulePickup(parsed.data.orderId, session.user.id));
+  if (result.ok) revalidateOrderScreens();
+  return result;
+}
+
+export async function refreshTrackingAction(formData: FormData): Promise<ActionResult> {
+  await requireCapability("commerce.shipments.update");
+  const parsed = bookedParcelSchema.safeParse(readBookingForm(formData));
+  if (!parsed.success) return actionError("Tracking was not refreshed.");
+
+  const result = await runCommerceChange(() => refreshTracking(parsed.data.orderId));
+  if (result.ok) revalidateOrderScreens();
+  return result;
+}
+
+/** The label PDF's https address, made on request and never stored. */
+export async function getShippingLabelAction(formData: FormData): Promise<ActionResult<string>> {
+  await requireCapability("commerce.shipments.update");
+  const parsed = bookedParcelSchema.safeParse(readBookingForm(formData));
+  if (!parsed.success) return actionError("The label was not made.");
+
+  let url = "";
+  const result = await runCommerceChange(async () => {
+    url = await getShippingLabel(parsed.data.orderId);
+  });
+  return result.ok ? actionOk(url) : result;
 }
 
 /**

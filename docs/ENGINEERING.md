@@ -317,6 +317,11 @@ moves and tracking-link validation live in `commerce-fulfilment.ts`. Each call
 locks the order row, then the shipment, refuses a stale `expectedUpdatedAt`,
 and writes `shipment_events`, `ops_audit_events` and any order event in the
 same pooled transaction. Audit metadata keeps only the tracking link's host.
+Shiprocket: `lib/shiprocket.ts` is the only API client, `commerce-booking.ts`
+owns booking, and `POST /api/webhooks/parcel-updates` receives courier updates.
+Remote calls run outside transactions; booking state has no table but is folded
+from `shipment_events` metadata (`shiprocket-booking-state.ts`), so each step is
+saved before the next call.
 The storefront reads shipments only through `lib/customer-orders.ts`, whose
 projection (`lib/customer-order-tracking.ts`) returns status label, courier,
 AWB and a re-validated link and an allow-listed event timeline, never notes,

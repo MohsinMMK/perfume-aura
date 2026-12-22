@@ -193,7 +193,7 @@ export function privacyDocument(operator: PolicyOperator): PolicyDocument {
         heading: "Who we share it with",
         blocks: [{ list: [
           "Cashfree Payments, to process your payment and any refund.",
-          "Shiprocket and its courier partners, who receive your name, phone number and delivery address to deliver your order.",
+          "Shiprocket and its courier partners, who receive your name, phone number, email address, delivery address and the items ordered to deliver your order.",
           "Google, only if you choose to sign in with Google.",
           "Our email, hosting, security and error-monitoring providers, who process data only on our instructions.",
           "PostHog and Cloudflare Web Analytics, which count page visits for us without advertising or cross-site tracking.",

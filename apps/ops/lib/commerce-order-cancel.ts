@@ -29,6 +29,7 @@ import {
 } from "./commerce-refunds";
 import { assertShipmentUnchanged, nextShipmentUpdateTime } from "./commerce-shipments";
 import { safeAuditMetadata } from "./ops-audit";
+import { assertNoShiprocketBooking } from "./shiprocket-booking-state";
 
 const REFUND_REASON_PREFIX = "Order cancelled: ";
 export const CANCEL_REASON_MAX_LENGTH = CASHFREE_REFUND_NOTE_MAX_LENGTH - REFUND_REASON_PREFIX.length;
@@ -85,6 +86,9 @@ export async function cancelPaidOrder(input: OrderCancelInput, actorUserId: stri
     if (!["paid", "partially_refunded", "refunded"].includes(order.paymentState)) {
       throw new CommerceRefusal("Only a paid order can be cancelled here. Unpaid checkouts close by themselves.");
     }
+
+    // The courier must be told first, or it collects a parcel nobody ordered.
+    if (shipment) await assertNoShiprocketBooking(tx, shipment.id);
 
     const refundable = await readRefundableInTransaction(tx, order.id);
     const refundAmountMinor = refundable?.remainingAmountMinor ?? 0;
