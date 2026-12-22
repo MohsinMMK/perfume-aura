@@ -30,7 +30,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   let metadata: CashfreeWebhookMetadata;
   try {
     metadata = parseCashfreeWebhookMetadata({
-      idempotencyKey: request.headers.get("x-idempotency-key") ?? "",
+      idempotencyKey: request.headers.get("x-idempotency-key"),
+      rawBody,
       version: request.headers.get("x-webhook-version") ?? "",
     });
   } catch {

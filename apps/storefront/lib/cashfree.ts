@@ -1,8 +1,15 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { CASHFREE_REFUND_STATUSES } from "@perfume-aura/db/refund-reference";
 import { z } from "zod";
 
 const cashfreeApiVersion = "2026-01-01";
-export const cashfreeWebhookVersion = "2025-01-01";
+/**
+ * The webhook version Cashfree documents, and our API version, in case
+ * `notify_url` events follow it. Neither is trusted for money: a payment is
+ * finalized only after the API confirms it.
+ */
+const cashfreeWebhookVersions = ["2025-01-01", cashfreeApiVersion] as const;
+type CashfreeWebhookVersion = (typeof cashfreeWebhookVersions)[number];
 const cashfreeOrderExpiryMilliseconds = 15 * 60 * 1_000;
 const cashfreeUpiPaymentGroups = new Set([
   "upi",
@@ -68,6 +75,27 @@ export function cashfreeMajorToAmountMinor(amountMajor: number): number {
     throw new Error("Cashfree returned more than two decimal places");
   }
   return amountMinor;
+}
+
+const cashfreeCustomerNameMinLength = 3;
+const cashfreeCustomerNameMaxLength = 100;
+
+/** Cashfree takes names of 3 to 100 characters; the order keeps the full name. */
+export function cashfreeCustomerName(name: string): string {
+  const trimmed = Array.from(name.trim())
+    .slice(0, cashfreeCustomerNameMaxLength)
+    .join("")
+    .trim();
+  return trimmed.length < cashfreeCustomerNameMinLength
+    ? "Perfume Aura customer"
+    : trimmed;
+}
+
+/** Cashfree takes an Indian number as its 10 digits, without +91. */
+export function cashfreeCustomerPhone(phone: string): string {
+  const match = /^\+91([6-9]\d{9})$/.exec(phone);
+  if (!match?.[1]) throw new Error("Cashfree needs an Indian mobile number");
+  return match[1];
 }
 
 const orderResponseSchema = z.object({
@@ -153,9 +181,9 @@ export async function createCashfreeOrder(
         order_currency: "INR",
         customer_details: {
           customer_id: input.customer.id,
-          customer_name: input.customer.name,
+          customer_name: cashfreeCustomerName(input.customer.name),
           customer_email: input.customer.email,
-          customer_phone: input.customer.phone,
+          customer_phone: cashfreeCustomerPhone(input.customer.phone),
         },
         order_meta: {
           return_url: input.returnUrl,
@@ -242,6 +270,38 @@ export async function listCashfreePayments(
   return z.array(paymentResponseSchema).parse(payload);
 }
 
+const settledPaymentStatuses: ReadonlySet<string> = new Set([
+  "FAILED",
+  "USER_DROPPED",
+  "VOID",
+  "CANCELLED",
+  "NOT_ATTEMPTED",
+]);
+
+/**
+ * Whether an order still has a payment that took, or may yet take, money. An
+ * expired order can: the customer may approve in their UPI app just before it
+ * expires. A status Cashfree adds later counts as unsettled.
+ */
+export async function hasUnsettledCashfreePayment(
+  orderId: string,
+  dependencies: Readonly<{
+    configuration?: CashfreeConfiguration;
+    fetchImplementation?: typeof fetch;
+  }> = {},
+): Promise<boolean> {
+  if (!orderId) throw new Error("Cashfree order ID is required");
+  const configuration = dependencies.configuration ?? resolveCashfreeConfiguration();
+  const payload = await cashfreeRequest(
+    `/orders/${encodeURIComponent(orderId)}/payments`,
+    { method: "GET" },
+    configuration,
+    dependencies.fetchImplementation ?? fetch,
+  );
+  const payments = z.array(z.object({ payment_status: z.string() })).parse(payload);
+  return payments.some((payment) => !settledPaymentStatuses.has(payment.payment_status));
+}
+
 export async function getCashfreeOrder(
   orderId: string,
   dependencies: Readonly<{
@@ -318,17 +378,20 @@ export async function verifyCashfreePaymentSucceeded(
 
 export type CashfreeWebhookMetadata = Readonly<{
   idempotencyKey: string;
-  version: typeof cashfreeWebhookVersion;
+  version: CashfreeWebhookVersion;
 }>;
 
 export function parseCashfreeWebhookMetadata(input: Readonly<{
-  idempotencyKey: string;
+  idempotencyKey: string | null;
   version: string;
+  rawBody: string;
 }>): CashfreeWebhookMetadata {
-  if (input.version !== cashfreeWebhookVersion) {
-    throw new Error("Unsupported Cashfree webhook version");
-  }
-  const idempotencyKey = input.idempotencyKey.trim();
+  const version = cashfreeWebhookVersions.find((known) => known === input.version);
+  if (!version) throw new Error("Unsupported Cashfree webhook version");
+  // Without the header, the exact signed body still identifies a repeat.
+  const idempotencyKey = input.idempotencyKey === null
+    ? `body-sha256:${createHash("sha256").update(input.rawBody).digest("hex")}`
+    : input.idempotencyKey.trim();
   if (
     !idempotencyKey ||
     idempotencyKey.length > 512 ||
@@ -336,7 +399,7 @@ export function parseCashfreeWebhookMetadata(input: Readonly<{
   ) {
     throw new Error("Invalid Cashfree webhook idempotency key");
   }
-  return { idempotencyKey, version: cashfreeWebhookVersion };
+  return { idempotencyKey, version };
 }
 
 const refundResponseSchema = z.object({
@@ -348,7 +411,7 @@ const refundResponseSchema = z.object({
   refund_amount: z.number().nonnegative(),
   refund_currency: z.literal("INR"),
   refund_note: z.string(),
-  refund_status: z.enum(["SUCCESS", "PENDING", "CANCELLED", "ONHOLD", "FAILED"]),
+  refund_status: z.enum(CASHFREE_REFUND_STATUSES),
   status_description: z.string().optional(),
   refund_arn: z.string().nullish(),
 });

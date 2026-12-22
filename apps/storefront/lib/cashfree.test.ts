@@ -6,6 +6,9 @@ import {
   cashfreeMajorToAmountMinor,
   createCashfreeOrder,
   createCashfreeRefund,
+  cashfreeCustomerName,
+  cashfreeCustomerPhone,
+  hasUnsettledCashfreePayment,
   parseCashfreeWebhookMetadata,
   verifyCashfreeOrderPaid,
   verifyCashfreePaymentSucceeded,
@@ -138,7 +141,7 @@ describe("createCashfreeOrder", () => {
           id: "customer-1",
           name: "Test Customer",
           email: "customer@example.com",
-          phone: "9999999999",
+          phone: "+919999999999",
         },
         returnUrl: "https://perfumeaura.com/order/token",
         notifyUrl: "https://perfumeaura.com/api/payments/cashfree/webhook",
@@ -174,7 +177,9 @@ describe("createCashfreeOrder", () => {
     const body = JSON.parse(String(capturedInit?.body)) as {
       order_expiry_time: string;
       order_meta: { payment_methods: string };
+      customer_details: { customer_phone: string };
     };
+    assert.equal(body.customer_details.customer_phone, "9999999999");
     assert.equal(headers["x-api-version"], "2026-01-01");
     assert.equal(
       headers["x-idempotency-key"],
@@ -195,7 +200,7 @@ describe("createCashfreeOrder", () => {
             id: "customer-1",
             name: "Test Customer",
             email: "customer@example.com",
-            phone: "9999999999",
+            phone: "+919999999999",
           },
           returnUrl: "https://perfumeaura.com/account/orders/PA-EXPECTED",
           notifyUrl: "https://perfumeaura.com/api/payments/cashfree/webhook",
@@ -372,6 +377,7 @@ describe("parseCashfreeWebhookMetadata", () => {
       parseCashfreeWebhookMetadata({
         idempotencyKey: "n9rn7079wqXcse3GEDEXCYle9ajXmU0SUQY8zrUNAlc=",
         version: "2025-01-01",
+        rawBody: "{}",
       }),
       {
         idempotencyKey: "n9rn7079wqXcse3GEDEXCYle9ajXmU0SUQY8zrUNAlc=",
@@ -380,12 +386,22 @@ describe("parseCashfreeWebhookMetadata", () => {
     );
   });
 
+  it("accepts our API version and names a keyless event by its body", () => {
+    const parse = (rawBody: string) =>
+      parseCashfreeWebhookMetadata({ idempotencyKey: null, version: "2026-01-01", rawBody });
+    assert.equal(parse("{}").version, "2026-01-01");
+    assert.match(parse("{}").idempotencyKey, /^body-sha256:[0-9a-f]{64}$/);
+    assert.equal(parse("{}").idempotencyKey, parse("{}").idempotencyKey);
+    assert.notEqual(parse("{}").idempotencyKey, parse("[]").idempotencyKey);
+  });
+
   it("rejects missing idempotency and unsupported webhook versions", () => {
     assert.throws(
       () =>
         parseCashfreeWebhookMetadata({
           idempotencyKey: "",
           version: "2025-01-01",
+          rawBody: "{}",
         }),
       /idempotency key/,
     );
@@ -394,9 +410,42 @@ describe("parseCashfreeWebhookMetadata", () => {
         parseCashfreeWebhookMetadata({
           idempotencyKey: "event-key",
           version: "2023-08-01",
+          rawBody: "{}",
         }),
       /Unsupported/,
     );
+  });
+});
+
+describe("Cashfree customer details", () => {
+  it("fits the name to 3 to 100 characters without splitting one", () => {
+    assert.equal(cashfreeCustomerName(" Asha Rao "), "Asha Rao");
+    assert.equal(cashfreeCustomerName("Jo"), "Perfume Aura customer");
+    assert.equal(cashfreeCustomerName("a".repeat(160)), "a".repeat(100));
+    assert.equal(cashfreeCustomerName("\u{1F338}".repeat(120)), "\u{1F338}".repeat(100));
+  });
+
+  it("sends the 10 digits of an Indian mobile number only", () => {
+    assert.equal(cashfreeCustomerPhone("+919876543210"), "9876543210");
+    for (const phone of ["9876543210", "+911234567890", "+14155550100", ""]) {
+      assert.throws(() => cashfreeCustomerPhone(phone), /Indian mobile/);
+    }
+  });
+});
+
+describe("hasUnsettledCashfreePayment", () => {
+  const check = (statuses: string[]) => hasUnsettledCashfreePayment("PA-1", {
+    configuration: { baseUrl: "https://sandbox.cashfree.com/pg", clientId: "client", clientSecret: "secret" },
+    fetchImplementation: (async () =>
+      Response.json(statuses.map((payment_status) => ({ payment_status })))) as typeof fetch,
+  });
+
+  it("is settled only when every payment has failed", async () => {
+    assert.equal(await check([]), false);
+    assert.equal(await check(["FAILED", "USER_DROPPED", "CANCELLED"]), false);
+    assert.equal(await check(["FAILED", "PENDING"]), true);
+    assert.equal(await check(["SUCCESS"]), true);
+    assert.equal(await check(["A_NEW_STATUS"]), true);
   });
 });
 

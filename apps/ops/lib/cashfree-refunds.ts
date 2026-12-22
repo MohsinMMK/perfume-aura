@@ -1,8 +1,9 @@
+import { CASHFREE_REFUND_STATUSES } from "@perfume-aura/db";
 import { z } from "zod";
 
 const responseSchema = z.object({
   cf_refund_id: z.union([z.string(), z.number()]).transform(String),
-  refund_status: z.enum(["SUCCESS", "PENDING", "CANCELLED", "ONHOLD", "FAILED"]),
+  refund_status: z.enum(CASHFREE_REFUND_STATUSES),
   refund_arn: z.string().nullish(),
 });
 

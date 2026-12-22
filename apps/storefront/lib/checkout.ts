@@ -258,8 +258,11 @@ export async function placeCheckoutOrder(
 
   const checkoutToken = randomBytes(32).toString("base64url");
   const legacyAccessToken = randomBytes(32).toString("base64url");
-  const providerOrderExpiresAt = new Date(Date.now() + 15 * 60 * 1_000);
-  const finalizationDeadlineAt = new Date(Date.now() + 40 * 60 * 1_000);
+  // Cashfree expires the order after 15 minutes and lets a payment started
+  // before that finish within the dashboard's 20, so the hold outlasts both.
+  const checkoutStartedAt = Date.now();
+  const providerOrderExpiresAt = new Date(checkoutStartedAt + 15 * 60 * 1_000);
+  const finalizationDeadlineAt = new Date(checkoutStartedAt + 40 * 60 * 1_000);
   const createdOrderNumber = createOrderNumber();
   const shippingAddress = {
     recipientName: address.recipientName,
@@ -476,7 +479,7 @@ export async function placeCheckoutOrder(
       amountMinor: totalAmountMinor,
       idempotencyKey: input.requestId,
       customer: {
-        id: `account-${digest(customer.userId).slice(0, 24)}`,
+        id: `account${digest(customer.userId).slice(0, 24)}`,
         name: address.recipientName,
         email: customer.email,
         phone: address.phone,

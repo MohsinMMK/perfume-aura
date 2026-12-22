@@ -82,7 +82,7 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 | Validation | Zod `4.6.7` |
 | Telemetry | `posthog-js` `1.467.2`, `@sentry/nextjs` `11.28.0` |
 | Lint | ESLint `10`; `peerDependencyRules` admits it for import/jsx-a11y/react plugins still capped at 9 |
-| Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes |
+| Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes; stock held 40 minutes, so the hold outlasts both |
 
 `pnpm-workspace.yaml` overrides: `sharp@0.35.6`, `postcss@8.5.34`,
 `esbuild@0.18.20 → 0.25.12`, `fast-uri@3.1.9`, `ip-address@10.7.7`,
@@ -149,6 +149,11 @@ Never use Vercel deploy skills.
   the one list Ops, the policy page, cart and checkout use; the payment binding
   routine names the same values. Both need the tax approval and its reference,
   and orders carry no tax amount.
+- Cashfree: an expired order may still hold a payment the customer approved late,
+  so the expiry job cancels only when `hasUnsettledCashfreePayment` finds none.
+  Signed events without an order are acknowledged and ignored. Refund statuses
+  and references live in `packages/db/src/refund-reference.ts`; an open one
+  (`PENDING`, `PENDING_APPROVAL`, `ONHOLD`) keeps its amount reserved.
 - `oil_reservations` (`0017`) and the reservation and settlement routines
   (latest bodies in `0023`; payment binding in `0025`) are SQL, not Drizzle TS tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
   has no table grants.

@@ -25,6 +25,9 @@ import {
   storefrontUser,
   variantPrices,
 } from "@perfume-aura/db";
+import { NextRequest } from "next/server";
+import { POST as expireCheckouts } from "../app/api/internal/expire-checkouts/route";
+import { processCashfreeWebhook } from "./cashfree-webhook";
 import { finalizeCashfreePayment } from "./payment-finalization";
 import { reconcilePendingPayments } from "./payment-reconciliation";
 import { reconcilePendingRefunds, sendUnsentRefunds } from "./refund-reconciliation";
@@ -340,6 +343,52 @@ describe("Cashfree payment and refund lifecycle", () => {
     const [order] = await db.select({ status: commerceOrders.status, paymentState: commerceOrders.paymentState })
       .from(commerceOrders).where(eq(commerceOrders.id, seeded.orderId));
     assert.deepEqual(order, { status: "confirmed", paymentState: "paid" });
+  });
+
+  it("keeps an expired checkout open until Cashfree settles its last payment", async () => {
+    const seeded = await seedPayment();
+    await db.update(checkoutSessions).set({
+      createdAt: new Date(Date.now() - 3_600_000),
+      expiresAt: new Date(Date.now() - 60_000),
+    }).where(eq(checkoutSessions.id, seeded.checkoutId));
+    let paymentStatus = "PENDING";
+    globalThis.fetch = async (request) => {
+      const url = String(request);
+      if (!url.includes(encodeURIComponent(seeded.providerOrderId))) {
+        return Response.json({ ...paidOrder("other"), order_status: "ACTIVE" });
+      }
+      return Response.json(url.endsWith("/payments")
+        ? [{ ...capturedPayment(seeded.providerOrderId, "late"), is_captured: false, payment_status: paymentStatus }]
+        : { ...paidOrder(seeded.providerOrderId), order_status: "EXPIRED" });
+    };
+    const secret = "m".repeat(40);
+    process.env.STOREFRONT_MAINTENANCE_SECRET = secret;
+    process.env.CASHFREE_PAYMENT_TTL_MINUTES = "20";
+    const expire = async () => {
+      const response = await expireCheckouts(new NextRequest("http://localhost/api/internal/expire-checkouts", {
+        method: "POST", headers: { authorization: `Bearer ${secret}` },
+      }));
+      assert.equal(response.status, 200);
+      const [order] = await db.select({ status: commerceOrders.status }).from(commerceOrders)
+        .where(eq(commerceOrders.id, seeded.orderId));
+      return order?.status;
+    };
+    try {
+      assert.equal(await expire(), "pending");
+      paymentStatus = "FAILED";
+      assert.equal(await expire(), "cancelled");
+    } finally {
+      delete process.env.STOREFRONT_MAINTENANCE_SECRET;
+      delete process.env.CASHFREE_PAYMENT_TTL_MINUTES;
+    }
+  });
+
+  it("acknowledges a signed event that is not about an order", async () => {
+    const result = await processCashfreeWebhook(
+      JSON.stringify({ type: "SETTLEMENT_SUCCESS", data: { settlement: { id: 1 } } }),
+      { idempotencyKey: `settlement-${randomUUID()}`, version: "2025-01-01" },
+    );
+    assert.deepEqual(result, { duplicate: false, paid: false });
   });
 
   it("isolates a failed provider lookup so a later payment still reconciles", async () => {
