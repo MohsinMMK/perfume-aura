@@ -8,12 +8,14 @@ packages:
 
 overrides:
   sharp: "0.35.6"
-  postcss: "8.5.34"
+  postcss: "8.5.35"
   # Temporary transitive security overrides; remove when parent ranges are patched.
   "esbuild@0.18.20": "0.25.12"
   fast-uri: "3.1.9"
-  ip-address: "10.7.7"
+  ip-address: "10.7.8"
   source-map-js: "1.2.2"
+  # GHSA-42h4-gpjh-8xhf and four more, via @astryxdesign/cli > linkedom (dev only).
+  "htmlparser2@10.1.0>domutils": "4.1.2"
   undici: "7.30.5"
   # GHSA-rfgr-cjwv-66j6 via @babel/core (shadcn, next>styled-jsx) and jscodeshift.
   "semver@>=6.0.0 <6.3.2": "6.3.2"
