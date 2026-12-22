@@ -92,8 +92,6 @@ Owner decisions that block code:
   `smtp.hostinger.com:465` (`customer-mail.ts`, `apps/ops/lib/mail.ts`).
   Once the owner picks a provider, swap that allowlist and merge the
   provider's SPF and DKIM into DNS.
-- **Payment time limit:** env and docs say 20 minutes, the code uses 15 and 40
-  (`cashfree.ts:6`, `checkout.ts:249-250`). Decide which is right.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.
@@ -103,7 +101,14 @@ Defects to fix before accounts or checkout open:
 - **Checkout payment (untested):** the browser reaches Cashfree's sandbox page,
   but no real payment session has run; tests use a stand-in for the Cashfree
   API. Run one sandbox payment, abandon one and resume one first, and watch the
-  browser console for `form-action` violations.
+  browser console for `form-action` violations. Confirm in the same run the
+  webhook version and idempotency headers, and how late a retried webhook
+  arrives: one signed more than 5 minutes earlier is refused, and the payment
+  then settles through the maintenance job.
+- **Payment after cancellation:** the expiry job waits for unsettled payments,
+  but money captured on an order already cancelled cannot be recorded or
+  refunded from Ops. It needs a database change; until then refund it in the
+  Cashfree dashboard.
 - **Hardening:** HSTS lacks `includeSubDomains`; both CSPs allow inline
   scripts; deploy secrets are repository secrets, not a `production`
   environment.

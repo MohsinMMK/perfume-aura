@@ -7,6 +7,7 @@ import {
   db,
   eq,
   inArray,
+  isCashfreeRefundOpen,
   isNull,
   lte,
   notificationOutbox,
@@ -302,7 +303,7 @@ export async function reconcilePendingRefunds(input: Readonly<{
         },
         providerRefund,
       });
-      if (providerRefund.refund_status === "PENDING" || providerRefund.refund_status === "ONHOLD") {
+      if (isCashfreeRefundOpen(providerRefund.refund_status)) {
         await deferRefundReconciliation({
           refundId: candidate.refundId,
           currentAttemptCount: candidate.reconciliationAttemptCount,

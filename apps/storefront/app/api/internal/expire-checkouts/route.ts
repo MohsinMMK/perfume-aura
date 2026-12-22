@@ -11,7 +11,7 @@ import {
   lte,
   paymentAttempts,
 } from "@perfume-aura/db";
-import { getCashfreeOrder } from "@/lib/cashfree";
+import { getCashfreeOrder, hasUnsettledCashfreePayment } from "@/lib/cashfree";
 import { recoverCashfreePaymentBinding } from "@/lib/payment-binding-recovery";
 import { cancelCashfreePaymentAttempt } from "@/lib/payment-finalizer-client";
 
@@ -91,6 +91,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             providerStatus !== "EXPIRED" &&
             providerStatus !== "TERMINATED"
           ) {
+            skippedCount += 1;
+            continue;
+          }
+          // Cancelling refuses any later payment, so keep the order open until
+          // Cashfree has settled every payment made on it.
+          if (
+            providerStatus !== "ABSENT" &&
+            await hasUnsettledCashfreePayment(providerOrderId ?? candidate.orderNumber)
+          ) {
+            console.warn("[checkout expiry] payment not settled; order kept open", {
+              checkoutSessionId: candidate.checkoutSessionId,
+            });
             skippedCount += 1;
             continue;
           }

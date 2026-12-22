@@ -34,7 +34,10 @@ export { restockOrderItemsInTransaction, type RestockLine } from "./order-restoc
 export {
   CASHFREE_REFUND_ID_MAX_LENGTH,
   CASHFREE_REFUND_NOTE_MAX_LENGTH,
+  CASHFREE_REFUND_STATUSES,
   cashfreeRefundReference,
+  isCashfreeRefundOpen,
+  type CashfreeRefundStatus,
 } from "./refund-reference";
 
 export {
