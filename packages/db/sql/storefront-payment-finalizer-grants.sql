@@ -29,6 +29,12 @@ BEGIN
     RAISE EXCEPTION
       'apply migration 0017_storefront_sale_settlement before payment-finalizer grants';
   END IF;
+  IF to_regprocedure(
+    'public.record_late_storefront_cashfree_payment(uuid,uuid,text,integer,text,timestamp with time zone)'
+  ) IS NULL THEN
+    RAISE EXCEPTION
+      'apply migration 0026_late_payment_recovery before payment-finalizer grants';
+  END IF;
 END;
 $$;
 
@@ -37,6 +43,8 @@ TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.finalize_storefront_cashfree_payment(uuid, uuid, text, integer, text, timestamptz)
 TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.cancel_storefront_cashfree_payment_attempt(uuid, text, timestamptz)
+TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.record_late_storefront_cashfree_payment(uuid, uuid, text, integer, text, timestamptz)
 TO :"runtime_role";
 
 COMMIT;
@@ -57,13 +65,14 @@ WHERE table_info.table_schema = 'public'
     privileges.privilege
   );
 
--- Only the reviewed Cashfree binding, atomic finalization, and atomic
--- cancellation routines are callable by this role.
+-- Only the reviewed Cashfree binding, atomic finalization, late-payment
+-- recording and atomic cancellation routines are callable by this role.
 WITH allowed(function_oid) AS (
   VALUES
     (to_regprocedure('public.bind_storefront_cashfree_payment_attempt(uuid,text,text,timestamp with time zone)')),
     (to_regprocedure('public.finalize_storefront_cashfree_payment(uuid,uuid,text,integer,text,timestamp with time zone)')),
-    (to_regprocedure('public.cancel_storefront_cashfree_payment_attempt(uuid,text,timestamp with time zone)'))
+    (to_regprocedure('public.cancel_storefront_cashfree_payment_attempt(uuid,text,timestamp with time zone)')),
+    (to_regprocedure('public.record_late_storefront_cashfree_payment(uuid,uuid,text,integer,text,timestamp with time zone)'))
 )
 SELECT routine.oid::regprocedure::text AS function_name
 FROM pg_proc AS routine

@@ -62,10 +62,42 @@ const stageConditions: Readonly<Record<OrderStage, ReturnType<typeof and>>> = {
   awaiting_payment: eq(commerceOrders.status, "pending"),
 };
 
+/** How long an unconfirmed late payment stays listed; the storefront stops asking after a week. */
+const UNCONFIRMED_LATE_PAYMENT_DAYS = 14;
+
+/**
+ * A cancelled order whose money is still here with no refund on its way, or
+ * where Cashfree shows a late payment it has not confirmed. Nobody else brings
+ * these to staff.
+ */
+export const isRefundDue = sql`(${commerceOrders.status} = 'cancelled' AND (
+  (${commerceOrders.paymentState} IN ('paid', 'partially_refunded') AND EXISTS (
+    SELECT 1 FROM payment_attempts AS captured
+    WHERE captured.order_id = ${commerceOrders.id} AND captured.provider = 'cashfree' AND captured.status = 'succeeded'
+      AND captured.amount_minor > coalesce((
+        SELECT sum(refund.amount_minor) FROM commerce_refunds AS refund
+        WHERE refund.payment_attempt_id = captured.id AND refund.status NOT IN ('failed', 'cancelled')
+      ), 0)
+  ))
+  OR (${commerceOrders.paymentState} = 'failed'
+    AND ${commerceOrders.cancelledAt} > now() - make_interval(days => ${UNCONFIRMED_LATE_PAYMENT_DAYS})
+    AND EXISTS (
+      SELECT 1 FROM payment_attempts AS unconfirmed
+      WHERE unconfirmed.order_id = ${commerceOrders.id}
+        AND unconfirmed.last_reconciliation_error_code = 'late_payment_unconfirmed'
+    ))
+))`;
+
+export async function readRefundsDueCount(): Promise<number> {
+  const [row] = await db.select({ total: count(commerceOrders.id) }).from(commerceOrders).where(isRefundDue);
+  return Number(row?.total ?? 0);
+}
+
 const paymentConditions: Readonly<Record<OrderPaymentFilter, ReturnType<typeof and>>> = {
   paid: eq(commerceOrders.paymentState, "paid"),
   unpaid: sql`${commerceOrders.paymentState} IN ('unpaid', 'prepaid_pending', 'failed')`,
   refunded: sql`${commerceOrders.paymentState} IN ('partially_refunded', 'refunded')`,
+  refund_due: isRefundDue,
 };
 
 /**

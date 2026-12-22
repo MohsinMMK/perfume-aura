@@ -54,6 +54,8 @@ export type CommerceOrderDetail = {
     totalAmountMinor: number;
     /** What was captured less every refund that has not failed. */
     refundableAmountMinor: number;
+    /** Cashfree shows a payment made after closing that it does not call paid. */
+    hasUnconfirmedLatePayment: boolean;
     /** Newest first. */
     refunds: Array<{
       id: string;
@@ -174,6 +176,7 @@ export async function readCommerceOrderDetail(
         discountAmountMinor: commerceOrders.discountAmountMinor,
         totalAmountMinor: commerceOrders.totalAmountMinor,
         capturedAmountMinor: sql<number>`coalesce((SELECT sum(${paymentAttempts.amountMinor}) FROM ${paymentAttempts} WHERE ${paymentAttempts.orderId} = ${order.id} AND ${paymentAttempts.provider} = 'cashfree' AND ${paymentAttempts.status} = 'succeeded'), 0)::int`,
+        hasUnconfirmedLatePayment: sql<boolean>`(${commerceOrders.status} = 'cancelled' AND ${commerceOrders.paymentState} = 'failed' AND EXISTS (SELECT 1 FROM ${paymentAttempts} WHERE ${paymentAttempts.orderId} = ${order.id} AND ${paymentAttempts.lastReconciliationErrorCode} = 'late_payment_unconfirmed'))`,
       }).from(commerceOrders).where(eq(commerceOrders.id, order.id)).limit(1)
       : Promise.resolve([]),
     canManagePayments

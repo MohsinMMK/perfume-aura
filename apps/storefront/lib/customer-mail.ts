@@ -109,6 +109,7 @@ const orderMailLabels = {
   order_delivered: ["Your Perfume Aura order was delivered", "Your order has been marked delivered."],
   order_cancelled: ["Your Perfume Aura order was cancelled", "Your order was cancelled. Contact support if you need help."],
   payment_not_completed: ["Your Perfume Aura payment was not completed", "We did not receive a payment for this order, so it is closed and nothing will be sent. You can order again whenever you like. If money left your account, contact support@perfumeaura.com with this order number."],
+  late_payment_received: ["We received your Perfume Aura payment late", "Your payment reached us after this order had closed, so nothing will be sent. We will refund the full amount to the account you paid from. You do not need to do anything."],
   refund_succeeded: ["Your Perfume Aura refund is complete", "Cashfree has confirmed your refund."],
   refund_processing: ["Your Perfume Aura refund is processing", "Your refund request was accepted and is being processed."],
   refund_failed: ["Your Perfume Aura refund needs attention", "The refund could not be completed. Our support team can help."],
@@ -177,23 +178,42 @@ export async function sendCommerceOrderEmail(
 }
 
 /** Tells support that a customer asked for a return; no customer details. */
-export async function sendReturnRequestAlert(
-  input: Readonly<{ orderNumber: string }>,
+const staffAlerts = {
+  staff_return_requested: {
+    subject: "Return request for order",
+    text: (orderNumber: string) => `Order ${orderNumber} has a new return request. Review it in Ops: https://app.perfumeaura.com/commerce/support`,
+  },
+  staff_late_payment: {
+    subject: "Refund needed for order",
+    text: (orderNumber: string) => `Order ${orderNumber} was already closed when its payment arrived. Nothing will be sent, so refund the customer in Ops: https://app.perfumeaura.com/commerce/orders/${encodeURIComponent(orderNumber)}`,
+  },
+} as const;
+
+/** Order messages that go to support instead of the customer. */
+export type StaffAlertKind = keyof typeof staffAlerts;
+
+export function isStaffAlertKind(value: string): value is StaffAlertKind {
+  return Object.hasOwn(staffAlerts, value);
+}
+
+export async function sendStaffOrderAlert(
+  input: Readonly<{ kind: StaffAlertKind; orderNumber: string }>,
   environment: CustomerMailEnvironment = process.env,
 ): Promise<void> {
   const transport = resolveTransport(environment);
   const recipient = notificationRecipient(environment);
-  const text = `Order ${input.orderNumber} has a new return request. Review it in Ops: https://app.perfumeaura.com/commerce/support`;
+  const alert = staffAlerts[input.kind];
+  const text = alert.text(input.orderNumber);
   try {
     await nodemailer.createTransport(transport.options).sendMail({
       from: transport.from,
       to: recipient,
-      subject: `Return request for order ${input.orderNumber}`,
+      subject: `${alert.subject} ${input.orderNumber}`,
       text,
       html: `<p>${escaped(text)}</p>`,
     });
   } catch {
-    throw new Error("Return request alert could not be delivered");
+    throw new Error("Staff order alert could not be delivered");
   }
 }
 

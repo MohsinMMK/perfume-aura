@@ -12,6 +12,7 @@ describe("customer commerce runtime grant matrices", () => {
       makeAtSale,
       orderCancellation,
       noGstCheckout,
+      latePayment,
       reservations,
       paymentFinalization,
       finalizerClient,
@@ -26,6 +27,7 @@ describe("customer commerce runtime grant matrices", () => {
       readFile(new URL("../drizzle/0023_storefront_make_at_sale.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0024_ops_order_cancellation.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0025_no_gst_checkout.sql", import.meta.url), "utf8"),
+      readFile(new URL("../drizzle/0026_late_payment_recovery.sql", import.meta.url), "utf8"),
       readFile(new URL("./commerce-reservations.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalization.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalizer-client.ts", import.meta.url), "utf8"),
@@ -194,6 +196,16 @@ describe("customer commerce runtime grant matrices", () => {
       noGstCheckout,
       /CREATE OR REPLACE FUNCTION public\.bind_storefront_cashfree_payment_attempt\([^$]*?SECURITY DEFINER\s+SET search_path = pg_catalog, public, pg_temp/,
     );
+    // 0026 adds the late-payment routine, for the payment finalizer only.
+    assert.match(
+      latePayment,
+      /CREATE FUNCTION public\.record_late_storefront_cashfree_payment\([^$]*?SECURITY DEFINER\s+SET search_path = pg_catalog, public, pg_temp/,
+    );
+    assert.match(latePayment, /REVOKE ALL ON FUNCTION public\.record_late_storefront_cashfree_payment\([^)]*\) FROM PUBLIC/);
+    assert.match(paymentFinalizer, /GRANT EXECUTE ON FUNCTION public\.record_late_storefront_cashfree_payment\(/);
+    for (const grants of [storefront, ops]) {
+      assert.doesNotMatch(grants, /record_late_storefront_cashfree_payment/);
+    }
     assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_available_quantity\(uuid\) FROM PUBLIC/);
     assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_checkout_holds_match\(uuid\) FROM PUBLIC/);
     assert.match(storefront, /GRANT EXECUTE ON FUNCTION public\.storefront_available_quantity\(uuid\)/);

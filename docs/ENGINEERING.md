@@ -143,7 +143,7 @@ Never use Vercel deploy skills.
 - Money persists as integer INR paise. Ops/invoice columns often `*_cents`;
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
-- Repo migrations: `0000`–`0025` (26 files). What production has applied is in
+- Repo migrations: `0000`–`0026` (27 files). What production has applied is in
   [`CURRENT_STATE.md`](CURRENT_STATE.md).
 - Checkout tax: `checkoutTaxTreatments` (`packages/db/src/tax-treatment.ts`) is
   the one list Ops, the policy page, cart and checkout use; the payment binding
@@ -151,11 +151,19 @@ Never use Vercel deploy skills.
   and orders carry no tax amount.
 - Cashfree: an expired order may still hold a payment the customer approved late,
   so the expiry job cancels only when `hasUnsettledCashfreePayment` finds none.
+  Money captured after the order closed goes through
+  `record_late_storefront_cashfree_payment` (`0026`), never the normal
+  finalizer: the order stays `cancelled` with payment state `paid`, and stock,
+  checkout and cart are untouched. The webhook, the customer's return check and
+  `reconcileClosedPayments` (every six hours for seven days after closing) all
+  reach it through `finalizeCashfreePayment`. A captured payment whose Cashfree
+  order is not `PAID` is only flagged (`late_payment_unconfirmed`), because
+  Cashfree may be returning it.
   Signed events without an order are acknowledged and ignored. Refund statuses
   and references live in `packages/db/src/refund-reference.ts`; an open one
   (`PENDING`, `PENDING_APPROVAL`, `ONHOLD`) keeps its amount reserved.
 - `oil_reservations` (`0017`) and the reservation and settlement routines
-  (latest bodies in `0023`; payment binding in `0025`) are SQL, not Drizzle TS tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
+  (latest bodies in `0023`; payment binding in `0025`; late payments in `0026`) are SQL, not Drizzle TS tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
   has no table grants.
 - Legacy COD enum values stay for historical rows only. Active flows must not
   create or advertise COD.

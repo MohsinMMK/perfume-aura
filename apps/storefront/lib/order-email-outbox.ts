@@ -15,16 +15,18 @@ import {
   shipments,
 } from "@perfume-aura/db";
 import {
+  isStaffAlertKind,
   sendCommerceOrderEmail,
-  sendReturnRequestAlert,
+  sendStaffOrderAlert,
   type OrderMail,
   type OrderMailKind,
+  type StaffAlertKind,
 } from "./customer-mail";
 import { customerShipmentView } from "./customer-order-tracking";
 import { formatMoney } from "./money";
 
 /** Queued beside `return_requested`, and sent to support instead of the customer. */
-export const RETURN_ALERT_KIND = "staff_return_requested";
+export const RETURN_ALERT_KIND = "staff_return_requested" satisfies StaffAlertKind;
 
 const supportedKinds = new Set<OrderMailKind>([
   "order_confirmed",
@@ -34,6 +36,7 @@ const supportedKinds = new Set<OrderMailKind>([
   "order_returning",
   "order_delivered",
   "order_cancelled",
+  "late_payment_received",
   "refund_succeeded",
   "refund_processing",
   "refund_failed",
@@ -51,6 +54,7 @@ const returnReplyKinds = new Set<OrderMailKind>(["return_approved", "return_reje
 
 /** Unpaid checkouts queue `order_cancelled`, but the customer cancelled nothing. */
 const unpaidOrderEvents = new Set(["payment_failed", "checkout_expired"]);
+const receivedPaymentStates = new Set(["paid", "partially_refunded", "refunded"]);
 
 function isOrderMailKind(value: string): value is OrderMailKind {
   return supportedKinds.has(value as OrderMailKind);
@@ -102,7 +106,7 @@ export async function drainOrderEmailOutbox(input: Readonly<{
   now?: Date;
   limit?: number;
   sendImplementation?: typeof sendCommerceOrderEmail;
-  sendAlertImplementation?: typeof sendReturnRequestAlert;
+  sendAlertImplementation?: typeof sendStaffOrderAlert;
 }> = {}): Promise<Readonly<{ sent: number; failed: number }>> {
   const now = input.now ?? new Date();
   const limit = input.limit ?? 20;
@@ -148,6 +152,7 @@ export async function drainOrderEmailOutbox(input: Readonly<{
     const [message] = await db.select({
       kind: notificationOutbox.kind,
       eventType: commerceOrderEvents.eventType,
+      paymentState: commerceOrders.paymentState,
       email: commerceOrders.guestEmail,
       orderId: commerceOrders.id,
       orderNumber: commerceOrders.orderNumber,
@@ -168,8 +173,12 @@ export async function drainOrderEmailOutbox(input: Readonly<{
         eq(notificationOutbox.attemptCount, claim.attemptCount),
       )).limit(1);
     if (!message) continue;
-    const isAlert = message.kind === RETURN_ALERT_KIND;
-    if (!isAlert && (!message.email || !isOrderMailKind(message.kind))) {
+    const isUnpaidNotice = message.kind === "order_cancelled" && unpaidOrderEvents.has(message.eventType);
+    // The money arrived before this could be sent. `late_payment_received` tells
+    // the customer instead, so this one is closed without sending.
+    const isOutdated = isUnpaidNotice && receivedPaymentStates.has(message.paymentState);
+    const alertKind = isStaffAlertKind(message.kind) ? message.kind : null;
+    if (!alertKind && (!message.email || !isOrderMailKind(message.kind))) {
       const invalidated = await db.update(notificationOutbox).set({
         status: "failed",
         leaseExpiresAt: null,
@@ -184,19 +193,17 @@ export async function drainOrderEmailOutbox(input: Readonly<{
       continue;
     }
     try {
-      if (message.email && isOrderMailKind(message.kind)) {
+      if (alertKind) {
+        await (input.sendAlertImplementation ?? sendStaffOrderAlert)({ kind: alertKind, orderNumber: message.orderNumber });
+      } else if (!isOutdated && message.email && isOrderMailKind(message.kind)) {
         const storefrontUrl = new URL(process.env.STOREFRONT_URL ?? "https://perfumeaura.com");
         await (input.sendImplementation ?? sendCommerceOrderEmail)({
           to: message.email,
-          kind: message.kind === "order_cancelled" && unpaidOrderEvents.has(message.eventType)
-            ? "payment_not_completed"
-            : message.kind,
+          kind: isUnpaidNotice ? "payment_not_completed" : message.kind,
           orderNumber: message.orderNumber,
           orderUrl: new URL(`/account/orders/${encodeURIComponent(message.orderNumber)}`, storefrontUrl).toString(),
           ...await mailExtras(message.kind, message),
         });
-      } else {
-        await (input.sendAlertImplementation ?? sendReturnRequestAlert)({ orderNumber: message.orderNumber });
       }
       const completed = await db.update(notificationOutbox).set({
         status: "sent",

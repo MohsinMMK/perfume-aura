@@ -18,7 +18,8 @@ const recheckAfterMs = 30_000;
 /**
  * Asks Cashfree about the customer's own unsettled order and settles it when
  * the money was captured. A customer may come back more than once (they can
- * resume a payment), so this repeats, at most once per `recheckAfterMs`.
+ * resume a payment), so this repeats, at most once per `recheckAfterMs`. An
+ * order already closed is asked about too: its money is recorded for a refund.
  * Answers "pending" while a payment may still be undecided.
  */
 export async function reconcileCustomerOrderPayment(
@@ -50,7 +51,7 @@ export async function reconcileCustomerOrderPayment(
     updatedAt: claimedAt,
   }).where(and(
     eq(paymentAttempts.id, attempt.id),
-    inArray(paymentAttempts.status, ["created", "pending"]),
+    inArray(paymentAttempts.status, ["created", "pending", "failed", "cancelled"]),
     or(
       sql`${paymentAttempts.customerReconciledAt} IS NULL`,
       lte(paymentAttempts.customerReconciledAt, new Date(claimedAt.getTime() - recheckAfterMs)),

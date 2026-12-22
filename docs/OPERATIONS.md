@@ -301,6 +301,11 @@ start under the approved no-GST tax setting and is refused when none is set. It
 changes no tables or grants, and the release before it keeps working on the new
 function.
 
+`0026_late_payment_recovery` is **not applied yet**. It only adds
+`record_late_storefront_cashfree_payment`, so the running release keeps working.
+Reapply the finalizer grants after it: that role alone may execute the routine,
+and the new release fails late payments without the grant.
+
 CI blocks deploys only for the merge that adds a migration; the next code merge
 deploys. Apply a merged migration straight away, before any other code merges.
 

@@ -91,7 +91,7 @@ export function customerCanAskToCancel(
 
 export type CustomerPaymentStep =
   | Readonly<{ kind: "payable"; providerSessionId: string; expiresAt: Date }>
-  | Readonly<{ kind: "confirming" | "not_completed" | "settled" }>;
+  | Readonly<{ kind: "confirming" | "not_completed" | "refund_due" | "settled" }>;
 
 /**
  * What the customer can do about an order's payment. Only an open attempt
@@ -113,6 +113,13 @@ export function customerPaymentStep(
   if (input.orderStatus === "cancelled" && input.paymentState === "failed") {
     return { kind: "not_completed" };
   }
+  // Closed with its money still here: cancelled by staff, or paid too late.
+  if (
+    input.orderStatus === "cancelled" &&
+    (input.paymentState === "paid" || input.paymentState === "partially_refunded")
+  ) {
+    return { kind: "refund_due" };
+  }
   if (input.orderStatus !== "pending") return { kind: "settled" };
   const attempt = input.attempt;
   if (
@@ -133,6 +140,7 @@ export function customerPaymentStep(
 const customerEventLabels: Readonly<Record<string, string>> = {
   order_placed: "Order placed",
   payment_confirmed: "Payment confirmed",
+  late_payment_received: "Payment received after the order closed",
   payment_failed: paymentNotCompletedLabel,
   checkout_expired: paymentNotCompletedLabel,
   order_confirmed: "Order confirmed",

@@ -29,7 +29,8 @@ import { NextRequest } from "next/server";
 import { POST as expireCheckouts } from "../app/api/internal/expire-checkouts/route";
 import { processCashfreeWebhook } from "./cashfree-webhook";
 import { finalizeCashfreePayment } from "./payment-finalization";
-import { reconcilePendingPayments } from "./payment-reconciliation";
+import { cancelCashfreePaymentAttempt } from "./payment-finalizer-client";
+import { reconcileClosedPayments, reconcilePendingPayments } from "./payment-reconciliation";
 import { reconcilePendingRefunds, sendUnsentRefunds } from "./refund-reconciliation";
 import { reconcileCustomerOrderPayment } from "./customer-payment-reconciliation";
 import { drainOrderEmailOutbox } from "./order-email-outbox";
@@ -381,6 +382,156 @@ describe("Cashfree payment and refund lifecycle", () => {
       delete process.env.STOREFRONT_MAINTENANCE_SECRET;
       delete process.env.CASHFREE_PAYMENT_TTL_MINUTES;
     }
+  });
+
+  describe("money that arrives after the order closed", () => {
+    /** Closes a fresh order, then answers Cashfree calls for a payment on it. */
+    async function closedWithPayment(orderStatus: "PAID" | "EXPIRED", reason: "expired" | "payment_failed" = "expired") {
+      const seeded = await seedPayment();
+      await db.update(checkoutSessions).set({
+        createdAt: new Date(Date.now() - 3_600_000),
+        expiresAt: new Date(Date.now() - 60_000),
+      }).where(eq(checkoutSessions.id, seeded.checkoutId));
+      await cancelCashfreePaymentAttempt({
+        paymentAttemptId: seeded.attemptId, reason, cancelledAt: new Date(),
+      });
+      const paymentId = `late-${randomUUID()}`;
+      globalThis.fetch = async (request) => {
+        const url = String(request);
+        if (!url.includes(encodeURIComponent(seeded.providerOrderId))) {
+          return Response.json(url.endsWith("/payments") ? [] : { ...paidOrder("other"), order_status: "EXPIRED" });
+        }
+        const payment = capturedPayment(seeded.providerOrderId, paymentId);
+        if (url.endsWith("/payments")) return Response.json([payment]);
+        if (url.endsWith(`/payments/${paymentId}`)) return Response.json(payment);
+        return Response.json({ ...paidOrder(seeded.providerOrderId), order_status: orderStatus });
+      };
+      return { ...seeded, paymentId };
+    }
+
+    async function stateOf(seeded: SeededPayment) {
+      const [row] = await db.select({
+        order: commerceOrders.status,
+        payment: commerceOrders.paymentState,
+        attempt: paymentAttempts.status,
+        paymentId: paymentAttempts.providerPaymentId,
+        errorCode: paymentAttempts.lastReconciliationErrorCode,
+        checkout: checkoutSessions.status,
+        cart: commerceCarts.status,
+        onHand: productVariants.quantityOnHand,
+        reserved: productVariants.qtyReserved,
+      }).from(commerceOrders)
+        .innerJoin(paymentAttempts, eq(paymentAttempts.orderId, commerceOrders.id))
+        .innerJoin(checkoutSessions, eq(checkoutSessions.id, commerceOrders.checkoutSessionId))
+        .innerJoin(commerceCarts, eq(commerceCarts.id, checkoutSessions.cartId))
+        .innerJoin(productVariants, eq(productVariants.id, seeded.variantId))
+        .where(eq(commerceOrders.id, seeded.orderId));
+      return row;
+    }
+
+    const lateKinds = async (orderId: string) => (await db.select({ kind: notificationOutbox.kind })
+      .from(notificationOutbox)
+      .innerJoin(commerceOrderEvents, eq(commerceOrderEvents.id, notificationOutbox.orderEventId))
+      .where(and(eq(commerceOrderEvents.orderId, orderId), eq(commerceOrderEvents.eventType, "late_payment_received"))))
+      .map((row) => row.kind).sort();
+
+    for (const reason of ["expired", "payment_failed"] as const) {
+      it(`records it once for a refund and sells nothing (${reason})`, async () => {
+        const seeded = await closedWithPayment("PAID", reason);
+        const before = await stateOf(seeded);
+        const finalize = () => finalizeCashfreePayment({ paymentAttemptId: seeded.attemptId, paymentId: seeded.paymentId });
+        const results = await Promise.all([finalize(), finalize()]);
+        assert.ok(results.every((result) => !result.paid), "a late payment never reports a live paid order");
+        assert.deepEqual(await finalize(), { paid: false, orderId: seeded.orderId });
+        assert.deepEqual(await stateOf(seeded), {
+          ...before, payment: "paid", attempt: "succeeded", paymentId: seeded.paymentId, errorCode: null,
+        });
+        assert.deepEqual([before?.order, before?.onHand, before?.reserved], ["cancelled", 10, 0]);
+        assert.deepEqual(await db.select({ id: stockMovements.id }).from(stockMovements)
+          .where(eq(stockMovements.refId, seeded.orderId)), []);
+        assert.deepEqual(await lateKinds(seeded.orderId), ["late_payment_received", "staff_late_payment"]);
+        await assert.rejects(
+          () => finalizeCashfreePayment({ paymentAttemptId: seeded.attemptId, paymentId: "another-payment" }),
+          /already bound to another payment/,
+        );
+      });
+    }
+
+    it("acknowledges the late webhook, then tells the customer and support", async () => {
+      await db.update(notificationOutbox).set({ status: "sent", sentAt: new Date() });
+      const seeded = await closedWithPayment("PAID");
+      const body = JSON.stringify({
+        type: "PAYMENT_SUCCESS_WEBHOOK",
+        event_time: new Date().toISOString(),
+        data: {
+          order: { order_id: seeded.providerOrderId, order_amount: 100, order_currency: "INR" },
+          payment: {
+            cf_payment_id: seeded.paymentId, payment_status: "SUCCESS", payment_amount: 100, payment_currency: "INR",
+          },
+        },
+      });
+      const metadata = { idempotencyKey: `late-${randomUUID()}`, version: "2025-01-01" } as const;
+      const deliver = () => processCashfreeWebhook(body, metadata);
+      assert.deepEqual(await deliver(), { duplicate: false, paid: false });
+      assert.deepEqual(await deliver(), { duplicate: true, paid: false });
+      assert.equal((await stateOf(seeded))?.payment, "paid");
+      const sent: string[] = [];
+      await drainOrderEmailOutbox({
+        limit: 100,
+        sendImplementation: async (mail) => { if (mail.orderNumber === seeded.providerOrderId) sent.push(mail.kind); },
+        sendAlertImplementation: async (alert) => {
+          if (alert.orderNumber === seeded.providerOrderId) sent.push(alert.kind);
+        },
+      });
+      assert.deepEqual(sent.sort(), ["late_payment_received", "staff_late_payment"], "no mail claims the payment never came");
+    });
+
+    it("records it when the customer returns to the closed order", async () => {
+      const seeded = await closedWithPayment("PAID");
+      const userId = `late-customer-${randomUUID()}`;
+      await db.insert(storefrontUser).values({
+        id: userId, name: "Late", email: `${userId}@example.invalid`, emailVerified: true,
+      });
+      await db.update(commerceOrders).set({ customerUserId: userId }).where(eq(commerceOrders.id, seeded.orderId));
+      assert.equal(await reconcileCustomerOrderPayment(userId, seeded.providerOrderId), "checked");
+      const after = await stateOf(seeded);
+      assert.deepEqual([after?.order, after?.payment], ["cancelled", "paid"]);
+    });
+
+    it("finds it without a webhook, for a week", async () => {
+      const seeded = await closedWithPayment("PAID");
+      await db.update(paymentAttempts).set({ nextReconcileAt: new Date("2099-01-01T00:00:00.000Z") })
+        .where(sql`${paymentAttempts.id} <> ${seeded.attemptId}`);
+      const setCancelledAt = (daysAgo: number) => db.update(commerceOrders)
+        .set({ cancelledAt: new Date(Date.now() - daysAgo * 86_400_000) }).where(eq(commerceOrders.id, seeded.orderId));
+      await setCancelledAt(8);
+      assert.deepEqual(await reconcileClosedPayments(), { processed: 0, recorded: 0, unconfirmed: 0, failed: 0 });
+      await setCancelledAt(6);
+      assert.deepEqual(await reconcileClosedPayments(), { processed: 1, recorded: 1, unconfirmed: 0, failed: 0 });
+      assert.equal((await stateOf(seeded))?.payment, "paid");
+      assert.deepEqual(await reconcileClosedPayments(), { processed: 0, recorded: 0, unconfirmed: 0, failed: 0 });
+    });
+
+    it("flags, but never records, a payment Cashfree does not call paid", async () => {
+      const seeded = await closedWithPayment("EXPIRED");
+      await db.update(paymentAttempts).set({ nextReconcileAt: new Date("2099-01-01T00:00:00.000Z") })
+        .where(sql`${paymentAttempts.id} <> ${seeded.attemptId}`);
+      assert.deepEqual(
+        await finalizeCashfreePayment({ paymentAttemptId: seeded.attemptId, paymentId: seeded.paymentId }),
+        { paid: false, orderId: seeded.orderId, late: "unconfirmed" },
+      );
+      assert.deepEqual(await reconcileClosedPayments(), { processed: 1, recorded: 0, unconfirmed: 1, failed: 0 });
+      assert.deepEqual(await reconcileClosedPayments(), { processed: 0, recorded: 0, unconfirmed: 0, failed: 0 });
+      const flagged = await stateOf(seeded);
+      assert.deepEqual([flagged?.payment, flagged?.errorCode], ["failed", "late_payment_unconfirmed"]);
+      assert.deepEqual(await lateKinds(seeded.orderId), []);
+
+      // A failed lookup keeps the flag staff act on.
+      globalThis.fetch = async () => { throw new Error("offline"); };
+      const later = new Date(Date.now() + 7 * 3_600_000);
+      assert.deepEqual(await reconcileClosedPayments({ now: later }), { processed: 1, recorded: 0, unconfirmed: 0, failed: 1 });
+      assert.equal((await stateOf(seeded))?.errorCode, "late_payment_unconfirmed");
+    });
   });
 
   it("acknowledges a signed event that is not about an order", async () => {

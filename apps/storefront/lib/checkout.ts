@@ -173,6 +173,7 @@ async function replayCheckout(
       payloadDigest: checkoutSessions.payloadDigest,
       customerUserId: commerceOrders.customerUserId,
       orderNumber: commerceOrders.orderNumber,
+      orderStatus: commerceOrders.status,
       providerSessionId: paymentAttempts.providerSessionId,
       paymentStatus: paymentAttempts.status,
       providerOrderExpiresAt: paymentAttempts.providerOrderExpiresAt,
@@ -186,6 +187,7 @@ async function replayCheckout(
   const providerSessionId = replayablePaymentSession({
     sameCustomer: existing.customerUserId === userId,
     sameDetails: existing.payloadDigest === expectedDigest,
+    orderStatus: existing.orderStatus,
     paymentStatus: existing.paymentStatus,
     providerSessionId: existing.providerSessionId,
     providerOrderExpiresAt: existing.providerOrderExpiresAt,

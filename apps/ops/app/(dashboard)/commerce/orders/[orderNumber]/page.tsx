@@ -274,6 +274,13 @@ export default async function CommerceOrderDetailPage({
               <Heading level={2}>Payment</Heading>
               <Token size="sm" label={humanizeCode(payment.paymentState)} color="gray" />
             </HStack>
+            {payment.hasUnconfirmedLatePayment ? (
+              <Banner
+                status="warning"
+                title="Check this payment in Cashfree"
+                description="Cashfree shows a payment made after this order closed, but does not call the order paid. Cashfree may be returning the money itself. If it is not, refund it from the Cashfree dashboard."
+              />
+            ) : null}
             <VStack gap={1}>
               <DetailRow label="Subtotal" value={formatInr(payment.subtotalAmountMinor)} />
               <DetailRow label="Shipping" value={formatInr(payment.shippingAmountMinor)} />

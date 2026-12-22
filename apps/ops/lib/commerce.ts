@@ -48,6 +48,7 @@ import {
 import {
   readCommerceOrders,
   readOrdersToPackCount,
+  readRefundsDueCount,
   type CommerceOrderRow,
 } from "@/lib/commerce-order-list";
 import {
@@ -124,7 +125,9 @@ export type CommerceOverview = {
   catalogBlocked: number;
   ordersToPack: number;
   openOrders: number;
-  paymentAttention: number;
+  /** Null for staff who cannot manage payments, so they never read a false zero. */
+  paymentAttention: number | null;
+  refundsDue: number | null;
   pendingReviews: number;
   newInquiries: number;
   openReturns: number;
@@ -142,14 +145,15 @@ export async function getCommerceOverview(): Promise<CommerceOverview> {
     "commerce.release-gates.manage",
   );
 
-  const [catalogRows, ordersToPack, orderRows, paymentRows, reviewRows, inquiryRows, returnRows, settingsRows] =
+  const [catalogRows, ordersToPack, orderRows, paymentRows, refundsDue, reviewRows, inquiryRows, returnRows, settingsRows] =
     await Promise.all([
       db.select({ total: count(productPublications.productId) }).from(productPublications).where(sql`${productPublications.status} <> 'published'`),
       readOrdersToPackCount(),
       db.select({ total: count(commerceOrders.id) }).from(commerceOrders).where(sql`${commerceOrders.status} NOT IN ('delivered', 'cancelled', 'returned')`),
       canManagePayments
         ? db.select({ total: count(paymentAttempts.id) }).from(paymentAttempts).where(sql`${paymentAttempts.provider} = 'cashfree' AND ${paymentAttempts.status} IN ('pending', 'failed')`)
-        : Promise.resolve([{ total: 0 }]),
+        : null,
+      canManagePayments ? readRefundsDueCount() : null,
       db.select({ total: count(reviews.id) }).from(reviews).where(eq(reviews.status, "pending")),
       db.select({ total: count(commerceInquiries.id) }).from(commerceInquiries).where(eq(commerceInquiries.status, "new")),
       db.select({ total: count(commerceReturns.id) }).from(commerceReturns).where(sql`${commerceReturns.status} NOT IN ('refunded', 'rejected', 'cancelled')`),
@@ -162,7 +166,8 @@ export async function getCommerceOverview(): Promise<CommerceOverview> {
     catalogBlocked: Number(catalogRows[0]?.total ?? 0),
     ordersToPack,
     openOrders: Number(orderRows[0]?.total ?? 0),
-    paymentAttention: Number(paymentRows[0]?.total ?? 0),
+    paymentAttention: paymentRows && Number(paymentRows[0]?.total ?? 0),
+    refundsDue,
     pendingReviews: Number(reviewRows[0]?.total ?? 0),
     newInquiries: Number(inquiryRows[0]?.total ?? 0),
     openReturns: Number(returnRows[0]?.total ?? 0),
