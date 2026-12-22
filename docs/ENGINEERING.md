@@ -229,6 +229,11 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   Settings signs out the others. Verification links return to sign-in through
   `customerVerificationEmailUrl`, so an expired link explains itself. Change
   password, name and account deletion have their own rate limits.
+- Outgoing mail: both apps resolve SMTP through `@perfume-aura/db/smtp-policy`,
+  which holds the approved hosts, the TLS rules and the `@perfumeaura.com`
+  sender rule. A new email kind must reach the storefront's outbox drain
+  (`order-email-outbox.ts`) before Ops queues it: the drain permanently fails a
+  kind it does not know.
 - Deletion emails open `/account/delete` (`customerDeletionEmailUrl`), which asks
   for sign-in if needed and deletes only on its button. Orders stay with no
   customer attached. Claiming a guest order writes an `order_claimed` order
@@ -379,8 +384,7 @@ and the workspace plus ops-runtime audits. Integration tests are **not** inside
 `pnpm check`.
 
 Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
-guard: `scripts/check-test-inventory.mjs`. 95 unit files (504
-cases) and 34 integration files (227 cases). DB and Ops integration use
+guard: `scripts/check-test-inventory.mjs`, which prints the file counts. DB and Ops integration use
 `--test-concurrency=1`.
 
 Ops local bootstrap:

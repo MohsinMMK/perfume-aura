@@ -879,11 +879,11 @@ Required env (hPanel only — never bake into zip):
   DATABASE_URL=<Neon pooled production>
   BETTER_AUTH_SECRET=<openssl rand -base64 32>
   BETTER_AUTH_URL=https://app.perfumeaura.com
-  SMTP_HOST=smtp.hostinger.com
+  SMTP_HOST=<approved provider host, see apps/ops/.env.example>
   SMTP_PORT=465
   SMTP_SECURE=true
-  SMTP_USER=<Hostinger mailbox>
-  SMTP_PASSWORD=<mailbox password>
+  SMTP_USER=<provider user>
+  SMTP_PASSWORD=<provider password>
   SMTP_FROM=<approved sender>
   BUSINESS_TIMEZONE=Asia/Karachi
   NODE_ENV=production

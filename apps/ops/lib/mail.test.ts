@@ -13,13 +13,13 @@ const sslEnvironment = {
   SMTP_HOST: "smtp.hostinger.com",
   SMTP_PORT: "465",
   SMTP_SECURE: "true",
-  SMTP_USER: "ops@example.com",
+  SMTP_USER: "ops@perfumeaura.com",
   SMTP_PASSWORD: "not-a-real-secret",
-  SMTP_FROM: "Perfume Aura Ops <ops@example.com>",
+  SMTP_FROM: "Perfume Aura Ops <ops@perfumeaura.com>",
 };
 
-describe("Hostinger SMTP configuration", () => {
-  it("uses implicit TLS on the primary Hostinger port", () => {
+describe("Ops SMTP configuration", () => {
+  it("uses implicit TLS on port 465", () => {
     const config = resolveSmtpConfig(sslEnvironment);
     assert.equal(config.transport.host, "smtp.hostinger.com");
     assert.equal(config.transport.port, 465);
@@ -30,7 +30,7 @@ describe("Hostinger SMTP configuration", () => {
     assert.equal(config.transport.debug, false);
   });
 
-  it("permits only explicit STARTTLS fallback settings", () => {
+  it("permits only explicit STARTTLS settings and approved providers", () => {
     const config = resolveSmtpConfig({
       ...sslEnvironment,
       SMTP_PORT: "587",

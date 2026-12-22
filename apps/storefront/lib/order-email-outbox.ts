@@ -1,8 +1,11 @@
 import {
   and,
   commerceOrderEvents,
+  commerceOrderItems,
   commerceOrders,
+  commerceReturns,
   db,
+  desc,
   eq,
   inArray,
   lte,
@@ -11,17 +14,40 @@ import {
   sql,
   shipments,
 } from "@perfume-aura/db";
-import { sendCommerceOrderEmail, type OrderMailKind } from "./customer-mail";
+import {
+  sendCommerceOrderEmail,
+  sendReturnRequestAlert,
+  type OrderMail,
+  type OrderMailKind,
+} from "./customer-mail";
+import { customerShipmentView } from "./customer-order-tracking";
+import { formatMoney } from "./money";
+
+/** Queued beside `return_requested`, and sent to support instead of the customer. */
+export const RETURN_ALERT_KIND = "staff_return_requested";
 
 const supportedKinds = new Set<OrderMailKind>([
   "order_confirmed",
   "order_shipped",
+  "order_out_for_delivery",
+  "order_delivery_failed",
+  "order_returning",
   "order_delivered",
   "order_cancelled",
   "refund_succeeded",
   "refund_processing",
   "refund_failed",
+  "return_requested",
+  "return_approved",
+  "return_received",
+  "return_rejected",
+  "return_cancelled",
 ]);
+
+/** Emails that tell the customer where the parcel is. */
+const parcelKinds = new Set<OrderMailKind>(["order_shipped", "order_out_for_delivery", "order_delivery_failed"]);
+/** Emails that carry the message staff wrote for the customer. */
+const returnReplyKinds = new Set<OrderMailKind>(["return_approved", "return_rejected", "return_cancelled"]);
 
 /** Unpaid checkouts queue `order_cancelled`, but the customer cancelled nothing. */
 const unpaidOrderEvents = new Set(["payment_failed", "checkout_expired"]);
@@ -30,10 +56,53 @@ function isOrderMailKind(value: string): value is OrderMailKind {
   return supportedKinds.has(value as OrderMailKind);
 }
 
+async function mailExtras(
+  kind: OrderMailKind,
+  message: Readonly<{
+    orderId: string;
+    totalAmountMinor: number;
+    shipment: Parameters<typeof customerShipmentView>[0];
+  }>,
+): Promise<Pick<OrderMail, "details" | "trackingUrl">> {
+  if (kind === "order_confirmed") {
+    const items = await db.select({
+      name: commerceOrderItems.productNameSnapshot,
+      sizeMl: commerceOrderItems.sizeMlSnapshot,
+      quantity: commerceOrderItems.quantity,
+    }).from(commerceOrderItems)
+      .where(eq(commerceOrderItems.orderId, message.orderId))
+      .orderBy(commerceOrderItems.createdAt, commerceOrderItems.id);
+    return {
+      details: [
+        ...items.map((item) => `${item.quantity} × ${item.name}, ${item.sizeMl} ml`),
+        `Total paid: ${formatMoney({ currency: "INR", amountMinor: message.totalAmountMinor })}`,
+      ],
+    };
+  }
+  if (parcelKinds.has(kind)) {
+    const parcel = customerShipmentView(message.shipment);
+    return {
+      details: [
+        [parcel?.courier, parcel?.trackingNumber ? `Tracking ${parcel.trackingNumber}` : null].filter(Boolean).join(" · "),
+      ],
+      trackingUrl: parcel?.trackingUrl,
+    };
+  }
+  if (returnReplyKinds.has(kind)) {
+    const [request] = await db.select({ status: commerceReturns.status, note: commerceReturns.resolutionNotes })
+      .from(commerceReturns).where(eq(commerceReturns.orderId, message.orderId))
+      .orderBy(desc(commerceReturns.requestedAt)).limit(1);
+    // A late email must not carry the note of a later step.
+    return `return_${request?.status}` === kind && request?.note ? { details: [request.note] } : {};
+  }
+  return {};
+}
+
 export async function drainOrderEmailOutbox(input: Readonly<{
   now?: Date;
   limit?: number;
   sendImplementation?: typeof sendCommerceOrderEmail;
+  sendAlertImplementation?: typeof sendReturnRequestAlert;
 }> = {}): Promise<Readonly<{ sent: number; failed: number }>> {
   const now = input.now ?? new Date();
   const limit = input.limit ?? 20;
@@ -80,9 +149,15 @@ export async function drainOrderEmailOutbox(input: Readonly<{
       kind: notificationOutbox.kind,
       eventType: commerceOrderEvents.eventType,
       email: commerceOrders.guestEmail,
+      orderId: commerceOrders.id,
       orderNumber: commerceOrders.orderNumber,
-      courier: shipments.courier,
-      trackingNumber: shipments.trackingNumber,
+      totalAmountMinor: commerceOrders.totalAmountMinor,
+      shipment: {
+        status: shipments.status,
+        courier: shipments.courier,
+        trackingNumber: shipments.trackingNumber,
+        trackingUrl: shipments.trackingUrl,
+      },
     }).from(notificationOutbox)
       .innerJoin(commerceOrderEvents, eq(commerceOrderEvents.id, notificationOutbox.orderEventId))
       .innerJoin(commerceOrders, eq(commerceOrders.id, commerceOrderEvents.orderId))
@@ -93,7 +168,8 @@ export async function drainOrderEmailOutbox(input: Readonly<{
         eq(notificationOutbox.attemptCount, claim.attemptCount),
       )).limit(1);
     if (!message) continue;
-    if (!message.email || !isOrderMailKind(message.kind)) {
+    const isAlert = message.kind === RETURN_ALERT_KIND;
+    if (!isAlert && (!message.email || !isOrderMailKind(message.kind))) {
       const invalidated = await db.update(notificationOutbox).set({
         status: "failed",
         leaseExpiresAt: null,
@@ -108,19 +184,20 @@ export async function drainOrderEmailOutbox(input: Readonly<{
       continue;
     }
     try {
-      const storefrontUrl = new URL(process.env.STOREFRONT_URL ?? "https://perfumeaura.com");
-      const details = message.kind === "order_shipped"
-        ? [message.courier, message.trackingNumber ? `Tracking ${message.trackingNumber}` : null].filter(Boolean).join(" · ")
-        : undefined;
-      await (input.sendImplementation ?? sendCommerceOrderEmail)({
-        to: message.email,
-        kind: message.kind === "order_cancelled" && unpaidOrderEvents.has(message.eventType)
-          ? "payment_not_completed"
-          : message.kind,
-        orderNumber: message.orderNumber,
-        orderUrl: new URL(`/account/orders/${encodeURIComponent(message.orderNumber)}`, storefrontUrl).toString(),
-        details,
-      });
+      if (message.email && isOrderMailKind(message.kind)) {
+        const storefrontUrl = new URL(process.env.STOREFRONT_URL ?? "https://perfumeaura.com");
+        await (input.sendImplementation ?? sendCommerceOrderEmail)({
+          to: message.email,
+          kind: message.kind === "order_cancelled" && unpaidOrderEvents.has(message.eventType)
+            ? "payment_not_completed"
+            : message.kind,
+          orderNumber: message.orderNumber,
+          orderUrl: new URL(`/account/orders/${encodeURIComponent(message.orderNumber)}`, storefrontUrl).toString(),
+          ...await mailExtras(message.kind, message),
+        });
+      } else {
+        await (input.sendAlertImplementation ?? sendReturnRequestAlert)({ orderNumber: message.orderNumber });
+      }
       const completed = await db.update(notificationOutbox).set({
         status: "sent",
         sentAt: new Date(),

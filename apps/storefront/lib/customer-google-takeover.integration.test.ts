@@ -104,7 +104,7 @@ describe("unverified Google identity cannot take over an email", () => {
       CUSTOMER_SMTP_SECURE: "true",
       CUSTOMER_SMTP_USER: "test-sender@example.test",
       CUSTOMER_SMTP_PASSWORD: randomBytes(16).toString("hex"),
-      CUSTOMER_SMTP_FROM: "Perfume Aura <test-sender@example.test>",
+      CUSTOMER_SMTP_FROM: "Perfume Aura <test-sender@perfumeaura.com>",
     });
     mock.method(nodemailer, "createTransport", () => ({
       sendMail: async (message: unknown) => {

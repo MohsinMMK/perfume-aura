@@ -4,18 +4,21 @@ import { describe, it } from "node:test";
 import {
   checkoutSessions,
   commerceCarts,
+  commerceOrderEvents,
   commerceOrderItems,
   commerceOrders,
   commerceReturnItems,
   commerceReturns,
   db,
   eq,
+  notificationOutbox,
   reviews,
   shipments,
   storefrontUser,
 } from "@perfume-aura/db";
 import { submitCustomerReview } from "./customer-reviews";
 import { requestCustomerOrderReturn } from "./customer-returns";
+import { drainOrderEmailOutbox } from "./order-email-outbox";
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["postgres:", "postgresql:"].includes(integrationDatabaseUrl.protocol));
@@ -86,16 +89,18 @@ async function seedDeliveredOrder() {
 }
 
 describe("customer return requests", () => {
-  it("creates one full-order request and rejects concurrent duplicates", async () => {
+  it("creates one request for the chosen bottles and rejects concurrent duplicates", async () => {
     const seeded = await seedDeliveredOrder();
     const attempts = await Promise.allSettled([
       requestCustomerOrderReturn(seeded.userId, {
         orderNumber: seeded.orderNumber,
         reason: "The unopened item is no longer needed",
+        items: [{ orderItemId: seeded.itemId, quantity: 1 }],
       }),
       requestCustomerOrderReturn(seeded.userId, {
         orderNumber: seeded.orderNumber,
         reason: "The unopened item is no longer needed",
+        items: [{ orderItemId: seeded.itemId, quantity: 1 }],
       }),
     ]);
     assert.equal(attempts.filter((attempt) => attempt.status === "fulfilled").length, 1);
@@ -109,7 +114,45 @@ describe("customer return requests", () => {
       quantity: commerceReturnItems.quantity,
     }).from(commerceReturnItems)
       .where(eq(commerceReturnItems.returnId, storedReturns[0]!.id));
-    assert.deepEqual(returnedItems, [{ orderItemId: seeded.itemId, quantity: 2 }]);
+    assert.deepEqual(returnedItems, [{ orderItemId: seeded.itemId, quantity: 1 }]);
+    const queued = await db.select({ kind: notificationOutbox.kind }).from(notificationOutbox)
+      .innerJoin(commerceOrderEvents, eq(commerceOrderEvents.id, notificationOutbox.orderEventId))
+      .where(eq(commerceOrderEvents.orderId, seeded.orderId));
+    assert.deepEqual(queued.map((row) => row.kind).sort(), ["return_requested", "staff_return_requested"]);
+
+    // The approval carries the message staff wrote; support gets the alert.
+    await db.update(commerceReturns).set({ status: "approved", resolutionNotes: "Send it to the Kondapur store" })
+      .where(eq(commerceReturns.id, storedReturns[0]!.id));
+    const [approved] = await db.insert(commerceOrderEvents).values({
+      orderId: seeded.orderId, eventType: "return_approved", idempotencyKey: `return-approved-${randomUUID()}`,
+    }).returning({ id: commerceOrderEvents.id });
+    await db.insert(notificationOutbox).values({ orderEventId: approved!.id, kind: "return_approved" });
+    await db.update(commerceOrders).set({ guestEmail: "buyer@example.invalid" }).where(eq(commerceOrders.id, seeded.orderId));
+    const sent: string[] = [];
+    await drainOrderEmailOutbox({
+      limit: 100,
+      sendImplementation: async (mail) => {
+        if (mail.orderNumber === seeded.orderNumber) sent.push([mail.kind, ...mail.details ?? []].join(": "));
+      },
+      sendAlertImplementation: async (alert) => {
+        if (alert.orderNumber === seeded.orderNumber) sent.push("alert");
+      },
+    });
+    assert.deepEqual(sent.sort(), ["alert", "return_approved: Send it to the Kondapur store", "return_requested"]);
+  });
+
+  it("refuses more bottles than were bought and items of another order", async () => {
+    const seeded = await seedDeliveredOrder();
+    for (const items of [
+      [{ orderItemId: seeded.itemId, quantity: 3 }],
+      [{ orderItemId: randomUUID(), quantity: 1 }],
+      [{ orderItemId: seeded.itemId, quantity: 1 }, { orderItemId: seeded.itemId, quantity: 1 }],
+    ]) {
+      await assert.rejects(
+        requestCustomerOrderReturn(seeded.userId, { orderNumber: seeded.orderNumber, reason: "Not needed", items }),
+        /do not match this order/,
+      );
+    }
   });
 
   it("fails closed when the order is not delivered", async () => {
@@ -119,6 +162,7 @@ describe("customer return requests", () => {
       requestCustomerOrderReturn(seeded.userId, {
         orderNumber: seeded.orderNumber,
         reason: "Request before delivery",
+        items: [{ orderItemId: seeded.itemId, quantity: 1 }],
       }),
       /only after delivery/,
     );
@@ -134,6 +178,7 @@ describe("customer return requests", () => {
         {
           orderNumber: seeded.orderNumber,
           reason: "Request after the return window",
+          items: [{ orderItemId: seeded.itemId, quantity: 1 }],
         },
         new Date("2026-08-09T00:00:00.000Z"),
       ),

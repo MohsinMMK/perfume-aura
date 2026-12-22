@@ -20,6 +20,7 @@ import {
   customerOrderTimeline,
   customerPaymentLabel,
   customerPaymentStep,
+  customerReturnView,
   customerShipmentView,
 } from "./customer-order-tracking";
 
@@ -116,6 +117,7 @@ export async function getCustomerOrder(userId: string, orderNumber: string) {
       id: commerceReturns.id,
       status: commerceReturns.status,
       reason: commerceReturns.reason,
+      resolutionNotes: commerceReturns.resolutionNotes,
       requestedAt: commerceReturns.requestedAt,
     }).from(commerceReturns)
       .where(eq(commerceReturns.orderId, order.id))
@@ -143,7 +145,10 @@ export async function getCustomerOrder(userId: string, orderNumber: string) {
     shipment: customerShipmentView(shipmentRow),
     returnWindowOpen: shipmentRow?.returnWindowOpen === true,
     refunds: refundRows,
-    returns: returnRows,
+    returns: returnRows.map(({ resolutionNotes, ...row }) => ({
+      ...row,
+      ...customerReturnView({ status: row.status, resolutionNotes }),
+    })),
     timeline: customerOrderTimeline(eventRows),
   };
 }

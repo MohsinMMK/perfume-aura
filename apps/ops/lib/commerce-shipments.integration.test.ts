@@ -242,7 +242,10 @@ describe("Ops shipment updates", { concurrency: false }, () => {
       .from(api.notificationOutbox)
       .innerJoin(api.commerceOrderEvents, api.eq(api.commerceOrderEvents.id, api.notificationOutbox.orderEventId))
       .where(api.eq(api.commerceOrderEvents.orderId, orderId));
-    assert.deepEqual(outbox.map((message) => message.kind).sort(), ["order_delivered", "order_shipped"]);
+    assert.deepEqual(outbox.map((message) => message.kind).sort(), [
+      "order_delivered", "order_delivery_failed", "order_delivery_failed",
+      "order_out_for_delivery", "order_out_for_delivery", "order_out_for_delivery", "order_shipped",
+    ]);
 
     const detail = await orderDetailModule.readCommerceOrderDetail(seeded.orderNumber, { canManagePayments: false });
     assert.ok(detail);

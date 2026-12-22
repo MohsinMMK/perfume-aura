@@ -31,6 +31,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       "A return can be requested only after delivery",
       "A return request already exists for this order",
       "Every order item must be fulfilled before requesting a return",
+      "The chosen items do not match this order",
       "The seven-day return request window has closed",
     ].includes(message);
     if (expected) return NextResponse.json({ error: message }, { status: 409 });

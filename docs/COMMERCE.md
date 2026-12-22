@@ -682,9 +682,11 @@ row (`target_type` `commerce_shipment`: `commerce.shipment.status_updated`,
 `.cancelled`, `.tracking_updated` or `.tracking_cleared`, with order number,
 statuses, previous and new courier/AWB and the link's host only), and, for a
 step, an order event named after the step. A save that leaves the shipment
-unchanged writes nothing. When the order moves to shipped or delivered the same
-transaction queues an `order_shipped`/`order_delivered` email in
-`notification_outbox`; nothing is sent until customer SMTP exists. Without
+unchanged writes nothing. The same transaction queues the customer's
+email in `notification_outbox`: shipped, out for delivery, delivery failed,
+returning to us, delivered. Emails carry the courier, AWB and checked tracking
+link, never the staff failure reason; nothing is sent until customer SMTP
+exists. Without
 `commerce.refunds.manage`, order history names only order and fulfilment
 milestones (placed, cancelled, packed, booked, shipped, out for delivery,
 delivery failed, delivered, returned); any other event that changed the order
@@ -713,6 +715,14 @@ Coming back: marking a return received (`commerce.support.manage`) or receiving
 an RTO parcel (`commerce.shipments.update`, once per order) asks how many
 bottles of each item are fit to sell and restocks only those. Neither sends a
 refund; that stays a separate `commerce.refunds.manage` action.
+
+Returns: the customer picks which bottles and how many, once per order, within
+seven days of delivery. The request emails the customer and alerts
+`CUSTOMER_INQUIRY_NOTIFICATION_TO`; each answer (approved, received, not
+approved, cancelled) emails the customer with staff's "Message to the
+customer", which the order page also shows. Staff can mark a return refunded
+once Cashfree confirms the full refund, or a partial refund made after the
+request.
 
 Every action above locks the order row first and writes `ops_audit_events` with
 the staff actor in the same transaction: `commerce.order.cancelled`,
