@@ -94,7 +94,7 @@ outside it is still open.
 ## Active release locks
 
 Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.31`, ESLint `10.17`,
-Sentry `11.28.0`, Sharp `0.35.6`, Nodemailer `10.6.8`, PostHog `1.467.2`, Astryx
+Sentry `11.28.0`, Sharp `0.35.6`, Nodemailer `10.6.10`, PostHog `1.467.3`, Astryx
 `0.7.31` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
 (GHSA-rfgr-cjwv-66j6) and both audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
 the protected context keeps its `postgresql-16-integration` name. Docker Hub has
@@ -102,9 +102,7 @@ since republished that tag under a new digest: review the image lock deliberatel
 
 Next dependency pass: run `pnpm outdated -r`, which applies the 24h quarantine,
 and keep `pnpm check` and both audits green. Waiting on the quarantine, with the
-time each clears: Nodemailer `10.6.10` (2026-12-22 08:15 UTC; a security release
-for user-supplied addresses, so take it before customer auth or staff invites
-open), PostHog `1.467.3` (2026-12-22 02:41 UTC), Astryx `0.7.32` (2026-12-22
+time each clears: Astryx `0.7.32` (2026-12-22
 17:53 UTC) and `ip-address` `10.7.8` (2026-12-22 22:15 UTC). Held: the `deploy/postgres-vps`
 production database images (`18.6` runs, `18.7` is out), which change only with a
 production verifier run (see Operations).
@@ -112,7 +110,8 @@ production verifier run (see Operations).
 All remain false: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
 `STOREFRONT_INQUIRIES_ENABLED`, `STOREFRONT_POLICIES_PUBLISHED`,
-`STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`, `OPS_TWO_FACTOR_REQUIRED`, and
+`STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`,
+`STOREFRONT_INQUIRY_EMAIL_ENABLED`, `OPS_TWO_FACTOR_REQUIRED`, and
 `OPS_STAFF_INVITES_ENABLED`.
 Database checkout must also remain disabled.
 
