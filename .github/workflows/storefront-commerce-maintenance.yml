@@ -57,16 +57,6 @@ jobs:
           curl --fail --silent --show-error --retry 2 --connect-timeout 10
           -X POST -H "Authorization: Bearer ${MAINTENANCE_SECRET}"
           https://perfumeaura.com/api/internal/send-order-emails
-      - name: Deliver inquiry notifications
-        id: inquiry_email
-        if: always()
-        continue-on-error: true
-        env:
-          MAINTENANCE_SECRET: ${{ secrets.STOREFRONT_MAINTENANCE_SECRET }}
-        run: >-
-          curl --fail --silent --show-error --retry 2 --connect-timeout 10
-          -X POST -H "Authorization: Bearer ${MAINTENANCE_SECRET}"
-          https://perfumeaura.com/api/internal/send-inquiry-notifications
       - name: Require every maintenance stream to succeed
         if: always()
         env:
@@ -74,11 +64,23 @@ jobs:
           EXPIRY_OUTCOME: ${{ steps.expiry.outcome }}
           REFUND_OUTCOME: ${{ steps.refunds.outcome }}
           EMAIL_OUTCOME: ${{ steps.email.outcome }}
-          INQUIRY_EMAIL_OUTCOME: ${{ steps.inquiry_email.outcome }}
         run: |
           set -euo pipefail
           [[ "$PAYMENT_OUTCOME" == "success" ]]
           [[ "$EXPIRY_OUTCOME" == "success" ]]
           [[ "$REFUND_OUTCOME" == "success" ]]
           [[ "$EMAIL_OUTCOME" == "success" ]]
-          [[ "$INQUIRY_EMAIL_OUTCOME" == "success" ]]
+
+  # Contact-form mail has its own switch: the form can open before checkout.
+  inquiry-email:
+    if: vars.STOREFRONT_INQUIRY_EMAIL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Deliver inquiry notifications
+        env:
+          MAINTENANCE_SECRET: ${{ secrets.STOREFRONT_MAINTENANCE_SECRET }}
+        run: >-
+          curl --fail --silent --show-error --retry 2 --connect-timeout 10
+          -X POST -H "Authorization: Bearer ${MAINTENANCE_SECRET}"
+          https://perfumeaura.com/api/internal/send-inquiry-notifications

@@ -3,51 +3,66 @@ import {
   perfumeAuraStoreAddress,
 } from "./store-location";
 
-export const faqItems = [
-  {
-    question: "What is Perfume Aura?",
-    answer:
-      "Perfume Aura is a fragrance store in Kondapur, Hyderabad. The website lets visitors explore the Inspired Series and Signature Series and learn how to choose a scent. Contact the store on WhatsApp for current product details; online checkout is not available.",
-  },
-  {
-    question: "Where is the Perfume Aura Hyderabad store?",
-    answer: `The store is at ${perfumeAuraStoreAddress}. The official Google Maps listing identifies perfumeaura.com as the store website.`,
-    href: perfumeAuraGoogleMapsUrl,
-    linkLabel: "Open Perfume Aura Hyderabad in Google Maps",
-  },
-  {
-    question: "How do I choose a perfume?",
-    answer:
-      "Start with the mood you want, then compare fragrance family, intensity, and the occasions when you expect to wear it. Test one perfume at a time on clean skin and notice how it changes before deciding.",
-  },
-  {
-    question: "What do top, heart, and base notes mean?",
-    answer:
-      "Top notes shape the opening, heart notes form the central character, and base notes are the later foundation. The complete composition matters more than choosing from one note in isolation.",
-  },
-  {
-    question: "Should I test perfume on paper or skin?",
-    answer:
-      "Paper is useful for a first comparison. A careful skin test gives better personal context because warmth, environment, and perception can change how a composition feels to you.",
-  },
-  {
-    question: "Is the online store open?",
-    answer:
-      "Not yet. Online checkout is not available while product, payment, delivery, and policy details are being completed.",
-  },
-  {
-    question: "Which sizes are planned?",
-    answer:
-      "Standard scents are planned in 30 ml, 50 ml, and 100 ml. Signature scents are planned in 50 ml and 105 ml. No 10 ml product or discovery set is available for sale.",
-  },
-  {
-    question: "How will payments work?",
-    answer:
-      "Checkout will be prepaid through Cashfree UPI. Google Pay and other supported UPI apps may appear when available for your device. Cash on delivery will not be offered. Payment is not available yet.",
-  },
-  {
-    question: "Where will you deliver?",
-    answer:
-      "Delivery will start within Telangana. Fees, courier details, and delivery estimates will be published with the shipping policy.",
-  },
-] as const;
+export type FaqItem = Readonly<{ question: string; answer: string; href?: string; linkLabel?: string }>;
+
+/** Answers follow the real checkout state, so opening the store needs no edit here. */
+export function createFaqItems(isCheckoutOpen: boolean): readonly FaqItem[] {
+  return [
+    {
+      question: "What is Perfume Aura?",
+      answer:
+        isCheckoutOpen
+          ? "Perfume Aura is a fragrance store in Kondapur, Hyderabad. Explore the Inspired Series and Signature Series on this website, then buy online for delivery within Telangana or visit the store."
+          : "Perfume Aura is a fragrance store in Kondapur, Hyderabad. The website lets visitors explore the Inspired Series and Signature Series and learn how to choose a scent. Contact the store on WhatsApp for current product details; online checkout is not available.",
+    },
+    {
+      question: "Where is the Perfume Aura Hyderabad store?",
+      answer: `The store is at ${perfumeAuraStoreAddress}. The official Google Maps listing identifies perfumeaura.com as the store website.`,
+      href: perfumeAuraGoogleMapsUrl,
+      linkLabel: "Open Perfume Aura Hyderabad in Google Maps",
+    },
+    {
+      question: "How do I choose a perfume?",
+      answer:
+        "Start with the mood you want, then compare fragrance family, intensity, and the occasions when you expect to wear it. Test one perfume at a time on clean skin and notice how it changes before deciding.",
+    },
+    {
+      question: "What do top, heart, and base notes mean?",
+      answer:
+        "Top notes shape the opening, heart notes form the central character, and base notes are the later foundation. The complete composition matters more than choosing from one note in isolation.",
+    },
+    {
+      question: "Should I test perfume on paper or skin?",
+      answer:
+        "Paper is useful for a first comparison. A careful skin test gives better personal context because warmth, environment, and perception can change how a composition feels to you.",
+    },
+    {
+      question: "Is the online store open?",
+      answer:
+        isCheckoutOpen
+          ? "Yes. Sign in, check your PIN code, and pay by UPI. We currently deliver within Telangana only."
+          : "Not yet. Online checkout is not available while product, payment, delivery, and policy details are being completed.",
+    },
+    {
+      question: isCheckoutOpen ? "Which sizes can I buy?" : "Which sizes are planned?",
+      answer:
+        isCheckoutOpen
+          ? "Inspired Series scents come in 30 ml, 50 ml, and 100 ml. Signature Series scents come in 50 ml and 105 ml. Each product page shows the sizes in stock."
+          : "Standard scents are planned in 30 ml, 50 ml, and 100 ml. Signature scents are planned in 50 ml and 105 ml. No 10 ml product or discovery set is available for sale.",
+    },
+    {
+      question: isCheckoutOpen ? "How do I pay?" : "How will payments work?",
+      answer:
+        isCheckoutOpen
+          ? "You pay by UPI through Cashfree when you order. Google Pay and other supported UPI apps may appear when available for your device. Cash on delivery is not offered."
+          : "Checkout will be prepaid through Cashfree UPI. Google Pay and other supported UPI apps may appear when available for your device. Cash on delivery will not be offered. Payment is not available yet.",
+    },
+    {
+      question: isCheckoutOpen ? "Where do you deliver?" : "Where will you deliver?",
+      answer:
+        isCheckoutOpen
+          ? "We deliver within Telangana. Delivery costs ₹99, and is free on orders of ₹999 or more. Enter your PIN code on a product page to see its delivery estimate."
+          : "Delivery will start within Telangana. Fees, courier details, and delivery estimates will be published with the shipping policy.",
+    },
+  ];
+}

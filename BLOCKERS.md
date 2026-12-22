@@ -11,7 +11,8 @@ owns the provider checklists.
 and staff flag off. Customer accounts (sign-up, password reset, settings,
 addresses, orders), checkout, Cashfree UPI with payment recovery, order
 tracking and Ops order handling from payment through delivery, cancellation,
-returns and refund are built. Nobody can buy yet. That waits on owner KYC with
+returns and refund are built, as are Shiprocket booking, product photos and a
+launch check that lists what is still missing. Nobody can buy yet. That waits on owner KYC with
 the providers, the Telangana PIN list, the catalog and SMTP, then on launch
 approval.
 
@@ -35,7 +36,9 @@ wallets or submit KYC. These steps are yours.
    Settings. Until then checkout delivers nowhere.
 5. **Policy pages** (Cashfree reviews the live site, so do this before Cashfree
    KYC): put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
-   storefront env, then set `STOREFRONT_POLICIES_PUBLISHED=true` and deploy.
+   storefront env. Then an engineer opens `STOREFRONT_POLICIES_PUBLISHED` in
+   Compose; the env file alone changes nothing
+   ([Operations](docs/OPERATIONS.md#launch-check)).
    The shipping page says 1 to 15 business days by PIN code; keep every PIN's
    range inside that.
 6. **Cashfree, in writing:** ask whether `Inspired by <brand>` listings are
@@ -139,4 +142,10 @@ Release flags open one at a time, only after explicit launch approval and the
 [Commerce launch gates](docs/COMMERCE.md#launch-gates). All of them stay false
 until then. Set the GitHub variable `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`
 to `true` in the same release that opens checkout: that job closes unpaid
-orders, releases their stock and sends the order emails.
+orders, releases their stock and sends the order emails. Set
+`STOREFRONT_INQUIRY_EMAIL_ENABLED` when the contact form opens.
+
+Before asking for approval, run the
+[launch check](docs/OPERATIONS.md#launch-check); `isReadyToOpen` must be `true`.
+Opening the public catalog replaces the 114 listed scents with only the products
+published in Ops, so publish those first.

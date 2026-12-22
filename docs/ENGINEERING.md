@@ -322,6 +322,11 @@ owns booking, and `POST /api/webhooks/parcel-updates` receives courier updates.
 Remote calls run outside transactions; booking state has no table but is folded
 from `shipment_events` metadata (`shiprocket-booking-state.ts`), so each step is
 saved before the next call.
+Catalog: `lib/commerce-catalog.ts` owns the product photo, the publication
+blockers and series-page placement. Refusals reach staff through
+`runCommerceChangeFor` (`lib/commerce-refusal.ts`); anything else stays generic.
+The storefront's `commercePolicyIssues` (`lib/commerce-policy.ts`) is the one
+list of settings that block checkout; the launch check reads it too.
 The storefront reads shipments only through `lib/customer-orders.ts`, whose
 projection (`lib/customer-order-tracking.ts`) returns status label, courier,
 AWB and a re-validated link and an allow-listed event timeline, never notes,

@@ -251,6 +251,8 @@ export function createProductStructuredData(
     description: string;
     image: string;
     publicSku: string | null;
+    /** Sizes on sale; leave out while checkout is closed. */
+    offers?: readonly Readonly<{ sizeMl: number; sku: string | null; amountMinor: number; isAvailable: boolean }>[];
   }>,
   origin = getStorefrontOrigin(),
 ) {
@@ -268,6 +270,17 @@ export function createProductStructuredData(
         productID: product.id,
         ...(product.publicSku ? { sku: product.publicSku } : {}),
         url: pageUrl,
+        ...(product.offers?.length ? {
+          offers: product.offers.map((offer) => ({
+            "@type": "Offer",
+            name: `${product.name} ${offer.sizeMl} ml`,
+            ...(offer.sku ? { sku: offer.sku } : {}),
+            url: pageUrl,
+            priceCurrency: "INR",
+            price: (offer.amountMinor / 100).toFixed(2),
+            availability: offer.isAvailable ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+          })),
+        } : {}),
       },
       {
         "@type": "BreadcrumbList",

@@ -84,6 +84,9 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
         description: product.seoDescription ?? product.summary,
         image: product.socialImage,
         publicSku: product.publicSku,
+        offers: commercePolicy ? product.variants.flatMap((variant) => variant.price
+          ? [{ sizeMl: variant.sizeMl, sku: variant.sku, amountMinor: variant.price.amountMinor, isAvailable: variant.purchasable }]
+          : []) : undefined,
       })
     : null;
   const detailValue = (value: string) => product.publicationState === "published" ? value : "Details coming soon";

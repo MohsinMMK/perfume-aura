@@ -16,6 +16,7 @@ import { StackAtmosphere } from "@/components/stack-atmosphere";
 import { ProductCard } from "@/components/product-card";
 import { ScentAudienceSection } from "@/components/scent-audience-section";
 import { getFeaturedProducts, getStorefrontProducts } from "@/lib/catalog";
+import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
 import {
   createHomeStructuredData,
   createShareMetadata,
@@ -84,9 +85,10 @@ const proofRows: readonly Readonly<{
 ];
 
 export default async function HomePage() {
-  const [featuredProducts, products] = await Promise.all([
+  const [featuredProducts, products, commercePolicy] = await Promise.all([
     getFeaturedProducts(),
     getStorefrontProducts(),
+    loadApprovedCommercePolicy(),
   ]);
   const structuredData = createHomeStructuredData();
 
@@ -177,7 +179,7 @@ export default async function HomePage() {
             Perfume Aura is a fragrance store in Kondapur, Hyderabad. Explore the Inspired Series and Signature Series, then compare the mood, notes, and intensity that suit you.
             {" "}<Link href="/fragrance-guide" className="underline underline-offset-4 hover:text-[var(--aura-ivory)]">Browse scents by family, weather and time of day</Link>
             {" "}or <Link href="/about" className="underline underline-offset-4 hover:text-[var(--aura-ivory)]">find the Kondapur store</Link>.
-            Contact us on WhatsApp to confirm product details; online checkout is not available.
+            {commercePolicy ? " Pay by UPI online. We currently deliver within Telangana only." : " Contact us on WhatsApp to confirm product details; online checkout is not available."}
           </p>
           <div className="aura-product-grid aura-home-product-grid grid gap-[var(--aura-gap)] lg:gap-[var(--aura-gap-lg)]">
             {featuredProducts.map((product, index) => (

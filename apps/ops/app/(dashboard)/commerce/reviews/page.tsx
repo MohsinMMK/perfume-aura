@@ -36,7 +36,7 @@ export default async function CommerceReviewsPage() {
                 <Heading level={2}>{review.title ?? "Untitled review"}</Heading>
                 <Token size="sm" label={review.status} color={reviewColor(review.status)} />
               </HStack>
-              <Text as="p" color="secondary" hasTabularNumbers>{review.rating}/5 · {review.createdAt.toLocaleDateString("en-IN")}</Text>
+              <Text as="p" color="secondary" hasTabularNumbers>{review.productName} · {review.rating}/5 · {review.createdAt.toLocaleDateString("en-IN")}</Text>
             </VStack>
             <Text as="p" className="leading-6">{review.body}</Text>
             <ReviewModerationForm reviewId={review.id} status={review.status} />

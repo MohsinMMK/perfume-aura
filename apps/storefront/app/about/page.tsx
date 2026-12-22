@@ -12,6 +12,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { DiscoveryGuideLinks } from "@/components/discovery-guide-links";
 import { StoreVisitSection } from "@/components/store-visit-section";
+import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
 import {
   aboutPageDescription,
   createAboutStructuredData,
@@ -95,7 +96,8 @@ const principles: readonly Readonly<{
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const commercePolicy = await loadApprovedCommercePolicy();
   const structuredData = createAboutStructuredData();
 
   return (
@@ -245,7 +247,7 @@ export default function AboutPage() {
           </h2>
           <div className="mt-14 space-y-7 border-y border-dashed border-[color:var(--aura-rule)] py-10 text-base leading-8 text-[color:rgb(245_228_199_/_72%)] sm:text-lg sm:leading-9">
             <p className="first-letter:float-left first-letter:mr-3 first-letter:font-display first-letter:text-[5.5rem] first-letter:leading-[0.8] first-letter:text-[var(--aura-brass)]">Perfume Aura is a fragrance store in Kondapur, Hyderabad, expressed through black glass, rich product color, and a direct path from mood to scent.</p>
-            <p>Explore the Inspired Series and Signature Series on the website to make a shortlist. Compare the fragrance family, notes, and intensity with the settings where you expect to wear it, then contact the store on WhatsApp for current product details. Online checkout is not available.</p>
+            <p>Explore the Inspired Series and Signature Series on the website to make a shortlist. Compare the fragrance family, notes, and intensity with the settings where you expect to wear it,{" "}{commercePolicy ? "then order online for delivery within Telangana or visit the store." : "then contact the store on WhatsApp for current product details. Online checkout is not available."}</p>
             <p>A useful shortlist starts with what you enjoy: a fresh opening, a floral centre, warmer woods, or a quieter presence. Our fragrance guides explain how to compare these directions and test a perfume on paper and skin without relying on a promised wear time.</p>
           </div>
           <p className="mt-6 text-right font-display text-xl text-[var(--aura-brass)]">Perfume Aura, Kondapur</p>

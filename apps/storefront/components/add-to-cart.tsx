@@ -25,6 +25,7 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
     [product.variants, variantId],
   );
   const purchasable = Boolean(variant?.purchasable && variant.price);
+  const unavailableLabel = product.publicationState === "published" ? "Sold out" : "Not available yet";
   const addToCartTotal = variant?.price
     ? {
         ...variant.price,
@@ -123,7 +124,7 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
         onClick={submit}
         data-floating-action-avoid
       >
-        <span>{purchasable ? loading ? "Updating cart…" : "Add to cart" : "Not available yet"}</span>
+        <span>{purchasable ? loading ? "Updating cart…" : "Add to cart" : unavailableLabel}</span>
         <span aria-live="polite">
           {addToCartTotal ? formatMoney(addToCartTotal) : "Unpriced"}
         </span>
@@ -166,7 +167,7 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
           disabled={!purchasable || loading}
           onClick={submit}
         >
-          <span>{purchasable ? loading ? "Updating cart…" : "Add to cart" : "Not available yet"}</span>
+          <span>{purchasable ? loading ? "Updating cart…" : "Add to cart" : unavailableLabel}</span>
           <span aria-live="polite">
             {addToCartTotal ? formatMoney(addToCartTotal) : "Unpriced"}
           </span>

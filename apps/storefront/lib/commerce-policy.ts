@@ -27,6 +27,24 @@ type CommercePolicySettings = Readonly<{
   checkoutEnabled: boolean;
 }>;
 
+/** Why saved commerce settings do not allow checkout; empty when they do. */
+export function commercePolicyIssues(settings: CommercePolicySettings | null | undefined): readonly string[] {
+  if (!settings) return ["Commerce settings are not saved"];
+  return ([
+    [isCheckoutTaxTreatment(settings.taxTreatment), "Tax treatment is not chosen"],
+    [settings.taxPolicyApproved && settings.taxApprovalReference?.trim(), "Tax policy is not approved"],
+    [settings.catalogLegalApproved && settings.legalApprovalReference?.trim(), "Catalog legal review is not approved"],
+    [settings.supportOperationsApproved, "Support is not approved"],
+    [settings.shippingPolicyApproved, "Shipping policy is not approved"],
+    [settings.returnsPolicyApproved, "Returns policy is not approved"],
+    [settings.cancellationPolicyApproved, "Cancellation policy is not approved"],
+    [settings.flatShippingAmountMinor === 9_900, "Delivery fee must be ₹99"],
+    [settings.freeShippingThresholdMinor === 99_900, "Free delivery must start at ₹999"],
+    [settings.supportChannel?.toLowerCase() === "support@perfumeaura.com", "Support channel must be support@perfumeaura.com"],
+    [settings.checkoutEnabled, "Checkout is off"],
+  ] as const).flatMap(([isMet, issue]) => (isMet ? [] : [issue]));
+}
+
 export function resolveApprovedCommercePolicy(
   settings: CommercePolicySettings | null | undefined,
   release: Readonly<{ publicRelease: boolean; checkoutReleaseApproved: boolean }>,
@@ -34,19 +52,10 @@ export function resolveApprovedCommercePolicy(
   if (
     !release.publicRelease ||
     !release.checkoutReleaseApproved ||
-    !settings?.checkoutEnabled ||
-    !isCheckoutTaxTreatment(settings.taxTreatment) ||
-    !settings.taxPolicyApproved ||
-    !settings.taxApprovalReference?.trim() ||
-    !settings.catalogLegalApproved ||
-    !settings.legalApprovalReference?.trim() ||
-    !settings.supportOperationsApproved ||
-    !settings.shippingPolicyApproved ||
-    !settings.returnsPolicyApproved ||
-    !settings.cancellationPolicyApproved ||
-    settings.flatShippingAmountMinor !== 9_900 ||
-    settings.freeShippingThresholdMinor !== 99_900 ||
-    settings.supportChannel?.toLowerCase() !== "support@perfumeaura.com"
+    !settings ||
+    settings.flatShippingAmountMinor === null ||
+    settings.freeShippingThresholdMinor === null ||
+    commercePolicyIssues(settings).length > 0
   ) return null;
 
   return {
@@ -60,13 +69,7 @@ export function resolveApprovedCommercePolicy(
   };
 }
 
-export async function loadApprovedCommercePolicy(): Promise<ApprovedCommercePolicy | null> {
-  if (
-    !process.env.DATABASE_URL ||
-    !isPublicCatalogEnabled() ||
-    process.env.STOREFRONT_CHECKOUT_RELEASE_APPROVED !== "true"
-  ) return null;
-
+async function loadCommerceSettings(): Promise<CommercePolicySettings | undefined> {
   const [settings] = await db.select({
     flatShippingAmountMinor: commerceSettings.flatShippingAmountMinor,
     freeShippingThresholdMinor: commerceSettings.freeShippingThresholdMinor,
@@ -84,8 +87,22 @@ export async function loadApprovedCommercePolicy(): Promise<ApprovedCommercePoli
   }).from(commerceSettings)
     .where(eq(commerceSettings.id, "primary"))
     .limit(1);
+  return settings;
+}
 
-  return resolveApprovedCommercePolicy(settings, {
+/** Reads the saved settings whether or not the store is released. */
+export async function loadCommercePolicyIssues(): Promise<readonly string[]> {
+  return commercePolicyIssues(await loadCommerceSettings());
+}
+
+export async function loadApprovedCommercePolicy(): Promise<ApprovedCommercePolicy | null> {
+  if (
+    !process.env.DATABASE_URL ||
+    !isPublicCatalogEnabled() ||
+    process.env.STOREFRONT_CHECKOUT_RELEASE_APPROVED !== "true"
+  ) return null;
+
+  return resolveApprovedCommercePolicy(await loadCommerceSettings(), {
     publicRelease: isPublicCatalogEnabled(),
     checkoutReleaseApproved: process.env.STOREFRONT_CHECKOUT_RELEASE_APPROVED === "true",
   });

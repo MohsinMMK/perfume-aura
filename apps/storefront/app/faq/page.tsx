@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { DiscoveryGuideLinks } from "@/components/discovery-guide-links";
 import { EditorialPage } from "@/components/editorial-page";
-import { faqItems } from "@/lib/faq";
+import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
+import { createFaqItems } from "@/lib/faq";
 import { createFaqStructuredData, createShareMetadata, serializeJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -16,7 +17,9 @@ export const metadata: Metadata = {
   }),
 };
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const isCheckoutOpen = (await loadApprovedCommercePolicy()) !== null;
+  const faqItems = createFaqItems(isCheckoutOpen);
   const structuredData = createFaqStructuredData(faqItems);
 
   return (
@@ -25,7 +28,7 @@ export default function FaqPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
-      <EditorialPage eyebrow="Clear answers" title="Frequently asked questions" intro="Only confirmed shopping details appear here. Policies will be added when they are complete and ready to publish.">
+      <EditorialPage eyebrow="Clear answers" title="Frequently asked questions" intro={isCheckoutOpen ? "How to choose, order, pay and get your perfume delivered." : "Only confirmed shopping details appear here. Policies will be added when they are complete and ready to publish."}>
         <div className="divide-y divide-[color:var(--aura-rule)] border-y border-[color:var(--aura-rule)]">
           {faqItems.map((item) => (
             <details key={item.question} className="group open:bg-white/5">
@@ -36,7 +39,7 @@ export default function FaqPage() {
               </summary>
               <div className="px-5 pb-6 text-sm leading-7 text-[color:rgb(245_228_199_/_74%)]">
                 <p>{item.answer}</p>
-                {"href" in item ? (
+                {item.href ? (
                   <a
                     href={item.href}
                     target="_blank"

@@ -1,0 +1,129 @@
+/**
+ * Catalog steps against a guarded disposable loopback PostgreSQL database: a
+ * photo is read from the storefront and saved unapproved, every missing step is
+ * named, and publishing fills the product's series page.
+ */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { after, before, describe, it, mock } from "node:test";
+import { requireDisposableTestDatabaseUrl } from "../../../packages/db/src/test-database-guard";
+import type { ReviewedPublicationContent } from "./catalog-approval-policy";
+
+process.env.DATABASE_URL = requireDisposableTestDatabaseUrl(process.env.TEST_DATABASE_URL);
+
+const content: ReviewedPublicationContent = {
+  topNotes: ["Bergamot"], heartNotes: ["Rose"], baseNotes: ["Oud"],
+  contentFields: {
+    audience: "Everyone", concentration: "Parfum", ingredients: "Alcohol", intensity: "Bold", longevityGuidance: "Varies",
+    longDescription: "Long", occasion: "Evening", publicName: "Test", publicSlug: "test", scentFamily: "Woody", season: "Winter",
+    seoDescription: "Seo", seoTitle: "Seo", shortDescription: "Short", sillage: "Moderate", usageInstructions: "Spray",
+  },
+};
+
+describe("Ops catalog steps", { concurrency: false }, () => {
+  let database: typeof import("@perfume-aura/db");
+  let catalog: typeof import("./commerce-catalog");
+  let photo: Buffer;
+  let served: () => Response;
+  const suffix = randomUUID().slice(0, 8);
+  let productId = "";
+  let variantId = "";
+  const userId = `catalog-owner-${suffix}`;
+
+  before(async () => {
+    database = await import("@perfume-aura/db");
+    catalog = await import("./commerce-catalog");
+    photo = await readFile(new URL("../../storefront/public/images/bottle-50ml.webp", import.meta.url));
+    mock.method(globalThis, "fetch", async (input: string) => {
+      assert.ok(input.startsWith("https://perfumeaura.com/images/"));
+      return served();
+    });
+    const { db, eq, productSeries, products, productVariants, user } = database;
+    await db.insert(user).values({ id: userId, name: "Owner", email: `${userId}@example.invalid`, emailVerified: true });
+    const [series] = await db.select({ id: productSeries.id }).from(productSeries).where(eq(productSeries.slug, "signature"));
+    assert.ok(series);
+    const [product] = await db.insert(products).values({ name: `Photo ${suffix}`, slug: `photo-${suffix}`, seriesId: series.id, status: "active" }).returning({ id: products.id });
+    assert.ok(product);
+    productId = product.id;
+    const [variant] = await db.insert(productVariants).values({ productId, sku: `PHOTO-${suffix}`, sizeMl: 50, status: "active" }).returning({ id: productVariants.id });
+    assert.ok(variant);
+    variantId = variant.id;
+  });
+  after(async () => {
+    mock.restoreAll();
+    await database.pool.end();
+  });
+
+  const media = () => database.db.select().from(database.productMedia).where(database.eq(database.productMedia.productId, productId));
+  const input = (path: string, altText = "Bottle on a dark table") => ({ productId, path, altText });
+  const blockers = (value = content, isStockRequired = true) =>
+    database.db.transaction((transaction) => catalog.findPublicationBlockers(transaction, productId, value, isStockRequired));
+
+  it("accepts only a storefront photo path", () => {
+    const accepts = (path: string) => catalog.productPhotoSchema.safeParse(input(path)).success;
+    assert.equal(accepts("/images/signature/night-oud.webp"), true);
+    for (const path of ["//evil.example/a.webp", "https://evil.example/a.webp", "/images/../secret.webp", "/images/a.svg", "/images/a.webp?x=1", "/brand/a.webp"]) {
+      assert.equal(accepts(path), false, path);
+    }
+  });
+
+  it("refuses a photo the storefront does not serve and saves nothing", async () => {
+    served = () => new Response(null, { status: 404 });
+    await assert.rejects(catalog.setProductPhoto(input("/images/missing.webp"), userId), /no photo at this path/);
+    served = () => new Response("<html>".repeat(20));
+    await assert.rejects(catalog.setProductPhoto(input("/images/page.webp"), userId), /did not return a WebP photo/);
+    assert.equal((await media()).length, 0);
+  });
+
+  it("saves the photo with its real size, and a changed photo loses its approval", async () => {
+    served = () => new Response(new Uint8Array(photo));
+    await catalog.setProductPhoto(input("/images/bottle-50ml.webp"), userId);
+    const [saved] = await media();
+    assert.ok(saved);
+    assert.deepEqual([saved.kind, saved.position, saved.approvedAt], ["pack", 0, null]);
+    assert.ok(saved.width > 100 && saved.height > 100);
+
+    const { db, eq, productMedia } = database;
+    await db.update(productMedia).set({ approvedAt: new Date(), approvalReference: "photo-ok" }).where(eq(productMedia.id, saved.id));
+    await catalog.setProductPhoto(input("/images/bottle-50ml.webp"), userId);
+    assert.ok((await media())[0]?.approvedAt, "saving the same photo changes nothing");
+    await catalog.setProductPhoto(input("/images/bottle-100ml.webp"), userId);
+    const after = await media();
+    assert.equal(after.length, 1);
+    assert.deepEqual([after[0]?.id, after[0]?.storageKey, after[0]?.approvedAt], [saved.id, "/images/bottle-100ml.webp", null]);
+  });
+
+  it("names every missing step, then none", async () => {
+    const { db, eq, productMedia, productVariants, variantPrices } = database;
+    assert.deepEqual(await blockers({ ...content, topNotes: [], contentFields: { ...content.contentFields, scentFamily: null } }), [
+      "fill in scent family, top notes", "50 ml has no approved price", "50 ml has no cost", "50 ml has no stock", "a photo is not approved",
+    ]);
+    await db.insert(variantPrices).values({ variantId, amountMinor: 120_000, approvedAt: new Date(), approvalReference: "price-ok", active: false });
+    await db.update(productVariants).set({ costCents: 40_000 }).where(eq(productVariants.id, variantId));
+    await db.update(productMedia).set({ approvedAt: new Date(), approvalReference: "photo-ok" }).where(eq(productMedia.productId, productId));
+    assert.deepEqual(await blockers(), ['50 ml is not "Active for sale"', "50 ml has no stock"]);
+    await db.update(variantPrices).set({ active: true }).where(eq(variantPrices.variantId, variantId));
+    assert.deepEqual(await blockers(content, false), [], "a product on sale may sell out");
+    await db.update(productVariants).set({ quantityOnHand: 3 }).where(eq(productVariants.id, variantId));
+    assert.deepEqual(await blockers(), []);
+  });
+
+  it("lists the product once on its series page and moves it when the series changes", async () => {
+    const { db, eq, commerceCollectionProducts, commerceCollections, productSeries, products } = database;
+    const place = () => db.transaction((transaction) => catalog.placeInSeriesCollection(transaction, productId));
+    const slugs = async () => (await db.select({ slug: commerceCollections.slug }).from(commerceCollectionProducts)
+      .innerJoin(commerceCollections, eq(commerceCollections.id, commerceCollectionProducts.collectionId))
+      .where(eq(commerceCollectionProducts.productId, productId))).map((row) => row.slug);
+    await place();
+    await place();
+    assert.deepEqual(await slugs(), ["signature"]);
+    const [page] = await db.select().from(commerceCollections).where(eq(commerceCollections.slug, "signature"));
+    assert.ok(page?.status === "published" && page.seoTitle && page.seoDescription, "the storefront hides a page without them");
+
+    const [inspired] = await db.select({ id: productSeries.id }).from(productSeries).where(eq(productSeries.slug, "inspired"));
+    await db.update(products).set({ seriesId: inspired?.id }).where(eq(products.id, productId));
+    await place();
+    assert.deepEqual(await slugs(), ["inspired"]);
+  });
+});

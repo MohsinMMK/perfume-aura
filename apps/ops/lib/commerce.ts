@@ -59,7 +59,14 @@ import {
   refundResendSchema,
   sendRefund,
 } from "@/lib/commerce-refunds";
-import { runCommerceChange } from "@/lib/commerce-refusal";
+import {
+  findPublicationBlockers,
+  placeInSeriesCollection,
+  productPhotoSchema,
+  readableField,
+  setProductPhoto,
+} from "@/lib/commerce-catalog";
+import { CommerceRefusal, runCommerceChange, runCommerceChangeFor } from "@/lib/commerce-refusal";
 import {
   parcelReceivedSchema,
   readParcelReceivedForm,
@@ -323,7 +330,7 @@ export async function updateCatalogVariantPriceAction(formData: FormData): Promi
   });
   if (!parsed.success) return actionError("Variant price was not saved.", zodFieldErrors(parsed.error));
 
-  const saved = await db.transaction(async (transaction) => {
+  const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
     const [variant] = await transaction.select({ id: productVariants.id, productId: productVariants.productId })
       .from(productVariants).where(eq(productVariants.id, parsed.data.variantId)).for("update").limit(1);
     if (!variant || variant.productId !== parsed.data.productId) throw new Error("Variant was not found for this product");
@@ -334,7 +341,7 @@ export async function updateCatalogVariantPriceAction(formData: FormData): Promi
       updatedAt: variantPrices.updatedAt,
     }).from(variantPrices).where(eq(variantPrices.variantId, variant.id)).for("update").limit(1);
     if ((current && parsed.data.expectedUpdatedAt !== current.updatedAt.toISOString()) || (!current && parsed.data.expectedUpdatedAt !== "missing")) {
-      throw new Error("This price changed after the page loaded. Reload and try again.");
+      throw new CommerceRefusal("This price changed after the page loaded. Reload and try again.");
     }
     const priceChanged = Boolean(current && (
       current.amountMinor !== parsed.data.amountMinor ||
@@ -362,13 +369,27 @@ export async function updateCatalogVariantPriceAction(formData: FormData): Promi
       metadata: safeAuditMetadata({ from_amount_minor: current?.amountMinor ?? null, to_amount_minor: parsed.data.amountMinor, from_active: current?.active ?? false, to_active: parsed.data.active, approved: parsed.data.approved }),
     });
     return true;
-  });
+  }));
+  if (!outcome.ok) return outcome;
+  const saved = outcome.data;
   if (!saved) {
     return actionError("Changed prices must first be saved unapproved, then reviewed and approved in a separate action.");
   }
   revalidatePath("/commerce/catalog");
   revalidatePath(`/commerce/catalog/${parsed.data.productId}`);
   return actionOk();
+}
+
+export async function setProductPhotoAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("catalog.manage-commercials");
+  const parsed = productPhotoSchema.safeParse({
+    productId: formData.get("productId"), path: formData.get("path"), altText: formData.get("altText"),
+  });
+  if (!parsed.success) return actionError("The photo was not saved.", zodFieldErrors(parsed.error));
+
+  const result = await runCommerceChange(() => setProductPhoto(parsed.data, session.user.id));
+  if (result.ok) revalidatePath(`/commerce/catalog/${parsed.data.productId}`);
+  return result;
 }
 
 const catalogMediaSchema = z.object({
@@ -393,14 +414,14 @@ export async function updateCatalogMediaAction(formData: FormData): Promise<Acti
     approved: formData.get("approved") === "on", approvalReference: formData.get("approvalReference"),
   });
   if (!parsed.success) return actionError("Media metadata was not saved.", zodFieldErrors(parsed.error));
-  const saved = await db.transaction(async (transaction) => {
+  const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
     const [current] = await transaction.select({
       id: productMedia.id, productId: productMedia.productId, altText: productMedia.altText,
       position: productMedia.position, approvedAt: productMedia.approvedAt,
       updatedAt: productMedia.updatedAt,
     }).from(productMedia).where(eq(productMedia.id, parsed.data.mediaId)).for("update").limit(1);
     if (!current || current.productId !== parsed.data.productId) throw new Error("Media was not found for this product");
-    if (current.updatedAt.toISOString() !== parsed.data.expectedUpdatedAt) throw new Error("This media record changed after the page loaded. Reload and try again.");
+    if (current.updatedAt.toISOString() !== parsed.data.expectedUpdatedAt) throw new CommerceRefusal("This photo changed after the page loaded. Reload and try again.");
     const metadataChanged = current.altText !== parsed.data.altText ||
       current.position !== parsed.data.position;
     if (changedApprovedRecordRequiresReset({
@@ -421,7 +442,9 @@ export async function updateCatalogMediaAction(formData: FormData): Promise<Acti
       metadata: safeAuditMetadata({ from_position: current.position, to_position: parsed.data.position, alt_text_changed: current.altText !== parsed.data.altText, approved: parsed.data.approved }),
     });
     return true;
-  });
+  }));
+  if (!outcome.ok) return outcome;
+  const saved = outcome.data;
   if (!saved) {
     return actionError("Changed media metadata must first be saved unapproved, then reviewed and approved in a separate action.");
   }
@@ -474,7 +497,7 @@ const catalogPublicationSchema = z.object({
     }
   }
   if (value.status === "approved" || value.status === "published") {
-    for (const [field, fieldValue] of [
+    const missing = ([
       ["scentFamily", value.scentFamily],
       ["audience", value.audience],
       ["season", value.season],
@@ -488,14 +511,13 @@ const catalogPublicationSchema = z.object({
       ["sillage", value.sillage],
       ["ingredients", value.ingredients],
       ["usageInstructions", value.usageInstructions],
-    ] as const) {
-      if (!fieldValue?.trim()) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: [field],
-          message: "Required before catalog approval.",
-        });
-      }
+    ] as const).filter(([, fieldValue]) => !fieldValue?.trim()).map(([field]) => field);
+    if (missing[0]) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [missing[0]],
+        message: `Fill in ${missing.map(readableField).join(", ")} before approving.`,
+      });
     }
   }
 });
@@ -549,7 +571,7 @@ export async function updateCatalogPublicationAction(
     return actionError("Catalog review was not saved.", zodFieldErrors(parsed.error));
   }
 
-  const saved = await db.transaction(async (transaction) => {
+  const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
     const [product] = await transaction
       .select({ id: products.id, status: products.status })
       .from(products)
@@ -593,7 +615,7 @@ export async function updateCatalogPublicationAction(
       (current && parsed.data.expectedUpdatedAt !== current.updatedAt.toISOString()) ||
       (!current && parsed.data.expectedUpdatedAt !== "missing")
     ) {
-      throw new Error("This catalog review changed after the page loaded. Reload and try again.");
+      throw new CommerceRefusal("This catalog review changed after the page loaded. Reload and try again.");
     }
 
     const reviewedContent: ReviewedPublicationContent = {
@@ -648,32 +670,11 @@ export async function updateCatalogPublicationAction(
 
     if (parsed.data.status === "approved" || parsed.data.status === "published") {
       if (!parsed.data.legalApproved || !parsed.data.contentApproved || !parsed.data.mediaApproved) {
-        throw new Error("Legal, content, and media approvals are required before approval or publication");
+        throw new CommerceRefusal("Tick the legal, content and media approvals before approving or publishing.");
       }
-      const [readiness] = await transaction
-        .select({
-          activeVariants: sql<number>`count(*) filter (where ${productVariants.status} = 'active')::int`,
-          pricedVariants: sql<number>`count(*) filter (where ${productVariants.status} = 'active' and ${variantPrices.active} = true and ${variantPrices.approvedAt} is not null and ${variantPrices.approvalReference} is not null and ${variantPrices.amountMinor} > 0 and ${productVariants.costCents} > 0 and ${availableToOrder(productVariants.id)} > 0)::int`,
-        })
-        .from(productVariants)
-        .leftJoin(variantPrices, eq(variantPrices.variantId, productVariants.id))
-        .where(eq(productVariants.productId, product.id));
-      const [mediaCount] = await transaction
-        .select({
-          total: sql<number>`count(*)::int`,
-          approved: sql<number>`count(*) filter (where ${productMedia.approvedAt} is not null and ${productMedia.approvalReference} is not null and btrim(${productMedia.altText}) <> '')::int`,
-        })
-        .from(productMedia)
-        .where(eq(productMedia.productId, product.id));
-      if (
-        product.status !== "active" ||
-        !readiness ||
-        readiness.activeVariants < 1 ||
-        readiness.pricedVariants !== readiness.activeVariants ||
-        Number(mediaCount?.total ?? 0) < 1 ||
-        Number(mediaCount?.approved ?? 0) !== Number(mediaCount?.total ?? 0)
-      ) {
-        throw new Error("Active variants, approved prices, and approved media must be complete before approval or publication");
+      const blockers = await findPublicationBlockers(transaction, product.id, reviewedContent, current?.status !== "published");
+      if (blockers.length > 0) {
+        throw new CommerceRefusal(`Not ready to approve or publish: ${blockers.join("; ")}.`);
       }
     }
 
@@ -716,6 +717,7 @@ export async function updateCatalogPublicationAction(
       .insert(productPublications)
       .values({ productId: product.id, ...values })
       .onConflictDoUpdate({ target: productPublications.productId, set: values });
+    if (parsed.data.status === "published") await placeInSeriesCollection(transaction, product.id);
     await transaction.insert(opsAuditEvents).values({
       id: randomUUID(),
       actorUserId: session.user.id,
@@ -731,7 +733,9 @@ export async function updateCatalogPublicationAction(
       }),
     });
     return { approvalResetRequired: false as const };
-  });
+  }));
+  if (!outcome.ok) return outcome;
+  const saved = outcome.data;
 
   if (saved.approvalResetRequired) {
     return actionError("Changed public content must first be saved as draft with legal and content approvals cleared, then reviewed and approved in a separate action.");
@@ -952,8 +956,10 @@ export async function listCommerceReviews() {
       body: reviews.body,
       status: reviews.status,
       createdAt: reviews.createdAt,
+      productName: commerceOrderItems.productNameSnapshot,
     })
     .from(reviews)
+    .innerJoin(commerceOrderItems, eq(commerceOrderItems.id, reviews.orderItemId))
     .orderBy(desc(reviews.createdAt))
     .limit(100);
 }
@@ -1341,7 +1347,7 @@ export async function updateCommerceSettingsAction(
     return actionError("Commerce settings were not saved.", zodFieldErrors(parsed.error));
   }
 
-  const saved = await db.transaction(async (transaction) => {
+  const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
     const [current] = await transaction
       .select({ checkoutEnabled: commerceSettings.checkoutEnabled })
       .from(commerceSettings)
@@ -1387,7 +1393,7 @@ export async function updateCommerceSettingsAction(
         .from(shippingServiceability)
         .where(deliverableServiceabilityCondition());
       if (Number(catalogReadiness?.total ?? 0) < 1 || Number(deliveryReadiness?.total ?? 0) < 1) {
-        throw new Error("Checkout requires a published, stocked, fully approved product and an approved delivery PIN code");
+        throw new CommerceRefusal("Checkout needs one published, approved product in stock and one active Telangana PIN code.", ["checkoutEnabled"]);
       }
     }
     const [updated] = await transaction
@@ -1421,7 +1427,9 @@ export async function updateCommerceSettingsAction(
       }),
     });
     return updated;
-  });
+  }));
+  if (!outcome.ok) return outcome;
+  const saved = outcome.data;
 
   revalidatePath("/commerce");
   revalidatePath("/commerce/settings");

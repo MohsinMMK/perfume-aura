@@ -10,6 +10,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { FormField } from "@/components/form-field";
 import {
+  setProductPhotoAction,
   updateCatalogMediaAction,
   updateCatalogVariantPriceAction,
 } from "@/lib/commerce";
@@ -92,6 +93,23 @@ export function CatalogVariantPriceControl({ value }: Readonly<{ value: {
       <ApprovalCheckbox name="approved" label="Approved" defaultChecked={Boolean(value.approvedAt)} />
       <ActiveSwitch name="active" label="Active for sale" defaultChecked={value.active} />
     </HStack>
+  </AuditedControlForm>;
+}
+
+/** Sets or replaces the main pack photo; approval is a separate step below. */
+export function ProductPhotoControl({ productId, currentPath, currentAltText }: Readonly<{
+  productId: string;
+  currentPath: string | null;
+  currentAltText: string | null;
+}>) {
+  return <AuditedControlForm action={setProductPhotoAction} successMessage="Photo saved. Now approve it below.">
+    <input type="hidden" name="productId" value={productId} />
+    <VStack gap={0.5}>
+      <Text as="p" weight="medium">{currentPath ? "Replace the main photo" : "Add the main photo"}</Text>
+      <Text as="p" type="supporting">The file must already be on the storefront. A changed photo needs approval again; until then the product is not shown for sale.</Text>
+    </VStack>
+    <FormField id={`photo-path-${productId}`} label="Photo path" name="path" placeholder="/images/azure-tides-50ml.webp" required defaultValue={currentPath ?? ""} />
+    <FormField id={`photo-alt-${productId}`} label="What the photo shows" name="altText" required defaultValue={currentAltText ?? ""} />
   </AuditedControlForm>;
 }
 
