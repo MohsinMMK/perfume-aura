@@ -54,6 +54,13 @@ wallets or submit KYC. These steps are yours.
      check passes. No current account is needed.
    - Not answered: whether a "not affiliated" line is enough. Decide on a
      fallback (rename or hide the 79 inspired listings) in case they refuse.
+   - **To check, asked by the owners on 2026-12-23: one combined bank credit,
+     not one per order.** Cashfree's documents say it adds up the payments,
+     takes off charges and refunds, and sends each settlement under one bank
+     reference (UTR). The default is two working days after payment; one day or
+     the same day needs approval. They list no weekly or monthly schedule. Both
+     points were asked on the same ticket on 2026-12-23; waiting for the reply.
+     Confirm in the first live settlement.
 7. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
    business proofs (Udyam is free), then the bank account and submit.
 8. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
@@ -104,6 +111,10 @@ Owner decisions that block code:
   open with "No tax collected" (`0025` is live), but Ops still needs the
   approval ticked with the CA's reference. Do not tick it without the CA's
   answer, and do not choose "included in listed prices" to get past it.
+- **Ops default prices:** the live Ops series page still offers ₹450 and ₹650
+  for new 30 ml and 50 ml Inspired bottles. Change them to ₹480 and ₹680
+  (COM-ADR-036) before any product is added; Ops has no products yet. The 16
+  premium perfumes need their own prices when they are added.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.

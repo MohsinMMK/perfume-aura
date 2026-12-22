@@ -527,8 +527,8 @@ Cashfree reviews the live site):
 2. KYC: PAN, signatory (Aadhaar via DigiLocker), beneficial owner, principal
    place of business, two business proofs (Udyam is free). Video KYC may be
    required; a one-time ₹199 fee may apply without GST.
-3. Bank account in the owner's name (penny test). Ask whether a savings
-   account is accepted.
+3. Bank account in the owner's name (penny test); a savings account is
+   accepted.
 4. The site must show the legal name with "Perfume Aura" as trade name, terms,
    privacy, about, contact (email and phone), refund, shipping and pricing.
    Choose the real perfume category; ask in writing whether "Inspired by"
