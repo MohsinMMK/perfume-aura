@@ -87,7 +87,8 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 `pnpm-workspace.yaml` overrides: `sharp@0.35.6`, `postcss@8.5.35`,
 `esbuild@0.18.20 → 0.25.12`, `fast-uri@3.1.9`, `ip-address@10.7.8`,
 `source-map-js@1.2.2`, `undici@7.30.5`, and `domutils@4.1.2` under
-`htmlparser2@10.1.0` only (Astryx CLI; remove when `linkedom` moves on). Change an override only with
+`htmlparser2@10.1.0` only (Astryx CLI; remove when `linkedom` moves on). `scripts/pack-ops-standalone.sh`
+also pins the PostCSS version: change both together, then run `pnpm ops:pack`. Change an override only with
 dependency-path evidence, then verify audit, lint, shadcn preset resolution,
 migrations, both builds, and both packages.
 
