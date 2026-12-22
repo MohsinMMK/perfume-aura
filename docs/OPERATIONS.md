@@ -244,7 +244,7 @@ Unexpected effective privileges fail acceptance: no runtime DDL, TEMP, role
 membership or broad sequence power. Finalizer has function-only access, no table
 grants. Preserve append-only stock/audit/invitation records.
 
-Migrations `0000`–`0025` are applied and recorded in the production journal.
+Migrations `0000`–`0026` are applied and recorded in the production journal.
 `0018` keys Better Auth accounts by provider identity and stops on duplicate
 provider identities; `0019` revokes PUBLIC EXECUTE from the `0010` trigger
 functions. `0020` adds series, supplies and the append-only supply ledger.
@@ -301,15 +301,15 @@ start under the approved no-GST tax setting and is refused when none is set. It
 changes no tables or grants, and the release before it keeps working on the new
 function.
 
-`0026_late_payment_recovery` is **not applied yet**. It only adds
-`record_late_storefront_cashfree_payment`, so the running release keeps working.
-Reapply the finalizer grants after it: that role alone may execute the routine,
-and the new release fails late payments without the grant.
+`0026_late_payment_recovery` was applied on 2026-12-23 after full backup
+`20261222-205907F`, with all three grant scripts reapplied without drift. It
+only adds `record_late_storefront_cashfree_payment`, so the release before it
+keeps working. `storefront_payment_finalizer` alone may execute the routine.
 
 CI blocks deploys only for the merge that adds a migration; the next code merge
 deploys. Apply a merged migration straight away, before any other code merges.
 
-Manual apply sequence (used for `0020`–`0025`): pgBackRest full backup →
+Manual apply sequence (used for `0020`–`0026`): pgBackRest full backup →
 confirm the journal ends at the previous migration → apply the file and its
 journal row in one transaction over the loopback owner connection → reapply
 `ops-runtime-grants.sql`, `storefront-runtime-grants.sql` and
@@ -341,7 +341,7 @@ Prerequisites:
 1. Distinct login roles for Ops, storefront and the payment finalizer, each with
    no DDL, TEMP or membership, including through PUBLIC. The runner refuses a
    shared role. Met on the VPS PostgreSQL.
-2. Complete recorded history. Met: `0000`–`0025` are recorded.
+2. Complete recorded history. Met: `0000`–`0026` are recorded.
 3. Reviewed admin install on the VPS: the `perfume-database-release` user with only
    the CI public key and a forced command, root-owned `release-ssh.sh` and
    `release-root.sh` in `/usr/local/libexec/`, the `sudoers` and `sshd.conf`
