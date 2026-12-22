@@ -30,10 +30,10 @@ Do not create `shop` or `www.app`.
 
 Both apps use the self-hosted VPS PostgreSQL; Neon is no longer used by any
 runtime. The Neon project still exists unused; production started from a
-fresh schema, so it holds no Neon data. The journal records `0000`–`0024`;
-`0020`–`0024` were applied manually per Operations, each after a full
+fresh schema, so it holds no Neon data. The journal records `0000`–`0025`;
+`0020`–`0025` were applied manually per Operations, each after a full
 pgBackRest backup and with all three grant scripts reapplied without drift
-(latest backup before a migration: `20261221-093340F`). No delivery PINs are
+(latest backup before a migration: `20261222-061637F`). No delivery PINs are
 loaded yet, so nothing is deliverable.
 
 PostgreSQL 18.6 from `deploy/postgres-vps/` listens on loopback

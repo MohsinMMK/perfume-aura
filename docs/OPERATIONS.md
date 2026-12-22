@@ -244,7 +244,7 @@ Unexpected effective privileges fail acceptance: no runtime DDL, TEMP, role
 membership or broad sequence power. Finalizer has function-only access, no table
 grants. Preserve append-only stock/audit/invitation records.
 
-Migrations `0000`–`0024` are applied and recorded in the production journal.
+Migrations `0000`–`0025` are applied and recorded in the production journal.
 `0018` keys Better Auth accounts by provider identity and stops on duplicate
 provider identities; `0019` revokes PUBLIC EXECUTE from the `0010` trigger
 functions. `0020` adds series, supplies and the append-only supply ledger.
@@ -294,15 +294,17 @@ lets the Ops role move a paid `confirmed` or `processing` order to `cancelled` (
 the finalizer) and makes `shipments.order_id` unique. It changes no table
 grants, and the release before it keeps working on the new schema.
 
-`0025_no_gst_checkout` is **not yet applied**. It replaces only
-`bind_storefront_cashfree_payment_attempt`, so a payment can also start under the
-approved no-GST tax setting and is refused when none is set. It changes no
-tables or grants, and the release before it keeps working on the new function.
+`0025_no_gst_checkout` was applied on 2026-12-22 after full backup
+`20261222-061637F`, with all three grant scripts reapplied without drift. It
+replaces only `bind_storefront_cashfree_payment_attempt`, so a payment can also
+start under the approved no-GST tax setting and is refused when none is set. It
+changes no tables or grants, and the release before it keeps working on the new
+function.
 
 CI blocks deploys only for the merge that adds a migration; the next code merge
 deploys. Apply a merged migration straight away, before any other code merges.
 
-Manual apply sequence (used for `0020`–`0024`): pgBackRest full backup →
+Manual apply sequence (used for `0020`–`0025`): pgBackRest full backup →
 confirm the journal ends at the previous migration → apply the file and its
 journal row in one transaction over the loopback owner connection → reapply
 `ops-runtime-grants.sql`, `storefront-runtime-grants.sql` and
@@ -334,7 +336,7 @@ Prerequisites:
 1. Distinct login roles for Ops, storefront and the payment finalizer, each with
    no DDL, TEMP or membership, including through PUBLIC. The runner refuses a
    shared role. Met on the VPS PostgreSQL.
-2. Complete recorded history. Met: `0000`–`0024` are recorded.
+2. Complete recorded history. Met: `0000`–`0025` are recorded.
 3. Reviewed admin install on the VPS: the `perfume-database-release` user with only
    the CI public key and a forced command, root-owned `release-ssh.sh` and
    `release-root.sh` in `/usr/local/libexec/`, the `sudoers` and `sshd.conf`
