@@ -10,8 +10,8 @@ import {
   resolveCustomerGoogleClientId,
 } from "@/lib/customer-auth-policy";
 import { CartProvider } from "./cart-provider";
-import { CartDrawer } from "./cart-drawer";
 import { CheckoutFooter, CheckoutHeader } from "./checkout-chrome";
+import { LazyCartDrawer } from "./lazy-cart-drawer";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { SmoothScroll } from "./smooth-scroll";
@@ -53,7 +53,7 @@ export function StorefrontShell({ children }: Readonly<{ children: ReactNode }>)
         <SiteFooter />
         <WhatsAppContactAction />
       </StorefrontRouteChrome>
-      <CartDrawer />
+      <LazyCartDrawer />
     </CartProvider>
   );
 }
