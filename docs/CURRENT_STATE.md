@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `39169eeec2e7e4dfee679428129f8f01cdf8a6b6` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `1339ede4cb55703ae1baf314d9d31324ef9572b0` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `39169eeec2e7e4dfee679428129f8f01cdf8a6b6` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `1339ede4cb55703ae1baf314d9d31324ef9572b0` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,7 +68,7 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops and the storefront run `39169eee`. Ops: the approved no-GST tax setting, the orders-to-pack count and alert, order
+- Ops and the storefront run `1339ede4`. Ops: the approved no-GST tax setting, the orders-to-pack count and alert, order
   filters, cancelling a paid order, refunds, returns with restocking, shipment
   steps, the Telangana PIN import, customer order tracking, and materials held
   by open checkouts shown in Supplies and kept out of sales. Cancelling and
