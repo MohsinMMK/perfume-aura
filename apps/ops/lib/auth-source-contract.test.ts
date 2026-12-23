@@ -119,7 +119,7 @@ describe("Better Auth security source contract", () => {
       if (file.endsWith("/layout.tsx")) {
         assert.match(
           contents,
-          /await requireOpsSession\(\{\s*redirectToLogin:\s*true\s*\}\)/,
+          /await requireOpsSession\(\{\s*redirectToLogin:\s*true,\s*allowPendingTwoFactor:\s*true\s*\}\)/,
           `${file} must verify the protected operations session`,
         );
       } else {
@@ -127,6 +127,12 @@ describe("Better Auth security source contract", () => {
           contents,
           /await requireCapability\(/,
           `${file} must require a typed operations capability`,
+        );
+        // The layout opens before sign-in codes are set up, so only that page may.
+        assert.equal(
+          contents.includes("allowPendingTwoFactor"),
+          file.endsWith("/settings/security/page.tsx"),
+          `${file} must wait for sign-in codes unless it sets them up`,
         );
       }
     }

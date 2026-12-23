@@ -13,7 +13,8 @@ export const metadata = { title: "Print invoice" };
 
 /**
  * Invoice paper for the browser's own Print and Save as PDF. It sits outside the
- * dashboard shell and stays white in the dark theme, so the menu never prints.
+ * dashboard shell, so the menu never prints, and stays black on white in the dark
+ * theme (Astryx colours paragraphs and headings itself).
  */
 export default async function InvoicePrintPage({
   params,
@@ -37,7 +38,7 @@ export default async function InvoicePrintPage({
   );
 
   return (
-    <div className="min-h-svh bg-white text-black [color-scheme:light]">
+    <div className="min-h-svh bg-white text-black [--color-text-primary:black] [color-scheme:light]">
       <main className="mx-auto max-w-3xl p-4 sm:p-8 print:p-0">
         <div className="mb-8 flex items-start justify-between">
           <div>
@@ -128,8 +129,8 @@ export default async function InvoicePrintPage({
 
         {hasReturnedLines ? (
           <p className="mt-4 text-sm text-neutral-600">
-            Returned bottles have been received back into finished stock. Any
-            refund is handled separately.
+            Returned bottles are back in stock. Any refund is handled
+            separately.
           </p>
         ) : null}
 
