@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 
 export function reportOpsHandledError(
   error: unknown,
-  area: "database.query",
+  area: "database.query" | "auth.invitation_accepted",
 ): void {
   const errorType = error instanceof Error ? error.name : "UnknownError";
   Sentry.captureException(error, {

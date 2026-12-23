@@ -25,6 +25,7 @@ import {
 } from "./auth-policy";
 import { resolveAuthSecret } from "./auth-secret";
 import { sendPasswordResetEmail } from "./mail";
+import { reportOpsHandledError } from "./observability-log";
 import { isOpsTwoFactorRequired } from "./ops-security-policy";
 import { markStaffInvitationAccepted } from "./staff-invitation-events";
 import { trackResetDelivery } from "./staff-invite-delivery";
@@ -34,6 +35,7 @@ const trustedOrigins = resolveAuthTrustedOrigins();
 
 type AuthDependencies = {
   deliverPasswordResetEmail: typeof sendPasswordResetEmail;
+  markStaffInvitationAccepted?: typeof markStaffInvitationAccepted;
 };
 
 const defaultAuthDependencies: AuthDependencies = {
@@ -78,7 +80,15 @@ export function createAuth(
         );
       },
       onPasswordReset: async ({ user: resetUser }) => {
-        await markStaffInvitationAccepted(resetUser.id);
+        // The new password is already saved: a failed invitation record must not
+        // tell the person that it was not. The next reset records it.
+        try {
+          await (dependencies.markStaffInvitationAccepted ?? markStaffInvitationAccepted)(
+            resetUser.id,
+          );
+        } catch (error) {
+          reportOpsHandledError(error, "auth.invitation_accepted");
+        }
       },
     },
     secret: resolveAuthSecret(),

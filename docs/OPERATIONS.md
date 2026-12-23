@@ -484,9 +484,12 @@ counters.
 
 GitHub can start a scheduled run many minutes late, and unpaid orders hold
 bottles until the expiry job runs. So at launch install the VPS timer as the main
-schedule and keep GitHub as the second one; running both at once is safe:
+schedule and keep GitHub as the second one; running both at once is safe. Install
+from a fresh copy of `main`: `/srv/perfume-aura` is an older checkout that the
+database backups run from, so leave it as it is.
 
 ```bash
+cd "$(mktemp -d)" && git clone --depth 1 https://github.com/MohsinMMK/perfume-aura.git .
 sudo install -o root -g root -m 0755 deploy/storefront-vps/maintenance.sh /usr/local/sbin/perfume-aura-storefront-maintenance
 sudo install -o root -g root -m 0644 deploy/storefront-vps/perfume-aura-storefront-maintenance.service deploy/storefront-vps/perfume-aura-storefront-maintenance.timer /etc/systemd/system/
 sudo systemctl daemon-reload
