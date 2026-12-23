@@ -568,7 +568,7 @@ sellable products.
 | `STOREFRONT_PREVIEW_CATALOG` | Add to cart disabled. Cart lines empty, subtotal zero, checkout unavailable. Also true automatically in local `development`. |
 | `STOREFRONT_CUSTOMER_AUTH_ENABLED` | `/api/customer-auth/*` returns `404` before Better Auth or the database. `/account` and `/account/sign-in` still render “not open yet”. Register/recover are `404`. |
 | `STOREFRONT_CHECKOUT_RELEASE_APPROVED` and DB `checkout_enabled` | `/checkout` is `404`. Either plane false keeps checkout locked. |
-| `STOREFRONT_INQUIRIES_ENABLED` | Contact form replaced by call and WhatsApp links; wholesale form disabled. Posted inquiries return `503`. |
+| `STOREFRONT_INQUIRIES_ENABLED` | Contact and wholesale forms replaced by call and WhatsApp links. Posted inquiries return `503`. |
 | `OPS_TWO_FACTOR_REQUIRED` / `OPS_STAFF_INVITES_ENABLED` | Ops login works; mandatory 2FA and staff invites stay off. |
 
 Customer wording follows the same check as checkout (`loadApprovedCommercePolicy`):
