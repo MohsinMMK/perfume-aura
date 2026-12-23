@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   inquiryRateLimitDigest,
-  readBoundedInquiryJson,
   requireTrustedInquiryIp,
   resolveInquiryRateLimitSecret,
   resolveTrustedInquiryIp,
@@ -32,12 +31,5 @@ describe("inquiry request boundary", () => {
       new Headers({ "x-hostinger-client-ip": "203.0.113.7" }),
       {},
     ));
-  });
-
-  it("rejects oversized JSON even when content-length is absent", async () => {
-    const accepted = new Request("https://perfumeaura.com/api/inquiries", { method: "POST", body: JSON.stringify({ message: "hello" }) });
-    assert.deepEqual(await readBoundedInquiryJson(accepted), { message: "hello" });
-    const oversized = new Request("https://perfumeaura.com/api/inquiries", { method: "POST", body: JSON.stringify({ message: "x".repeat(9 * 1024) }) });
-    assert.equal(await readBoundedInquiryJson(oversized), null);
   });
 });

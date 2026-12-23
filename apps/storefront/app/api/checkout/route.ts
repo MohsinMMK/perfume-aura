@@ -8,6 +8,7 @@ import {
 } from "@/lib/checkout";
 import { CheckoutRestartError, CheckoutUserError } from "@/lib/checkout-replay";
 import { isTrustedStorefrontMutation } from "@/lib/customer-request-security";
+import { readBoundedJson } from "@/lib/bounded-body";
 
 const cartCookieName = "pa_storefront_cart";
 
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Your cart session is unavailable." }, { status: 400 });
   }
   try {
-    const result = await placeCheckoutOrder(await request.json().catch(() => null), cartToken, {
+    const result = await placeCheckoutOrder(await readBoundedJson(request, 32 * 1024), cartToken, {
       userId: session.user.id,
       email: session.user.email,
     });

@@ -135,10 +135,11 @@ const paymentStatesForShipment = {
   packed: ["paid", "partially_refunded"],
   booked: ["paid", "partially_refunded"],
   shipped: ["paid", "partially_refunded"],
-  out_for_delivery: ["paid", "partially_refunded"],
-  delivery_failed: ["paid", "partially_refunded"],
-  delivered: ["paid", "partially_refunded"],
-  rto: ["paid", "partially_refunded"],
+  // A parcel already with the courier still arrives or comes back, refunded or not.
+  out_for_delivery: ["paid", "partially_refunded", "refunded"],
+  delivery_failed: ["paid", "partially_refunded", "refunded"],
+  delivered: ["paid", "partially_refunded", "refunded"],
+  rto: ["paid", "partially_refunded", "refunded"],
 } as const;
 
 const orderTransitionSources = {

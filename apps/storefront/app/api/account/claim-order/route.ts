@@ -9,6 +9,7 @@ import {
 import { createCustomerAuth } from "@/lib/customer-auth";
 import { isTrustedStorefrontMutation } from "@/lib/customer-request-security";
 import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
+import { readBoundedJson } from "@/lib/bounded-body";
 
 function digest(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -26,8 +27,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!session?.user || session.user.emailVerified !== true) {
       return NextResponse.json({ error: "A verified customer session is required." }, { status: 401 });
     }
-    const body = (await request.json()) as { orderToken?: unknown };
-    const orderToken = typeof body.orderToken === "string" ? body.orderToken.trim() : "";
+    const body = await readBoundedJson(request) as { orderToken?: unknown } | null;
+    const orderToken = typeof body?.orderToken === "string" ? body.orderToken.trim() : "";
     if (!/^[A-Za-z0-9_-]{43}$/.test(orderToken)) {
       return NextResponse.json({ error: "Order link is invalid." }, { status: 400 });
     }

@@ -275,6 +275,23 @@ describe("Shiprocket booking", { concurrency: false }, () => {
     assert.deepEqual([...remote.orders.values()].map((order) => order.reference), [orderNumber, `${orderNumber}-2`]);
   });
 
+  it("catches up on a parcel whose webhook never came, at most once per half hour", async () => {
+    const { orderId } = await packedOrder();
+    await book(orderId);
+    remote.tracking = { shipment_status: 7, date: "2027-01-04 09:00:00" };
+    const start = Date.now();
+    const asked = () => remote.calls.filter((call) => call.includes("/courier/track/awb")).length;
+    // Other files may have parcels on the way too, so sweep until this one's turn.
+    for (let round = 0; round < 50 && (await shipment(orderId)).status !== "delivered"; round += 1) {
+      await booking.refreshParcelsOnTheWay(start + round * 31 * 60_000);
+    }
+    assert.equal((await shipment(orderId)).status, "delivered");
+    const before = asked();
+    assert.ok(before > 0);
+    await booking.refreshParcelsOnTheWay(start);
+    assert.equal(asked(), before);
+  });
+
   it("follows the courier forward once per report, from the tracking API only", async () => {
     const { orderId } = await packedOrder();
     await book(orderId);

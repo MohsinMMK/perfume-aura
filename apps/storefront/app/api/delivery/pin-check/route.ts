@@ -6,6 +6,7 @@ import {
   isPinCheckAvailable,
   pinCheckResponse,
 } from "@/lib/delivery-serviceability";
+import { readBoundedJson } from "@/lib/bounded-body";
 
 const noStore = { "Cache-Control": "no-store" } as const;
 
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isTrustedStorefrontMutation(request.headers)) {
     return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403, headers: noStore });
   }
-  const body: unknown = await request.json().catch(() => null);
+  const body: unknown = await readBoundedJson(request);
   const postalCode = typeof body === "object" && body !== null && "postalCode" in body ? body.postalCode : null;
   if (typeof postalCode !== "string" || !/^[0-9]{6}$/.test(postalCode)) {
     return NextResponse.json({ error: "Enter a 6-digit PIN code." }, { status: 400, headers: noStore });

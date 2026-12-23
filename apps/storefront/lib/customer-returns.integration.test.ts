@@ -17,8 +17,13 @@ import {
   storefrontUser,
 } from "@perfume-aura/db";
 import { submitCustomerReview } from "./customer-reviews";
-import { requestCustomerOrderReturn } from "./customer-returns";
-import { drainOrderEmailOutbox } from "./order-email-outbox";
+import * as websiteCustomerReturns from "./customer-returns";
+import * as websiteOrderEmailOutbox from "./order-email-outbox";
+import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+actAsStorefrontRole();
+const { requestCustomerOrderReturn } = asStorefrontRole(websiteCustomerReturns);
+const { drainOrderEmailOutbox } = asStorefrontRole(websiteOrderEmailOutbox);
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["postgres:", "postgresql:"].includes(integrationDatabaseUrl.protocol));

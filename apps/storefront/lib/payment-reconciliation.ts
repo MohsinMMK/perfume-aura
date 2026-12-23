@@ -29,6 +29,7 @@ async function deferPaymentReconciliation(input: Readonly<{
 export async function reconcilePendingPayments(input: Readonly<{
   now?: Date;
   limit?: number;
+  isOutOfTime?: () => boolean;
 }> = {}): Promise<Readonly<{
   processed: number;
   succeeded: number;
@@ -57,11 +58,14 @@ export async function reconcilePendingPayments(input: Readonly<{
       lte(paymentAttempts.nextReconcileAt, now),
     ),
   )).orderBy(paymentAttempts.createdAt).limit(limit);
+  let processed = 0;
   let succeeded = 0;
   let retried = 0;
   let mismatched = 0;
   let failed = 0;
   for (const candidate of candidates) {
+    if (input.isOutOfTime?.()) break;
+    processed += 1;
     let providerOrderId = candidate.providerOrderId;
     if (!providerOrderId) {
       try {
@@ -145,7 +149,7 @@ export async function reconcilePendingPayments(input: Readonly<{
       retried += 1;
     }
   }
-  return { processed: candidates.length, succeeded, retried, mismatched, failed };
+  return { processed, succeeded, retried, mismatched, failed };
 }
 
 /** A bank can settle a UPI payment days late, so closed orders are watched this long. */
@@ -161,6 +165,7 @@ const latePaymentRetryMs = 30 * 60_000;
 export async function reconcileClosedPayments(input: Readonly<{
   now?: Date;
   limit?: number;
+  isOutOfTime?: () => boolean;
 }> = {}): Promise<Readonly<{
   processed: number;
   recorded: number;
@@ -188,10 +193,13 @@ export async function reconcileClosedPayments(input: Readonly<{
     ))
     .orderBy(sql`${paymentAttempts.nextReconcileAt} ASC NULLS FIRST`, asc(paymentAttempts.id))
     .limit(input.limit ?? 20);
+  let processed = 0;
   let recorded = 0;
   let unconfirmed = 0;
   let failed = 0;
   for (const candidate of candidates) {
+    if (input.isOutOfTime?.()) break;
+    processed += 1;
     let errorCode = "payment_not_final";
     let recheckMs = latePaymentRecheckMs;
     try {
@@ -235,5 +243,5 @@ export async function reconcileClosedPayments(input: Readonly<{
       inArray(paymentAttempts.status, ["failed", "cancelled"]),
     ));
   }
-  return { processed: candidates.length, recorded, unconfirmed, failed };
+  return { processed, recorded, unconfirmed, failed };
 }

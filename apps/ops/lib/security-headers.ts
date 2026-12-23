@@ -1,15 +1,15 @@
-export type SecurityHeaderOptions = {
-  reportOnly: boolean;
-  development: boolean;
-};
-
+/**
+ * `nonce` is new for every page load: only scripts carrying it, or served from
+ * this site, may run. Without one no inline script runs at all.
+ */
 export function contentSecurityPolicy(
   development: boolean,
+  nonce?: string,
 ): string {
   const directives = [
     "default-src 'self'",
     // Cloudflare's proxy injects its Web Analytics beacon, which reports to same-origin /cdn-cgi/rum.
-    `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""} https://static.cloudflareinsights.com`,
+    `script-src 'self'${nonce ? ` 'nonce-${nonce}'` : ""}${development ? " 'unsafe-eval'" : ""} https://static.cloudflareinsights.com`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self' data:",
@@ -27,24 +27,12 @@ export function contentSecurityPolicy(
   return directives.join("; ");
 }
 
-/**
- * The same policy can be emitted report-only during local validation. The
- * committed Next config deliberately uses the enforced form.
- */
-export function securityHeaders({
-  reportOnly,
-  development,
-}: SecurityHeaderOptions): Array<{
+/** Every response gets these. `proxy.ts` adds the script policy to pages. */
+export function securityHeaders(development: boolean): Array<{
   key: string;
   value: string;
 }> {
   return [
-    {
-      key: reportOnly
-        ? "Content-Security-Policy-Report-Only"
-        : "Content-Security-Policy",
-      value: contentSecurityPolicy(development),
-    },
     {
       key: "Referrer-Policy",
       value: "strict-origin-when-cross-origin",
@@ -74,7 +62,7 @@ export function securityHeaders({
       : [
           {
             key: "Strict-Transport-Security",
-            value: "max-age=31536000",
+            value: "max-age=31536000; includeSubDomains",
           },
         ]),
   ];

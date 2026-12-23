@@ -6,6 +6,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isAuthorizedMaintenanceRequest(request.headers)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const result = await drainInquiryNotificationOutbox();
+    if (result.failed > 0) return NextResponse.json({ status: "degraded", ...result }, { status: 503 });
     return NextResponse.json({ status: "ok", ...result });
   } catch (error) {
     console.error("[inquiry notification outbox] maintenance job failed", {

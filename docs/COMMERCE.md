@@ -702,7 +702,8 @@ rendered; if the row changed since, it is refused and staff refresh. Every
 write to a shipment therefore moves `updated_at` forward
 (`nextShipmentUpdateTime`), never back or not at all. Payment and order-status
 rules apply only when the status changes: every step needs `paid` or
-`partially_refunded`. Packed moves
+`partially_refunded`, and a parcel already shipped keeps moving after a full
+refund too. Packed moves
 a confirmed order to processing, shipped to shipped, delivered to delivered and
 RTO to returned; out for delivery and delivery failed leave the order status as
 is. Correcting courier, AWB, link or failure reason is always possible.
@@ -758,8 +759,10 @@ or taking a manual step from packed is refused until "Cancel booking"
 succeeds; that ends a booked shipment as cancelled, and staff mark it packed to
 book again. Courier updates (`source` `webhook`, or `poll` for "Refresh
 tracking") are read back from Shiprocket, move a parcel forward only and are
-saved once. A report we cannot act on (lost, damaged, cancelled by the courier)
-is kept in shipment history and changes nothing.
+saved once. While an Ops tab is open, up to ten parcels on their way are also
+asked about every half hour, in case a webhook never arrived. A report we cannot
+act on (lost, damaged, cancelled by the courier) is kept in shipment history and
+changes nothing.
 
 Cancelling (`commerce.refunds.manage`): a paid order can be cancelled with a
 reason until it ships. One transaction cancels the order and its shipment, puts

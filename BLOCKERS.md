@@ -142,9 +142,10 @@ Defects to fix before accounts or checkout open:
   whether Cashfree marks an expired order `PAID` when a payment lands late, or
   returns the money itself. Ops records and refunds only the first kind, and
   flags the second for a manual check.
-- **Hardening:** HSTS lacks `includeSubDomains`; both CSPs allow inline
-  scripts; deploy secrets are repository secrets, not a `production`
-  environment.
+- **Hardening:** deploy secrets are repository secrets, not a `production`
+  environment. The website's CSP still allows inline scripts: a nonce would make
+  every prerendered page render on each request, so this is accepted for now.
+  Ops uses a nonce.
 - **One Tap notice:** Google's One Tap pop-up cannot show the Terms and Privacy
   line. Only the sign-in page and the fallback panel can.
 
@@ -171,8 +172,9 @@ Defects to fix before accounts or checkout open:
 Release flags open one at a time, only after explicit launch approval and the
 [Commerce launch gates](docs/COMMERCE.md#launch-gates). All of them stay false
 until then. Set the GitHub variable `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`
-to `true` in the same release that opens checkout: that job closes unpaid
-orders, releases their stock and sends the order emails. Set
+to `true` in the same release that opens checkout, and install the
+[VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation):
+those jobs close unpaid orders, release their stock and send the order emails. Set
 `STOREFRONT_INQUIRY_EMAIL_ENABLED` when the contact form opens.
 
 Before asking for approval, run the

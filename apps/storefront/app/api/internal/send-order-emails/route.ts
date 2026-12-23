@@ -6,6 +6,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isAuthorizedMaintenanceRequest(request.headers)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const result = await drainOrderEmailOutbox();
+    if (result.failed > 0) return NextResponse.json({ status: "degraded", ...result }, { status: 503 });
     return NextResponse.json({ status: "ok", ...result });
   } catch (error) {
     console.error("[order email outbox] maintenance job failed", {

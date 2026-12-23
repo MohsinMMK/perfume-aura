@@ -113,6 +113,7 @@ async function findCashfreeRefund(providerOrderId: string, reference: string): P
 export async function sendUnsentRefunds(input: Readonly<{
   now?: Date;
   limit?: number;
+  isOutOfTime?: () => boolean;
 }> = {}): Promise<Readonly<{ accepted: number; unknown: number; deferred: number }>> {
   const now = input.now ?? new Date();
   const candidates = await db.select({
@@ -141,6 +142,7 @@ export async function sendUnsentRefunds(input: Readonly<{
   let unknown = 0;
   let deferred = 0;
   for (const candidate of candidates) {
+    if (input.isOutOfTime?.()) break;
     const isUnsettled = and(
       eq(commerceRefunds.id, candidate.refundId),
       inArray(commerceRefunds.status, ["requested", "processing"]),
@@ -227,6 +229,7 @@ export async function sendUnsentRefunds(input: Readonly<{
 export async function reconcilePendingRefunds(input: Readonly<{
   now?: Date;
   limit?: number;
+  isOutOfTime?: () => boolean;
 }> = {}): Promise<Readonly<{
   processed: number;
   succeeded: number;
@@ -263,11 +266,14 @@ export async function reconcilePendingRefunds(input: Readonly<{
     .orderBy(commerceRefunds.createdAt)
     .limit(limit);
 
+  let processed = 0;
   let succeededCount = 0;
   let retried = 0;
   let mismatched = 0;
   let failed = 0;
   for (const candidate of candidates) {
+    if (input.isOutOfTime?.()) break;
+    processed += 1;
     if (!candidate.providerOrderId) {
       await deferRefundReconciliation({
         refundId: candidate.refundId,
@@ -391,7 +397,7 @@ export async function reconcilePendingRefunds(input: Readonly<{
     }
   }
   return {
-    processed: candidates.length,
+    processed,
     succeeded: succeededCount,
     retried,
     mismatched,

@@ -3,10 +3,8 @@
  * and its reviewed grant script, on a guarded disposable database.
  */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { after, before, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { pool } from "@perfume-aura/db";
 import { catalogProductId, listingVariantId } from "@perfume-aura/db/catalog-identity";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -28,6 +26,7 @@ import {
 } from "./catalog";
 import { listingWorkbookProducts } from "./listing-workbook-data";
 import { formatMoney } from "./money";
+import { createStorefrontRole, dropStorefrontRole } from "./storefront-role-test";
 
 // The shared UI package compiles to React.createElement under tsx.
 Object.assign(globalThis, { React });
@@ -88,13 +87,7 @@ before(async () => {
      SELECT id, 'INR', amount, now(), 'ops-price-test', true FROM unnest($1::uuid[], $2::integer[]) AS seed(id, amount)`,
     [sizes.map((size) => size.id), sizes.map((size) => size.amountMinor)],
   );
-  await pool.query(`CREATE ROLE ${role} LOGIN NOINHERIT PASSWORD '${password}'`);
-  const grants = spawnSync("psql", [
-    "-X", "-q", "-v", "ON_ERROR_STOP=1", "-v", `runtime_role=${role}`,
-    "-f", fileURLToPath(new URL("../../../packages/db/sql/storefront-runtime-grants.sql", import.meta.url)),
-    databaseUrl.toString(),
-  ], { encoding: "utf8" });
-  assert.equal(grants.status, 0, grants.stderr);
+  await createStorefrontRole(role, password);
   rolePool = new Pool({ connectionString: roleUrl.toString(), max: 1 });
 
   // The price reader opens its own connection on first use, so from here on
@@ -112,9 +105,7 @@ after(async () => {
   }
   await rolePool?.end();
   await removeSeed();
-  await pool.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = $1", [role]);
-  await pool.query(`DROP OWNED BY ${role}`);
-  await pool.query(`DROP ROLE ${role}`);
+  await dropStorefrontRole(role);
   await pool.end();
 });
 

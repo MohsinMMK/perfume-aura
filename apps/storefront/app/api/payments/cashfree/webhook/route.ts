@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBoundedText } from "@/lib/bounded-body";
 import { processCashfreeWebhook } from "@/lib/cashfree-webhook";
 import {
   type CashfreeWebhookMetadata,
@@ -8,7 +9,8 @@ import {
 } from "@/lib/cashfree";
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const rawBody = await request.text();
+  const rawBody = await readBoundedText(request, 256 * 1024);
+  if (rawBody === null) return NextResponse.json({ error: "Invalid webhook body" }, { status: 413 });
   const signature = request.headers.get("x-webhook-signature") ?? "";
   const timestamp = request.headers.get("x-webhook-timestamp") ?? "";
   let clientSecret: string;

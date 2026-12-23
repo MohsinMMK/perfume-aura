@@ -67,6 +67,8 @@ No static marketing app, generated storefront branch, root `tsconfig.json`, or
   true` → 308). There is no storefront `proxy.ts` or `middleware.ts`.
 - Ops `apps/ops/proxy.ts` is a cookie-presence gate for dashboard routes, not
   the security boundary and not canonicalization.
+  It also gives every page load its own script nonce, so no inline script runs
+  without it. An Ops page must therefore never be prerendered.
 
 ## Locked runtime and tooling
 
@@ -179,6 +181,17 @@ Never use Vercel deploy skills.
 - Migrations and administrative SQL: `DATABASE_URL_DIRECT`.
 - Tests: disposable loopback PostgreSQL only. Names must match
   `perfume_aura_phaseNN_<purpose>`. Never load application env files.
+- Storefront integration tests run website code under the reviewed grant script
+  (`actAsStorefrontRole` and `asStorefrontRole` in
+  `lib/storefront-role-test.ts`); fixtures keep the owner's rights. Use them for
+  any website code that writes.
+- Drizzle's `.values()` names every column, which PostgreSQL refuses for the
+  storefront role where only some columns are granted. Use
+  `insertNamedColumns` (`lib/insert-named-columns.ts`) for those tables.
+- Storefront routes read bodies through `lib/bounded-body.ts` (8 KB unless a
+  route needs more), never `request.json()`.
+- Reading a cart never saves one. One customer may hold bottles for at most
+  three unpaid checkouts.
 - Money persists as integer INR paise. Ops/invoice columns often `*_cents`;
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.

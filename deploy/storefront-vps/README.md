@@ -10,6 +10,8 @@ owns what is actually live. Do not confuse installed preparation with production
 | `compose.yaml` | Production service on loopback 3031 with separate root-owned runtime env |
 | `deploy-ssh.sh` | Accept only probe or exact SHA/digest deployment commands |
 | `deploy-root.sh` | Serialized pull/provenance/health verification and failed-start recovery |
+| `maintenance.sh` | Runs the named maintenance jobs through loopback with the runtime secret |
+| `perfume-aura-storefront-maintenance.service`, `.timer` | Runs the four commerce jobs every five minutes; install at launch |
 | `sudoers` | Storefront deploy user may invoke only the validating root command |
 | `sshd.conf` | Add only the storefront identity to the existing SSH allowlist |
 | `test-contract.mjs` | Isolation, release-lock and command-injection regression checks |

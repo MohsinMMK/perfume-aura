@@ -25,6 +25,8 @@ const changedDetailsMessage =
   "Your details changed since this checkout started. Submit again to start a new checkout.";
 export const checkoutInProgressMessage =
   "A payment for this cart is already open. Finish it from your orders, or the cart is released within an hour.";
+export const tooManyOpenCheckoutsMessage =
+  "You have several payments open already. Finish one from your orders, or wait up to an hour and try again.";
 export const earlierDetailsOpenMessage =
   "A payment with your earlier details is still open. Finish it from your orders, or the cart is released within an hour.";
 export const addressUnavailableMessage =
