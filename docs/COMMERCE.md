@@ -595,8 +595,7 @@ legal clearance, import approval, or sale approval.
 `brand`, `size`, `sort`.
 
 Prices: Ops owns them (COM-ADR-037). `launch-variants.csv` holds the starting
-prices. The website shows that file until `STOREFRONT_OPS_PRICES` is on, then
-only Ops prices: a size with no active Ops price shows "Price pending", never
+prices. `STOREFRONT_OPS_PRICES` is on, so the website shows only Ops prices: a size with no active Ops price shows "Price pending", never
 the file price, and a short database outage keeps the last prices read. A size
 added by hand or resized in Ops does not appear on the listing. The dated review
 packets and intake workbooks keep the earlier prices. Starting prices
