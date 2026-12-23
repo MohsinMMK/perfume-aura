@@ -20,12 +20,12 @@ import { ListSearch } from "@/components/navigation/list-search";
 import { PageHeader } from "@/components/page-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import { formatBusinessDate } from "@/lib/business-date";
-import { listCustomers } from "@/lib/customers";
+import { listCustomers, searchCustomersAction } from "@/lib/customers";
 import { safeDbQuery } from "@/lib/db-safe";
-import { normalizeSearch } from "@/lib/invoice-filters";
 import { formatInr, formatQty } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
+import { readPrivateSearch } from "@/lib/private-search";
 import { requireCapability } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -39,17 +39,17 @@ const views = [
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
+  searchParams: Promise<{ search?: string; status?: string; page?: string }>;
 }) {
   const session = await requireCapability("customers.view", { redirectToLogin: true });
   const canCreate = hasOpsCapability(session.user.role, "customers.create");
   const canSeeMoney = hasOpsCapability(session.user.role, "finance.view");
   const params = await searchParams;
-  const search = normalizeSearch(params.q);
+  const search = await readPrivateSearch("customers", params.search);
   const status = views.find((view) => view.value === params.status)?.value ?? "active";
   const query = {
     status: status === "active" ? undefined : status,
-    q: search || undefined,
+    search: search ? "1" : undefined,
   };
   const result = await safeDbQuery(() =>
     listCustomers({ search, status, page: parsePage(params.page) }),
@@ -72,6 +72,7 @@ export default async function CustomersPage({
         placeholder="Name, phone, email or city"
         value={search}
         filters={{ status: query.status }}
+        action={searchCustomersAction}
       />
       <FilterTabs
         label="Customers shown"
@@ -80,7 +81,7 @@ export default async function CustomersPage({
           ...view,
           href: paginationHref("/customers", 1, {
             status: view.value === "active" ? undefined : view.value,
-            q: query.q,
+            search: query.search,
           }),
         }))}
       />

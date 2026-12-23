@@ -35,6 +35,7 @@ import {
   type LowBottleRow,
 } from "@/lib/bottles";
 import type { PaginatedResult } from "@/lib/pagination";
+import { logError } from "@/lib/log-error";
 
 export type { BottleHistoryRow, BottleRow, BottleTotals, LowBottleRow } from "@/lib/bottles";
 
@@ -79,7 +80,7 @@ function revalidateStockPaths(productId: string) {
     productId,
     revalidatePath,
     (error, path) => {
-      console.error(`[stock action] revalidation failed for ${path}`, error);
+      logError(`[stock action] revalidation failed for ${path}`, error);
     },
   );
 }
@@ -204,6 +205,6 @@ export async function damageStockAction(
 
 function movementError(err: unknown): ActionResult<never> {
   if (err instanceof InventoryError) return actionError(err.message);
-  console.error("[stock action]", err);
+  logError("[stock action]", err);
   return actionError("The change was not saved. Try again.");
 }

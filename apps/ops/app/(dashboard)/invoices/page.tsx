@@ -12,13 +12,13 @@ import { PaginationNav } from "@/components/pagination-nav";
 import { safeDbQuery } from "@/lib/db-safe";
 import {
   INVOICE_FILTERS,
-  normalizeSearch,
   parseInvoiceFilter,
   type InvoiceFilter,
 } from "@/lib/invoice-filters";
-import { listInvoices } from "@/lib/invoices";
+import { listInvoices, searchInvoicesAction } from "@/lib/invoices";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
+import { readPrivateSearch } from "@/lib/private-search";
 import { requireCapability } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -42,17 +42,17 @@ const emptyWords: Readonly<Record<InvoiceFilter, string>> = {
 export default async function InvoicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; search?: string; page?: string }>;
 }) {
   const session = await requireCapability("invoices.view", { redirectToLogin: true });
   const canDraft = hasOpsCapability(session.user.role, "invoices.draft");
   const canSell = hasOpsCapability(session.user.role, "sales.complete");
   const params = await searchParams;
   const filter = parseInvoiceFilter(params.status);
-  const search = normalizeSearch(params.q);
+  const search = await readPrivateSearch("invoices", params.search);
   const query = {
     status: filter === "all" ? undefined : filter,
-    q: search || undefined,
+    search: search ? "1" : undefined,
   };
   const result = await safeDbQuery(() =>
     listInvoices({ filter, search, page: parsePage(params.page) }),
@@ -82,6 +82,7 @@ export default async function InvoicesPage({
         placeholder="Invoice number, customer or phone"
         value={search}
         filters={{ status: query.status }}
+        action={searchInvoicesAction}
       />
       <FilterTabs
         label="Invoice status"
@@ -91,7 +92,7 @@ export default async function InvoicesPage({
           label: filterWords[value],
           href: paginationHref("/invoices", 1, {
             status: value === "all" ? undefined : value,
-            q: query.q,
+            search: query.search,
           }),
         }))}
       />

@@ -19,6 +19,7 @@ import {
   staffShipmentStatusOptions,
   type ShipmentStatus,
 } from "@/lib/commerce-fulfilment";
+import { keepHint } from "@/lib/keep-hint";
 import { statusWord } from "@/lib/status-words";
 
 export type ShipmentFormValue = {
@@ -140,7 +141,7 @@ export function ShipmentUpdateForm({ shipment }: Readonly<{ shipment: ShipmentFo
           name="courier"
           defaultValue={shipment.courier ?? ""}
           error={fieldErrors.courier}
-          hint={`The courier's name, or "${OWN_RIDER_COURIER}". Leave blank to keep the saved one.`}
+          hint={`The courier's name, or "${OWN_RIDER_COURIER}".${keepHint(shipment.courier)}`}
           inputClassName="min-h-11"
         />
         <FormField
@@ -150,7 +151,7 @@ export function ShipmentUpdateForm({ shipment }: Readonly<{ shipment: ShipmentFo
           name="trackingNumber"
           defaultValue={shipment.trackingNumber ?? ""}
           error={fieldErrors.trackingNumber}
-          hint={`Not needed for ${OWN_RIDER_COURIER}. Leave blank to keep the saved one.`}
+          hint={`Not needed for ${OWN_RIDER_COURIER}.${keepHint(shipment.trackingNumber)}`}
           inputClassName="min-h-11"
         />
         <FormField
@@ -161,7 +162,7 @@ export function ShipmentUpdateForm({ shipment }: Readonly<{ shipment: ShipmentFo
           defaultValue={shipment.trackingUrl ?? ""}
           placeholder="https://"
           error={fieldErrors.trackingUrl}
-          hint="The courier's page for this parcel. Leave blank to keep the saved one."
+          hint={`The courier's page for this parcel.${keepHint(shipment.trackingUrl)}`}
           inputClassName="min-h-11"
         />
         {status === "delivery_failed" ? (

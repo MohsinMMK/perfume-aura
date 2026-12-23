@@ -24,6 +24,7 @@ import { rupeesToPaise } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { requireCapability } from "@/lib/session";
 import { revalidateStockPages } from "@/lib/stock-revalidation";
+import { logError } from "@/lib/log-error";
 
 export type SaleCatalogItem = {
   variantId: string;
@@ -195,7 +196,7 @@ export async function completeSaleAction(
       return { ok: false, error: error.message, phoneMatches: error.matches };
     }
     if (error instanceof DomainError) return actionError(error.message);
-    console.error("[completeSale]", error);
+    logError("[completeSale]", error);
     return actionError("Could not save the sale. Press Save sale again; it will not be saved twice.");
   }
 }

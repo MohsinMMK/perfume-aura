@@ -16,6 +16,7 @@ import {
   updateCustomerSchema,
 } from "@perfume-aura/validators";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireCapability } from "@/lib/session";
 import {
   actionError,
@@ -34,7 +35,9 @@ import {
   type PossibleWebsiteOrder,
 } from "@/lib/customer-reads";
 import { hasOpsCapability } from "@/lib/ops-access";
-import type { PaginatedResult } from "@/lib/pagination";
+import { paginationHref, type PaginatedResult } from "@/lib/pagination";
+import { savePrivateSearch } from "@/lib/private-search";
+import { logError } from "@/lib/log-error";
 
 export type CustomerDetail = CustomerListItem & {
   addressLine: string | null;
@@ -58,6 +61,16 @@ export async function listCustomers(opts?: {
     ...opts,
     canSeeMoney: hasOpsCapability(session.user.role, "finance.view"),
   });
+}
+
+/** Searches the list without putting a name or phone in the address. */
+export async function searchCustomersAction(formData: FormData): Promise<void> {
+  await requireCapability("customers.view");
+  const status = String(formData.get("status") ?? "");
+  redirect(paginationHref("/customers", 1, {
+    status: status === "archived" || status === "all" ? status : undefined,
+    search: await savePrivateSearch("customers", formData),
+  }));
 }
 
 export async function getCustomer(
@@ -145,7 +158,7 @@ export async function createCustomerAction(
     if (error instanceof CustomerPhoneTakenError) {
       return { ok: false, error: error.message, phoneMatches: error.matches };
     }
-    console.error("[createCustomer]", error);
+    logError("[createCustomer]", error);
     return actionError("Could not save the customer. Try again.");
   }
 }
@@ -184,7 +197,7 @@ export async function updateCustomerAction(
     revalidatePath(`/customers/${parsed.data.customerId}`);
     return actionOk();
   } catch (err) {
-    console.error("[updateCustomer]", err);
+    logError("[updateCustomer]", err);
     return actionError("Could not update customer");
   }
 }
@@ -212,7 +225,7 @@ export async function archiveCustomerAction(
     revalidatePath(`/customers/${parsed.data.customerId}`);
     return actionOk();
   } catch (err) {
-    console.error("[archiveCustomer]", err);
+    logError("[archiveCustomer]", err);
     return actionError("Could not archive customer");
   }
 }

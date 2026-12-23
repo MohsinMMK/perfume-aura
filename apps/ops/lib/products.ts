@@ -66,6 +66,7 @@ import {
 } from "@/lib/pagination";
 import { lowBottle } from "@/lib/low-stock";
 import { shortId, slugify } from "@/lib/slug";
+import { logError } from "@/lib/log-error";
 
 export type ProductListItem = {
   id: string;
@@ -315,7 +316,7 @@ export async function createProductAction(
 
     return actionOk({ productId: created.productId });
   } catch (err) {
-    console.error("[createProductAction]", err);
+    logError("[createProductAction]", err);
     if (err instanceof DomainError) {
       if (err.code === "SKU_CONFLICT") {
         return actionError(err.message, {
@@ -360,7 +361,7 @@ export async function createVariantAction(
 
     return actionOk({ variantId: variant.variantId });
   } catch (err) {
-    console.error("[createVariantAction]", err);
+    logError("[createVariantAction]", err);
     if (err instanceof DomainError) {
       if (err.code === "SKU_CONFLICT") {
         return actionError(err.message, {
@@ -396,7 +397,7 @@ export async function archiveProductAction(
 
     return actionOk();
   } catch (err) {
-    console.error("[archiveProductAction]", err);
+    logError("[archiveProductAction]", err);
     if (err instanceof DomainError) return actionError(err.message);
     return actionError(dbErrorMessage(err));
   }
@@ -559,7 +560,7 @@ function productActionFailure(
   fallback: string,
 ): ActionResult<never> {
   if (error instanceof DomainError) return actionError(error.message);
-  console.error(`[product-action] ${fallback}`, error);
+  logError(`[product-action] ${fallback}`, error);
   return actionError(dbErrorMessage(error));
 }
 

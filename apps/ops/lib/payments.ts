@@ -33,6 +33,7 @@ import {
   parsePage,
   type PaginatedResult,
 } from "@/lib/pagination";
+import { logError } from "@/lib/log-error";
 
 export type PaymentListItem = {
   id: string;
@@ -168,7 +169,7 @@ export async function recordPaymentAction(
     });
   } catch (error) {
     if (error instanceof DomainError) return actionError(error.message);
-    console.error("[recordPayment]", error);
+    logError("[recordPayment]", error);
     return actionError("Could not record payment");
   }
 }

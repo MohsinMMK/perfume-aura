@@ -20,6 +20,7 @@ import {
   SHIPMENT_STEP_LABELS,
   type ShipmentStepStatus,
 } from "@/lib/commerce-fulfilment";
+import { keepHint } from "@/lib/keep-hint";
 import { statusWord } from "@/lib/status-words";
 import type { ShipmentFormValue } from "./shipment-update-form";
 
@@ -160,7 +161,7 @@ export function ShipmentStepActions({
                       name="courier"
                       required={!shipment.courier}
                       defaultValue={shipment.courier ?? ""}
-                      hint={`The courier's name, or "${OWN_RIDER_COURIER}" for our own delivery. Leave blank to keep the saved one.`}
+                      hint={`The courier's name, or "${OWN_RIDER_COURIER}" for our own delivery.${keepHint(shipment.courier)}`}
                       error={fieldErrors.courier}
                       inputClassName="min-h-11"
                     />
@@ -171,7 +172,7 @@ export function ShipmentStepActions({
                       label="Tracking number"
                       name="trackingNumber"
                       defaultValue={shipment.trackingNumber ?? ""}
-                      hint={`A courier parcel needs one once it leaves; ${OWN_RIDER_COURIER} has none. Leave blank to keep the saved one.`}
+                      hint={`A courier parcel needs one once it leaves; ${OWN_RIDER_COURIER} has none.${keepHint(shipment.trackingNumber)}`}
                       error={fieldErrors.trackingNumber}
                       inputClassName="min-h-11"
                     />
@@ -184,7 +185,7 @@ export function ShipmentStepActions({
                       type="url"
                       defaultValue={shipment.trackingUrl ?? ""}
                       placeholder="https://"
-                      hint="The courier's page for this parcel. Customers see it. Leave blank to keep the saved one."
+                      hint={`The courier's page for this parcel. Customers see it.${keepHint(shipment.trackingUrl)}`}
                       error={fieldErrors.trackingUrl}
                       inputClassName="min-h-11"
                     />
@@ -200,7 +201,7 @@ export function ShipmentStepActions({
                       error={fieldErrors.deliveryFailureReason}
                     />
                   ) : null}
-                  {fields.length === 0 ? (
+                  {fields.length === 0 && shipment.courier ? (
                     <Text as="p" type="supporting">The saved courier and tracking number stay as they are.</Text>
                   ) : null}
                   {error ? <Banner status="error" title={error} /> : null}

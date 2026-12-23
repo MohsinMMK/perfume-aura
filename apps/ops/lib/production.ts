@@ -56,6 +56,7 @@ import {
   type SupplyHistoryRow,
   type SupplyRow,
 } from "@/lib/supplies";
+import { logError } from "@/lib/log-error";
 
 export type {
   MaterialAlerts,
@@ -102,7 +103,7 @@ function emptyToNull(value: string | undefined | null): string | null {
 
 function domainFailure(context: string, error: unknown) {
   if (error instanceof DomainError) return actionError(error.message);
-  console.error(`[${context}]`, error);
+  logError(`[${context}]`, error);
   return actionError("Could not save. Try again.");
 }
 

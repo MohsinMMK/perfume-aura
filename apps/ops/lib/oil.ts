@@ -29,6 +29,7 @@ import { hasOpsCapability } from "@/lib/ops-access";
 import type { PaginatedResult } from "@/lib/pagination";
 import { requireCapability } from "@/lib/session";
 import { revalidateStockPages } from "@/lib/stock-revalidation";
+import { logError } from "@/lib/log-error";
 
 type PageOptions = { page?: number; pageSize?: number };
 
@@ -139,6 +140,6 @@ export async function correctOilAction(
 
 function oilFailure(context: string, error: unknown): ActionResult<never> {
   if (error instanceof OilInventoryError) return actionError(error.message);
-  console.error(`[${context}]`, error);
+  logError(`[${context}]`, error);
   return actionError("The oil could not be saved. Try again.");
 }

@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { logError } from "@/lib/log-error";
 
 export type PathRevalidator = (path: string, type?: "layout" | "page") => void;
 export type RevalidationFailureHandler = (
@@ -75,7 +76,7 @@ export function revalidateStockPages(
     ],
     revalidate,
     (error, path) => {
-      console.error(`[stock] revalidation failed for ${path}`, error);
+      logError(`[stock] revalidation failed for ${path}`, error);
     },
   );
 }

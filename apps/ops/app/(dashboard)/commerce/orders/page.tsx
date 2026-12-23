@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { HStack } from "@astryxdesign/core/HStack";
 import { List, ListItem } from "@astryxdesign/core/List";
 import {
   Table,
@@ -19,8 +17,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { StatusText } from "@/components/astryx/status-text";
 import { OrderNextStep } from "@/components/commerce/order-next-step";
 import { DbUnavailableState } from "@/components/db-empty-state";
-import { FormField } from "@/components/form-field";
 import { FilterTabs } from "@/components/navigation/filter-tabs";
+import { ListSearch } from "@/components/navigation/list-search";
 import { PageHeader } from "@/components/page-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import { formatBusinessDateTime } from "@/lib/business-date";
@@ -36,11 +34,11 @@ import {
   parseOrderPaymentFilter,
   parseOrderStage,
 } from "@/lib/commerce-fulfilment";
-import { cleanSearch, ORDER_SEARCH_COOKIE } from "@/lib/commerce-search";
 import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref } from "@/lib/pagination";
+import { readPrivateSearch } from "@/lib/private-search";
 import { requireCapability } from "@/lib/session";
 
 export const metadata = { title: "Online orders" };
@@ -80,10 +78,7 @@ export default async function CommerceOrdersPage({
   const params = await searchParams;
   const stage = parseOrderStage(params.stage);
   const payment = canManagePayments ? parseOrderPaymentFilter(params.payment) : undefined;
-  // The words themselves stay in a short-lived cookie, out of the address bar.
-  const search = params.search === "1"
-    ? cleanSearch((await cookies()).get(ORDER_SEARCH_COOKIE)?.value)
-    : "";
+  const search = await readPrivateSearch("orders", params.search);
   const searchFlag = search ? "1" : undefined;
   const result = await safeDbQuery(() => listCommerceOrders({ ...params, search }));
   const canonical = result.data
@@ -96,32 +91,13 @@ export default async function CommerceOrdersPage({
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader title="Online orders" />
       <VStack gap={3}>
-        <form action={searchOrdersAction} role="search">
-          <input type="hidden" name="stage" value={stage ?? ""} />
-          <input type="hidden" name="payment" value={payment ?? ""} />
-          <HStack gap={2} align="end" wrap="wrap">
-            <FormField
-              // A new search must replace what the box was showing.
-              key={search}
-              id="order-search"
-              label="Find an order by number, name, phone or email"
-              name="search"
-              defaultValue={search}
-              autoComplete="off"
-              className="w-full max-w-md"
-              inputClassName="min-h-11"
-            />
-            <Button type="submit" label="Search" variant="secondary" className="min-h-11" />
-            {search ? (
-              <Button
-                label="Clear search"
-                variant="ghost"
-                className="min-h-11"
-                href={paginationHref(ORDERS_PATH, 1, { stage, payment })}
-              />
-            ) : null}
-          </HStack>
-        </form>
+        <ListSearch
+          pathname={ORDERS_PATH}
+          label="Find an order by number, name, phone or email"
+          value={search}
+          filters={{ stage, payment }}
+          action={searchOrdersAction}
+        />
         <FilterTabs
           label="Delivery status"
           value={stage ?? "all"}

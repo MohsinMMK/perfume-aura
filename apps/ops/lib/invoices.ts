@@ -33,6 +33,7 @@ import {
   returnInvoiceLineSchema,
 } from "@perfume-aura/validators";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireCapability } from "@/lib/session";
 import { rupeesToPaise } from "@/lib/money";
 import {
@@ -49,9 +50,11 @@ import {
   type UnpaidInvoiceItem,
   type UnpaidTotals,
 } from "@/lib/invoice-reads";
-import type { InvoiceFilter } from "@/lib/invoice-filters";
-import type { PaginatedResult } from "@/lib/pagination";
+import { parseInvoiceFilter, type InvoiceFilter } from "@/lib/invoice-filters";
+import { paginationHref, type PaginatedResult } from "@/lib/pagination";
+import { savePrivateSearch } from "@/lib/private-search";
 import { revalidateStockPages } from "@/lib/stock-revalidation";
+import { logError } from "@/lib/log-error";
 
 export type { InvoiceListItem, UnpaidInvoiceItem } from "@/lib/invoice-reads";
 
@@ -105,8 +108,18 @@ function revalidateInvoicePaths(invoiceId?: string) {
 
 function expectedDomainFailure(error: unknown, fallback: string) {
   if (error instanceof DomainError) return actionError(error.message);
-  console.error(`[invoice-action] ${fallback}`, error);
+  logError(`[invoice-action] ${fallback}`, error);
   return actionError(fallback);
+}
+
+/** Searches the list without putting a name or phone in the address. */
+export async function searchInvoicesAction(formData: FormData): Promise<void> {
+  await requireCapability("invoices.view");
+  const filter = parseInvoiceFilter(formData.get("status"));
+  redirect(paginationHref("/invoices", 1, {
+    status: filter === "all" ? undefined : filter,
+    search: await savePrivateSearch("invoices", formData),
+  }));
 }
 
 export async function listInvoices(opts?: {

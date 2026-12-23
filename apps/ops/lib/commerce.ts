@@ -23,7 +23,6 @@ import {
   type ServiceabilityRow,
 } from "@perfume-aura/db";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionError, actionOk, type ActionResult, zodFieldErrors } from "@/lib/action-result";
@@ -127,7 +126,8 @@ import {
   type WebsitePerfumeRow,
   type WebsiteStateCode,
 } from "@/lib/commerce-website-state";
-import { cleanSearch, ORDER_SEARCH_COOKIE, ORDER_SEARCH_SECONDS } from "@/lib/commerce-search";
+import { cleanSearch } from "@/lib/commerce-search";
+import { savePrivateSearch } from "@/lib/private-search";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { paginationHref, parsePage, type PaginatedResult } from "@/lib/pagination";
 import {
@@ -694,21 +694,11 @@ export async function listCommerceOrders(
 /** Keeps the search out of the address bar, then shows its first page. */
 export async function searchOrdersAction(formData: FormData): Promise<void> {
   await requireCapability("commerce.view");
-  const search = cleanSearch(String(formData.get("search") ?? ""));
-  const store = await cookies();
-  if (search) {
-    store.set(ORDER_SEARCH_COOKIE, search, {
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-      path: "/commerce/orders",
-      maxAge: ORDER_SEARCH_SECONDS,
-    });
-  }
+  const search = await savePrivateSearch("orders", formData);
   redirect(paginationHref("/commerce/orders", 1, {
     stage: parseOrderStage(String(formData.get("stage") ?? "")),
     payment: parseOrderPaymentFilter(String(formData.get("payment") ?? "")),
-    search: search ? "1" : undefined,
+    search,
   }));
 }
 
