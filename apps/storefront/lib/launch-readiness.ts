@@ -9,6 +9,7 @@ import { resolveCashfreeConfiguration } from "./cashfree";
 import { isCheckoutReleaseApproved, isOpsPricesEnabled, isPreviewCatalogEnabled, isPublicCatalogEnabled } from "./catalog-policy";
 import { loadCommercePolicyIssues } from "./commerce-policy";
 import { isCustomerAuthEnabled, resolveCustomerAuthSecret } from "./customer-auth-policy";
+import { resolveInquiryRateLimitSecret } from "./inquiry-security";
 import { resolvePolicyOperator } from "./policy-publication";
 import { loadPublishedProducts } from "./public-catalog";
 
@@ -62,6 +63,11 @@ export function launchEnvironmentChecks(environment: Environment): readonly Laun
     ]),
     check("Customer email", smtp.ok ? [] : smtpNames.length > 0 ? smtpNames : [`CUSTOMER_SMTP settings are not accepted (${smtp.problem})`]),
     check("Customer sign-in", isAccepted(() => resolveCustomerAuthSecret(environment)) ? [] : ["CUSTOMER_AUTH_SECRET must be at least 32 characters"]),
+    // Without both, the cart answers every request however many one address sends.
+    check("Request limits", [
+      ...(isAccepted(() => resolveInquiryRateLimitSecret(environment)) ? [] : ["STOREFRONT_INQUIRY_RATE_LIMIT_SECRET must be at least 32 characters"]),
+      ...unset("STOREFRONT_INQUIRY_TRUSTED_IP_HEADER"),
+    ]),
     check("Policies", [
       ...unset("STOREFRONT_OPERATOR_LEGAL_NAME"),
       ...(environment.STOREFRONT_POLICIES_PUBLISHED === "true" ? [] : ["STOREFRONT_POLICIES_PUBLISHED must be true"]),

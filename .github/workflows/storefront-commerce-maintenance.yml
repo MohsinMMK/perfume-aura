@@ -47,6 +47,8 @@ jobs:
           curl --fail --silent --show-error --connect-timeout 10 --max-time 100
           -X POST -H "Authorization: Bearer ${MAINTENANCE_SECRET}"
           https://perfumeaura.com/api/internal/reconcile-refunds
+      # No retry on mail: a failed message is already put off, so a second try
+      # would find nothing to do and turn the run green.
       - name: Deliver transactional email
         id: email
         if: always()
@@ -54,7 +56,7 @@ jobs:
         env:
           MAINTENANCE_SECRET: ${{ secrets.STOREFRONT_MAINTENANCE_SECRET }}
         run: >-
-          curl --fail --silent --show-error --retry 2 --connect-timeout 10 --max-time 100
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 100
           -X POST -H "Authorization: Bearer ${MAINTENANCE_SECRET}"
           https://perfumeaura.com/api/internal/send-order-emails
       - name: Require every maintenance stream to succeed
@@ -81,6 +83,6 @@ jobs:
         env:
           MAINTENANCE_SECRET: ${{ secrets.STOREFRONT_MAINTENANCE_SECRET }}
         run: >-
-          curl --fail --silent --show-error --retry 2 --connect-timeout 10 --max-time 100
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 100
           -X POST -H "Authorization: Bearer ${MAINTENANCE_SECRET}"
           https://perfumeaura.com/api/internal/send-inquiry-notifications

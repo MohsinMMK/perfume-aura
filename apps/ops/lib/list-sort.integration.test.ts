@@ -1,6 +1,7 @@
 /**
  * Every column a list can be ordered by, both ways, against a guarded
- * disposable loopback PostgreSQL database.
+ * disposable loopback PostgreSQL database. `perfumes` and `payments` are not
+ * covered: their readers need a signed-in session.
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

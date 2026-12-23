@@ -26,7 +26,8 @@ export function ReceiveStockForm({ variantId }: { variantId: string }) {
   const saveKeys = useSaveKeys();
   const [source, setSource] = useState("fill");
   const isFilledHere = source === "fill";
-  const saveName = `${source}:${variantId}`;
+  // One key for both kinds: after a lost answer, switching must not add them twice.
+  const saveName = `add:${variantId}`;
 
   function setSaving(saving: boolean) {
     setPending(saving);

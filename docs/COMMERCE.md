@@ -841,7 +841,8 @@ Stock flow: add oil in ml, litres or 1 kg bottles (1 kg is 1000 ml; at most
 1,000 litres an entry), base and packaging. Each series sets its oil share and
 the bottle and box for each size; a shop sale makes missing bottles from those
 materials. Online checkout uses the same recipe and holds the materials while
-the customer pays. Adding ready bottles by hand takes no oil or packaging off.
+the customer pays. "Add bottles" asks where they came from: "Filled here" takes
+their oil and packaging off, "Already filled" does not.
 
 - Oil (`/stock/oil`): litres left, held and used, and the same in 1 kg bottles,
   for each perfume. Owners correct a count, a spill or a test, down to what is

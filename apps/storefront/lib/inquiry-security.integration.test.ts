@@ -85,6 +85,8 @@ describe("inquiry throttling and notification delivery", () => {
       { inquiryId: retryInquiry.id, status: "processing", nextAttemptAt: now, leaseExpiresAt: new Date(now.getTime() - 1_000) },
     ]);
     const delivered: string[] = [];
+    // A run that is out of time leaves the messages as it found them.
+    assert.deepEqual(await drainInquiryNotificationOutbox({ now, isOutOfTime: () => true }), { sent: 0, failed: 0 });
     const result = await drainInquiryNotificationOutbox({
       now,
       sendImplementation: async (notification) => {

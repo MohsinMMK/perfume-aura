@@ -121,9 +121,6 @@ Owner decisions that block code:
   The loaded SKUs are provisional, and cost, oil, base, bottle and box counts
   are 0: the owners supply the real ones and link a bottle and box to each
   series size.
-- **Ready bottles added by hand** take no oil, bottle or box off. Right for
-  bottles that arrive filled, wrong for bottles filled in the shop. The owners
-  decide which one they do.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.
@@ -176,6 +173,11 @@ to `true` in the same release that opens checkout, and install the
 [VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation):
 those jobs close unpaid orders, release their stock and send the order emails. Set
 `STOREFRONT_INQUIRY_EMAIL_ENABLED` when the contact form opens.
+
+Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random characters) and
+`STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which Caddy sets from
+Cloudflare's address) in the root-owned storefront env. Neither is set yet, so
+the cart has no limit per address.
 
 Before asking for approval, run the
 [launch check](docs/OPERATIONS.md#launch-check); `isReadyToOpen` must be `true`.
