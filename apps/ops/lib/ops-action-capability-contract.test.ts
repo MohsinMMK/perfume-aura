@@ -115,6 +115,12 @@ describe("direct operations action capability boundaries", () => {
         input: "adjustStockSchema.safeParse",
       },
       {
+        source: stock,
+        name: "damageStockAction",
+        capability: "stock.adjust",
+        input: "damageStockSchema.safeParse",
+      },
+      {
         source: staff,
         name: "inviteStaffAction",
         capability: "security.staff.manage",
@@ -177,6 +183,39 @@ describe("direct operations action capability boundaries", () => {
         `${action.name} must authorize before parsing caller-controlled input`,
       );
     }
+  });
+
+  it("keeps stock and perfume reads behind authorized callers", async () => {
+    const [bottles, supplies, summary, stock, production, products] = await Promise.all(
+      ["bottles.ts", "supplies.ts", "perfume-summary.ts", "stock.ts", "production.ts", "products.ts"].map(sourceFile),
+    );
+    // Every export of a "use server" module is callable from a browser.
+    for (const source of [bottles, supplies, summary]) assert.doesNotMatch(source!, /^["']use server["']/m);
+    const costRule = 'hasOpsCapability(session.user.role, "stock.view-cost")';
+    for (const [source, name, capability] of [
+      [stock, "listBottles", "stock.view"],
+      [stock, "getBottleTotals", "stock.view"],
+      [stock, "listLowStock", "stock.view"],
+      [stock, "listBottleHistory", "stock.view"],
+      [stock, "getLowStockCount", "stock.view"],
+      [production, "listSupplies", "stock.view"],
+      [production, "listSupplyUsage", "stock.view"],
+      [production, "listSupplyHistory", "stock.view"],
+      [production, "listMaterialAlerts", "stock.view"],
+      [products, "listProducts", "catalog.view"],
+      [products, "getPerfumeActivity", "catalog.view"],
+    ] as const) {
+      const body = exportedFunction(source!, name);
+      const authorization = body.indexOf(`await requireCapability("${capability}")`);
+      const read = body.search(/\b(?:read[A-Z]\w+|countLowStock)\(|\bdb\b/);
+      assert.ok(authorization >= 0 && read > authorization, `${name} must authorize before reading`);
+    }
+    assert.ok(exportedFunction(stock!, "listBottleHistory").includes(costRule));
+    assert.ok(exportedFunction(production!, "listSupplyHistory").includes(costRule));
+    assert.match(
+      exportedFunction(production!, "assignProductSeriesAction"),
+      /\(transaction\) => moveSeriesCollection\(transaction, productId\)/,
+    );
   });
 
   it("requires paid state without letting shipment updates mutate payment", async () => {

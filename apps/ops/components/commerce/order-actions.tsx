@@ -36,7 +36,7 @@ export function CancelOrderButton({
       submitLabel="Cancel order"
       isDestructive
       successMessage={`${orderNumber} cancelled`}
-      failureMessage="The page lost contact before the result came back. Refresh to see whether the order was cancelled."
+      failureMessage="The page lost contact before the result came back. Reload to see whether the order was cancelled."
       action={cancelOrderAction}
     >
       {(errors) => (
@@ -76,7 +76,7 @@ export function ReceiveParcelButton({
       subtitle="Record this once, when the returned parcel is in your hands. It does not refund the customer."
       submitLabel="Save"
       successMessage={`${orderNumber}: parcel received back`}
-      failureMessage="The page lost contact before the result came back. Refresh to see whether it was saved."
+      failureMessage="The page lost contact before the result came back. Reload to see whether it was saved."
       action={receiveReturnedParcelAction}
     >
       {(errors) => (
@@ -103,11 +103,11 @@ export function ResendRefundButton({ refundId }: Readonly<{ refundId: string }>)
     try {
       const result = await resendRefundAction(formData);
       showToast(result.ok
-        ? { body: "Refund sent; Cashfree is processing it" }
+        ? { body: "Refund asked for again. Cashfree is sending it." }
         : { body: result.error, type: "error" });
       router.refresh();
     } catch {
-      showToast({ body: "The page lost contact. Refresh to see the refund's status.", type: "error" });
+      showToast({ body: "The page lost contact. Reload to see what happened to the refund.", type: "error" });
     } finally {
       setPending(false);
     }

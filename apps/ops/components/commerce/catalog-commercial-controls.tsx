@@ -1,16 +1,16 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Switch } from "@astryxdesign/core/Switch";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { FormDialogWindow } from "@/components/astryx/form-dialog";
+import { useDialogForm } from "@/components/commerce/use-dialog-form";
 import { FormField } from "@/components/form-field";
 import { PriceChangeDialog } from "@/components/price-change-dialog";
-import type { ActionResult } from "@/lib/action-result";
 import {
   setProductPhotoAction,
   updateCatalogMediaAction,
@@ -18,164 +18,201 @@ import {
 } from "@/lib/commerce";
 import { describePriceChange, formNumber } from "@/lib/price-change";
 
-function AuditedControlForm({
-  action,
-  children,
-  describeChange,
-  submitLabel = "Save audited record",
-  successMessage,
-}: Readonly<{
-  action: (formData: FormData) => Promise<ActionResult>;
-  children: ReactNode;
-  /** Text to confirm before saving, or null to save at once. */
-  describeChange?: (formData: FormData) => string | null;
-  submitLabel?: string;
-  successMessage: string;
-}>) {
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [unconfirmed, setUnconfirmed] = useState<{ formData: FormData; change: string } | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    setMessage(null); setError(null);
-    const formData = new FormData(event.currentTarget);
-    const change = describeChange?.(formData);
-    if (change) {
-      setUnconfirmed({ formData, change });
-      setConfirmOpen(true);
-      return;
-    }
-    void save(formData);
-  }
-  async function save(formData: FormData) {
-    setPending(true);
-    try {
-      const result = await action(formData);
-      if (!result.ok) {
-        const fieldError = result.fieldErrors ? Object.values(result.fieldErrors).flat()[0] : undefined;
-        setError(fieldError ?? result.error);
-        return;
-      }
-      setMessage(successMessage);
-    } catch {
-      setError("The record could not be saved. Reload and try again.");
-    } finally {
-      setPending(false);
-    }
-  }
-  return <>
-  <form onSubmit={onSubmit} className="rounded-md border border-border p-4">
-    <VStack gap={3}>
-      {children}
-      {error ? <Banner status="error" title={error} role="alert" /> : null}
-      {message ? <Banner status="success" title={message} role="status" /> : null}
-      <HStack justify="end">
-        <Button type="submit" size="sm" variant="secondary" label={pending ? "Saving…" : submitLabel} isLoading={pending} />
-      </HStack>
-    </VStack>
-  </form>
-  {describeChange ? <PriceChangeDialog
-    change={unconfirmed?.change ?? ""}
-    isOpen={confirmOpen}
-    onOpenChange={setConfirmOpen}
-    onConfirm={() => { if (unconfirmed) void save(unconfirmed.formData); }}
-  /> : null}
-  </>;
-}
-
-/** Controlled Astryx checkbox that still posts "on" under `name`, like the native one it replaces. */
-function ApprovalCheckbox({ name, label, defaultChecked }: Readonly<{ name: string; label: string; defaultChecked: boolean }>) {
+/** Controlled Astryx checkbox that still posts "on" under `name`, like a native one. */
+export function ApprovalCheckbox({ name, label, defaultChecked }: Readonly<{ name: string; label: string; defaultChecked: boolean }>) {
   const [checked, setChecked] = useState(defaultChecked);
-  return <div className="flex min-h-11 items-center"><CheckboxInput label={label} htmlName={name} value={checked} onChange={(next) => setChecked(next)} /></div>;
+  return <CheckboxInput label={label} htmlName={name} value={checked} onChange={(next) => setChecked(next)} className="min-h-11" />;
 }
 
-function ActiveSwitch({ name, label, defaultChecked }: Readonly<{ name: string; label: string; defaultChecked: boolean }>) {
-  const [checked, setChecked] = useState(defaultChecked);
-  return <div className="flex min-h-11 items-center"><Switch label={label} htmlName={name} value={checked} onChange={(next) => setChecked(next)} /></div>;
-}
-
-export function CatalogVariantPriceControl({ value }: Readonly<{ value: {
+type PriceValue = Readonly<{
   active: boolean;
   amountMinor: number;
   productId: string;
   sizeMl: number;
-  sku: string;
   variantId: string;
   version: number;
-} }>) {
-  // What the typed values are based on. It moves only with this form's own
-  // saves, so a page refresh cannot let an old price replace a newer one.
-  const [saved, setSaved] = useState({ amountMinor: value.amountMinor, version: value.version });
-  async function save(formData: FormData): Promise<ActionResult> {
-    const result = await updateCatalogVariantPriceAction(formData);
-    if (!result.ok) return result;
-    if (result.data) setSaved(result.data);
-    return { ok: true };
-  }
-  return <AuditedControlForm
-    action={save}
-    describeChange={(formData) => describePriceChange({
-      sizeMl: value.sizeMl,
-      fromPaise: saved.amountMinor,
-      toRupees: formNumber(formData.get("amount")),
-    })}
-    submitLabel="Save price"
-    successMessage="Price saved."
-  >
-    <input type="hidden" name="productId" value={value.productId} />
-    <input type="hidden" name="variantId" value={value.variantId} />
-    <input type="hidden" name="expectedVersion" value={saved.version} />
-    <Text as="p" weight="medium">{value.sizeMl} ml · {value.sku}</Text>
-    <FormField id={`amount-${value.variantId}`} label="Price (INR)" name="amount" type="number" min={0} step="0.01" required defaultValue={value.amountMinor / 100} />
-    <ActiveSwitch name="active" label="Active for sale" defaultChecked={value.active} />
-  </AuditedControlForm>;
+}>;
+
+type ConfirmChange = (change: string, save: () => void) => void;
+
+function PriceForm({ value, confirmChange }: Readonly<{ value: PriceValue; confirmChange: ConfirmChange }>) {
+  // What the typed price is based on. A page refresh behind the dialog does not
+  // move it, so an old price cannot replace a newer one.
+  const [opened] = useState({ amountMinor: value.amountMinor, version: value.version });
+  const [active, setActive] = useState(value.active);
+  const form = useDialogForm({
+    action: async (formData) => {
+      const result = await updateCatalogVariantPriceAction(formData);
+      return result.ok ? { ok: true } : result;
+    },
+    successMessage: "Price saved.",
+  });
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        const change = describePriceChange({
+          sizeMl: value.sizeMl,
+          fromPaise: opened.amountMinor,
+          toRupees: formNumber(formData.get("amount")),
+        });
+        if (change) confirmChange(change, () => void form.save(formData));
+        else void form.save(formData);
+      }}
+    >
+      <input type="hidden" name="productId" value={value.productId} />
+      <input type="hidden" name="variantId" value={value.variantId} />
+      <input type="hidden" name="expectedVersion" value={opened.version} />
+      <FormLayout>
+        <FormField
+          id={`amount-${value.variantId}`}
+          label="Price in rupees"
+          name="amount"
+          type="number"
+          min={0}
+          step="0.01"
+          required
+          defaultValue={opened.amountMinor / 100}
+          hint="The same price is used in the shop, on invoices and on the website."
+          error={form.fieldError("amount")}
+        />
+        <Switch label="For sale on the website" htmlName="active" value={active} onChange={(next) => setActive(next)} />
+        {form.error ? <Banner status="error" title={form.error} role="alert" /> : null}
+        <HStack justify="end">
+          <Button type="submit" variant="primary" className="min-h-11" label="Save price" isLoading={form.pending} />
+        </HStack>
+      </FormLayout>
+    </form>
+  );
 }
 
-/** Sets or replaces the main pack photo; approval is a separate step below. */
-export function ProductPhotoControl({ productId, currentPath, currentAltText }: Readonly<{
+/** One size's price and whether the website may sell it. */
+export function CatalogPriceButton({ value }: Readonly<{ value: PriceValue }>) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState<{ change: string; save: () => void } | null>(null);
+  return (
+    <>
+      <Button
+        label="Change price"
+        aria-label={`Change price, ${value.sizeMl} ml`}
+        variant="secondary"
+        className="min-h-11"
+        onClick={() => setIsOpen(true)}
+      />
+      <PriceChangeDialog
+        change={unconfirmed?.change ?? ""}
+        isOpen={isConfirmOpen}
+        onOpenChange={setIsConfirmOpen}
+        onConfirm={() => unconfirmed?.save()}
+      />
+      <FormDialogWindow isOpen={isOpen} onOpenChange={setIsOpen} title="Change price" subtitle={`${value.sizeMl} ml`} width={480}>
+        <PriceForm
+          value={value}
+          confirmChange={(change, save) => {
+            setUnconfirmed({ change, save });
+            setIsConfirmOpen(true);
+          }}
+        />
+      </FormDialogWindow>
+    </>
+  );
+}
+
+/** Sets or replaces the main photo; approving it is a separate step. Sits in a `FormDialog`. */
+export function ProductPhotoForm({ productId, currentPath, currentAltText }: Readonly<{
   productId: string;
   currentPath: string | null;
   currentAltText: string | null;
 }>) {
-  return <AuditedControlForm action={setProductPhotoAction} successMessage="Photo saved. Now approve it below.">
-    <input type="hidden" name="productId" value={productId} />
-    <VStack gap={0.5}>
-      <Text as="p" weight="medium">{currentPath ? "Replace the main photo" : "Add the main photo"}</Text>
-      <Text as="p" type="supporting">The file must already be on the storefront. A changed photo needs approval again; until then the product is not shown for sale.</Text>
-    </VStack>
-    <FormField id={`photo-path-${productId}`} label="Photo path" name="path" placeholder="/images/azure-tides-50ml.webp" required defaultValue={currentPath ?? ""} />
-    <FormField id={`photo-alt-${productId}`} label="What the photo shows" name="altText" required defaultValue={currentAltText ?? ""} />
-  </AuditedControlForm>;
+  const form = useDialogForm({ action: setProductPhotoAction, successMessage: "Photo saved. Now approve it." });
+  return (
+    <form onSubmit={form.onSubmit}>
+      <input type="hidden" name="productId" value={productId} />
+      <FormLayout>
+        <Banner status="info" title="A new photo needs your approval. Until then the perfume is not shown for sale." />
+        <FormField
+          id={`photo-path-${productId}`}
+          label="Photo address"
+          name="path"
+          placeholder="/images/azure-tides-50ml.webp"
+          hint="The photo must already be on the website."
+          required
+          defaultValue={currentPath ?? ""}
+          error={form.fieldError("path")}
+        />
+        <FormField
+          id={`photo-alt-${productId}`}
+          label="What the photo shows"
+          name="altText"
+          hint="Read aloud to customers who cannot see it."
+          required
+          defaultValue={currentAltText ?? ""}
+          error={form.fieldError("altText")}
+        />
+        {form.error ? <Banner status="error" title={form.error} role="alert" /> : null}
+        <HStack justify="end">
+          <Button type="submit" variant="primary" className="min-h-11" label="Save photo" isLoading={form.pending} />
+        </HStack>
+      </FormLayout>
+    </form>
+  );
 }
 
-export function CatalogMediaControl({ value }: Readonly<{ value: {
+export type CatalogMediaValue = Readonly<{
   altText: string;
   approvalReference: string | null;
-  approvedAt: Date | null;
-  dimensions: string;
+  isApproved: boolean;
   expectedUpdatedAt: string;
-  kind: string;
   mediaId: string;
   position: number;
   productId: string;
-  storageKey: string;
-} }>) {
-  return <AuditedControlForm action={updateCatalogMediaAction} successMessage="Media metadata and evidence saved and audited.">
-    <input type="hidden" name="productId" value={value.productId} />
-    <input type="hidden" name="mediaId" value={value.mediaId} />
-    <input type="hidden" name="expectedUpdatedAt" value={value.expectedUpdatedAt} />
-    <VStack gap={0.5}>
-      <Text as="p" weight="medium">{value.kind} · {value.dimensions}</Text>
-      <Text as="p" type="supporting" wordBreak="break-all">{value.storageKey}</Text>
-    </VStack>
-    <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-      <FormField id={`alt-${value.mediaId}`} label="Accessible alt text" name="altText" required defaultValue={value.altText} />
-      <FormField id={`position-${value.mediaId}`} label="Position" name="position" type="number" min={0} step={1} required defaultValue={value.position} />
-    </div>
-    <FormField id={`media-ref-${value.mediaId}`} label="Media approval reference" name="approvalReference" defaultValue={value.approvalReference ?? ""} />
-    <ApprovalCheckbox name="approved" label="Asset and metadata approved" defaultChecked={Boolean(value.approvedAt)} />
-  </AuditedControlForm>;
+}>;
+
+/** Describes, orders and approves one photo. Sits in a `FormDialog`. */
+export function CatalogMediaForm({ value }: Readonly<{ value: CatalogMediaValue }>) {
+  const form = useDialogForm({ action: updateCatalogMediaAction, successMessage: "Photo saved." });
+  return (
+    <form onSubmit={form.onSubmit}>
+      <input type="hidden" name="productId" value={value.productId} />
+      <input type="hidden" name="mediaId" value={value.mediaId} />
+      <input type="hidden" name="expectedUpdatedAt" value={value.expectedUpdatedAt} />
+      <FormLayout>
+        <FormField
+          id={`alt-${value.mediaId}`}
+          label="What the photo shows"
+          name="altText"
+          hint="Read aloud to customers who cannot see it."
+          required
+          defaultValue={value.altText}
+          error={form.fieldError("altText")}
+        />
+        <FormField
+          id={`position-${value.mediaId}`}
+          label="Place in the row of photos"
+          name="position"
+          type="number"
+          min={0}
+          step={1}
+          hint="0 is the main photo."
+          required
+          defaultValue={value.position}
+          error={form.fieldError("position")}
+        />
+        <ApprovalCheckbox name="approved" label="Photo approved" defaultChecked={value.isApproved} />
+        <FormField
+          id={`media-ref-${value.mediaId}`}
+          label="Who approved it, or where that is written"
+          name="approvalReference"
+          defaultValue={value.approvalReference ?? ""}
+          error={form.fieldError("approvalReference")}
+        />
+        {form.error ? <Banner status="error" title={form.error} role="alert" /> : null}
+        <HStack justify="end">
+          <Button type="submit" variant="primary" className="min-h-11" label="Save photo" isLoading={form.pending} />
+        </HStack>
+      </FormLayout>
+    </form>
+  );
 }

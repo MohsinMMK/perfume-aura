@@ -20,7 +20,7 @@ type EnrollmentState = {
 };
 
 function errorMessage(error: { message?: string } | null): string {
-  return error?.message || "Two-factor authentication could not be completed.";
+  return error?.message || "That did not work. Check what you typed and try again.";
 }
 
 /**
@@ -62,7 +62,7 @@ export function TwoFactorEnrollmentForm({
         return;
       }
       if (result.data.method !== "totp") {
-        setError("Authenticator enrollment returned an unexpected method.");
+        setError("Setup could not start. Reload this page and try again.");
         return;
       }
       setEnrollment({
@@ -71,7 +71,7 @@ export function TwoFactorEnrollmentForm({
       });
       setPassword("");
     } catch {
-      setError("Network error while starting two-factor enrollment.");
+      setError("Setup could not start. Check your internet and try again.");
     } finally {
       setPending(false);
     }
@@ -80,7 +80,7 @@ export function TwoFactorEnrollmentForm({
   async function verifyEnrollment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!enrollment || !confirmedBackupCodes) {
-      setError("Confirm that you have stored every recovery code first.");
+      setError("Save your recovery codes and tick the box first.");
       return;
     }
 
@@ -98,7 +98,7 @@ export function TwoFactorEnrollmentForm({
       router.replace("/dashboard");
       router.refresh();
     } catch {
-      setError("Network error while verifying the authenticator code.");
+      setError("We could not check the code. Check your internet and try again.");
     } finally {
       setPending(false);
     }
@@ -106,7 +106,7 @@ export function TwoFactorEnrollmentForm({
 
   const errorBanner = error ? (
     <div role="alert">
-      <Banner status="error" title={error} />
+      <Banner role="alert" status="error" title={error} />
     </div>
   ) : null;
 
@@ -117,10 +117,13 @@ export function TwoFactorEnrollmentForm({
           <Card variant="muted" padding={4}>
             <VStack gap={3}>
               <VStack gap={1}>
-                <Heading level={3}>1. Add this setup key</Heading>
+                <Heading level={3}>1. Add this account to your phone app</Heading>
                 <Text as="p" color="secondary">
-                  In an authenticator app, choose manual setup and use this
-                  one-time URI. It is visible only while this page remains open.
+                  Install an authenticator app on your phone, such as Google
+                  Authenticator. In it, add an account by typing a setup key.
+                  The key is the letters and numbers below between
+                  “secret=” and the next “&”. It shows only while this page is
+                  open.
                 </Text>
               </VStack>
               <code className="block overflow-x-auto rounded-md border border-border bg-surface p-3 font-mono text-xs text-primary">
@@ -132,10 +135,10 @@ export function TwoFactorEnrollmentForm({
           <Card variant="yellow" padding={4}>
             <VStack gap={3}>
               <VStack gap={1}>
-                <Heading level={3}>2. Store recovery codes now</Heading>
+                <Heading level={3}>2. Save your recovery codes</Heading>
                 <Text as="p" color="secondary">
-                  Each code works once. They will not be shown again on this
-                  page.
+                  If you lose your phone, sign in with one of these. Each works
+                  once. They are not shown again.
                 </Text>
               </VStack>
               <ul className="grid grid-cols-2 gap-2 font-mono text-sm text-primary sm:grid-cols-3">
@@ -150,7 +153,7 @@ export function TwoFactorEnrollmentForm({
               </ul>
               <div className="flex min-h-11 items-center">
                 <CheckboxInput
-                  label="I have safely stored every recovery code."
+                  label="I have saved every recovery code somewhere safe."
                   value={confirmedBackupCodes}
                   onChange={setConfirmedBackupCodes}
                 />
@@ -162,7 +165,7 @@ export function TwoFactorEnrollmentForm({
             ref={codeConstraints}
             id="totp-code"
             htmlName="totp-code"
-            label="3. Verify the 6-digit code"
+            label="3. Type the 6-digit code from the app"
             autoComplete="one-time-code"
             value={code}
             onChange={(value) => setCode(value.replace(/\D/g, ""))}
@@ -178,7 +181,7 @@ export function TwoFactorEnrollmentForm({
               variant="primary"
               isLoading={pending}
               isDisabled={!confirmedBackupCodes}
-              label={pending ? "Verifying…" : "Verify and finish"}
+              label={pending ? "Checking…" : "Finish setup"}
             />
           </HStack>
         </VStack>
@@ -211,8 +214,8 @@ export function TwoFactorEnrollmentForm({
               pending
                 ? "Preparing…"
                 : enforced
-                  ? "Set up required two-factor authentication"
-                  : "Set up two-factor authentication"
+                  ? "Set up sign-in codes to continue"
+                  : "Set up sign-in codes"
             }
           />
         </HStack>

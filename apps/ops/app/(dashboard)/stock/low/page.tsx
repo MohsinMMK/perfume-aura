@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
 import {
   Table,
   TableBody,
@@ -12,124 +11,160 @@ import {
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { listLowStock } from "@/lib/stock";
-import { safeDbQuery } from "@/lib/db-safe";
-import { formatInr, formatQty } from "@/lib/money";
-import {
-  DbUnavailableState,
-  LowStockClearState,
-} from "@/components/db-empty-state";
+import { FormDialog } from "@/components/astryx/form-dialog";
+import { SectionCard } from "@/components/astryx/section-card";
+import { DbUnavailableState, LowStockClearState } from "@/components/db-empty-state";
 import { PageHeader } from "@/components/page-header";
-import { MaterialAlertsCard } from "@/components/supplies/material-alerts";
-import { listMaterialAlerts } from "@/lib/production";
+import { ReceiveStockForm } from "@/components/stock/receive-stock-form";
+import { buyGroups, type BuyGroup, type BuyRow } from "@/lib/buy-list";
+import { safeDbQuery } from "@/lib/db-safe";
+import { formatQty } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
+import { listMaterialAlerts } from "@/lib/production";
 import { requireCapability } from "@/lib/session";
+import { listLowStock } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
 
-export default async function LowStockPage() {
-  const session = await requireCapability("stock.view", {
-    redirectToLogin: true,
-  });
-  const canViewCost = hasOpsCapability(session.user.role, "stock.view-cost");
-
-  const [result, alertsResult] = await Promise.all([
-    safeDbQuery(() => listLowStock()),
-    safeDbQuery(() => listMaterialAlerts()),
-  ]);
-  const alerts = alertsResult.data ?? { supplies: [], oil: [] };
-  const alertCount = alerts.supplies.length + alerts.oil.length;
+export default async function WhatToBuyPage() {
+  const session = await requireCapability("stock.view", { redirectToLogin: true });
+  const canAdd = hasOpsCapability(session.user.role, "stock.receive");
+  const loaded = await safeDbQuery(() => Promise.all([listMaterialAlerts(), listLowStock()]));
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
-        title="Low stock"
-        description="Oil, base and packaging to buy, and finished bottles at or below their reorder level."
-        actions={
-          <Button label="Receive stock" href="/stock" variant="secondary" />
-        }
+        title="What to buy"
+        description="Everything that has fallen to its reorder level."
       />
-
-      {alertsResult.error ? (
-        <DbUnavailableState message={alertsResult.error} />
+      {loaded.error || !loaded.data ? (
+        <DbUnavailableState message={loaded.error ?? undefined} />
       ) : (
-        <MaterialAlertsCard alerts={alerts} />
-      )}
-
-      {result.error || !result.data ? (
-        <DbUnavailableState message={result.error ?? "No data returned."} />
-      ) : result.data.length === 0 ? (
-        alertCount === 0 ? (
-          <LowStockClearState />
-        ) : null
-      ) : (
-        <Card padding={0} className="overflow-hidden">
-          <VStack gap={1} padding={4} className="border-b border-border">
-            <Heading level={2}>
-              {result.data.length} finished SKU
-              {result.data.length === 1 ? "" : "s"} need attention
-            </Heading>
-            <Text color="secondary">
-              Restock from{" "}
-              <Link
-                href="/stock"
-                className="text-primary underline underline-offset-4"
-              >
-                Stock
-              </Link>{" "}
-              or product detail.
-            </Text>
-          </VStack>
-          <Table hasHover>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Product</TableHeaderCell>
-                <TableHeaderCell>SKU</TableHeaderCell>
-                <TableHeaderCell className="text-right">Size</TableHeaderCell>
-                <TableHeaderCell className="text-right">On hand</TableHeaderCell>
-                <TableHeaderCell className="text-right">Reorder</TableHeaderCell>
-                {canViewCost ? (
-                  <TableHeaderCell className="text-right">Unit cost</TableHeaderCell>
-                ) : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {result.data.map((row) => (
-                <TableRow key={row.variantId}>
-                  <TableCell>
-                    <VStack gap={0.5}>
-                      <Link
-                        href={`/products/${row.productId}`}
-                        className="font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        {row.productName}
-                      </Link>
-                      {row.brand ? (
-                        <Text type="supporting">{row.brand}</Text>
-                      ) : null}
-                    </VStack>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">{row.sku}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {row.sizeMl} ml
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums text-error">
-                    {formatQty(row.quantityOnHand)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-secondary">
-                    {formatQty(row.reorderLevel)}
-                  </TableCell>
-                  {canViewCost ? (
-                    <TableCell className="text-right tabular-nums">
-                      {row.costCents === null ? "—" : formatInr(row.costCents)}
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
+        <>
+          <BuyLists groups={buyGroups(...loaded.data)} canAdd={canAdd} />
+          {loaded.data[0].oilNeverBought > 0 ? (
+            <NoOilYet count={loaded.data[0].oilNeverBought} />
+          ) : null}
+        </>
       )}
     </VStack>
   );
+}
+
+function BuyLists({ groups, canAdd }: { groups: BuyGroup[]; canAdd: boolean }) {
+  if (groups.length === 0) return <LowStockClearState />;
+  return groups.map((group) => (
+    <SectionCard key={group.title} title={`${group.title} (${formatQty(group.rows.length)})`}>
+      <div className="hidden md:block">
+        <Table hasHover>
+          <TableHeader>
+            <TableRow isHeaderRow>
+              <TableHeaderCell className="min-w-40">Name</TableHeaderCell>
+              <TableHeaderCell className="w-32 text-right">Free</TableHeaderCell>
+              <TableHeaderCell className="w-32 text-right">Reorder at</TableHeaderCell>
+              <TableHeaderCell className="w-32 text-right">Short by</TableHeaderCell>
+              {canAdd ? (
+                <TableHeaderCell className="w-32 text-right">
+                  <span className="sr-only">Actions</span>
+                </TableHeaderCell>
+              ) : null}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {group.rows.map((row) => (
+              <TableRow key={row.key}>
+                <TableCell>
+                  <Name row={row} />
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{row.free}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.reorderAt}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.short}</TableCell>
+                {canAdd ? (
+                  <TableCell className="text-right">
+                    <BuyAction row={row} />
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="md:hidden">
+        <List hasDividers>
+          {group.rows.map((row) => (
+            <ListItem
+              key={row.key}
+              label={<Name row={row} />}
+              description={
+                <Text as="p" size="sm" color="secondary">
+                  {row.free} free · reorder at {row.reorderAt} · {phoneShort(row.short)}
+                </Text>
+              }
+              endContent={canAdd ? <BuyAction row={row} /> : undefined}
+            />
+          ))}
+        </List>
+      </div>
+    </SectionCard>
+  ));
+}
+
+function Name({ row }: { row: BuyRow }) {
+  return (
+    <VStack gap={0.5}>
+      <Text weight="medium">{row.name}</Text>
+      {row.detail ? (
+        <Text size="sm" color="secondary">
+          {row.detail}
+        </Text>
+      ) : null}
+    </VStack>
+  );
+}
+
+function BuyAction({ row: { action } }: { row: BuyRow }) {
+  if (action.kind === "link") {
+    return (
+      <Button
+        label={action.label}
+        aria-label={action.accessibleLabel}
+        href={action.href}
+        variant="secondary"
+        size="sm"
+        className="pointer-coarse:min-h-11"
+      />
+    );
+  }
+  const name = `${action.bottle.productName} ${action.bottle.sizeMl} ml`;
+  return (
+    <FormDialog
+      label="Add"
+      accessibleLabel={`Add bottles of ${name}`}
+      title="Add bottles"
+      subtitle={name}
+      size="sm"
+      width={480}
+    >
+      <ReceiveStockForm variantId={action.bottle.variantId} />
+    </FormDialog>
+  );
+}
+
+function NoOilYet({ count }: { count: number }) {
+  return (
+    <Text as="p" color="secondary">
+      {formatQty(count)} {count === 1 ? "perfume has" : "perfumes have"} never had oil.{" "}
+      <Link
+        href="/stock/oil?filter=none"
+        className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+      >
+        See which
+      </Link>
+    </Text>
+  );
+}
+
+/** The table has a "Short by" heading; the phone list has to say it. */
+function phoneShort(short: string): string {
+  return /^\d/.test(short) ? `short by ${short}` : short.toLowerCase();
 }

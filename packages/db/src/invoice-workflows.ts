@@ -306,6 +306,9 @@ export async function issueInvoice(
     }
 
     const subtotalCents = authoritativeSubtotal(lines);
+    if (subtotalCents === 0) {
+      throw new DomainError("INVALID_INPUT", "The total is ₹0. Add a price before you issue it.");
+    }
     const number = await allocateDocumentNumberInTransaction(
       tx,
       "invoice",
@@ -349,7 +352,7 @@ export async function voidInvoice(
     if (invoice.status !== "issued") {
       throw new DomainError(
         "INVALID_STATE",
-        "Only an unpaid issued invoice can be voided",
+        "Only an unpaid invoice can be cancelled",
       );
     }
 
@@ -383,13 +386,13 @@ export async function voidInvoice(
     if (paymentTotal !== 0) {
       throw new DomainError(
         "INVALID_STATE",
-        "Cannot void an invoice with payments",
+        "This invoice has a payment, so it cannot be cancelled",
       );
     }
     if (fulfilledTotal !== 0 || Number(saleLedger?.count ?? 0) !== 0) {
       throw new DomainError(
         "INVALID_STATE",
-        "Cannot void an invoice with fulfilled stock",
+        "Bottles on this invoice were handed over, so it cannot be cancelled",
       );
     }
 

@@ -108,7 +108,7 @@ describe("Shiprocket client", { concurrency: false }, () => {
   it("treats a 200 answer without an AWB as a refusal and never repeats a POST", async () => {
     answer(() => ({ body: { awb_assign_status: 0, response: { data: { awb_assign_error: "Please <b>recharge</b> your wallet" } } } }));
     await assert.rejects(assignAwb("15151515", "43"), (error: unknown) =>
-      error instanceof ShiprocketError && error.message === "Shiprocket gave no AWB: Please recharge your wallet");
+      error instanceof ShiprocketError && error.message === "Shiprocket gave no tracking number: Please recharge your wallet");
     assert.equal(calls.filter((call) => call.url.pathname.endsWith("/assign/awb")).length, 1);
     answer(() => ({ status: 502 }));
     await assert.rejects(assignAwb("15151515", "43"), (error: unknown) => error instanceof ShiprocketError && !error.isDefinite);

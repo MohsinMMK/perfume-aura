@@ -1,216 +1,195 @@
 import { redirect } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-} from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
-import { listActiveVariantsForStockSelect } from "@/lib/products";
-import { listRecentMovements } from "@/lib/stock";
+import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
+import { DbUnavailableState } from "@/components/db-empty-state";
+import { FilterTabs } from "@/components/navigation/filter-tabs";
+import { PageHeader } from "@/components/page-header";
+import { PaginationNav } from "@/components/pagination-nav";
+import { ChangeHistory } from "@/components/stock/change-history";
+import { signedQty } from "@/lib/bottle-status";
+import type { BottleFilter } from "@/lib/bottles";
 import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr, formatQty } from "@/lib/money";
-import { ReceiveStockForm } from "@/components/stock/receive-stock-form";
-import { AdjustStockForm } from "@/components/stock/adjust-stock-form";
-import { DbUnavailableState } from "@/components/db-empty-state";
-import { PageHeader } from "@/components/page-header";
-import { formatBusinessDateTime } from "@/lib/business-date";
 import { hasOpsCapability } from "@/lib/ops-access";
-import { requireCapability } from "@/lib/session";
 import {
   canonicalPage,
   paginationHref,
   parsePage,
+  type PaginatedResult,
 } from "@/lib/pagination";
-import { PaginationNav } from "@/components/pagination-nav";
+import { listVariantCapacity } from "@/lib/production";
+import { requireCapability } from "@/lib/session";
+import { statusWord } from "@/lib/status-words";
+import {
+  getBottleTotals,
+  listBottleHistory,
+  listBottles,
+  type BottleHistoryRow,
+  type BottleTotals,
+} from "@/lib/stock";
+import { BottleList } from "./bottle-list";
 
 export const dynamic = "force-dynamic";
 
-function typeTokenColor(type: string): "green" | "red" | "gray" {
-  switch (type) {
-    case "receive":
-    case "return":
-      return "green";
-    case "sale":
-    case "damage":
-      return "red";
-    default:
-      return "gray";
-  }
+type SearchParams = { view?: string; show?: string; q?: string; page?: string };
+
+function parseShow(raw: string | undefined): BottleFilter {
+  return raw === "in" || raw === "low" ? raw : "all";
 }
 
-export default async function StockPage({
+/** Only the view on screen is read. */
+async function loadView(params: SearchParams, show: BottleFilter, q: string) {
+  const page = parsePage(params.page);
+  if (params.view === "history") {
+    return { view: "history" as const, result: await listBottleHistory({ page }) };
+  }
+  const result = await listBottles({ q, show, page });
+  const capacity = await listVariantCapacity(result.items.map((row) => row.variantId));
+  return { view: "bottles" as const, result, capacity };
+}
+
+export default async function BottlesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
-  const session = await requireCapability("stock.view", {
-    redirectToLogin: true,
-  });
-  const canAdjustStock = hasOpsCapability(session.user.role, "stock.adjust");
-  const canViewCost = hasOpsCapability(session.user.role, "stock.view-cost");
-  const page = parsePage((await searchParams).page);
+  const session = await requireCapability("stock.view", { redirectToLogin: true });
+  const { role } = session.user;
+  const params = await searchParams;
+  const show = parseShow(params.show);
+  const q = params.q?.trim() ?? "";
 
-  // Independent loaders — parallelize (vercel-react-best-practices: async-parallel)
-  const [variantsResult, movementsResult] = await Promise.all([
-    safeDbQuery(() => listActiveVariantsForStockSelect()),
-    safeDbQuery(() => listRecentMovements({ page })),
-  ]);
-
-  const dbError = variantsResult.error ?? movementsResult.error;
-  const variants = variantsResult.data ?? [];
-  const movementPage = movementsResult.data;
-  if (movementPage) {
-    const canonical = canonicalPage(
-      movementPage.page,
-      movementPage.totalPages,
-      movementPage.total,
+  const loaded = await safeDbQuery(() =>
+    Promise.all([getBottleTotals(), loadView(params, show, q)]),
+  );
+  if (loaded.error || !loaded.data) {
+    return (
+      <VStack gap={6} className="mx-auto w-full max-w-6xl">
+        <PageHeader title="Bottles" />
+        <DbUnavailableState message={loaded.error ?? undefined} />
+      </VStack>
     );
-    if (canonical) redirect(paginationHref("/stock", canonical));
   }
-  const movements = movementPage?.items ?? [];
-
-  const variantOptions = variants.map((v) => ({
-    id: v.id,
-    label: v.label,
-  }));
+  const [totals, shown] = loaded.data;
+  const { page, totalPages, total } = shown.result;
+  const lastPage = canonicalPage(page, totalPages, total);
+  if (lastPage) {
+    redirect(
+      paginationHref("/stock", lastPage, {
+        view: params.view,
+        show: params.show,
+        q: q || undefined,
+      }),
+    );
+  }
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
-        title="Stock"
-        description="Receive inventory and review the movement ledger."
-        actions={
-          <>
-            <Button label="Oil stock" href="/stock/oil" variant="secondary" />
-            <Button label="View low stock" href="/stock/low" variant="secondary" />
-          </>
-        }
+        title="Bottles"
+        description="Filled and ready to sell, and how many more you can make."
+        actions={<Button label="What to buy" href="/stock/low" variant="secondary" />}
       />
-
-      {dbError ? (
-        <DbUnavailableState message={dbError} />
+      <BottleTiles totals={totals} />
+      <FilterTabs
+        label="Bottle pages"
+        value={shown.view}
+        tabs={[
+          { value: "bottles", label: "Bottles", href: "/stock" },
+          { value: "history", label: "History", href: "/stock?view=history" },
+        ]}
+      />
+      {shown.view === "history" ? (
+        <BottleHistory
+          result={shown.result}
+          canViewCost={hasOpsCapability(role, "stock.view-cost")}
+        />
       ) : (
-        <>
-          <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-            <ReceiveStockForm variants={variantOptions} />
-            {canAdjustStock ? <AdjustStockForm variants={variantOptions} /> : null}
-          </div>
-
-          <Card padding={0} className="overflow-hidden">
-            <VStack gap={1} padding={4} className="border-b border-border">
-              <Heading level={2}>Recent movements</Heading>
-              <Text color="secondary">
-                Paged ledger entries across all movement types.
-              </Text>
-            </VStack>
-            {movements.length === 0 ? (
-              <EmptyState
-                title="No movements yet"
-                description="Receive stock to create the first ledger entry."
-                headingLevel={3}
-              />
-            ) : (
-              <Table hasHover>
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell>When</TableHeaderCell>
-                    <TableHeaderCell>Type</TableHeaderCell>
-                    <TableHeaderCell>Product / SKU</TableHeaderCell>
-                    <TableHeaderCell className="text-right">Delta</TableHeaderCell>
-                    <TableHeaderCell className="text-right">After</TableHeaderCell>
-                    {canViewCost ? (
-                      <TableHeaderCell>Cost basis</TableHeaderCell>
-                    ) : null}
-                    <TableHeaderCell>Note</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {movements.map((m) => (
-                    <TableRow key={m.id}>
-                      <TableCell>
-                        <Text type="supporting">
-                          {formatBusinessDateTime(m.createdAt)}
-                        </Text>
-                      </TableCell>
-                      <TableCell>
-                        <Token
-                          size="sm"
-                          label={
-                            m.type === "receive" && m.note === "Made at sale"
-                              ? "made at sale"
-                              : m.type
-                          }
-                          color={typeTokenColor(m.type)}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <VStack gap={0.5}>
-                          <Text weight="medium">{m.productName}</Text>
-                          <Text type="supporting">
-                            {m.sku} · {m.sizeMl} ml
-                          </Text>
-                        </VStack>
-                      </TableCell>
-                      <TableCell
-                        className={
-                          m.quantityDelta >= 0
-                            ? "text-right tabular-nums"
-                            : "text-right tabular-nums text-error"
-                        }
-                      >
-                        {m.quantityDelta > 0 ? "+" : ""}
-                        {formatQty(m.quantityDelta)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatQty(m.quantityAfter)}
-                      </TableCell>
-                      {canViewCost ? (
-                        <TableCell>
-                          {m.costBasis === "snapshot" &&
-                          m.unitCostCents !== null ? (
-                            <Text type="supporting" color="primary">
-                              Captured · {formatInr(m.unitCostCents)}
-                            </Text>
-                          ) : m.costBasis === "legacy_current" &&
-                            m.unitCostCents !== null ? (
-                            <Text type="supporting">
-                              Legacy estimate · {formatInr(m.unitCostCents)}
-                            </Text>
-                          ) : (
-                            <Text type="supporting">—</Text>
-                          )}
-                        </TableCell>
-                      ) : null}
-                      <TableCell>
-                        <Text color="secondary" maxLines={1}>
-                          {m.note ?? "—"}
-                        </Text>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-            {movementPage ? (
-              <PaginationNav
-                pathname="/stock"
-                page={movementPage.page}
-                totalPages={movementPage.totalPages}
-                total={movementPage.total}
-              />
-            ) : null}
-          </Card>
-        </>
+        <BottleList
+          result={shown.result}
+          capacity={shown.capacity}
+          show={show}
+          q={q}
+          hasHeld={totals.held > 0}
+          access={{
+            canAdd: hasOpsCapability(role, "stock.receive"),
+            canCorrect: hasOpsCapability(role, "stock.adjust"),
+          }}
+        />
       )}
     </VStack>
+  );
+}
+
+function BottleTiles({ totals }: { totals: BottleTotals }) {
+  return (
+    <StatGrid>
+      <StatTile
+        label="Ready bottles"
+        value={formatQty(totals.onHand)}
+        hint="All perfumes and sizes"
+        href="/stock?show=in"
+      />
+      {totals.held > 0 ? (
+        <>
+          <StatTile
+            label="Held"
+            value={formatQty(totals.held)}
+            hint="For website checkouts"
+          />
+          <StatTile
+            label="Can sell"
+            value={formatQty(totals.onHand - totals.held)}
+            hint="Ready and not held"
+          />
+        </>
+      ) : null}
+      <StatTile
+        label="Sizes running low"
+        value={formatQty(totals.lowSizes)}
+        hint={totals.lowSizes > 0 ? "Refill these soon" : "Nothing to refill"}
+        href="/stock?show=low"
+      />
+    </StatGrid>
+  );
+}
+
+function BottleHistory({
+  result,
+  canViewCost,
+}: {
+  result: PaginatedResult<BottleHistoryRow>;
+  canViewCost: boolean;
+}) {
+  return (
+    <ChangeHistory
+      nameLabel="Perfume and size"
+      costLabel={canViewCost ? "Cost each" : undefined}
+      emptyDescription="Bottles you add, sell or correct show here."
+      rows={result.items.map((row) => ({
+        id: row.id,
+        when: row.createdAt,
+        name: `${row.productName} ${row.sizeMl} ml`,
+        what:
+          row.refType === "fill"
+            ? { label: "Made for a sale", tone: "neutral" }
+            : statusWord("movement", row.type),
+        // Sales write their own note; the link already says it.
+        detail: row.source ? null : row.note,
+        change: signedQty(row.quantityDelta),
+        after: formatQty(row.quantityAfter),
+        cost: row.unitCostCents === null ? null : formatInr(row.unitCostCents),
+        source: row.source,
+      }))}
+    >
+      <PaginationNav
+        pathname="/stock"
+        page={result.page}
+        totalPages={result.totalPages}
+        total={result.total}
+        search={{ view: "history" }}
+      />
+    </ChangeHistory>
   );
 }

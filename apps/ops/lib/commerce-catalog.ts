@@ -14,6 +14,7 @@ import {
   ne,
   opsAuditEvents,
   productMedia,
+  productPublications,
   productSeries,
   products,
   productVariants,
@@ -68,11 +69,11 @@ async function readLivePhotoSize(path: string) {
     bytes = new Uint8Array(await response.arrayBuffer());
   } catch (error) {
     if (error instanceof CommerceRefusal) throw error;
-    throw new CommerceRefusal("The storefront did not answer, so the photo could not be checked. Try again.");
+    throw new CommerceRefusal("The website did not answer, so the photo could not be checked. Try again.");
   }
-  if (response.status === 404) throw new CommerceRefusal("The storefront has no photo at this path. Add the file and deploy the storefront first.", ["path"]);
+  if (response.status === 404) throw new CommerceRefusal("The website has no photo at this path. The photo must be put on the website first.", ["path"]);
   const size = response.ok ? readWebpSize(bytes) : null;
-  if (!size || size.width < 1 || size.height < 1) throw new CommerceRefusal("The storefront did not return a WebP photo at this path.", ["path"]);
+  if (!size || size.width < 1 || size.height < 1) throw new CommerceRefusal("The website has no WebP photo at this path.", ["path"]);
   return size;
 }
 
@@ -85,7 +86,7 @@ export async function setProductPhoto(input: ProductPhotoInput, userId: string):
   await db.transaction(async (transaction) => {
     const [product] = await transaction.select({ id: products.id }).from(products)
       .where(eq(products.id, input.productId)).for("update").limit(1);
-    if (!product) throw new CommerceRefusal("Product was not found.");
+    if (!product) throw new CommerceRefusal("This perfume was not found.");
     const mainPhoto = and(eq(productMedia.productId, product.id), eq(productMedia.position, 0));
     const [current] = await transaction.select({
       id: productMedia.id, storageKey: productMedia.storageKey, altText: productMedia.altText, kind: productMedia.kind,
@@ -145,14 +146,14 @@ export async function findPublicationBlockers(
     ...(["topNotes", "heartNotes", "baseNotes"] as const).filter((field) => !content[field]?.length),
   ].map(readableField);
   if (emptyFields.length > 0) blockers.push(`fill in ${emptyFields.join(", ")}`);
-  if (product?.status !== "active") blockers.push("the product is not active");
+  if (product?.status !== "active") blockers.push("the perfume is archived");
   if (variants.length === 0) blockers.push("it has no active size");
   for (const variant of variants) {
     const size = `${variant.sizeMl} ml`;
     if (variant.retailMinor <= 0) blockers.push(`${size} has no price`);
     // Only a row older than the shared price writer; saving its price repairs it.
     else if (variant.amountMinor !== variant.retailMinor || !variant.isApproved) blockers.push(`${size} needs its price saved again`);
-    else if (!variant.isActive) blockers.push(`${size} is not "Active for sale"`);
+    else if (!variant.isActive) blockers.push(`${size} is not for sale on the website`);
     if (variant.costMinor <= 0) blockers.push(`${size} has no cost`);
     if (isStockRequired && Number(variant.available) <= 0) blockers.push(`${size} has no stock`);
   }
@@ -161,9 +162,18 @@ export async function findPublicationBlockers(
   return blockers;
 }
 
-/** "scentFamily" as staff read it: "scent family". */
+const FIELD_WORDS: Readonly<Record<string, string>> = {
+  publicName: "name",
+  publicSlug: "web address",
+  longevityGuidance: "how long it lasts",
+  usageInstructions: "how to use",
+  seoTitle: "search title",
+  seoDescription: "search description",
+};
+
+/** A form field as staff read it: "scentFamily" is "scent family". */
 export function readableField(field: string): string {
-  return field.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
+  return FIELD_WORDS[field] ?? field.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
 }
 
 /** Title and text of a series page; the storefront hides a page without them. */
@@ -173,31 +183,48 @@ function seriesPageText(slug: string, seriesName: string) {
   return { name, description, seoTitle: name, seoDescription: description };
 }
 
+/** Drops the perfume from every series page except the one to keep. */
+async function leaveSeriesCollections(transaction: Transaction, productId: string, keepCollectionId?: string): Promise<void> {
+  const seriesCollections = transaction.select({ id: commerceCollections.id }).from(commerceCollections)
+    .innerJoin(productSeries, eq(productSeries.slug, commerceCollections.slug));
+  await transaction.delete(commerceCollectionProducts).where(and(
+    eq(commerceCollectionProducts.productId, productId),
+    keepCollectionId ? ne(commerceCollectionProducts.collectionId, keepCollectionId) : undefined,
+    inArray(commerceCollectionProducts.collectionId, seriesCollections),
+  ));
+}
+
 /**
  * Lists a published product under its series page (/collections/signature or
- * /collections/inspired) and drops any earlier series.
+ * /collections/inspired) and drops any earlier series. A product without a
+ * series is on no series page.
  */
 export async function placeInSeriesCollection(transaction: Transaction, productId: string): Promise<void> {
   const [series] = await transaction.select({ slug: productSeries.slug, name: productSeries.name }).from(products)
     .innerJoin(productSeries, eq(productSeries.id, products.seriesId))
     .where(eq(products.id, productId)).limit(1);
-  if (!series) return;
+  if (!series) return leaveSeriesCollections(transaction, productId);
   await transaction.insert(commerceCollections)
     .values({ slug: series.slug, status: "published", ...seriesPageText(series.slug, series.name) })
     .onConflictDoNothing({ target: commerceCollections.slug });
   const [collection] = await transaction.select({ id: commerceCollections.id }).from(commerceCollections)
     .where(eq(commerceCollections.slug, series.slug)).for("update").limit(1);
   if (!collection) throw new Error("Series collection was not saved");
-  const seriesCollections = transaction.select({ id: commerceCollections.id }).from(commerceCollections)
-    .innerJoin(productSeries, eq(productSeries.slug, commerceCollections.slug));
-  await transaction.delete(commerceCollectionProducts).where(and(
-    eq(commerceCollectionProducts.productId, productId),
-    ne(commerceCollectionProducts.collectionId, collection.id),
-    inArray(commerceCollectionProducts.collectionId, seriesCollections),
-  ));
+  await leaveSeriesCollections(transaction, productId, collection.id);
   await transaction.insert(commerceCollectionProducts).values({
     collectionId: collection.id,
     productId,
     position: sql`(select coalesce(max(position) + 1, 0) from commerce_collection_products where collection_id = ${collection.id})`,
   }).onConflictDoNothing({ target: [commerceCollectionProducts.collectionId, commerceCollectionProducts.productId] });
+}
+
+/**
+ * Call in the transaction that changed a product's series. Only a published
+ * product is listed under the new series; any other just leaves the old one.
+ */
+export async function moveSeriesCollection(transaction: Transaction, productId: string): Promise<void> {
+  const [publication] = await transaction.select({ status: productPublications.status }).from(productPublications)
+    .where(eq(productPublications.productId, productId)).limit(1);
+  if (publication?.status === "published") await placeInSeriesCollection(transaction, productId);
+  else await leaveSeriesCollections(transaction, productId);
 }

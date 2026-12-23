@@ -1,242 +1,234 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-} from "@astryxdesign/core/Table";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
-import { getCustomer, getCustomerOverview } from "@/lib/customers";
-import { safeDbQuery } from "@/lib/db-safe";
-import { CustomerForm } from "@/components/customers/customer-form";
+import { SectionCard } from "@/components/astryx/section-card";
+import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
+import { StatusText } from "@/components/astryx/status-text";
 import { ArchiveCustomerButton } from "@/components/customers/archive-customer-button";
+import { EditCustomer } from "@/components/customers/customer-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
-import { PageHeader } from "@/components/page-header";
-import { requireCapability } from "@/lib/session";
-import { hasOpsCapability } from "@/lib/ops-access";
-import { formatInr, formatQty } from "@/lib/money";
-import { formatBusinessDateTime } from "@/lib/business-date";
+import { InvoiceTable } from "@/components/invoices/invoice-table";
 import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
+import { PageHeader } from "@/components/page-header";
+import { PaginationNav } from "@/components/pagination-nav";
+import { formatBusinessDate } from "@/lib/business-date";
+import {
+  getCustomer,
+  getCustomerOverview,
+  listPossibleWebsiteOrders,
+} from "@/lib/customers";
+import { safeDbQuery } from "@/lib/db-safe";
+import { listInvoices } from "@/lib/invoices";
+import { formatInr, formatQty } from "@/lib/money";
+import { hasOpsCapability } from "@/lib/ops-access";
+import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
+import { requireCapability } from "@/lib/session";
+import { statusWord } from "@/lib/status-words";
 
 export const dynamic = "force-dynamic";
 
-function SectionHeader({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <VStack gap={1} padding={4} className="border-b border-border">
-      <Heading level={2}>{title}</Heading>
-      <Text color="secondary">{description}</Text>
-    </VStack>
-  );
-}
-
 export default async function CustomerDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ page?: string }>;
 }) {
-  const session = await requireCapability("customers.view", {
-    redirectToLogin: true,
-  });
-  const { id } = await params;
-  const [result, overviewResult] = await Promise.all([
+  const session = await requireCapability("customers.view", { redirectToLogin: true });
+  const can = (capability: Parameters<typeof hasOpsCapability>[1]) =>
+    hasOpsCapability(session.user.role, capability);
+  const [{ id }, { page }] = await Promise.all([params, searchParams]);
+  const [result, overview, invoiceList, websiteOrders] = await Promise.all([
     safeDbQuery(() => getCustomer(id)),
     safeDbQuery(() => getCustomerOverview(id)),
+    can("invoices.view")
+      ? safeDbQuery(() => listInvoices({ customerId: id, page: parsePage(page), pageSize: 10 }))
+      : Promise.resolve({ data: null, error: null }),
+    can("commerce.view")
+      ? safeDbQuery(() => listPossibleWebsiteOrders(id))
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
-  if (result.error) {
-    return <DbUnavailableState message={result.error} />;
-  }
+  if (result.error) return <DbUnavailableState message={result.error} />;
   if (!result.data) notFound();
-
-  const c = result.data;
-  const overview = overviewResult.data;
+  const customer = result.data;
+  if (invoiceList.data) {
+    const canonical = canonicalPage(
+      invoiceList.data.page,
+      invoiceList.data.totalPages,
+      invoiceList.data.total,
+    );
+    if (canonical) redirect(paginationHref(`/customers/${id}`, canonical));
+  }
+  const summary = overview.data;
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <VStack gap={2}>
-        <PageBreadcrumbs
-          items={[{ label: "Customers", href: "/customers" }, { label: c.name }]}
-        />
-        <PageHeader
-          title={c.name}
-          actions={
-            <>
+      <PageHeader
+        title={customer.name}
+        status={
+          customer.status === "archived" ? (
+            <StatusText status={statusWord("record", "archived")} />
+          ) : undefined
+        }
+        breadcrumbs={<PageBreadcrumbs items={[{ label: "Customers", href: "/customers" }, { label: customer.name }]} />}
+        actions={
+          <>
+            {customer.status === "active" && can("customers.archive") ? (
+              <ArchiveCustomerButton customerId={customer.id} />
+            ) : null}
+            {can("customers.update") ? (
+              <EditCustomer
+                customerId={customer.id}
+                defaults={{
+                  name: customer.name,
+                  email: customer.email ?? "",
+                  phone: customer.phone ?? "",
+                  addressLine: customer.addressLine ?? "",
+                  city: customer.city ?? "",
+                  notes: customer.notes ?? "",
+                }}
+              />
+            ) : null}
+            {customer.status === "active" && can("sales.complete") ? (
               <Button
-                label="New invoice"
+                label="New sale"
                 variant="primary"
-                href={`/invoices/new?customerId=${c.id}`}
+                href={`/sales/new?customerId=${customer.id}`}
               />
-              {c.status === "active" &&
-              hasOpsCapability(session.user.role, "customers.archive") ? (
-                <ArchiveCustomerButton customerId={c.id} />
-              ) : null}
-            </>
-          }
-        />
-        <div>
-          <Token
-            size="sm"
-            label={c.status}
-            color={c.status === "active" ? "green" : "gray"}
+            ) : null}
+          </>
+        }
+      />
+
+      {overview.error || !summary ? (
+        <DbUnavailableState message={overview.error ?? undefined} />
+      ) : (
+        <StatGrid>
+          <StatTile
+            label="Invoices"
+            value={formatQty(summary.invoiceCount)}
+            hint={
+              summary.lastPurchaseAt
+                ? `Last bought ${formatBusinessDate(summary.lastPurchaseAt)}`
+                : "Nothing bought yet"
+            }
           />
-        </div>
-      </VStack>
+          {summary.lifetimeValueCents !== null ? (
+            <StatTile label="Bought in total" value={formatInr(summary.lifetimeValueCents)} />
+          ) : null}
+          {summary.amountPaidCents !== null ? (
+            <StatTile label="Paid" value={formatInr(summary.amountPaidCents)} />
+          ) : null}
+          {summary.openBalanceCents !== null ? (
+            <StatTile label="Left to pay" value={formatInr(summary.openBalanceCents)} />
+          ) : null}
+        </StatGrid>
+      )}
 
-      {overviewResult.error ? (
-        <DbUnavailableState message={overviewResult.error} />
-      ) : overview ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              ["Purchases", formatQty(overview.invoiceCount), "Issued and paid"],
-              ["Lifetime sales", formatInr(overview.lifetimeValueCents), "Issued and paid"],
-              ["Payments", formatInr(overview.amountPaidCents), "Recorded receipts"],
-              ["Outstanding", formatInr(overview.openBalanceCents), "Open invoice balance"],
-            ].map(([label, value, hint]) => (
-              <Card key={label}>
-                <VStack gap={1}>
-                  <Text type="supporting">{label}</Text>
-                  <Text size="xl" weight="semibold" className="tabular-nums">
-                    {value}
-                  </Text>
-                  <Text type="supporting">{hint}</Text>
-                </VStack>
-              </Card>
-            ))}
-          </div>
+      <SectionCard title="Details" padded>
+        <MetadataList columns="multi">
+          <MetadataListItem label="Phone">{customer.phone ?? "Not saved"}</MetadataListItem>
+          <MetadataListItem label="Email">{customer.email ?? "Not saved"}</MetadataListItem>
+          <MetadataListItem label="Address">
+            {[customer.addressLine, customer.city].filter(Boolean).join(", ") || "Not saved"}
+          </MetadataListItem>
+          {customer.notes ? (
+            <MetadataListItem label="Note">
+              <span className="whitespace-pre-wrap">{customer.notes}</span>
+            </MetadataListItem>
+          ) : null}
+        </MetadataList>
+      </SectionCard>
 
-          <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr] [&>*]:min-w-0">
-            <Card padding={0} className="overflow-hidden">
-              <SectionHeader
-                title="Purchase history"
-                description={
-                  overview.lastPurchaseAt
-                    ? `Last purchase ${formatBusinessDateTime(overview.lastPurchaseAt)}`
-                    : "No completed purchase yet"
-                }
+      {can("invoices.view") ? (
+        <SectionCard title="Invoices">
+          {invoiceList.error || !invoiceList.data ? (
+            <DbUnavailableState message={invoiceList.error ?? undefined} />
+          ) : invoiceList.data.items.length === 0 ? (
+            <EmptyState title="No invoices yet" description="Make a sale and it shows here." />
+          ) : (
+            <>
+              <InvoiceTable invoices={invoiceList.data.items} showCustomer={false} />
+              <PaginationNav
+                pathname={`/customers/${id}`}
+                page={invoiceList.data.page}
+                totalPages={invoiceList.data.totalPages}
+                total={invoiceList.data.total}
               />
-              <Table hasHover>
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell>Invoice</TableHeaderCell>
-                    <TableHeaderCell>Status</TableHeaderCell>
-                    <TableHeaderCell className="text-right">Total</TableHeaderCell>
-                    <TableHeaderCell className="text-right">Balance</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {overview.invoices.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={4} className="text-center text-secondary">
-                        No invoices for this customer.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    overview.invoices.map((invoice) => (
-                      <TableRow key={invoice.id}>
-                        <TableCell>
-                          <VStack gap={0.5}>
-                            <Link
-                              href={`/invoices/${invoice.id}`}
-                              className="font-medium text-primary hover:underline"
-                            >
-                              {invoice.number ?? "Draft"}
-                            </Link>
-                            <Text type="supporting">
-                              {formatBusinessDateTime(invoice.createdAt)}
-                            </Text>
-                          </VStack>
-                        </TableCell>
-                        <TableCell>
-                          <Token size="sm" label={invoice.status} color="gray" />
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatInr(invoice.totalCents)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatInr(invoice.balanceCents)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
-
-            <Card padding={0} className="overflow-hidden">
-              <SectionHeader
-                title="Most purchased"
-                description="Products ranked by bottle quantity."
-              />
-              <Table hasHover>
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell>Product</TableHeaderCell>
-                    <TableHeaderCell className="w-20 text-right">Qty</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {overview.favoriteProducts.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={2} className="text-center text-secondary">
-                        No purchase data.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    overview.favoriteProducts.map((product) => (
-                      <TableRow key={product.description}>
-                        <TableCell className="min-w-0">
-                          <VStack gap={0.5}>
-                            <span
-                              className="block truncate"
-                              title={product.description}
-                            >
-                              {product.description}
-                            </span>
-                            <Text type="supporting">
-                              {formatInr(product.spentCents)}
-                            </Text>
-                          </VStack>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatQty(product.quantity)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
-          </div>
-        </>
+            </>
+          )}
+        </SectionCard>
       ) : null}
 
-      <CustomerForm
-        mode="edit"
-        customerId={c.id}
-        defaults={{
-          name: c.name,
-          email: c.email ?? "",
-          phone: c.phone ?? "",
-          addressLine: c.addressLine ?? "",
-          city: c.city ?? "",
-          notes: c.notes ?? "",
-        }}
-      />
+      {summary && summary.favoriteProducts.length > 0 ? (
+        <SectionCard title="Buys most">
+          <List hasDividers>
+            {summary.favoriteProducts.map((product) => (
+              <ListItem
+                key={product.description}
+                label={<Text>{product.description}</Text>}
+                endContent={
+                  <Text hasTabularNumbers>
+                    {formatQty(product.quantity)} bought
+                  </Text>
+                }
+              />
+            ))}
+          </List>
+        </SectionCard>
+      ) : null}
+
+      {can("commerce.view") ? (
+        <SectionCard
+          title="Website orders that may be theirs"
+          description="Same phone or email. Check the name on the order before you rely on it."
+        >
+          {websiteOrders.error || !websiteOrders.data ? (
+            <DbUnavailableState message={websiteOrders.error ?? undefined} />
+          ) : websiteOrders.data.length === 0 ? (
+            <EmptyState
+              title="No matching orders"
+              description={
+                customer.phone || customer.email
+                  ? "No website order uses this phone or email."
+                  : "Save a phone or email to look for their website orders."
+              }
+            />
+          ) : (
+            <List hasDividers>
+              {websiteOrders.data.map((order) => (
+                <ListItem
+                  key={order.orderNumber}
+                  href={`/commerce/orders/${encodeURIComponent(order.orderNumber)}`}
+                  label={order.orderNumber}
+                  description={
+                    <Text size="sm" color="secondary">
+                      Possible match · {formatBusinessDate(order.placedAt)}
+                    </Text>
+                  }
+                  endContent={
+                    <StatusText
+                      status={
+                        // A parcel says more than the order, unless the order has ended.
+                        order.shipmentStatus &&
+                        order.status !== "cancelled" &&
+                        order.status !== "returned"
+                          ? statusWord("shipment", order.shipmentStatus)
+                          : statusWord("order", order.status)
+                      }
+                    />
+                  }
+                />
+              ))}
+            </List>
+          )}
+        </SectionCard>
+      ) : null}
     </VStack>
   );
 }

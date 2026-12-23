@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
@@ -127,7 +128,7 @@ export function ShiprocketBooking({
 
   return (
     <VStack gap={3}>
-      <Heading level={3}>Shiprocket</Heading>
+      <Heading level={3}>Book with Shiprocket</Heading>
       {isBooked ? (
         <HStack gap={2} wrap="wrap">
           {status === "booked" && !booking.isPickupRequested ? (
@@ -169,7 +170,7 @@ export function ShiprocketBooking({
                 ? "The last booking did not finish. Find couriers again to finish it with the same weight and size, or cancel it. Nothing is booked twice."
                 : "Weigh and measure the packed box. Only road couriers are shown."}
             </Text>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <Grid columns={{ minWidth: 200 }} gap={3}>
               {PARCEL_FIELDS.map((field) => (
                 <FormField
                   key={field.name}
@@ -186,7 +187,7 @@ export function ShiprocketBooking({
                   inputClassName="min-h-11"
                 />
               ))}
-            </div>
+            </Grid>
             {couriers.length > 0 ? (
               <RadioList label="Road courier" value={courierId} onChange={setCourierId}>
                 {couriers.map((courier) => (
@@ -216,7 +217,7 @@ export function ShiprocketBooking({
           Open the label to print
         </Link>
       ) : null}
-      {error ? <Banner status="error" title={error} /> : null}
+      {error ? <Banner role="alert" status="error" title={error} /> : null}
       {booking.stage !== "none" && isBeforeDispatch ? (
         <HStack>
           <OrderActionDialog

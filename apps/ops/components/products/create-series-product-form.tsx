@@ -6,14 +6,21 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { Divider } from "@astryxdesign/core/Divider";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { FormField, TextAreaField } from "@/components/form-field";
+import { oilMlForBottles } from "@perfume-aura/db/oil-math";
+import { FormField } from "@/components/form-field";
+import {
+  perfumeDetails,
+  PerfumeDetailsFields,
+} from "@/components/products/perfume-details-fields";
+import { formNumber } from "@/lib/price-change";
 import { createSeriesProductAction } from "@/lib/production";
+import { suggestItemCode } from "@/lib/slug";
 
 export type SeriesForCreate = {
   id: string;
@@ -22,24 +29,7 @@ export type SeriesForCreate = {
   sizes: { sizeMl: number; defaultRetailCents: number }[];
 };
 
-type SizeDraft = {
-  isSelected: boolean;
-  sku: string;
-  retail: string;
-  cost: string;
-};
-
-function skuSuggestion(name: string, sizeMl: number): string {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .map((word) => word.replace(/[^A-Za-z0-9]/g, "").slice(0, 3))
-    .filter(Boolean)
-    .join("")
-    .toUpperCase()
-    .slice(0, 8);
-  return `PA-${initials || "NEW"}-${sizeMl}`;
-}
+type SizeDraft = { isSelected: boolean; sku: string; retail: string; cost: string };
 
 function draftsFor(series: SeriesForCreate | undefined): Record<number, SizeDraft> {
   return Object.fromEntries(
@@ -55,7 +45,7 @@ function draftsFor(series: SeriesForCreate | undefined): Record<number, SizeDraf
   );
 }
 
-/** Creates a perfume in a series with one variant per chosen series size. */
+/** A perfume in a series, with one size for each ticked box. */
 export function CreateSeriesProductForm({ series }: { series: SeriesForCreate[] }) {
   const router = useRouter();
   const [seriesId, setSeriesId] = useState(series[0]?.id ?? "");
@@ -64,7 +54,7 @@ export function CreateSeriesProductForm({ series }: { series: SeriesForCreate[] 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const selectedSeries = series.find((item) => item.id === seriesId);
+  const selected = series.find((item) => item.id === seriesId);
 
   function updateDraft(sizeMl: number, patch: Partial<SizeDraft>) {
     setDrafts((current) => {
@@ -75,68 +65,68 @@ export function CreateSeriesProductForm({ series }: { series: SeriesForCreate[] 
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedSeries) return;
+    if (!selected || pending) return;
     setPending(true);
     setError(null);
     setFieldErrors({});
     const form = new FormData(event.currentTarget);
-    const variants = selectedSeries.sizes
-      .filter((size) => drafts[size.sizeMl]?.isSelected)
-      .map((size) => {
-        const draft = drafts[size.sizeMl]!;
-        return {
-          sizeMl: size.sizeMl,
-          sku: draft.sku.trim() || skuSuggestion(name, size.sizeMl),
-          retail: Number(draft.retail || 0),
-          cost: Number(draft.cost || 0),
-        };
-      });
+    const variants = selected.sizes.flatMap(({ sizeMl }) => {
+      const draft = drafts[sizeMl];
+      return draft?.isSelected
+        ? [
+            {
+              sizeMl,
+              sku: draft.sku.trim() || suggestItemCode(name, sizeMl),
+              retail: formNumber(draft.retail),
+              cost: formNumber(draft.cost),
+            },
+          ]
+        : [];
+    });
     try {
       const result = await createSeriesProductAction({
+        ...perfumeDetails(form),
         name: name.trim(),
-        brand: String(form.get("brand") ?? "").trim(),
-        category: String(form.get("category") ?? "").trim(),
-        description: String(form.get("description") ?? "").trim(),
         seriesId,
         variants,
       });
-      if (!result.ok) {
-        setError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
+      if (!result.ok || !result.data) {
+        setError(result.ok ? "This was not saved. Try again." : result.error);
+        setFieldErrors(result.ok ? {} : (result.fieldErrors ?? {}));
         setPending(false);
         return;
       }
-      router.push(`/products/${result.data!.productId}`);
-      router.refresh();
+      router.push(`/products/${result.data.productId}`);
     } catch {
-      setError("Failed to create product");
+      setError("We could not tell if this was saved. Check Perfumes before you try again.");
       setPending(false);
     }
   }
 
-  const fe = (key: string) => fieldErrors[key]?.[0];
-  const pct = selectedSeries?.oilConcentrationPercent ?? 0;
+  const fieldError = (key: string) => fieldErrors[key]?.[0];
+  const variantsError = fieldError("variants");
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto w-full max-w-3xl">
-      <Card>
-        <VStack gap={6}>
-          <VStack gap={1}>
-            <Heading level={2}>New perfume in a series</Heading>
-            <Text as="p" color="secondary">
-              The series sets the oil share and the bottle and box each size uses.
-              Every ticked size becomes a sellable variant. Prices in INR rupees.
-            </Text>
-          </VStack>
-
+    <Card>
+      <form onSubmit={onSubmit}>
+        <FormLayout>
+          <FormField
+            label="Name"
+            name="name"
+            required
+            placeholder="Oud Absolute"
+            value={name}
+            onChange={setName}
+            error={fieldError("name")}
+            inputClassName="min-h-11"
+          />
           <Selector
             label="Series"
             width="100%"
             value={seriesId}
             onChange={(value) => {
-              const next = series.find((item) => item.id === value);
               setSeriesId(String(value));
-              setDrafts(draftsFor(next));
+              setDrafts(draftsFor(series.find((item) => item.id === value)));
             }}
             options={series.map((item) => ({
               value: item.id,
@@ -144,124 +134,107 @@ export function CreateSeriesProductForm({ series }: { series: SeriesForCreate[] 
             }))}
             controlClassName="min-h-11"
           />
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label="Name"
-              name="name"
-              required
-              placeholder="e.g. Oud Absolute"
-              value={name}
-              onChange={setName}
-              error={fe("name")}
-              className="sm:col-span-2"
+          <Heading level={2}>Sizes and prices</Heading>
+          {!selected || selected.sizes.length === 0 ? (
+            <Banner
+              status="warning"
+              title="This series has no sizes yet"
+              description="Add its sizes in Series and sizes first."
+              endContent={
+                <Button label="Open Series and sizes" href="/series" variant="secondary" size="sm" />
+              }
             />
-            <FormField
-              label="Brand"
-              name="brand"
-              placeholder="e.g. Perfume Aura"
-              error={fe("brand")}
-            />
-            <FormField
-              label="Category"
-              name="category"
-              placeholder="e.g. Oriental"
-              error={fe("category")}
-            />
-            <TextAreaField
-              label="Description"
-              name="description"
-              placeholder="Optional notes for internal catalog"
-              error={fe("description")}
-              className="sm:col-span-2"
-            />
-          </div>
-
-          <Divider />
-
-          <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-            <legend className="mb-1 p-0">
-              <Heading level={3}>Sizes</Heading>
-            </legend>
-            {!selectedSeries || selectedSeries.sizes.length === 0 ? (
-              <Banner
-                status="warning"
-                title="This series has no sizes yet"
-                description="Add its sizes on the Series page first."
-              />
-            ) : (
-              selectedSeries.sizes.map((size) => {
-                const draft = drafts[size.sizeMl];
-                if (!draft) return null;
-                const oilMl = Math.ceil((size.sizeMl * pct) / 100);
-                return (
-                  <VStack key={size.sizeMl} gap={3}>
-                    <CheckboxInput
-                      label={`${size.sizeMl} ml`}
-                      description={`${oilMl} ml oil and ${size.sizeMl - oilMl} ml base per bottle`}
-                      value={draft.isSelected}
-                      onChange={(checked) => updateDraft(size.sizeMl, { isSelected: checked })}
-                    />
-                    {draft.isSelected ? (
-                      <div className="grid gap-4 sm:grid-cols-3">
-                        <FormField
-                          label={`SKU (${size.sizeMl} ml)`}
-                          name={`sku-${size.sizeMl}`}
-                          placeholder={skuSuggestion(name, size.sizeMl)}
-                          hint="Leave blank to use the suggested SKU."
-                          value={draft.sku}
-                          onChange={(value) => updateDraft(size.sizeMl, { sku: value })}
-                        />
-                        <FormField
-                          label={`Price (${size.sizeMl} ml, INR)`}
-                          name={`retail-${size.sizeMl}`}
-                          type="number"
-                          required
-                          min={0}
-                          step="0.01"
-                          value={draft.retail}
-                          onChange={(value) => updateDraft(size.sizeMl, { retail: value })}
-                        />
-                        <FormField
-                          label={`Cost (${size.sizeMl} ml, INR)`}
-                          name={`cost-${size.sizeMl}`}
-                          type="number"
-                          required
-                          min={0}
-                          step="0.01"
-                          value={draft.cost}
-                          onChange={(value) => updateDraft(size.sizeMl, { cost: value })}
-                        />
-                      </div>
-                    ) : null}
-                  </VStack>
-                );
-              })
-            )}
-            {fe("variants") ? <Banner status="error" title={fe("variants")!} /> : null}
-          </fieldset>
-
-          {error ? <Banner status="error" title={error} /> : null}
-
+          ) : (
+            selected.sizes.map(({ sizeMl }) => {
+              const draft = drafts[sizeMl];
+              return draft ? (
+                <SizeDraftFields
+                  key={sizeMl}
+                  sizeMl={sizeMl}
+                  percent={selected.oilConcentrationPercent}
+                  name={name}
+                  draft={draft}
+                  onChange={(patch) => updateDraft(sizeMl, patch)}
+                />
+              ) : null;
+            })
+          )}
+          {variantsError ? <Banner role="alert" status="error" title={variantsError} /> : null}
+          <Heading level={2}>Extra details, if you want them</Heading>
+          <PerfumeDetailsFields fieldError={fieldError} />
+          {error ? <Banner role="alert" status="error" title={error} /> : null}
           <HStack justify="end" gap={2} wrap="wrap">
-            <Button
-              type="button"
-              label="Cancel"
-              variant="secondary"
-              onClick={() => {
-                if (pending) return;
-                router.push("/products");
-              }}
-            />
+            <Button label="Cancel" href="/products" variant="secondary" className="min-h-11" />
             <Button
               type="submit"
-              label={pending ? "Creating…" : "Create perfume"}
+              label="Add perfume"
               variant="primary"
               isLoading={pending}
+              className="min-h-11"
             />
           </HStack>
-        </VStack>
-      </Card>
-    </form>
+        </FormLayout>
+      </form>
+    </Card>
+  );
+}
+
+function SizeDraftFields({
+  sizeMl,
+  percent,
+  name,
+  draft,
+  onChange,
+}: {
+  sizeMl: number;
+  percent: number;
+  name: string;
+  draft: SizeDraft;
+  onChange: (patch: Partial<SizeDraft>) => void;
+}) {
+  const oilMl = oilMlForBottles(sizeMl, 1, percent);
+  return (
+    <VStack gap={3}>
+      <CheckboxInput
+        label={`${sizeMl} ml`}
+        description={`${oilMl} ml oil and ${sizeMl - oilMl} ml base in each bottle`}
+        value={draft.isSelected}
+        onChange={(isSelected) => onChange({ isSelected })}
+      />
+      {draft.isSelected ? (
+        <Grid columns={{ minWidth: 180, max: 3 }} gap={4} align="start">
+          <FormField
+            label={`Price of ${sizeMl} ml (₹)`}
+            name={`retail-${sizeMl}`}
+            type="number"
+            required
+            min={0}
+            step="0.01"
+            value={draft.retail}
+            onChange={(retail) => onChange({ retail })}
+            inputClassName="min-h-11"
+          />
+          <FormField
+            label={`Cost of ${sizeMl} ml (₹)`}
+            name={`cost-${sizeMl}`}
+            type="number"
+            required
+            min={0}
+            step="0.01"
+            value={draft.cost}
+            onChange={(cost) => onChange({ cost })}
+            inputClassName="min-h-11"
+          />
+          <FormField
+            label={`Item code of ${sizeMl} ml`}
+            name={`sku-${sizeMl}`}
+            placeholder={suggestItemCode(name, sizeMl)}
+            value={draft.sku}
+            onChange={(sku) => onChange({ sku })}
+            inputClassName="min-h-11"
+          />
+        </Grid>
+      ) : null}
+    </VStack>
   );
 }

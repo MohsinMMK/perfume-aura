@@ -5,10 +5,8 @@ import { useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { createInvoiceDraftAction } from "@/lib/invoices";
 import { TextAreaField } from "@/components/form-field";
@@ -17,7 +15,7 @@ export function CreateInvoiceForm({
   customers,
   initialCustomerId,
 }: {
-  customers: { id: string; name: string }[];
+  customers: { id: string; name: string; phone: string | null }[];
   initialCustomerId?: string;
 }) {
   const router = useRouter();
@@ -44,7 +42,7 @@ export function CreateInvoiceForm({
         notes: String(fd.get("notes") ?? "").trim(),
       });
     } catch {
-      setError("The invoice draft could not be created");
+      setError("We could not tell if the draft was saved. Check Invoices, Draft, before trying again.");
       setPending(false);
       return;
     }
@@ -61,39 +59,39 @@ export function CreateInvoiceForm({
   const customerError = fieldErrors.customerId?.[0];
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto w-full max-w-lg">
+    <form onSubmit={onSubmit} className="w-full">
       <Card>
         <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={1}>New invoice draft</Heading>
-            <Text as="p" color="secondary">
-              Pick a customer, then add lines on the next screen. Stock is not
-              changed until you fulfill.
-            </Text>
-          </VStack>
           <Selector
             label="Customer"
             htmlName="customerId"
             isRequired
             width="100%"
-            placeholder="Select customer…"
+            hasSearch
+            searchPlaceholder="Name or phone"
+            placeholder="Choose a customer"
+            presentation="adaptive"
             value={customerId}
             onChange={setCustomerId}
-            options={customers.map((c) => ({ value: c.id, label: c.name }))}
+            options={customers.map((c) => ({
+              value: c.id,
+              label: c.phone ? `${c.name} · ${c.phone}` : c.name,
+            }))}
             status={
               customerError ? { type: "error", message: customerError } : undefined
             }
           />
           <TextAreaField
-            label="Notes"
+            label="Note"
             name="notes"
+            hint="Printed on the invoice."
             error={fieldErrors.notes?.[0]}
           />
           {error ? <Banner status="error" title={error} role="alert" /> : null}
           <HStack justify="end" gap={2}>
             <Button
               type="submit"
-              label="Create draft"
+              label="Start draft"
               variant="primary"
               isLoading={pending}
               isDisabled={customers.length === 0}

@@ -2,16 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { LockPasswordIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { AppShell as AstryxAppShell } from "@astryxdesign/core/AppShell";
 import { AppSidebar } from "@/components/app-sidebar";
-import { hugeIcon } from "@/components/astryx/huge-icon";
 import type { OpsAccount } from "@/components/navigation/account-menu";
 import { CommandMenu } from "@/components/navigation/command-menu";
 import { useOrdersToPack } from "@/components/navigation/use-orders-to-pack";
 import {
   navSectionForPath,
   navSectionsForRole,
+  searchOnlyPagesForRole,
   type NavSectionId,
 } from "@/components/navigation/nav-sections";
 import { navCollapsedCookie } from "@/lib/nav-preferences";
@@ -42,17 +41,7 @@ export function AppShell({
   const { role } = account;
   const ordersToPack = useOrdersToPack(ordersToPackCount, hasOpsCapability(role, "commerce.view"));
   const sections = useMemo(() => navSectionsForRole(role), [role]);
-  const accountPages = useMemo(
-    () => [
-      ...(hasOpsCapability(role, "security.self")
-        ? [{ href: "/settings/security", label: "Security", icon: hugeIcon(LockPasswordIcon) }]
-        : []),
-      ...(hasOpsCapability(role, "security.staff.manage")
-        ? [{ href: "/settings/staff", label: "Staff access", icon: hugeIcon(UserGroupIcon) }]
-        : []),
-    ],
-    [role],
-  );
+  const searchOnlyPages = useMemo(() => searchOnlyPagesForRole(role), [role]);
 
   // A section picked from the rail holds until the route changes; then the
   // section that owns the new route takes over.
@@ -102,7 +91,7 @@ export function AppShell({
       </AstryxAppShell>
       <CommandMenu
         sections={sections}
-        extraPages={accountPages}
+        extraPages={searchOnlyPages}
         isOpen={isSearchOpen}
         onOpenChange={setIsSearchOpen}
       />

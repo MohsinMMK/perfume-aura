@@ -75,7 +75,7 @@ describe("Ops catalog steps", { concurrency: false }, () => {
     served = () => new Response(null, { status: 404 });
     await assert.rejects(catalog.setProductPhoto(input("/images/missing.webp"), userId), /no photo at this path/);
     served = () => new Response("<html>".repeat(20));
-    await assert.rejects(catalog.setProductPhoto(input("/images/page.webp"), userId), /did not return a WebP photo/);
+    await assert.rejects(catalog.setProductPhoto(input("/images/page.webp"), userId), /has no WebP photo/);
     assert.equal((await media()).length, 0);
   });
 
@@ -106,7 +106,7 @@ describe("Ops catalog steps", { concurrency: false }, () => {
     let { version } = await updateVariantPrice({ ...price, expectedVersion: 0, active: false });
     await db.update(productVariants).set({ costCents: 40_000 }).where(eq(productVariants.id, variantId));
     await db.update(productMedia).set({ approvedAt: new Date(), approvalReference: "photo-ok" }).where(eq(productMedia.productId, productId));
-    assert.deepEqual(await blockers(), ['50 ml is not "Active for sale"', "50 ml has no stock"]);
+    assert.deepEqual(await blockers(), ["50 ml is not for sale on the website", "50 ml has no stock"]);
     await db.update(variantPrices).set({ approvedAt: null }).where(eq(variantPrices.variantId, variantId));
     assert.deepEqual(await blockers(content, false), ["50 ml needs its price saved again"], "a row older than the shared price writer");
     ({ version } = await updateVariantPrice({ ...price, expectedVersion: version, active: true }));
@@ -128,7 +128,7 @@ describe("Ops catalog steps", { concurrency: false }, () => {
       ok: false, error: "This variant changed after you opened it. Reload and try again.",
     });
     assert.deepEqual(await save(variant.version, 0), {
-      ok: false, error: 'A size on sale needs a price above ₹0. Set a price, or turn off "Active for sale" in the store catalog first.',
+      ok: false, error: 'A size on sale needs a price above ₹0. Set a price, or turn off "For sale on the website" in Website perfumes first.',
     });
     await pool.end();
   });
@@ -149,5 +149,9 @@ describe("Ops catalog steps", { concurrency: false }, () => {
     await db.update(products).set({ seriesId: inspired?.id }).where(eq(products.id, productId));
     await place();
     assert.deepEqual(await slugs(), ["inspired"]);
+
+    await db.update(products).set({ seriesId: null }).where(eq(products.id, productId));
+    await place();
+    assert.deepEqual(await slugs(), [], "a perfume without a series is on no series page");
   });
 });

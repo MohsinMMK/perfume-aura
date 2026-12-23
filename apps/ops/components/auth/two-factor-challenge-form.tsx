@@ -11,7 +11,7 @@ import { useNativeConstraints } from "@/components/auth/native-input-constraints
 import { authClient } from "@/lib/auth-client";
 
 function errorMessage(error: { message?: string } | null): string {
-  return error?.message || "The verification code was not accepted.";
+  return error?.message || "That code did not work. Try the newest one.";
 }
 
 export function TwoFactorChallengeForm() {
@@ -49,7 +49,7 @@ export function TwoFactorChallengeForm() {
       router.replace("/dashboard");
       router.refresh();
     } catch {
-      setError("Network error while verifying your second factor.");
+      setError("We could not check the code. Check your internet and try again.");
     } finally {
       setPending(false);
     }
@@ -62,7 +62,7 @@ export function TwoFactorChallengeForm() {
           ref={codeConstraints}
           id="two-factor-challenge-code"
           htmlName="code"
-          label={useRecoveryCode ? "Recovery code" : "Authenticator code"}
+          label={useRecoveryCode ? "Recovery code" : "6-digit code from your phone app"}
           autoComplete="one-time-code"
           value={code}
           onChange={setCode}
@@ -71,12 +71,12 @@ export function TwoFactorChallengeForm() {
         />
         {error ? (
           <div role="alert">
-            <Banner status="error" title={error} />
+            <Banner role="alert" status="error" title={error} />
           </div>
         ) : null}
 
         <CheckboxInput
-          label="Trust this private device for 30 days."
+          label="This is my own device. Do not ask for a code here for 30 days."
           value={trustDevice}
           onChange={setTrustDevice}
         />
@@ -86,7 +86,7 @@ export function TwoFactorChallengeForm() {
           variant="primary"
           width="100%"
           isLoading={pending}
-          label={pending ? "Verifying…" : "Continue"}
+          label={pending ? "Checking…" : "Continue"}
         />
 
         <Button
@@ -95,7 +95,7 @@ export function TwoFactorChallengeForm() {
           width="100%"
           label={
             useRecoveryCode
-              ? "Use authenticator code"
+              ? "Use the code from my phone app"
               : "Use a recovery code instead"
           }
           onClick={() => {

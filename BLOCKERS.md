@@ -36,8 +36,8 @@ wallets or submit KYC. These steps are yours.
    (§3).
 4. **Telangana PIN list:** run `pnpm --filter @perfume-aura/ops
    pincodes:telangana` on the India Post directory CSV, set each PIN's courier
-   and 1–15 day range, approve it, then import it in Ops → Commerce →
-   Settings. Until then checkout delivers nowhere.
+   and 1–15 day range, approve it, then import it in Ops → Website
+   settings. Until then checkout delivers nowhere.
 5. **Policy pages** (Cashfree reviews the live site, so do this before Cashfree
    KYC): put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
    storefront env. Then an engineer opens `STOREFRONT_POLICIES_PUBLISHED` in
@@ -84,21 +84,10 @@ wallets or submit KYC. These steps are yours.
 
 Fixes that need no owner input, in order:
 
-- **Ops overhaul** (no database change; one pull request per wave, each merge
-  approved by the owner):
-  1. *Foundation:* shared page parts, status words, litre display, menu, and a
-     low-oil alert that ignores perfumes that never had oil.
-  2. *Screens:* Oil in litres and 1 kg bottles with part-bottle receipts and
-     count correction; a Bottles page showing ready and can-make counts;
-     packaging, what to buy, home, sales, invoices, perfumes and online orders.
-  3. *Website and Ops together:* sales, money and refunds split by shop and
-     website. Website sales are orders with a succeeded payment and no linked
-     invoice, dated by payment verification, with delivery on its own line.
-     Returned bottles give back their cost, and stock history links to its
-     order. Finish this before checkout opens: today a website order would count
-     as cost without revenue.
-  4. *Later:* filling bottles ahead of sale, sortable tables, real cost per
-     bottle, photo upload, website buyers in Customers.
+- **Ops overhaul, still to do:** filling bottles ahead of sale, sortable
+  tables, real cost per bottle, photo upload, website buyers in Customers, a QR
+  code for setting up the authenticator app, and asking about a repeated phone
+  when an existing customer is edited.
 - **Account sign-in extras (optional):** one-time email codes would use Better
   Auth's bundled email-OTP plugin and need a mail provider first (§2).
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
@@ -134,9 +123,13 @@ Owner decisions that block code:
   then, a price changed in Ops does not change the website. The loaded SKUs are
   provisional, and cost, oil, base, bottle and box counts are 0: the owners
   supply the real ones and link a bottle and box to each series size.
-- **Business day in Ops** runs on Pakistan time (`Asia/Karachi`), 30 minutes
-  behind India, so a sale just after midnight lands on the previous day. No sale
-  exists yet. Changing `BUSINESS_TIMEZONE` on the live server needs approval.
+- **Business day in Ops:** the code now defaults to India time, but the live
+  server still sets `BUSINESS_TIMEZONE=Asia/Karachi`, 30 minutes behind, so a
+  sale just after midnight lands on the previous day. No sale exists yet.
+  Changing it to `Asia/Kolkata` needs approval.
+- **Ready bottles added by hand** take no oil, bottle or box off. Right for
+  bottles that arrive filled, wrong for bottles filled in the shop. The owners
+  decide which one they do.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.

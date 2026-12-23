@@ -2,6 +2,7 @@
  * Pure order-fulfilment rules shared by the Ops shipment form (client) and the
  * shipment write path (server). No database or framework imports belong here.
  */
+import { statusWord, type StatusWord } from "./status-words";
 
 /** Every `shipment_status` database value, in lifecycle order. */
 export const SHIPMENT_STATUSES = [
@@ -64,15 +65,10 @@ export const SHIPMENT_STEP_STATUSES = [
 
 export type ShipmentStepStatus = (typeof SHIPMENT_STEP_STATUSES)[number];
 
-export const SHIPMENT_STEP_LABELS: Readonly<Record<ShipmentStepStatus, string>> = {
-  packed: "Mark packed",
-  booked: "Mark booked",
-  shipped: "Mark shipped",
-  out_for_delivery: "Out for delivery",
-  delivery_failed: "Delivery failed",
-  delivered: "Mark delivered",
-  rto: "Returning to origin (RTO)",
-};
+/** What a step button says: "Mark packed", "Mark out for delivery". */
+export const SHIPMENT_STEP_LABELS = Object.fromEntries(
+  SHIPMENT_STEP_STATUSES.map((status) => [status, `Mark ${statusWord("shipment", status).label.toLowerCase()}`]),
+) as Readonly<Record<ShipmentStepStatus, string>>;
 
 /**
  * Courier value for parcels carried by our own rider. They have no AWB or
@@ -141,6 +137,7 @@ export const ORDER_STAGES = [
   "to_pack",
   "packing",
   "with_courier",
+  "delivery_problem",
   "delivered",
   "cancelled",
   "returned",
@@ -150,14 +147,18 @@ export const ORDER_STAGES = [
 export type OrderStage = (typeof ORDER_STAGES)[number];
 
 export const ORDER_STAGE_LABELS: Readonly<Record<OrderStage, string>> = {
-  to_pack: "To pack",
-  packing: "Packed",
-  with_courier: "With courier",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-  returned: "Returned",
-  awaiting_payment: "Pending",
+  to_pack: statusWord("order", "confirmed").label,
+  packing: statusWord("shipment", "packed").label,
+  with_courier: statusWord("order", "shipped").label,
+  delivery_problem: "Delivery problem",
+  delivered: statusWord("order", "delivered").label,
+  cancelled: statusWord("order", "cancelled").label,
+  returned: statusWord("order", "returned").label,
+  awaiting_payment: statusWord("order", "pending").label,
 };
+
+/** Shown instead of the payment state while money still has to go back. */
+const REFUND_TO_SEND: StatusWord = { label: "Refund to send", tone: "warning" };
 
 /** Payment filters of the order list, for `commerce.refunds.manage` only. */
 export const ORDER_PAYMENT_FILTERS = ["paid", "unpaid", "refunded", "refund_due"] as const;
@@ -165,10 +166,10 @@ export const ORDER_PAYMENT_FILTERS = ["paid", "unpaid", "refunded", "refund_due"
 export type OrderPaymentFilter = (typeof ORDER_PAYMENT_FILTERS)[number];
 
 export const ORDER_PAYMENT_FILTER_LABELS: Readonly<Record<OrderPaymentFilter, string>> = {
-  paid: "Paid",
-  unpaid: "Unpaid",
-  refunded: "Refunded",
-  refund_due: "Refund due",
+  paid: statusWord("orderPayment", "paid").label,
+  unpaid: statusWord("orderPayment", "unpaid").label,
+  refunded: statusWord("orderPayment", "refunded").label,
+  refund_due: REFUND_TO_SEND.label,
 };
 
 /** An unknown or missing filter value in the address bar means no filter. */
@@ -178,6 +179,79 @@ export function parseOrderStage(value: string | undefined): OrderStage | undefin
 
 export function parseOrderPaymentFilter(value: string | undefined): OrderPaymentFilter | undefined {
   return ORDER_PAYMENT_FILTERS.find((filter) => filter === value);
+}
+
+export type OrderProgress = Readonly<{
+  /** The order's own status. */
+  status: string;
+  shipmentStatus: ShipmentStatus | null;
+  /** Paid, still in the shop and not fully refunded. */
+  canSend: boolean;
+  /** Coming back to the shop and not received yet. */
+  awaitsParcel: boolean;
+}>;
+
+const isInShop = (order: OrderProgress) => order.status === "confirmed" || order.status === "processing";
+const isPackedParcel = (order: OrderProgress) => order.shipmentStatus === "packed" || order.shipmentStatus === "booked";
+
+/** "2 × Oud 50 ml", then how many more lines the order has. */
+export function orderItemsText(
+  items: readonly Readonly<{ productName: string; sizeMl: number; quantity: number }>[],
+): { first: string; more: string | null } {
+  const [first, ...rest] = items;
+  if (!first) return { first: "No items", more: null };
+  return {
+    first: `${first.quantity} × ${first.productName} ${first.sizeMl} ml`,
+    more: rest.length > 0 ? `+${rest.length} more` : null,
+  };
+}
+
+/** The one status staff see for an order, from its own state and its parcel's. */
+export function orderStatusWord(order: OrderProgress): StatusWord {
+  const { status, shipmentStatus } = order;
+  if (isInShop(order)) {
+    // Fully refunded before it left. Staff are told what to do, not why.
+    if (!order.canSend) return { label: "Do not send", tone: "warning" };
+    return shipmentStatus && isPackedParcel(order) ? statusWord("shipment", shipmentStatus) : statusWord("order", "confirmed");
+  }
+  if (status === "shipped") return statusWord("shipment", shipmentStatus && isTrackedShipmentStatus(shipmentStatus) ? shipmentStatus : "shipped");
+  if (status === "returned" && order.awaitsParcel) return statusWord("shipment", "rto");
+  return statusWord("order", status as "pending" | "delivered" | "cancelled" | "returned");
+}
+
+export type OrderNextStep =
+  /** Saved straight from the list or the order page. */
+  | { kind: "shipment"; step: ShipmentStepStatus }
+  /** Done on the order page. */
+  | { kind: "order"; task: "refund" | "book" | "receive" | "problem"; label: string };
+
+/** What the payment column says to viewers who manage payments. */
+export function orderPaymentWord(order: Readonly<{
+  paymentState: string;
+  isRefundDue: boolean | null;
+  isRefundOnItsWay: boolean | null;
+}>): StatusWord {
+  if (order.isRefundDue) return REFUND_TO_SEND;
+  if (order.isRefundOnItsWay) return { label: "Refund on its way", tone: "accent" };
+  return statusWord("orderPayment", order.paymentState as "paid");
+}
+
+/** The one thing to do next, or null when there is nothing to do. The parcel comes before the money. */
+export function nextOrderStep(order: OrderProgress & Readonly<{ isRefundDue: boolean | null }>): OrderNextStep | null {
+  return nextParcelStep(order) ?? (order.isRefundDue ? { kind: "order", task: "refund", label: "Send refund" } : null);
+}
+
+function nextParcelStep(order: OrderProgress): OrderNextStep | null {
+  if (isInShop(order)) {
+    if (!order.canSend) return null;
+    if (order.shipmentStatus === "packed") return { kind: "order", task: "book", label: "Book courier" };
+    if (order.shipmentStatus === "booked") return { kind: "shipment", step: "shipped" };
+    return { kind: "shipment", step: "packed" };
+  }
+  if (order.awaitsParcel) return { kind: "order", task: "receive", label: "Receive parcel" };
+  if (order.status !== "shipped") return null;
+  if (order.shipmentStatus === "delivery_failed") return { kind: "order", task: "problem", label: "Sort out delivery" };
+  return { kind: "shipment", step: order.shipmentStatus === "out_for_delivery" ? "delivered" : "out_for_delivery" };
 }
 
 export type TrackingUrlCheck =

@@ -1,47 +1,54 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
+import { DbUnavailableState } from "@/components/db-empty-state";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
+import { PageHeader } from "@/components/page-header";
 import { CreateProductForm } from "@/components/products/create-product-form";
 import { CreateSeriesProductForm } from "@/components/products/create-series-product-form";
 import { safeDbQuery } from "@/lib/db-safe";
 import { listSeriesForProductCreate } from "@/lib/production";
 import { requireCapability } from "@/lib/session";
-import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewProductPage({
+export default async function NewPerfumePage({
   searchParams,
 }: {
   searchParams: Promise<{ mode?: string }>;
 }) {
-  await requireCapability("catalog.manage-commercials", {
-    redirectToLogin: true,
-  });
+  await requireCapability("catalog.manage-commercials", { redirectToLogin: true });
   const { mode } = await searchParams;
-  const seriesResult = await safeDbQuery(() => listSeriesForProductCreate());
-  const series = seriesResult.data ?? [];
-  const isCustom = mode === "custom" || series.length === 0;
+  const { data: series, error } = await safeDbQuery(() => listSeriesForProductCreate());
+  const hasSeries = (series?.length ?? 0) > 0;
+  const isCustom = mode === "custom" || !hasSeries;
 
   return (
-    <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <HStack gap={4} justify="between" align="end" wrap="wrap">
-        <VStack gap={1}>
-          <PageBreadcrumbs
-            items={[{ label: "Products", href: "/products" }, { label: "New" }]}
-          />
-          <Heading level={1}>Create product</Heading>
-        </VStack>
-        {series.length > 0 ? (
-          <Button
-            label={isCustom ? "Use a series" : "Without a series"}
-            href={isCustom ? "/products/new" : "/products/new?mode=custom"}
-            variant="secondary"
-          />
-        ) : null}
-      </HStack>
-      {isCustom ? <CreateProductForm /> : <CreateSeriesProductForm series={series} />}
+    <VStack gap={6} className="mx-auto w-full max-w-3xl">
+      <PageHeader
+        title="New perfume"
+        breadcrumbs={<PageBreadcrumbs items={[{ label: "Perfumes", href: "/products" }, { label: "New perfume" }]} />}
+        description={
+          isCustom
+            ? "Without a series, you can only sell bottles that are already filled."
+            : "Filled from oil and base when it sells."
+        }
+        actions={
+          hasSeries ? (
+            <Button
+              label={isCustom ? "Use a series" : "Without a series"}
+              href={isCustom ? "/products/new" : "/products/new?mode=custom"}
+              variant="secondary"
+            />
+          ) : undefined
+        }
+      />
+      {error || !series ? (
+        <DbUnavailableState message={error ?? undefined} />
+      ) : isCustom ? (
+        <CreateProductForm />
+      ) : (
+        <CreateSeriesProductForm series={series} />
+      )}
     </VStack>
   );
 }

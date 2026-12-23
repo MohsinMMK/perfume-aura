@@ -1,7 +1,7 @@
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { SectionCard } from "@/components/astryx/section-card";
+import { StatusText } from "@/components/astryx/status-text";
 import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import { TwoFactorEnrollmentForm } from "@/components/auth/two-factor-enrollment-form";
 import { PageHeader } from "@/components/page-header";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Security",
-  description: "Operations account security settings",
+  description: "Your password and sign-in protection",
 };
 
 export default async function SecuritySettingsPage() {
@@ -24,48 +24,42 @@ export default async function SecuritySettingsPage() {
   const hasTwoFactor = session.user.twoFactorEnabled === true;
 
   return (
-    <VStack gap={6} className="mx-auto w-full max-w-4xl">
+    <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
         title="Security"
-        description="Manage your password, sessions, and required sign-in protection."
+        description="Your password and sign-in protection."
       />
 
       {!twoFactorRequired || hasTwoFactor ? (
-        <Card padding={6}>
-          <VStack gap={5}>
-            <VStack gap={1}>
-              <Heading level={2}>Password</Heading>
-              <Text as="p" color="secondary">
-                Recovery links are single-use and expire after 30 minutes.
-              </Text>
-            </VStack>
-            <ChangePasswordForm />
-          </VStack>
-        </Card>
+        <SectionCard
+          title="Password"
+          description="If you forget it, ask for a link on the sign-in page. A link works once, for 30 minutes."
+          padded
+        >
+          <ChangePasswordForm />
+        </SectionCard>
       ) : null}
 
-      <Card padding={6}>
-        <VStack gap={5}>
-          <VStack gap={1}>
-            <Heading level={2}>Authenticator app</Heading>
-            <Text as="p" color="secondary">
-              {hasTwoFactor
-                ? "Two-factor authentication is active on this account."
-                : twoFactorRequired
-                  ? "Two-factor authentication is required before you can access operations."
-                  : "Add an authenticator app and recovery codes to protect this account."}
-            </Text>
-          </VStack>
-          {hasTwoFactor ? (
-            <Text as="p" color="secondary">
-              To preserve required protection, this account cannot disable its
-              authenticator through the operations app.
-            </Text>
-          ) : (
-            <TwoFactorEnrollmentForm enforced={twoFactorRequired} />
-          )}
-        </VStack>
-      </Card>
+      <SectionCard
+        title="Authenticator app"
+        description={
+          hasTwoFactor
+            ? "You need a code from your phone each time you sign in."
+            : twoFactorRequired
+              ? "Set this up first. The rest of the app opens after that."
+              : "Ask for a code from your phone at sign-in, so a stolen password is not enough."
+        }
+        actions={hasTwoFactor ? <StatusText label="On" tone="success" /> : undefined}
+        padded
+      >
+        {hasTwoFactor ? (
+          <Text as="p" color="secondary">
+            It cannot be turned off here.
+          </Text>
+        ) : (
+          <TwoFactorEnrollmentForm enforced={twoFactorRequired} />
+        )}
+      </SectionCard>
     </VStack>
   );
 }

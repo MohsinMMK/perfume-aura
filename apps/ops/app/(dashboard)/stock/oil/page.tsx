@@ -1,342 +1,213 @@
 import { redirect } from "next/navigation";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  // Aliased so lib/oil-cost-access.test.ts can match the cost column header.
-  TableHeaderCell,
-  TableRow,
-} from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ReceiveOilForm } from "@/components/stock/receive-oil-form";
+import { FormDialog } from "@/components/astryx/form-dialog";
+import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
 import { DbUnavailableState } from "@/components/db-empty-state";
+import { FilterTabs } from "@/components/navigation/filter-tabs";
 import { PageHeader } from "@/components/page-header";
-import { PaginationNav } from "@/components/pagination-nav";
-import { formatBusinessDateTime } from "@/lib/business-date";
+import { OilCorrectForm } from "@/components/stock/oil-correct-form";
+import { ReceiveOilForm } from "@/components/stock/receive-oil-form";
 import { safeDbQuery } from "@/lib/db-safe";
-import { formatInr, formatQty } from "@/lib/money";
+import { formatQty } from "@/lib/money";
 import {
-  listActiveProductsForOilSelect,
-  listOilBalances,
-  listOilLots,
-  listRecentOilMovements,
+  getOilOverview,
+  listOilHistory,
+  listOilPerfumeOptions,
+  listOilPerfumes,
+  listOilPurchases,
 } from "@/lib/oil";
+import type { OilFilter, OilOverview, OilPerfumeOption } from "@/lib/oil-reads";
 import { hasOpsCapability } from "@/lib/ops-access";
-import {
-  canonicalPage,
-  paginationHref,
-  parsePage,
-} from "@/lib/pagination";
+import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
 import { requireCapability } from "@/lib/session";
+import { formatKgBottles, formatVolume } from "@/lib/volume";
+import { OilByPerfume } from "./oil-by-perfume";
+import { OilHistory } from "./oil-history";
+import { OilPurchases } from "./oil-purchases";
 
 export const dynamic = "force-dynamic";
 
-function SectionHeader({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <VStack gap={1} padding={4} className="border-b border-border">
-      <Heading level={2}>{title}</Heading>
-      <Text color="secondary">{description}</Text>
-    </VStack>
-  );
+type SearchParams = {
+  view?: string;
+  filter?: string;
+  q?: string;
+  page?: string;
+  add?: string;
+};
+
+type View = "perfumes" | "purchases" | "history";
+
+const views: { value: View; label: string }[] = [
+  { value: "perfumes", label: "Oil by perfume" },
+  { value: "purchases", label: "Purchases" },
+  { value: "history", label: "History" },
+];
+
+function parseView(raw: string | undefined): View {
+  return raw === "purchases" || raw === "history" ? raw : "perfumes";
 }
 
-export default async function OilStockPage({
+function parseFilter(raw: string | undefined): OilFilter {
+  return raw === "low" || raw === "none" || raw === "all" ? raw : "with";
+}
+
+/** Only the view on screen is read. */
+async function loadView(view: View, page: number, filter: OilFilter, q: string) {
+  if (view === "purchases") return { view, result: await listOilPurchases({ page }) };
+  if (view === "history") return { view, result: await listOilHistory({ page }) };
+  return { view, result: await listOilPerfumes({ page, filter, q }) };
+}
+
+export default async function OilPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; lotsPage?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
-  const session = await requireCapability("stock.view", {
-    redirectToLogin: true,
-  });
-  const canReceive = hasOpsCapability(session.user.role, "stock.receive");
+  const session = await requireCapability("stock.view", { redirectToLogin: true });
+  const canAdd = hasOpsCapability(session.user.role, "stock.receive");
+  const canCorrect = hasOpsCapability(session.user.role, "stock.adjust");
   const canViewCost = hasOpsCapability(session.user.role, "stock.view-cost");
-  const resolvedSearch = await searchParams;
-  const page = parsePage(resolvedSearch.page);
-  const lotsPage = parsePage(resolvedSearch.lotsPage);
+  const params = await searchParams;
+  const view = parseView(params.view);
+  const filter = parseFilter(params.filter);
+  const q = params.q?.trim() ?? "";
 
-  const [productsResult, balancesResult, lotsResult, movementsResult] =
-    await Promise.all([
-      safeDbQuery(() => listActiveProductsForOilSelect()),
-      safeDbQuery(() => listOilBalances()),
-      safeDbQuery(() => listOilLots({ page: lotsPage })),
-      safeDbQuery(() => listRecentOilMovements({ page })),
-    ]);
-  const dbError =
-    productsResult.error ??
-    balancesResult.error ??
-    lotsResult.error ??
-    movementsResult.error;
-  const products = productsResult.data ?? [];
-  const balances = balancesResult.data ?? [];
-  const lotPage = lotsResult.data;
-  const lots = lotPage?.items ?? [];
-  const movementPage = movementsResult.data;
-  if (lotPage) {
-    const canonical = canonicalPage(
-      lotPage.page,
-      lotPage.totalPages,
-      lotPage.total,
+  const loaded = await safeDbQuery(() =>
+    Promise.all([
+      getOilOverview(),
+      canAdd || canCorrect ? listOilPerfumeOptions() : [],
+      loadView(view, parsePage(params.page), filter, q),
+    ]),
+  );
+  if (loaded.error || !loaded.data) {
+    return (
+      <VStack gap={6} className="mx-auto w-full max-w-6xl">
+        <PageHeader title="Oil" />
+        <DbUnavailableState message={loaded.error ?? "No data returned."} />
+      </VStack>
     );
-    if (canonical) {
-      redirect(
-        paginationHref("/stock/oil", canonical, resolvedSearch, "lotsPage"),
-      );
-    }
   }
-  if (movementPage) {
-    const canonical = canonicalPage(
-      movementPage.page,
-      movementPage.totalPages,
-      movementPage.total,
+
+  const [overview, perfumes, shown] = loaded.data;
+  const { page, totalPages, total } = shown.result;
+  const lastPage = canonicalPage(page, totalPages, total);
+  if (lastPage) {
+    redirect(
+      paginationHref("/stock/oil", lastPage, {
+        view: params.view,
+        filter: params.filter,
+        q: q || undefined,
+      }),
     );
-    if (canonical) {
-      redirect(paginationHref("/stock/oil", canonical, resolvedSearch));
-    }
   }
-  const movements = movementPage?.items ?? [];
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
-        title="Oil stock"
-        description="1 kg / 1 L bottle = 1000 ml. Each series sets how much oil a bottle uses; the rest is base mixture."
+        title="Oil"
         actions={
-          <Button label="Finished bottles" href="/stock" variant="secondary" />
+          <>
+            {canCorrect ? <CorrectOilButton perfumes={perfumes} /> : null}
+            {canAdd ? (
+              <AddOilButton perfumes={perfumes} add={params.add} canViewCost={canViewCost} />
+            ) : null}
+          </>
         }
       />
-
-      {dbError ? (
-        <DbUnavailableState message={dbError} />
+      <OilTiles overview={overview} />
+      <FilterTabs
+        label="Oil pages"
+        value={view}
+        tabs={views.map(({ value, label }) => ({
+          value,
+          label,
+          href: value === "perfumes" ? "/stock/oil" : `/stock/oil?view=${value}`,
+        }))}
+      />
+      {shown.view === "purchases" ? (
+        <OilPurchases result={shown.result} canViewCost={canViewCost} />
+      ) : shown.view === "history" ? (
+        <OilHistory result={shown.result} />
       ) : (
-        <>
-          <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-            {canReceive ? (
-              <ReceiveOilForm products={products} canViewCost={canViewCost} />
-            ) : null}
-            <Card padding={0} className="overflow-hidden">
-              <SectionHeader
-                title="Available oil"
-                description="Raw oil available after active storefront holds, in millilitres."
-              />
-              {balances.length === 0 ? (
-                <EmptyState
-                  title="No oil received yet"
-                  description="Receive a 1 kg bottle before recording a sale."
-                />
-              ) : (
-                <Table hasHover textOverflow="truncate">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
-                      <TableHeaderCell className="w-24 min-w-24 text-right">Available</TableHeaderCell>
-                      <TableHeaderCell className="w-20 min-w-20 text-right">Held</TableHeaderCell>
-                      <TableHeaderCell className="w-16 min-w-16 text-right">Lots</TableHeaderCell>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {balances.map((row) => (
-                      <TableRow key={row.productId}>
-                        <TableCell>
-                          <span className="block truncate" title={row.productName}>
-                            {row.productName}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatQty(row.availableMl)} ml
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatQty(row.reservedMl)} ml
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatQty(row.lotCount)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </Card>
-          </div>
-
-          <Card padding={0} className="overflow-hidden">
-            <SectionHeader
-              title="Purchase lots"
-              description="Supplier, purchase reference, physical remaining oil, and active storefront holds for every receipt."
-            />
-            {lots.length === 0 ? (
-              <EmptyState
-                title="No purchase lots"
-                description="Supplier and cost details appear after the first oil receipt."
-              />
-            ) : (
-              <Table hasHover textOverflow="truncate">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell className="w-40 min-w-40">Received</TableHeaderCell>
-                    <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
-                    <TableHeaderCell className="w-48 min-w-48">Supplier / reference</TableHeaderCell>
-                    <TableHeaderCell className="w-24 min-w-24 text-right">Received</TableHeaderCell>
-                    <TableHeaderCell className="w-24 min-w-24 text-right">Remaining</TableHeaderCell>
-                    <TableHeaderCell className="w-20 min-w-20 text-right">Held</TableHeaderCell>
-                    <TableHeaderCell className="w-24 min-w-24 text-right">Available</TableHeaderCell>
-                    {canViewCost ? (
-                      <TableHeaderCell className="w-24 min-w-24 text-right">Cost</TableHeaderCell>
-                    ) : null}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {lots.map((lot) => (
-                    <TableRow key={lot.id}>
-                      <TableCell>
-                        <span
-                          className="block truncate"
-                          title={
-                            lot.receivedDate ??
-                            formatBusinessDateTime(lot.createdAt)
-                          }
-                        >
-                          {lot.receivedDate
-                            ? lot.receivedDate
-                            : formatBusinessDateTime(lot.createdAt)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        <span className="block truncate" title={lot.productName}>
-                          {lot.productName}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <div
-                          className="flex min-w-0 flex-col gap-0.5"
-                          title={
-                            lot.supplierReference ?? lot.supplierName ?? undefined
-                          }
-                        >
-                          <Text maxLines={1}>{lot.supplierName ?? "—"}</Text>
-                          {lot.supplierReference ? (
-                            <Text type="supporting" maxLines={1}>
-                              {lot.supplierReference}
-                            </Text>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatQty(lot.receivedQuantityMl)} ml
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatQty(lot.remainingQuantityMl)} ml
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatQty(lot.reservedQuantityMl)} ml
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatQty(lot.availableQuantityMl)} ml
-                      </TableCell>
-                      {canViewCost ? (
-                        <TableCell className="text-right tabular-nums">
-                          {lot.totalCostCents === null
-                            ? "—"
-                            : formatInr(lot.totalCostCents)}
-                        </TableCell>
-                      ) : null}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-            {lotPage ? (
-              <PaginationNav
-                pathname="/stock/oil"
-                page={lotPage.page}
-                totalPages={lotPage.totalPages}
-                total={lotPage.total}
-                search={resolvedSearch}
-                pageParam="lotsPage"
-              />
-            ) : null}
-          </Card>
-
-          <Card padding={0} className="overflow-hidden">
-            <SectionHeader
-              title="Oil movements"
-              description="Append-only concentrate ledger."
-            />
-            {movements.length === 0 ? (
-              <EmptyState
-                title="No oil movements"
-                description="Receives and sales will appear here."
-              />
-            ) : (
-              <Table hasHover textOverflow="truncate">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell className="w-44 min-w-44">When</TableHeaderCell>
-                    <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
-                    <TableHeaderCell className="w-24 min-w-24">Type</TableHeaderCell>
-                    <TableHeaderCell className="w-24 min-w-24 text-right">Change</TableHeaderCell>
-                    <TableHeaderCell className="w-24 min-w-24 text-right">After</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {movements.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell>
-                        <span
-                          className="block truncate"
-                          title={formatBusinessDateTime(row.createdAt)}
-                        >
-                          {formatBusinessDateTime(row.createdAt)}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span className="block truncate" title={row.productName}>
-                          {row.productName}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Token
-                          size="sm"
-                          label={row.type}
-                          color={row.type === "sale" ? "red" : "gray"}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {row.quantityDeltaMl > 0 ? "+" : ""}
-                        {formatQty(row.quantityDeltaMl)} ml
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatQty(row.quantityAfterMl)} ml
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-            {movementPage ? (
-              <PaginationNav
-                pathname="/stock/oil"
-                page={movementPage.page}
-                totalPages={movementPage.totalPages}
-                total={movementPage.total}
-                search={resolvedSearch}
-              />
-            ) : null}
-          </Card>
-        </>
+        <OilByPerfume
+          result={shown.result}
+          filter={filter}
+          q={q}
+          canAdd={canAdd}
+          canCorrect={canCorrect}
+          canViewCost={canViewCost}
+        />
       )}
     </VStack>
+  );
+}
+
+function OilTiles({ overview }: { overview: OilOverview }) {
+  const held = overview.heldMl > 0 ? `, ${formatVolume(overview.heldMl)} held` : "";
+  return (
+    <StatGrid>
+      <StatTile
+        label="Oil left"
+        value={formatVolume(overview.leftMl)}
+        hint={`= ${formatKgBottles(overview.leftMl)}${held}`}
+        href="/stock/oil"
+      />
+      <StatTile
+        label="Used in 30 days"
+        value={formatVolume(overview.usedLast30DaysMl)}
+        hint="Sold in the shop and on the website"
+        href="/stock/oil?view=history"
+      />
+      <StatTile
+        label="Perfumes running low"
+        value={formatQty(overview.perfumesLow)}
+        hint={overview.perfumesLow > 0 ? "Buy these soon" : "Nothing to buy"}
+        href="/stock/oil?filter=low"
+      />
+      <StatTile
+        label="No oil yet"
+        value={formatQty(overview.perfumesNeverBought)}
+        hint="Perfumes you never bought oil for"
+        href="/stock/oil?filter=none"
+      />
+    </StatGrid>
+  );
+}
+
+function AddOilButton({
+  perfumes,
+  add,
+  canViewCost,
+}: {
+  perfumes: OilPerfumeOption[];
+  add: string | undefined;
+  canViewCost: boolean;
+}) {
+  const options = perfumes
+    .filter((row) => !row.isArchived)
+    .map(({ id, name, seriesName }) => ({ id, name, seriesName }));
+  // A link such as /stock/oil?add=<perfume> lands with the form open.
+  const linked = options.find((row) => row.id === add)?.id;
+  return (
+    <FormDialog
+      key={linked}
+      label="Add oil"
+      title="Add oil"
+      variant="primary"
+      defaultOpen={linked !== undefined}
+    >
+      <ReceiveOilForm perfumes={options} perfumeId={linked} canViewCost={canViewCost} />
+    </FormDialog>
+  );
+}
+
+function CorrectOilButton({ perfumes }: { perfumes: OilPerfumeOption[] }) {
+  const options = perfumes
+    .filter((row) => row.hasPurchases)
+    .map(({ id, name, seriesName, leftMl, heldMl }) => ({ id, name, seriesName, leftMl, heldMl }));
+  return (
+    <FormDialog label="Correct count" title="Correct count">
+      <OilCorrectForm perfumes={options} />
+    </FormDialog>
   );
 }

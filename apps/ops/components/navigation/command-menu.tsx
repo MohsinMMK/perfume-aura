@@ -8,12 +8,12 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { createStaticSource } from "@astryxdesign/core/Typeahead";
 import type { IconType } from "@astryxdesign/core/Icon";
-import type { NavSection } from "@/components/navigation/nav-sections";
+import type { NavSection, SearchOnlyPage } from "@/components/navigation/nav-sections";
 
 type PageCommand = {
   id: string;
   label: string;
-  auxiliaryData: { group: string; icon: IconType };
+  auxiliaryData: { group: string; icon: IconType; keywords: readonly string[] };
 };
 
 /** ⌘K / Ctrl+K page search over every destination this role can open. */
@@ -24,7 +24,7 @@ export function CommandMenu({
   onOpenChange,
 }: {
   sections: readonly NavSection[];
-  extraPages: readonly { href: string; label: string; icon: IconType }[];
+  extraPages: readonly SearchOnlyPage[];
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 }) {
@@ -35,16 +35,18 @@ export function CommandMenu({
         section.items.map((item) => ({
           id: item.href,
           label: item.label,
-          auxiliaryData: { group: section.title, icon: item.icon },
+          auxiliaryData: { group: section.title, icon: item.icon, keywords: item.keywords },
         })),
       ),
       ...extraPages.map((page) => ({
         id: page.href,
         label: page.label,
-        auxiliaryData: { group: "Account", icon: page.icon },
+        auxiliaryData: { group: "More", icon: page.icon, keywords: page.keywords },
       })),
     ];
-    return createStaticSource(commands);
+    return createStaticSource(commands, {
+      keywords: (item) => [...item.auxiliaryData.keywords],
+    });
   }, [sections, extraPages]);
 
   useEffect(() => {

@@ -82,7 +82,7 @@ function verifyExistingPayment(
   ) {
     throw new DomainError(
       "IDEMPOTENCY_CONFLICT",
-      "Idempotency key was already used for a different payment",
+      "The first try was already saved, with other details. Reload the page to check.",
     );
   }
 }
@@ -267,7 +267,7 @@ function mapPaymentConstraint(error: unknown): never {
   if (constraint === "payments_idempotency_key_unique") {
     throw new DomainError(
       "IDEMPOTENCY_CONFLICT",
-      "Idempotency key was already used by a concurrent payment",
+      "This is already being saved. Reload the page to check.",
       { cause: error },
     );
   }

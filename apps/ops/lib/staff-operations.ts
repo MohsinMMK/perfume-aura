@@ -101,15 +101,15 @@ export async function inviteStaffAction(
   try {
     ownerSession = await requireCapability("security.staff.manage");
   } catch {
-    return actionError("Owner authorization is required");
+    return actionError("Only the owner can do this");
   }
 
   if (!areOpsStaffInvitesEnabled()) {
-    return actionError("Staff invitations are not enabled for this release");
+    return actionError("Invites are off for now");
   }
   if (!isOpsTwoFactorRequired()) {
     return actionError(
-      "Mandatory two-factor authentication must be enabled before inviting staff",
+      "Invites need sign-in codes to be required for everyone first",
     );
   }
 
@@ -181,7 +181,7 @@ export async function inviteStaffAction(
       staff.banned ||
       (staff.emailVerified && (await hasAcceptedInvitation(staff.id)))
     ) {
-      return actionError("This email already belongs to an active or protected identity");
+      return actionError("This email already has an account");
     }
 
     await auth.api.requestPasswordReset({
@@ -215,7 +215,7 @@ export async function inviteStaffAction(
       error instanceof Error ? error.name : "unknown_error",
     );
     return actionError(
-      "The staff invitation could not be sent. Check the configured mail delivery before retrying.",
+      "The invite was not sent. Outgoing email may not be working.",
     );
   }
 
@@ -234,12 +234,12 @@ export async function deactivateStaffAction(
   try {
     ownerSession = await requireCapability("security.staff.manage");
   } catch {
-    return actionError("Owner authorization is required");
+    return actionError("Only the owner can do this");
   }
 
   const parsed = staffUserIdSchema.safeParse(raw);
   if (!parsed.success) {
-    return actionError("Invalid staff account");
+    return actionError("This person was not found");
   }
 
   const [staff] = await db
@@ -253,7 +253,7 @@ export async function deactivateStaffAction(
     .where(eq(user.id, parsed.data.userId))
     .limit(1);
   if (!staff || staff.role !== STAFF_ROLE || staff.id === ownerSession.user.id) {
-    return actionError("Only a staff account can be deactivated");
+    return actionError("You can only remove access for staff");
   }
 
   try {
@@ -289,7 +289,7 @@ export async function deactivateStaffAction(
       "[staff deactivation] failed",
       error instanceof Error ? error.name : "unknown_error",
     );
-    return actionError("The staff account could not be deactivated");
+    return actionError("Access could not be fully removed. Try again.");
   }
 
   revalidatePath("/settings/staff");

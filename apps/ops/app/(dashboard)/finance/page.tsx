@@ -1,152 +1,123 @@
-import Link from "next/link";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
-import { getFinanceSummary } from "@/lib/finance";
-import { safeDbQuery } from "@/lib/db-safe";
-import { formatInr } from "@/lib/money";
+import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { PageHeader } from "@/components/page-header";
-import { formatBusinessDate } from "@/lib/business-date";
+import { PeriodTabs } from "@/components/reports/period-tabs";
+import { ProfitStatement } from "@/components/reports/profit-statement";
+import { safeDbQuery } from "@/lib/db-safe";
+import { getFinanceSummary, type FinanceSummary } from "@/lib/finance";
+import { formatInr, formatQty } from "@/lib/money";
+import { parseReportPeriod } from "@/lib/report-period";
 import { requireCapability } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-
-type SearchParams = Promise<{ days?: string }>;
+export const metadata = { title: "Profit and stock value" };
 
 export default async function FinancePage({
   searchParams,
 }: {
-  searchParams: SearchParams;
+  searchParams: Promise<{ days?: string }>;
 }) {
   await requireCapability("finance.view", { redirectToLogin: true });
-  const sp = await searchParams;
-  const daysRaw = Number(sp.days ?? 30);
-  const days = [7, 30, 90].includes(daysRaw) ? daysRaw : 30;
-
-  const result = await safeDbQuery(() => getFinanceSummary(days));
-  const s = result.data;
-
-  const cards = s
-    ? [
-        {
-          label: "Inventory cost",
-          value: formatInr(s.inventoryCostCents),
-          hint: "On-hand × cost (live)",
-          href: "/products",
-        },
-        {
-          label: "Inventory retail",
-          value: formatInr(s.inventoryRetailCents),
-          hint: "On-hand × retail (live)",
-          href: "/products",
-        },
-        {
-          label: "Open AR",
-          value: formatInr(s.openArCents),
-          hint: "Issued unpaid balances",
-          href: "/invoices/ar",
-        },
-        {
-          label: "Revenue (issued)",
-          value: formatInr(s.revenueIssuedCents),
-          hint: `Invoices issued last ${days}d`,
-          href: "/invoices",
-        },
-        {
-          label: "Cash collected",
-          value: formatInr(s.cashCollectedCents),
-          hint: `Payments last ${days}d`,
-          href: "/payments",
-        },
-        {
-          label: "COGS (captured)",
-          value: formatInr(s.cogsSnapshotCents),
-          hint: "Sales × cost captured at fulfillment",
-          href: "/stock",
-        },
-        {
-          label: "Legacy COGS estimate",
-          value: formatInr(s.cogsLegacyCurrentCents),
-          hint: "Pre-snapshot sales × migration-time current cost",
-          href: "/stock",
-        },
-        {
-          label: "Gross margin (incl. legacy estimate)",
-          value: formatInr(s.grossMarginCents),
-          hint: "Revenue − captured COGS − legacy estimate",
-          href: "/finance",
-        },
-      ]
-    : [];
+  const days = parseReportPeriod((await searchParams).days);
+  const { data: summary, error } = await safeDbQuery(() => getFinanceSummary(days));
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <PageHeader
-        title="Finance"
-        description="Signals from inventory, invoices, and payments — not a full ledger."
-        actions={[7, 30, 90].map((d) => (
-          <Button
-            key={d}
-            label={`${d}d`}
-            href={d === 30 ? "/finance" : `/finance?days=${d}`}
-            variant={days === d ? "primary" : "secondary"}
-            size="sm"
-          />
-        ))}
+      <PageHeader title="Profit and stock value" />
+      <PeriodTabs
+        pathname="/finance"
+        days={days}
+        range={summary ? { from: new Date(summary.from), to: new Date(summary.to) } : undefined}
       />
-
-      {result.error || !s ? (
-        <DbUnavailableState message={result.error ?? "No data"} />
+      {error || !summary ? (
+        <DbUnavailableState message={error ?? undefined} />
       ) : (
         <>
-          <Text as="p" type="supporting">
-            Period: {formatBusinessDate(s.from)} →{" "}
-            {formatBusinessDate(s.to)} · Business timezone: {s.timeZone}.
-            Captured and legacy cost bases are reported separately.
-          </Text>
-          {s.cogsSnapshotDefectCount > 0 ? (
-            <Banner
-              status="error"
-              role="alert"
-              title={`Data integrity warning: ${s.cogsSnapshotDefectCount} sale ${
-                s.cogsSnapshotDefectCount === 1 ? "movement is" : "movements are"
-              } missing a cost snapshot and excluded from COGS.`}
-            />
-          ) : null}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {cards.map((c) => (
-              <Link
-                key={c.label}
-                href={c.href}
-                className="group rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                <Card className="h-full transition-colors group-hover:border-border-strong">
-                  <VStack gap={3}>
-                    <HStack justify="between" align="start" gap={2}>
-                      <VStack gap={1}>
-                        <Heading level={3} accessibilityLevel={2} color="secondary">
-                          {c.label}
-                        </Heading>
-                        <Text as="p" size="2xl" weight="semibold" hasTabularNumbers>
-                          {c.value}
-                        </Text>
-                      </VStack>
-                      <Token size="sm" label="Live" color="green" />
-                    </HStack>
-                    <Text as="p" type="supporting">{c.hint}</Text>
-                  </VStack>
-                </Card>
-              </Link>
-            ))}
-          </div>
+          <MissingCosts summary={summary} />
+          <ProfitStatement summary={summary} />
+          <VStack gap={3}>
+            <Heading level={2}>Stock value now</Heading>
+            <StockValueTiles stock={summary.stock} />
+          </VStack>
         </>
       )}
     </VStack>
   );
+}
+
+function MissingCosts({ summary }: { summary: FinanceSummary }) {
+  const sold = summary.bottlesSoldWithoutCost;
+  const back = summary.returned.withoutCost;
+  if (sold === 0 && back === 0) return null;
+  return (
+    <Banner
+      status="warning"
+      title={
+        sold > 0
+          ? "Profit looks higher than it really is"
+          : "Profit looks lower than it really is"
+      }
+      description={[
+        sold > 0
+          ? `${bottles(sold)} sold in this period had no cost price. Add cost prices so that new sales are counted right.`
+          : null,
+        back > 0
+          ? `${bottles(back)} came back without a sale to read the cost from.`
+          : null,
+      ].filter(Boolean).join(" ")}
+      endContent={
+        sold > 0 ? (
+          <Button label="Open perfumes" href="/products" variant="secondary" size="sm" />
+        ) : undefined
+      }
+    />
+  );
+}
+
+function StockValueTiles({ stock }: { stock: FinanceSummary["stock"] }) {
+  const missingOil = stock.oilPurchasesWithoutCost;
+  const bottleHint = [
+    bottles(stock.bottles),
+    stock.bottlesWithoutCost > 0
+      ? `cost missing for ${formatQty(stock.bottlesWithoutCost)}`
+      : null,
+  ].filter(Boolean).join(", ");
+  return (
+    <StatGrid>
+      <StatTile
+        label="Ready bottles, at cost"
+        value={formatInr(stock.bottlesCostCents)}
+        hint={bottleHint}
+        href="/stock"
+      />
+      <StatTile
+        label="Ready bottles, at selling price"
+        value={formatInr(stock.bottlesRetailCents)}
+        hint={
+          stock.archivedBottles > 0
+            ? `Leaves out ${bottles(stock.archivedBottles)} in archived sizes`
+            : "If every bottle sells at full price"
+        }
+        href="/stock"
+      />
+      <StatTile
+        label="Oil left, at what you paid"
+        value={formatInr(stock.oilCostCents)}
+        hint={
+          missingOil > 0
+            ? `Cost missing for ${formatQty(missingOil)} ${missingOil === 1 ? "purchase" : "purchases"}`
+            : "Every purchase has a cost"
+        }
+        href="/stock/oil"
+      />
+    </StatGrid>
+  );
+}
+
+function bottles(total: number): string {
+  return `${formatQty(total)} ${total === 1 ? "bottle" : "bottles"}`;
 }

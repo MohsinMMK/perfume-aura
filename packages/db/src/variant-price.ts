@@ -51,7 +51,7 @@ export async function writeVariantPriceInTransaction(
   if (active && to.retailCents === 0) {
     throw new DomainError(
       "INVALID_INPUT",
-      'A size on sale needs a price above ₹0. Set a price, or turn off "Active for sale" in the store catalog first',
+      'A size on sale needs a price above ₹0. Set a price, or turn off "For sale on the website" in Website perfumes first',
     );
   }
 

@@ -7,6 +7,7 @@ import {
   Package01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { ReloadButton } from "@/components/reload-button";
 
 /** EmptyState art; a plain SVG element so server pages can render it. */
 function emptyIcon(icon: IconSvgElement) {
@@ -24,16 +25,17 @@ type DbUnavailableProps = {
   message?: string;
 };
 
-/** Astryx EmptyState for DB / connection failures. */
+/** Shown when a page cannot read its data. */
 export function DbUnavailableState({
-  message = "Database is not ready.",
+  message = "Try again in a minute.",
 }: DbUnavailableProps) {
   return (
     <Card variant="muted">
       <EmptyState
         icon={emptyIcon(DatabaseIcon)}
-        title="Database unavailable"
-        description={`${message} Set DATABASE_URL, run migrations, seed MAIN location, then refresh.`}
+        title="This page did not load"
+        description={message}
+        actions={<ReloadButton />}
       />
     </Card>
   );
@@ -50,15 +52,15 @@ export function CatalogEmptyState({ canCreate }: CatalogEmptyProps) {
     <Card variant="muted">
       <EmptyState
         icon={emptyIcon(Package01Icon)}
-        title="No products yet"
+        title="No perfumes yet"
         description={
           canCreate
-            ? "Add your first fragrance to start tracking stock."
-            : "Products appear here once the owner adds them."
+            ? "Add your first perfume to start tracking stock."
+            : "Perfumes appear here once the owner adds them."
         }
         actions={
           canCreate ? (
-            <Button label="Create product" href="/products/new" variant="primary" />
+            <Button label="New perfume" href="/products/new" variant="primary" />
           ) : undefined
         }
       />
@@ -72,9 +74,8 @@ export function LowStockClearState() {
     <Card variant="muted">
       <EmptyState
         icon={emptyIcon(Alert02Icon)}
-        title="All clear"
-        description="No oil, base, packaging or finished bottle is at its reorder level."
-        actions={<Button label="Receive stock" href="/stock" variant="secondary" />}
+        title="Nothing to buy"
+        description="Oil, base, packaging and ready bottles are all above their reorder levels."
       />
     </Card>
   );

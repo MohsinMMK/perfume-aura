@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { List, ListItem } from "@astryxdesign/core/List";
 import {
   Table,
   TableBody,
@@ -13,141 +13,173 @@ import {
   TableRow,
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
-import { listCustomers } from "@/lib/customers";
-import { safeDbQuery } from "@/lib/db-safe";
-import { ProductFilters } from "@/components/products/product-filters";
 import { DbUnavailableState } from "@/components/db-empty-state";
-import { requireCapability } from "@/lib/session";
-import {
-  canonicalPage,
-  paginationHref,
-  parsePage,
-} from "@/lib/pagination";
-import { PaginationNav } from "@/components/pagination-nav";
+import { FilterTabs } from "@/components/navigation/filter-tabs";
+import { ListSearch } from "@/components/navigation/list-search";
 import { PageHeader } from "@/components/page-header";
+import { PaginationNav } from "@/components/pagination-nav";
+import { formatBusinessDate } from "@/lib/business-date";
+import { listCustomers, searchCustomersAction } from "@/lib/customers";
+import { safeDbQuery } from "@/lib/db-safe";
+import { formatInr, formatQty } from "@/lib/money";
+import { hasOpsCapability } from "@/lib/ops-access";
+import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
+import { readPrivateSearch } from "@/lib/private-search";
+import { requireCapability } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ q?: string; status?: string; page?: string }>;
-
-function parseStatus(raw: string | undefined): "active" | "archived" | "all" {
-  if (raw === "archived" || raw === "all") return raw;
-  return "active";
-}
+const views = [
+  { value: "active", label: "Active" },
+  { value: "archived", label: "Archived" },
+  { value: "all", label: "All" },
+] as const;
 
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: SearchParams;
+  searchParams: Promise<{ search?: string; status?: string; page?: string }>;
 }) {
-  await requireCapability("customers.view", { redirectToLogin: true });
-  const sp = await searchParams;
-  const q = sp.q?.trim() ?? "";
-  const status = parseStatus(sp.status);
-  const page = parsePage(sp.page);
-  const result = await safeDbQuery(() => listCustomers({ q, status, page }));
+  const session = await requireCapability("customers.view", { redirectToLogin: true });
+  const canCreate = hasOpsCapability(session.user.role, "customers.create");
+  const canSeeMoney = hasOpsCapability(session.user.role, "finance.view");
+  const params = await searchParams;
+  const search = await readPrivateSearch("customers", params.search);
+  const status = views.find((view) => view.value === params.status)?.value ?? "active";
+  const query = {
+    status: status === "active" ? undefined : status,
+    search: search ? "1" : undefined,
+  };
+  const result = await safeDbQuery(() =>
+    listCustomers({ search, status, page: parsePage(params.page) }),
+  );
   if (result.data) {
-    const canonical = canonicalPage(
-      result.data.page,
-      result.data.totalPages,
-      result.data.total,
-    );
-    if (canonical) {
-      redirect(
-        paginationHref("/customers", canonical, {
-          q: q || undefined,
-          status: status === "active" ? undefined : status,
-        }),
-      );
-    }
+    const { page, totalPages, total } = result.data;
+    const canonical = canonicalPage(page, totalPages, total);
+    if (canonical) redirect(paginationHref("/customers", canonical, query));
   }
+  const newCustomer = canCreate ? (
+    <Button label="New customer" href="/customers/new" variant="primary" />
+  ) : null;
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <PageHeader
-        title="Customers"
-        description="Contacts for invoices and AR."
-        actions={
-          <Button label="New customer" href="/customers/new" variant="primary" />
-        }
+      <PageHeader title="Customers" actions={newCustomer} />
+      <ListSearch
+        pathname="/customers"
+        label="Search customers"
+        placeholder="Name, phone, email or city"
+        value={search}
+        filters={{ status: query.status }}
+        action={searchCustomersAction}
+      />
+      <FilterTabs
+        label="Customers shown"
+        value={status}
+        tabs={views.map((view) => ({
+          ...view,
+          href: paginationHref("/customers", 1, {
+            status: view.value === "active" ? undefined : view.value,
+            search: query.search,
+          }),
+        }))}
       />
 
-      <Suspense fallback={null}>
-        <ProductFilters
-          q={q}
-          status={status}
-          searchPlaceholder="Search name, email, phone, city…"
-          searchLabel="Search customers"
-        />
-      </Suspense>
-
       {result.error || !result.data ? (
-        <DbUnavailableState message={result.error ?? "No data"} />
+        <DbUnavailableState message={result.error ?? undefined} />
       ) : result.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
-            title="No customers yet"
-            description="Add a customer to raise invoices against them."
-            actions={
-              <Button label="Add customer" href="/customers/new" variant="primary" />
+            title={search ? `Nothing found for “${search}”` : "No customers here"}
+            description={
+              search
+                ? "Check the spelling, or search in All."
+                : status === "archived"
+                  ? "Customers you archive move here."
+                  : "Add one here, or type a new name while making a sale."
             }
           />
         </Card>
       ) : (
         <Card padding={0} className="overflow-hidden">
-          <Table hasHover>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Name</TableHeaderCell>
-                <TableHeaderCell>Phone</TableHeaderCell>
-                <TableHeaderCell>City</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {result.data.items.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell>
-                    <VStack gap={0.5}>
-                      <Link
-                        href={`/customers/${c.id}`}
-                        className="font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        {c.name}
-                      </Link>
-                      {c.email ? (
-                        <Text type="supporting">{c.email}</Text>
-                      ) : null}
-                    </VStack>
-                  </TableCell>
-                  <TableCell>
-                    <Text color="secondary">{c.phone ?? "—"}</Text>
-                  </TableCell>
-                  <TableCell>
-                    <Text color="secondary">{c.city ?? "—"}</Text>
-                  </TableCell>
-                  <TableCell>
-                    <Token
-                      size="sm"
-                      label={c.status}
-                      color={c.status === "active" ? "green" : "gray"}
-                    />
-                  </TableCell>
+          <div className="hidden md:block">
+            <Table hasHover>
+              <TableHeader>
+                <TableRow isHeaderRow>
+                  <TableHeaderCell>Name</TableHeaderCell>
+                  <TableHeaderCell>Phone</TableHeaderCell>
+                  <TableHeaderCell>City</TableHeaderCell>
+                  <TableHeaderCell>Last bought</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Invoices</TableHeaderCell>
+                  {canSeeMoney ? (
+                    <TableHeaderCell className="text-right">Left to pay</TableHeaderCell>
+                  ) : null}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {result.data.items.map((customer) => (
+                  <TableRow key={customer.id}>
+                    <TableCell>
+                      <Link
+                        href={`/customers/${customer.id}`}
+                        className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                      >
+                        {customer.name}
+                      </Link>
+                      {status === "all" && customer.status === "archived" ? (
+                        <Text color="secondary"> · Archived</Text>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>{customer.phone ?? "—"}</TableCell>
+                    <TableCell>{customer.city ?? "—"}</TableCell>
+                    <TableCell>
+                      <Text color="secondary">
+                        {customer.lastBoughtAt ? formatBusinessDate(customer.lastBoughtAt) : "Not yet"}
+                      </Text>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatQty(customer.invoiceCount)}
+                    </TableCell>
+                    {canSeeMoney ? (
+                      <TableCell className="text-right tabular-nums">
+                        {formatInr(customer.owedCents ?? 0)}
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <List hasDividers className="md:hidden">
+            {result.data.items.map((customer) => (
+              <ListItem
+                key={customer.id}
+                href={`/customers/${customer.id}`}
+                label={customer.name}
+                description={
+                  <Text size="sm" color="secondary">
+                    {[customer.phone, customer.city].filter(Boolean).join(" · ") || "No phone saved"}
+                  </Text>
+                }
+                endContent={
+                  <Text size="sm" color="secondary">
+                    {customer.owedCents
+                      ? `${formatInr(customer.owedCents)} left to pay`
+                      : customer.lastBoughtAt
+                        ? formatBusinessDate(customer.lastBoughtAt)
+                        : "Not yet"}
+                  </Text>
+                }
+              />
+            ))}
+          </List>
           <PaginationNav
             pathname="/customers"
             page={result.data.page}
             totalPages={result.data.totalPages}
             total={result.data.total}
-            search={{
-              q: q || undefined,
-              status: status === "active" ? undefined : status,
-            }}
+            search={query}
           />
         </Card>
       )}

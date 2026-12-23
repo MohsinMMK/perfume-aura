@@ -4,35 +4,26 @@ import { randomUUID } from "node:crypto";
 
 import {
   commerceInquiries,
-  inquiryNotificationOutbox,
-  commerceOrderItems,
-  commerceOrders,
-  commerceReturns,
-  commerceReturnItems,
   commerceSettings,
-  and,
   availableToOrder,
   checkoutTaxTreatments,
-  count,
   db,
   desc,
   eq,
-  inArray,
   opsAuditEvents,
-  paymentAttempts,
   productPublications,
   productMedia,
   productVariants,
   products,
   promotions,
   reviews,
-  shippingServiceability,
   sql,
   updateVariantPrice,
   variantPrices,
   type ServiceabilityRow,
 } from "@perfume-aura/db";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionError, actionOk, type ActionResult, zodFieldErrors } from "@/lib/action-result";
 import {
@@ -49,6 +40,7 @@ import {
 import {
   readCommerceOrders,
   readOrdersToPackCount,
+  readOrderStageCount,
   readRefundsDueCount,
   type CommerceOrderRow,
 } from "@/lib/commerce-order-list";
@@ -82,7 +74,6 @@ import {
   applyServiceabilityImport,
   applyServiceabilityUpdate,
   countServiceabilityImport,
-  deliverableServiceabilityCondition,
   readServiceabilityPage,
   readShippingServiceabilityForm,
   ServiceabilityUpdateError,
@@ -112,8 +103,33 @@ import {
   shipmentTrackingClearSchema,
   shipmentUpdateSchema,
 } from "@/lib/commerce-shipments";
+import { CHECKOUT_POLICY, readCheckoutReadiness } from "@/lib/commerce-checkout-gates";
+import {
+  parseMessageStatus,
+  parseReturnFilter,
+  parseReviewStatus,
+  readMessageCount,
+  readMessages,
+  readReturnCount,
+  readReturns,
+  readReviewCount,
+  readReviews,
+  type CustomerMessage,
+  type CustomerReturn,
+  type CustomerReview,
+} from "@/lib/commerce-inbox";
+import {
+  parseWebsiteState,
+  readWebsitePerfumes,
+  readWebsiteState,
+  readWebsiteStateCounts,
+  type WebsitePerfumeRow,
+  type WebsiteStateCode,
+} from "@/lib/commerce-website-state";
+import { cleanSearch } from "@/lib/commerce-search";
+import { savePrivateSearch } from "@/lib/private-search";
 import { hasOpsCapability } from "@/lib/ops-access";
-import { parsePage, type PaginatedResult } from "@/lib/pagination";
+import { paginationHref, parsePage, type PaginatedResult } from "@/lib/pagination";
 import {
   SERVICEABILITY_IMPORT_ERROR_LIMIT,
   SERVICEABILITY_IMPORT_MAX_CHARACTERS,
@@ -122,116 +138,64 @@ import {
 } from "@/lib/serviceability-import";
 import { safeAuditMetadata } from "@/lib/ops-audit";
 import { requireCapability } from "@/lib/session";
+import { revalidateStockPages } from "@/lib/stock-revalidation";
 
 export type CommerceOverview = {
-  catalogBlocked: number;
-  ordersToPack: number;
-  openOrders: number;
-  /** Null for staff who cannot manage payments, so they never read a false zero. */
-  paymentAttention: number | null;
+  toPack: number;
+  onTheWay: number;
+  deliveryProblems: number;
+  waitingForPayment: number;
+  /** Null when the viewer may not open the list behind the number. */
   refundsDue: number | null;
-  pendingReviews: number;
-  newInquiries: number;
-  openReturns: number;
-  checkoutEnabled: boolean;
+  newMessages: number | null;
+  openReturns: number | null;
+  pendingReviews: number | null;
+  perfumes: Readonly<Record<WebsiteStateCode, number>> | null;
+  isCheckoutOn: boolean | null;
 };
 
+/** Every count shares its condition with the list its tile opens. */
 export async function getCommerceOverview(): Promise<CommerceOverview> {
-  const session = await requireCapability("commerce.view");
-  const canManagePayments = hasOpsCapability(
-    session.user.role,
-    "commerce.refunds.manage",
-  );
-  const canManageReleaseGates = hasOpsCapability(
-    session.user.role,
-    "commerce.release-gates.manage",
-  );
-
-  const [catalogRows, ordersToPack, orderRows, paymentRows, refundsDue, reviewRows, inquiryRows, returnRows, settingsRows] =
-    await Promise.all([
-      db.select({ total: count(productPublications.productId) }).from(productPublications).where(sql`${productPublications.status} <> 'published'`),
-      readOrdersToPackCount(),
-      db.select({ total: count(commerceOrders.id) }).from(commerceOrders).where(sql`${commerceOrders.status} NOT IN ('delivered', 'cancelled', 'returned')`),
-      canManagePayments
-        ? db.select({ total: count(paymentAttempts.id) }).from(paymentAttempts).where(sql`${paymentAttempts.provider} = 'cashfree' AND ${paymentAttempts.status} IN ('pending', 'failed')`)
-        : null,
-      canManagePayments ? readRefundsDueCount() : null,
-      db.select({ total: count(reviews.id) }).from(reviews).where(eq(reviews.status, "pending")),
-      db.select({ total: count(commerceInquiries.id) }).from(commerceInquiries).where(eq(commerceInquiries.status, "new")),
-      db.select({ total: count(commerceReturns.id) }).from(commerceReturns).where(sql`${commerceReturns.status} NOT IN ('refunded', 'rejected', 'cancelled')`),
-      canManageReleaseGates
-        ? db.select({ checkoutEnabled: commerceSettings.checkoutEnabled }).from(commerceSettings).where(eq(commerceSettings.id, "primary")).limit(1)
-        : Promise.resolve([]),
-    ]);
-
+  const { role } = (await requireCapability("commerce.view")).user;
+  const canSupport = hasOpsCapability(role, "commerce.support.manage");
+  const [
+    toPack, onTheWay, deliveryProblems, waitingForPayment, refundsDue,
+    newMessages, openReturns, pendingReviews, perfumes, settings,
+  ] = await Promise.all([
+    readOrderStageCount("to_pack"),
+    readOrderStageCount("with_courier"),
+    readOrderStageCount("delivery_problem"),
+    readOrderStageCount("awaiting_payment"),
+    hasOpsCapability(role, "commerce.refunds.manage") ? readRefundsDueCount() : null,
+    canSupport ? readMessageCount("new") : null,
+    canSupport ? readReturnCount("open") : null,
+    hasOpsCapability(role, "commerce.reviews.moderate") ? readReviewCount("pending") : null,
+    hasOpsCapability(role, "catalog.manage-commercials") ? readWebsiteStateCounts() : null,
+    hasOpsCapability(role, "commerce.release-gates.manage")
+      ? db.select({ isOn: commerceSettings.checkoutEnabled }).from(commerceSettings).where(eq(commerceSettings.id, "primary")).limit(1)
+      : null,
+  ]);
   return {
-    catalogBlocked: Number(catalogRows[0]?.total ?? 0),
-    ordersToPack,
-    openOrders: Number(orderRows[0]?.total ?? 0),
-    paymentAttention: paymentRows && Number(paymentRows[0]?.total ?? 0),
-    refundsDue,
-    pendingReviews: Number(reviewRows[0]?.total ?? 0),
-    newInquiries: Number(inquiryRows[0]?.total ?? 0),
-    openReturns: Number(returnRows[0]?.total ?? 0),
-    checkoutEnabled: settingsRows[0]?.checkoutEnabled ?? false,
+    toPack, onTheWay, deliveryProblems, waitingForPayment, refundsDue,
+    newMessages, openReturns, pendingReviews, perfumes,
+    isCheckoutOn: settings && (settings[0]?.isOn ?? false),
   };
 }
 
-export type CommerceCatalogRow = {
-  productId: string;
-  internalName: string;
-  publicName: string | null;
-  publicSlug: string | null;
-  status: "draft" | "blocked" | "approved" | "published" | "withdrawn" | null;
-  legalApprovedAt: Date | null;
-  contentApprovedAt: Date | null;
-  mediaApprovedAt: Date | null;
-  pricedVariantCount: number;
-  activeVariantCount: number;
-  featuredRank: number | null;
-};
-
-export async function listCommerceCatalog(): Promise<CommerceCatalogRow[]> {
+export async function listWebsitePerfumes(
+  filters: Readonly<{ search?: string; state?: string; page?: string }> = {},
+): Promise<PaginatedResult<WebsitePerfumeRow>> {
   await requireCapability("catalog.manage-commercials");
-  return db
-    .select({
-      productId: products.id,
-      internalName: products.name,
-      publicName: productPublications.publicName,
-      publicSlug: productPublications.publicSlug,
-      status: productPublications.status,
-      legalApprovedAt: productPublications.legalApprovedAt,
-      legalApprovalReference: productPublications.legalApprovalReference,
-      contentApprovedAt: productPublications.contentApprovedAt,
-      contentApprovalReference: productPublications.contentApprovalReference,
-      mediaApprovedAt: productPublications.mediaApprovedAt,
-      mediaApprovalReference: productPublications.mediaApprovalReference,
-      pricedVariantCount: sql<number>`(
-        select count(*)::int from product_variants pv
-        inner join variant_prices vp on vp.variant_id = pv.id
-        where pv.product_id = ${products.id}
-          and pv.status = 'active'
-          and vp.active = true
-          and vp.approved_at is not null
-          and vp.approval_reference is not null
-          and vp.amount_minor > 0
-          and pv.cost_cents > 0
-          and ${availableToOrder(sql`pv.id`)} > 0
-      )`,
-      activeVariantCount: sql<number>`(
-        select count(*)::int from product_variants pv
-        where pv.product_id = ${products.id} and pv.status = 'active'
-      )`,
-      featuredRank: productPublications.featuredRank,
-    })
-    .from(products)
-    .leftJoin(productPublications, eq(productPublications.productId, products.id))
-    .where(eq(products.status, "active"))
-    .orderBy(sql`${productPublications.featuredRank} nulls last`, products.name);
+  return readWebsitePerfumes({
+    search: cleanSearch(filters.search),
+    state: parseWebsiteState(filters.state),
+    page: parsePage(filters.page),
+  });
 }
 
 export async function getCommerceCatalogProduct(productId: string) {
   await requireCapability("catalog.manage-commercials");
+  if (!z.uuid().safeParse(productId).success) return null;
   const [product] = await db
     .select({
       productId: products.id,
@@ -271,15 +235,16 @@ export async function getCommerceCatalogProduct(productId: string) {
     .where(eq(products.id, productId))
     .limit(1);
   if (!product) return null;
-  const [variants, media] = await Promise.all([
+  const [variants, media, website] = await Promise.all([
     db
       .select({
         id: productVariants.id,
-        sku: productVariants.sku,
         sizeMl: productVariants.sizeMl,
         status: productVariants.status,
         quantityOnHand: productVariants.quantityOnHand,
         qtyReserved: productVariants.qtyReserved,
+        /** What the website would let customers order now. */
+        canOrder: sql<number>`${availableToOrder(productVariants.id)}::int`,
         version: productVariants.version,
         retailCents: productVariants.retailCents,
         priceActive: variantPrices.active,
@@ -302,9 +267,11 @@ export async function getCommerceCatalogProduct(productId: string) {
         updatedAt: productMedia.updatedAt,
       })
       .from(productMedia)
-      .where(eq(productMedia.productId, productId)),
+      .where(eq(productMedia.productId, productId))
+      .orderBy(productMedia.position, productMedia.id),
+    readWebsiteState(productId),
   ]);
-  return { product, variants, media };
+  return { product, variants, media, website };
 }
 
 const catalogVariantPriceSchema = z.object({
@@ -358,13 +325,13 @@ const catalogMediaSchema = z.object({
   productId: z.string().uuid(),
   mediaId: z.string().uuid(),
   expectedUpdatedAt: z.string().datetime({ offset: true }),
-  altText: z.string().trim().min(5).max(500),
+  altText: z.string().trim().min(5, "Describe the photo in a few words.").max(500, "Use at most 500 letters."),
   position: z.number().int().nonnegative(),
   approved: z.boolean(),
   approvalReference: z.string().trim().max(240).optional(),
 }).superRefine((value, context) => {
   if (value.approved && (!value.approvalReference || value.approvalReference.length < 3)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["approvalReference"], message: "An approved media evidence reference is required." });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["approvalReference"], message: "Say who approved it, or where that is written." });
   }
 });
 
@@ -375,7 +342,7 @@ export async function updateCatalogMediaAction(formData: FormData): Promise<Acti
     altText: formData.get("altText"), position: Number(formData.get("position")),
     approved: formData.get("approved") === "on", approvalReference: formData.get("approvalReference"),
   });
-  if (!parsed.success) return actionError("Media metadata was not saved.", zodFieldErrors(parsed.error));
+  if (!parsed.success) return actionError("The photo was not saved.", zodFieldErrors(parsed.error));
   const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
     const [current] = await transaction.select({
       id: productMedia.id, productId: productMedia.productId, altText: productMedia.altText,
@@ -408,7 +375,7 @@ export async function updateCatalogMediaAction(formData: FormData): Promise<Acti
   if (!outcome.ok) return outcome;
   const saved = outcome.data;
   if (!saved) {
-    return actionError("Changed media metadata must first be saved unapproved, then reviewed and approved in a separate action.");
+    return actionError("You changed an approved photo. Untick “Photo approved” and save. Then check it and approve it again.");
   }
   revalidatePath(`/commerce/catalog/${parsed.data.productId}`);
   return actionOk();
@@ -417,33 +384,33 @@ export async function updateCatalogMediaAction(formData: FormData): Promise<Acti
 const catalogPublicationSchema = z.object({
   productId: z.string().uuid(),
   expectedUpdatedAt: z.union([z.literal("missing"), z.string().datetime({ offset: true })]),
-  publicName: z.string().trim().min(2).max(200),
-  publicSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(220),
-  scentFamily: z.string().trim().max(120).optional(),
-  audience: z.string().trim().max(120).optional(),
-  season: z.string().trim().max(160).optional(),
-  concentration: z.string().trim().max(120).optional(),
-  topNotes: z.string().trim().max(500).optional(),
-  heartNotes: z.string().trim().max(500).optional(),
-  baseNotes: z.string().trim().max(500).optional(),
-  intensity: z.string().trim().max(120).optional(),
-  occasion: z.string().trim().max(240).optional(),
-  longevityGuidance: z.string().trim().max(500).optional(),
-  sillage: z.string().trim().max(120).optional(),
-  ingredients: z.string().trim().max(2_000).optional(),
-  usageInstructions: z.string().trim().max(2_000).optional(),
-  shortDescription: z.string().trim().min(10).max(500),
-  longDescription: z.string().trim().min(20).max(5_000),
-  seoTitle: z.string().trim().min(5).max(70),
-  seoDescription: z.string().trim().min(20).max(170),
+  publicName: z.string().trim().min(2, "Write at least 2 letters.").max(200, "Use at most 200 letters."),
+  publicSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use small letters, numbers and dashes, such as azure-tides.").max(220, "Use at most 220 letters."),
+  scentFamily: z.string().trim().max(120, "Use at most 120 letters.").optional(),
+  audience: z.string().trim().max(120, "Use at most 120 letters.").optional(),
+  season: z.string().trim().max(160, "Use at most 160 letters.").optional(),
+  concentration: z.string().trim().max(120, "Use at most 120 letters.").optional(),
+  topNotes: z.string().trim().max(500, "Use at most 500 letters.").optional(),
+  heartNotes: z.string().trim().max(500, "Use at most 500 letters.").optional(),
+  baseNotes: z.string().trim().max(500, "Use at most 500 letters.").optional(),
+  intensity: z.string().trim().max(120, "Use at most 120 letters.").optional(),
+  occasion: z.string().trim().max(240, "Use at most 240 letters.").optional(),
+  longevityGuidance: z.string().trim().max(500, "Use at most 500 letters.").optional(),
+  sillage: z.string().trim().max(120, "Use at most 120 letters.").optional(),
+  ingredients: z.string().trim().max(2_000, "Use at most 2,000 letters.").optional(),
+  usageInstructions: z.string().trim().max(2_000, "Use at most 2,000 letters.").optional(),
+  shortDescription: z.string().trim().min(10, "Write at least 10 letters.").max(500, "Use at most 500 letters."),
+  longDescription: z.string().trim().min(20, "Write at least 20 letters.").max(5_000, "Use at most 5,000 letters."),
+  seoTitle: z.string().trim().min(5, "Write at least 5 letters.").max(70, "Use at most 70 letters."),
+  seoDescription: z.string().trim().min(20, "Write at least 20 letters.").max(170, "Use at most 170 letters."),
   status: z.enum(["draft", "blocked", "approved", "published", "withdrawn"]),
   featuredRank: z.number().int().nonnegative().nullable(),
   legalApproved: z.boolean(),
-  legalApprovalReference: z.string().trim().max(240).optional(),
+  legalApprovalReference: z.string().trim().max(240, "Use at most 240 letters.").optional(),
   contentApproved: z.boolean(),
-  contentApprovalReference: z.string().trim().max(240).optional(),
+  contentApprovalReference: z.string().trim().max(240, "Use at most 240 letters.").optional(),
   mediaApproved: z.boolean(),
-  mediaApprovalReference: z.string().trim().max(240).optional(),
+  mediaApprovalReference: z.string().trim().max(240, "Use at most 240 letters.").optional(),
 }).superRefine((value, context) => {
   for (const [approved, reference, path] of [
     [value.legalApproved, value.legalApprovalReference, "legalApprovalReference"],
@@ -454,7 +421,7 @@ const catalogPublicationSchema = z.object({
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: [path],
-        message: "Record the approved evidence reference.",
+        message: "Say who approved it, or where that is written.",
       });
     }
   }
@@ -478,7 +445,7 @@ const catalogPublicationSchema = z.object({
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: [missing[0]],
-        message: `Fill in ${missing.map(readableField).join(", ")} before approving.`,
+        message: `Fill in ${missing.map(readableField).join(", ")} before you publish.`,
       });
     }
   }
@@ -530,7 +497,7 @@ export async function updateCatalogPublicationAction(
     mediaApprovalReference: formData.get("mediaApprovalReference"),
   });
   if (!parsed.success) {
-    return actionError("Catalog review was not saved.", zodFieldErrors(parsed.error));
+    return actionError("Nothing was saved. Fix the boxes marked in red.", zodFieldErrors(parsed.error));
   }
 
   const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
@@ -577,7 +544,7 @@ export async function updateCatalogPublicationAction(
       (current && parsed.data.expectedUpdatedAt !== current.updatedAt.toISOString()) ||
       (!current && parsed.data.expectedUpdatedAt !== "missing")
     ) {
-      throw new CommerceRefusal("This catalog review changed after the page loaded. Reload and try again.");
+      throw new CommerceRefusal("These website details changed after the page loaded. Reload and try again.");
     }
 
     const reviewedContent: ReviewedPublicationContent = {
@@ -632,11 +599,11 @@ export async function updateCatalogPublicationAction(
 
     if (parsed.data.status === "approved" || parsed.data.status === "published") {
       if (!parsed.data.legalApproved || !parsed.data.contentApproved || !parsed.data.mediaApproved) {
-        throw new CommerceRefusal("Tick the legal, content and media approvals before approving or publishing.");
+        throw new CommerceRefusal("Tick all three approvals before you publish.");
       }
       const blockers = await findPublicationBlockers(transaction, product.id, reviewedContent, current?.status !== "published");
       if (blockers.length > 0) {
-        throw new CommerceRefusal(`Not ready to approve or publish: ${blockers.join("; ")}.`);
+        throw new CommerceRefusal(`Not ready to publish: ${blockers.join("; ")}.`);
       }
     }
 
@@ -700,7 +667,7 @@ export async function updateCatalogPublicationAction(
   const saved = outcome.data;
 
   if (saved.approvalResetRequired) {
-    return actionError("Changed public content must first be saved as draft with legal and content approvals cleared, then reviewed and approved in a separate action.");
+    return actionError("You changed the website text. Untick the name and text approvals, set the status to “Not on website” and save. Then read it again, approve it and publish.");
   }
 
   revalidatePath("/commerce/catalog");
@@ -712,15 +679,27 @@ export async function updateCatalogPublicationAction(
 export type { CommerceOrderRow } from "@/lib/commerce-order-list";
 
 export async function listCommerceOrders(
-  filters: Readonly<{ stage?: string; payment?: string; page?: string }> = {},
+  filters: Readonly<{ stage?: string; payment?: string; search?: string; page?: string }> = {},
 ): Promise<PaginatedResult<CommerceOrderRow>> {
   const session = await requireCapability("commerce.view");
   return readCommerceOrders({
     stage: parseOrderStage(filters.stage),
     payment: parseOrderPaymentFilter(filters.payment),
+    search: filters.search,
     page: parsePage(filters.page),
     canManagePayments: hasOpsCapability(session.user.role, "commerce.refunds.manage"),
   });
+}
+
+/** Keeps the search out of the address bar, then shows its first page. */
+export async function searchOrdersAction(formData: FormData): Promise<void> {
+  await requireCapability("commerce.view");
+  const search = await savePrivateSearch("orders", formData);
+  redirect(paginationHref("/commerce/orders", 1, {
+    stage: parseOrderStage(String(formData.get("stage") ?? "")),
+    payment: parseOrderPaymentFilter(String(formData.get("payment") ?? "")),
+    search,
+  }));
 }
 
 /** Paid orders waiting to be packed; staff see the count, not the payment. */
@@ -729,12 +708,25 @@ export async function countOrdersToPack(): Promise<number> {
   return readOrdersToPackCount();
 }
 
+/** Parcels that could not be delivered, or are coming back and not received yet. */
+export async function countDeliveryProblems(): Promise<number> {
+  await requireCapability("commerce.view");
+  return readOrderStageCount("delivery_problem");
+}
+
+/** Refunds somebody must send; null for viewers who cannot manage payments. */
+export async function countRefundsDue(): Promise<number | null> {
+  const session = await requireCapability("commerce.view");
+  return hasOpsCapability(session.user.role, "commerce.refunds.manage") ? readRefundsDueCount() : null;
+}
+
 export type { CommerceOrderDetail } from "@/lib/commerce-order-detail";
 
 export async function getCommerceOrderDetail(orderNumber: string): Promise<CommerceOrderDetail | null> {
   const session = await requireCapability("commerce.view");
   return readCommerceOrderDetail(orderNumber, {
     canManagePayments: hasOpsCapability(session.user.role, "commerce.refunds.manage"),
+    canViewCost: hasOpsCapability(session.user.role, "stock.view-cost"),
   });
 }
 
@@ -743,11 +735,6 @@ function revalidateOrderScreens() {
   revalidatePath("/(dashboard)/commerce/orders/[orderNumber]", "page");
   revalidatePath("/commerce");
   revalidatePath("/dashboard");
-}
-
-function revalidateStockScreens() {
-  revalidatePath("/stock");
-  revalidatePath("/stock/low");
 }
 
 export async function updateShipmentAction(formData: FormData): Promise<ActionResult> {
@@ -890,7 +877,7 @@ export async function cancelOrderAction(formData: FormData): Promise<ActionResul
   });
   if (cancelled.ok) {
     revalidateOrderScreens();
-    revalidateStockScreens();
+    revalidateStockPages();
   }
   return cancelled;
 }
@@ -903,27 +890,16 @@ export async function receiveReturnedParcelAction(formData: FormData): Promise<A
   const result = await runCommerceChange(() => receiveReturnedParcel(parsed.data, session.user.id));
   if (result.ok) {
     revalidateOrderScreens();
-    revalidateStockScreens();
+    revalidateStockPages();
   }
   return result;
 }
 
-export async function listCommerceReviews() {
+export async function listCommerceReviews(
+  filters: Readonly<{ status?: string; page?: string }> = {},
+): Promise<PaginatedResult<CustomerReview>> {
   await requireCapability("commerce.reviews.moderate");
-  return db
-    .select({
-      id: reviews.id,
-      rating: reviews.rating,
-      title: reviews.title,
-      body: reviews.body,
-      status: reviews.status,
-      createdAt: reviews.createdAt,
-      productName: commerceOrderItems.productNameSnapshot,
-    })
-    .from(reviews)
-    .innerJoin(commerceOrderItems, eq(commerceOrderItems.id, reviews.orderItemId))
-    .orderBy(desc(reviews.createdAt))
-    .limit(100);
+  return readReviews({ status: parseReviewStatus(filters.status), page: parsePage(filters.page) });
 }
 
 const reviewModerationSchema = z.object({
@@ -942,19 +918,19 @@ export async function moderateCommerceReviewAction(
     status: formData.get("status"),
   });
   if (!parsed.success) {
-    return actionError("Review status was not updated.", zodFieldErrors(parsed.error));
+    return actionError("The review was not saved.", zodFieldErrors(parsed.error));
   }
 
-  await db.transaction(async (transaction) => {
+  const result = await runCommerceChange(() => db.transaction(async (transaction) => {
     const [current] = await transaction
       .select({ status: reviews.status })
       .from(reviews)
       .where(eq(reviews.id, parsed.data.reviewId))
       .for("update")
       .limit(1);
-    if (!current) throw new Error("Review was not found");
+    if (!current) throw new CommerceRefusal("This review was not found.");
     if (current.status !== parsed.data.expectedStatus) {
-      throw new Error("This review changed after the page loaded. Reload and try again.");
+      throw new CommerceRefusal("This review changed after the page loaded. Reload and try again.");
     }
     if (current.status === parsed.data.status) return;
 
@@ -975,65 +951,26 @@ export async function moderateCommerceReviewAction(
         to_status: parsed.data.status,
       }),
     });
-  });
+  }));
+  if (!result.ok) return result;
 
   revalidatePath("/commerce");
   revalidatePath("/commerce/reviews");
-  revalidatePath("/products/[slug]", "page");
   return actionOk();
 }
 
-export async function listCommerceSupport() {
+export async function listCustomerMessages(
+  filters: Readonly<{ status?: string; page?: string }> = {},
+): Promise<PaginatedResult<CustomerMessage>> {
   await requireCapability("commerce.support.manage");
-  const [inquiries, returns] = await Promise.all([
-    db.select({
-      id: commerceInquiries.id,
-      kind: commerceInquiries.kind,
-      status: commerceInquiries.status,
-      name: commerceInquiries.name,
-      email: commerceInquiries.email,
-      businessName: commerceInquiries.businessName,
-      message: commerceInquiries.message,
-      consentVersion: commerceInquiries.consentVersion,
-      assignedTo: commerceInquiries.assignedTo,
-      createdAt: commerceInquiries.createdAt,
-      updatedAt: commerceInquiries.updatedAt,
-      notificationStatus: inquiryNotificationOutbox.status,
-      notificationAttemptCount: inquiryNotificationOutbox.attemptCount,
-    }).from(commerceInquiries)
-      .leftJoin(inquiryNotificationOutbox, eq(inquiryNotificationOutbox.inquiryId, commerceInquiries.id))
-      .orderBy(desc(commerceInquiries.createdAt)).limit(100),
-    db.select({
-      id: commerceReturns.id,
-      orderId: commerceReturns.orderId,
-      orderNumber: commerceOrders.orderNumber,
-      status: commerceReturns.status,
-      reason: commerceReturns.reason,
-      customerNotes: commerceReturns.customerNotes,
-      resolutionNotes: commerceReturns.resolutionNotes,
-      requestedAt: commerceReturns.requestedAt,
-      resolvedAt: commerceReturns.resolvedAt,
-    }).from(commerceReturns)
-      .innerJoin(commerceOrders, eq(commerceOrders.id, commerceReturns.orderId))
-      .orderBy(desc(commerceReturns.requestedAt)).limit(100),
-  ]);
-  const returnItems = returns.length === 0 ? [] : await db.select({
-    returnId: commerceReturnItems.returnId,
-    orderItemId: commerceReturnItems.orderItemId,
-    productName: commerceOrderItems.productNameSnapshot,
-    sizeMl: commerceOrderItems.sizeMlSnapshot,
-    quantity: commerceReturnItems.quantity,
-  }).from(commerceReturnItems)
-    .innerJoin(commerceOrderItems, eq(commerceOrderItems.id, commerceReturnItems.orderItemId))
-    .where(inArray(commerceReturnItems.returnId, returns.map((row) => row.id)))
-    .orderBy(commerceOrderItems.createdAt, commerceOrderItems.id);
-  return {
-    inquiries,
-    returns: returns.map((row) => ({
-      ...row,
-      items: returnItems.filter((item) => item.returnId === row.id),
-    })),
-  };
+  return readMessages({ status: parseMessageStatus(filters.status), page: parsePage(filters.page) });
+}
+
+export async function listCustomerReturns(
+  filters: Readonly<{ status?: string; page?: string }> = {},
+): Promise<PaginatedResult<CustomerReturn>> {
+  await requireCapability("commerce.support.manage");
+  return readReturns({ filter: parseReturnFilter(filters.status), page: parsePage(filters.page) });
 }
 
 export async function updateCommerceReturnStatusAction(
@@ -1049,7 +986,7 @@ export async function updateCommerceReturnStatusAction(
   if (!result.ok) return result;
   revalidatePath("/commerce/support");
   revalidateOrderScreens();
-  if (parsed.data.status === "received") revalidateStockScreens();
+  if (parsed.data.status === "received") revalidateStockPages();
   return result;
 }
 
@@ -1076,10 +1013,10 @@ export async function updateInquiryStatusAction(
     status: formData.get("status"),
   });
   if (!parsed.success) {
-    return actionError("Inquiry status was not updated.", zodFieldErrors(parsed.error));
+    return actionError("The message was not saved.", zodFieldErrors(parsed.error));
   }
 
-  await db.transaction(async (transaction) => {
+  const result = await runCommerceChange(() => db.transaction(async (transaction) => {
     const [inquiry] = await transaction
       .select({
         id: commerceInquiries.id,
@@ -1092,12 +1029,12 @@ export async function updateInquiryStatusAction(
       .where(eq(commerceInquiries.id, parsed.data.inquiryId))
       .for("update")
       .limit(1);
-    if (!inquiry) throw new Error("Inquiry was not found");
+    if (!inquiry) throw new CommerceRefusal("This message was not found.");
     if (inquiry.updatedAt.toISOString() !== parsed.data.expectedUpdatedAt) {
-      throw new Error("This inquiry changed after the page loaded. Reload and try again.");
+      throw new CommerceRefusal("This message changed after the page loaded. Reload and try again.");
     }
     if (!inquiryStatusTransitions[inquiry.status].includes(parsed.data.status as never)) {
-      throw new Error("Inquiry status cannot move from its current state");
+      throw new CommerceRefusal("An archived message cannot be opened again.");
     }
 
     const updatedAt = new Date();
@@ -1120,7 +1057,8 @@ export async function updateInquiryStatusAction(
         to_status: parsed.data.status,
       }),
     });
-  });
+  }));
+  if (!result.ok) return result;
 
   revalidatePath("/commerce");
   revalidatePath("/commerce/support");
@@ -1142,9 +1080,15 @@ export async function getCommerceSettings() {
   return row ?? null;
 }
 
-export async function listShippingServiceability(pinPrefix?: string) {
+/** Perfumes and PIN codes ready for the first order. */
+export async function getCheckoutReadiness() {
   await requireCapability("commerce.release-gates.manage");
-  return readServiceabilityPage(pinPrefix);
+  return readCheckoutReadiness(db);
+}
+
+export async function listShippingServiceability(pinPrefix?: string, page?: string) {
+  await requireCapability("commerce.release-gates.manage");
+  return readServiceabilityPage(pinPrefix, parsePage(page));
 }
 
 export async function updateShippingServiceabilityAction(
@@ -1153,7 +1097,7 @@ export async function updateShippingServiceabilityAction(
   const session = await requireCapability("commerce.release-gates.manage");
   const parsed = shippingServiceabilityFormSchema.safeParse(readShippingServiceabilityForm(formData));
   if (!parsed.success) {
-    return actionError("Delivery serviceability was not saved.", zodFieldErrors(parsed.error));
+    return actionError("The PIN code was not saved.", zodFieldErrors(parsed.error));
   }
   try {
     await applyServiceabilityUpdate(parsed.data, session.user.id);
@@ -1195,7 +1139,7 @@ export async function previewShippingServiceabilityImportAction(
   await requireCapability("commerce.release-gates.manage");
   const parsed = serviceabilityImportSchema.safeParse(readServiceabilityImportForm(formData));
   if (!parsed.success) {
-    return actionError("Paste or upload a CSV of at most 512 KB.", zodFieldErrors(parsed.error));
+    return actionError("Choose a file or paste a list of at most 512 KB.", zodFieldErrors(parsed.error));
   }
   const checked = validateServiceabilityImport(parsed.data.csv);
   const counts = checked.fileError || checked.errors.length > 0
@@ -1224,14 +1168,14 @@ export async function importShippingServiceabilityAction(
   const session = await requireCapability("commerce.release-gates.manage");
   const parsed = serviceabilityImportSchema.safeParse(readServiceabilityImportForm(formData));
   if (!parsed.success || !parsed.data.confirmedDigest) {
-    return actionError("Preview the file before importing it.");
+    return actionError("Check the list before you import it.");
   }
   const checked = validateServiceabilityImport(parsed.data.csv);
   if (checked.fileError || checked.errors.length > 0) {
-    return actionError("The file has errors. Fix them, then preview it again.");
+    return actionError("The list has problems. Fix them, then check it again.");
   }
   if (checked.digest !== parsed.data.confirmedDigest) {
-    return actionError("The file changed after the preview. Preview it again before importing.");
+    return actionError("The list changed after you checked it. Check it again before you import it.");
   }
   const counts = await applyServiceabilityImport(checked.rows, checked.digest, session.user.id);
   revalidatePath("/commerce/settings");
@@ -1265,14 +1209,14 @@ const settingsSchema = z
         !value.supportOperationsApproved ||
         value.taxApprovalReference.length < 3 ||
         value.legalApprovalReference.length < 3 ||
-        value.flatShippingAmountMinor !== 9_900 ||
-        value.freeShippingThresholdMinor !== 99_900 ||
-        value.supportChannel.toLowerCase() !== "support@perfumeaura.com")
+        value.flatShippingAmountMinor !== CHECKOUT_POLICY.deliveryFeeMinor ||
+        value.freeShippingThresholdMinor !== CHECKOUT_POLICY.freeDeliveryFromMinor ||
+        value.supportChannel.toLowerCase() !== CHECKOUT_POLICY.supportEmail)
     ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["checkoutEnabled"],
-        message: "Checkout requires every approval plus the locked INR 99/999 shipping and support@perfumeaura.com policy.",
+        message: "To turn checkout on, tick every approval, and use ₹99 delivery, free delivery from ₹999 and support@perfumeaura.com.",
       });
     }
   });
@@ -1306,7 +1250,7 @@ export async function updateCommerceSettingsAction(
   });
 
   if (!parsed.success) {
-    return actionError("Commerce settings were not saved.", zodFieldErrors(parsed.error));
+    return actionError("Nothing was saved. Fix the boxes marked in red.", zodFieldErrors(parsed.error));
   }
 
   const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
@@ -1317,45 +1261,9 @@ export async function updateCommerceSettingsAction(
       .for("update")
       .limit(1);
     if (parsed.data.checkoutEnabled) {
-      const [catalogReadiness] = await transaction.select({
-        total: sql<number>`count(distinct ${products.id})::int`,
-      }).from(products)
-        .innerJoin(productPublications, eq(productPublications.productId, products.id))
-        .innerJoin(productVariants, and(
-          eq(productVariants.productId, products.id),
-          eq(productVariants.status, "active"),
-          sql`${productVariants.costCents} > 0`,
-          sql`${availableToOrder(productVariants.id)} > 0`,
-        ))
-        .innerJoin(variantPrices, and(
-          eq(variantPrices.variantId, productVariants.id),
-          eq(variantPrices.active, true),
-          sql`${variantPrices.approvedAt} IS NOT NULL`,
-          sql`${variantPrices.approvalReference} IS NOT NULL`,
-          sql`${variantPrices.amountMinor} > 0`,
-        ))
-        .innerJoin(productMedia, and(
-          eq(productMedia.productId, products.id),
-          eq(productMedia.kind, "pack"),
-          eq(productMedia.position, 0),
-          sql`${productMedia.approvedAt} IS NOT NULL`,
-          sql`${productMedia.approvalReference} IS NOT NULL`,
-        ))
-        .where(and(
-          eq(products.status, "active"),
-          eq(productPublications.status, "published"),
-          sql`${productPublications.legalApprovedAt} IS NOT NULL`,
-          sql`${productPublications.legalApprovalReference} IS NOT NULL`,
-          sql`${productPublications.contentApprovedAt} IS NOT NULL`,
-          sql`${productPublications.contentApprovalReference} IS NOT NULL`,
-          sql`${productPublications.mediaApprovedAt} IS NOT NULL`,
-          sql`${productPublications.mediaApprovalReference} IS NOT NULL`,
-        ));
-      const [deliveryReadiness] = await transaction.select({ total: count(shippingServiceability.postalCode) })
-        .from(shippingServiceability)
-        .where(deliverableServiceabilityCondition());
-      if (Number(catalogReadiness?.total ?? 0) < 1 || Number(deliveryReadiness?.total ?? 0) < 1) {
-        throw new CommerceRefusal("Checkout needs one published, approved product in stock and one active Telangana PIN code.", ["checkoutEnabled"]);
+      const ready = await readCheckoutReadiness(transaction);
+      if (ready.perfumes < 1 || ready.pinCodes < 1) {
+        throw new CommerceRefusal("Checkout needs one published perfume in stock and one Telangana PIN code you deliver to.", ["checkoutEnabled"]);
       }
     }
     const [updated] = await transaction

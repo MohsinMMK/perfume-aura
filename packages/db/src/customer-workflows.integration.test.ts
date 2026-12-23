@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { randomInt, randomUUID } from "node:crypto";
+import { after, before, describe, it } from "node:test";
+import { eq, inArray } from "drizzle-orm";
+import { requireDisposableTestDatabaseUrl } from "./test-database-guard";
+
+process.env.DATABASE_URL = requireDisposableTestDatabaseUrl();
+
+describe("saving a new customer", { concurrency: false }, () => {
+  let db: typeof import("./client").db;
+  let pool: typeof import("./client").pool;
+  let customers: typeof import("./schema/index").customers;
+  let api: typeof import("./customer-workflows");
+
+  const newNumber = () => `94${randomInt(10_000_000, 99_999_999)}`;
+  const named = (name: string) =>
+    db.select().from(customers).where(eq(customers.name, name));
+  const matchesOf = async (input: Parameters<typeof api.createCustomer>[0]) => {
+    try {
+      await api.createCustomer(input);
+    } catch (error) {
+      assert.ok(error instanceof api.CustomerPhoneTakenError);
+      return error.matches.map((match) => match.id);
+    }
+    return assert.fail("the customer was saved");
+  };
+
+  before(async () => {
+    ({ db, pool } = await import("./client"));
+    ({ customers } = await import("./schema/index"));
+    api = await import("./customer-workflows");
+  });
+  after(async () => {
+    await pool.end();
+  });
+
+  it("matches the number however either side spelled it", async () => {
+    const digits = newNumber();
+    const spellings = [
+      digits,
+      `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`,
+      `0${digits.slice(0, 5)}-${digits.slice(5)}`,
+      `0091${digits}`,
+      `+91 (0) ${digits}`,
+    ];
+    for (const saved of spellings) {
+      const name = `Saved ${randomUUID()}`;
+      const id = await api.createCustomer({ name, phone: saved, allowSharedPhone: true });
+      for (const typed of spellings) {
+        assert.deepEqual(await matchesOf({ name: "Typed", phone: typed }), [id], `${saved} / ${typed}`);
+      }
+      await db.delete(customers).where(eq(customers.id, id));
+    }
+  });
+
+  it("writes nothing when it asks, and saves a separate customer when told to", async () => {
+    const phone = newNumber();
+    const name = `Shared ${randomUUID()}`;
+    const first = await api.createCustomer({ name: "First", phone });
+    assert.deepEqual(await matchesOf({ name, phone }), [first]);
+    assert.equal((await named(name)).length, 0);
+
+    const second = await api.createCustomer({ name, phone, allowSharedPhone: true });
+    assert.notEqual(second, first);
+    const [saved] = await named(name);
+    assert.equal(saved?.phone, phone);
+    assert.deepEqual(await matchesOf({ name: "Third", phone }), [first, second]);
+  });
+
+  it("never asks about customers without a phone", async () => {
+    const name = `No phone ${randomUUID()}`;
+    for (const phone of [undefined, null, "", "  "]) await api.createCustomer({ name, phone });
+    const saved = await named(name);
+    assert.equal(saved.length, 4);
+    assert.ok(saved.every((row) => row.phone === null));
+    assert.deepEqual(await api.findCustomersByPhone(""), []);
+  });
+
+  it("ignores archived customers and other numbers", async () => {
+    const phone = newNumber();
+    const id = await api.createCustomer({ name: "Archived", phone });
+    await db.update(customers).set({ status: "archived" }).where(eq(customers.id, id));
+    assert.deepEqual(await api.findCustomersByPhone(phone), []);
+    const active = await api.createCustomer({ name: "Active", phone });
+    assert.deepEqual((await api.findCustomersByPhone(phone)).map((row) => row.id), [active]);
+    assert.deepEqual(await api.findCustomersByPhone(phone.slice(0, 9)), []);
+  });
+
+  it("lists a few matches at most", async () => {
+    const phone = newNumber();
+    for (let index = 0; index <= api.MAX_PHONE_MATCHES; index += 1) {
+      await api.createCustomer({ name: `Family ${index}`, phone, allowSharedPhone: true });
+    }
+    assert.equal((await matchesOf({ name: "One more", phone })).length, api.MAX_PHONE_MATCHES);
+  });
+
+  it("lets only one of two people save the same new number at once", async () => {
+    const phone = newNumber();
+    const names = [`Till one ${randomUUID()}`, `Till two ${randomUUID()}`];
+    const results = await Promise.allSettled(
+      names.map((name) => api.createCustomer({ name, phone })),
+    );
+    assert.deepEqual(results.map((result) => result.status).sort(), ["fulfilled", "rejected"]);
+    const saved = await db.select().from(customers).where(inArray(customers.name, names));
+    assert.equal(saved.length, 1);
+  });
+});

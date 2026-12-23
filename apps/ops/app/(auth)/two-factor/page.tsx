@@ -13,7 +13,7 @@ export const metadata = {
 
 export default function TwoFactorPage() {
   return (
-    <main className="w-full max-w-[28rem]">
+    <main className="w-full max-w-md">
       <Card padding={6}>
         <VStack gap={6}>
           <VStack gap={2}>

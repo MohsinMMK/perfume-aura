@@ -1,6 +1,11 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { businessDateAt, BUSINESS_TIMEZONE } from "./business-time";
 import { allocateDocumentNumberInTransaction } from "./document-numbers";
+import {
+  createCustomerInTransaction,
+  CustomerPhoneTakenError,
+  type NewCustomerInput,
+} from "./customer-workflows";
 import { DomainError } from "./domain-errors";
 import { applyMovementInTransaction } from "./inventory";
 import { makeBottlesInTransaction } from "./production";
@@ -22,14 +27,7 @@ import {
 
 export type SaleCustomerInput =
   | { customerId: string }
-  | {
-      name: string;
-      email?: string | null;
-      phone?: string | null;
-      addressLine?: string | null;
-      city?: string | null;
-      notes?: string | null;
-    };
+  | NewCustomerInput;
 
 export type SaleLineInput = {
   variantId: string;
@@ -121,26 +119,7 @@ async function resolveCustomer(
     return customer.id;
   }
 
-  const name = input.name.trim();
-  if (!name) {
-    throw new DomainError("INVALID_INPUT", "Customer name is required");
-  }
-  const [created] = await tx
-    .insert(customers)
-    .values({
-      name,
-      email: emptyToNull(input.email),
-      phone: emptyToNull(input.phone),
-      addressLine: emptyToNull(input.addressLine),
-      city: emptyToNull(input.city),
-      notes: emptyToNull(input.notes),
-      status: "active",
-    })
-    .returning({ id: customers.id });
-  if (!created) {
-    throw new DomainError("CONFLICT", "Failed to create customer");
-  }
-  return created.id;
+  return createCustomerInTransaction(tx, input);
 }
 
 export async function completeOpsSale(
@@ -255,6 +234,10 @@ export async function completeOpsSale(
           unitPriceCents,
           lineTotalCents,
         });
+      }
+
+      if (subtotalCents === 0) {
+        throw new DomainError("INVALID_INPUT", "The total is ₹0. Set a price for this size first.");
       }
 
       const now = input.now ?? new Date();
@@ -416,6 +399,13 @@ export async function completeOpsSale(
       };
     });
   } catch (error) {
+    if (error instanceof CustomerPhoneTakenError) {
+      // The match may be the customer an overlapping try of this sale just saved.
+      const replay = await runDomainTransaction((tx) =>
+        loadExistingSale(tx, input.idempotencyKey),
+      );
+      if (replay) return replay;
+    }
     if (error instanceof DomainError) throw error;
     if (isUniqueViolation(error)) {
       const constraint = postgresConstraint(error);

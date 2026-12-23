@@ -4,6 +4,7 @@ import {
   and,
   archiveProductVariant,
   archiveProduct,
+  asc,
   count,
   createProductVariant,
   createProductWithInitialVariant,
@@ -12,9 +13,11 @@ import {
   DomainError,
   eq,
   ilike,
+  isNull,
   or,
   postgresSqlState,
   products,
+  productSeries,
   productVariants,
   reactivateProduct,
   reactivateProductVariant,
@@ -36,6 +39,7 @@ import {
   type UpdateVariantInput,
 } from "@perfume-aura/validators";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { requireCapability } from "@/lib/session";
 import {
@@ -45,6 +49,14 @@ import {
   zodFieldErrors,
 } from "@/lib/action-result";
 import { rupeesToPaise } from "@/lib/money";
+import { likePattern } from "@/lib/commerce-search";
+import { readWebsiteStates, type WebsiteState } from "@/lib/commerce-website-state";
+import {
+  readPerfumeActivity,
+  readPerfumeStock,
+  type PerfumeActivity,
+  type PerfumeSize,
+} from "@/lib/perfume-summary";
 import {
   normalizePageSize,
   pageOffset,
@@ -52,18 +64,21 @@ import {
   parsePage,
   type PaginatedResult,
 } from "@/lib/pagination";
+import { lowBottle } from "@/lib/low-stock";
 import { shortId, slugify } from "@/lib/slug";
+import { logError } from "@/lib/log-error";
 
 export type ProductListItem = {
   id: string;
   name: string;
-  slug: string;
-  brand: string | null;
-  category: string | null;
+  seriesName: string | null;
   status: "active" | "archived";
-  variantCount: number;
-  totalOnHand: number;
-  createdAt: Date;
+  /** Active sizes; the price is null for anyone who may not see prices. */
+  sizes: PerfumeSize[];
+  /** Null for a perfume outside a series: no oil is kept for it. */
+  oilLeftMl: number | null;
+  readyBottles: number;
+  website: WebsiteState | null;
 };
 
 export type VariantRow = {
@@ -77,6 +92,7 @@ export type VariantRow = {
   quantityOnHand: number;
   qtyReserved: number;
   reorderLevel: number;
+  isLow: boolean;
   version: number;
   status: "active" | "archived";
 };
@@ -90,6 +106,7 @@ export type ProductDetail = {
   description: string | null;
   status: "active" | "archived";
   seriesId: string | null;
+  seriesName: string | null;
   createdAt: Date;
   updatedAt: Date;
   variants: VariantRow[];
@@ -108,115 +125,118 @@ async function uniqueSlug(name: string): Promise<string> {
 }
 
 export type ListProductsFilter = {
-  /** Free-text match on name, brand, category, or any variant SKU. */
+  /** Free-text match on name, brand, category, or any item code. */
   q?: string;
   /** Default: active only. Use "all" to include archived. */
   status?: "active" | "archived" | "all";
+  /** A series id, or "none" for perfumes outside every series. */
+  series?: string;
   page?: number;
   pageSize?: number;
 };
 
-/**
- * List products with variant counts. Throws on DB failure (pages catch).
- */
+/** One page of perfumes, by name. Throws on DB failure (pages catch). */
 export async function listProducts(
   filter: ListProductsFilter = {},
 ): Promise<PaginatedResult<ProductListItem>> {
-  await requireCapability("catalog.view");
+  const session = await requireCapability("catalog.view");
 
-  const q = filter.q?.trim() ?? "";
   const status = filter.status ?? "active";
   const page = parsePage(filter.page);
   const pageSize = normalizePageSize(filter.pageSize);
+  const pattern = likePattern(filter.q);
+  const inSeries = z.string().uuid().safeParse(filter.series);
+  const where = and(
+    status === "all" ? undefined : eq(products.status, status),
+    filter.series === "none" ? isNull(products.seriesId) : undefined,
+    inSeries.success ? eq(products.seriesId, inSeries.data) : undefined,
+    pattern
+      ? or(
+          ilike(products.name, pattern),
+          ilike(products.brand, pattern),
+          ilike(products.category, pattern),
+          sql`exists (
+            select 1 from ${productVariants}
+            where ${productVariants.productId} = ${products.id}
+              and ${productVariants.sku} ilike ${pattern}
+          )`,
+        )
+      : undefined,
+  );
 
-  const conditions = [];
-  if (status !== "all") {
-    conditions.push(eq(products.status, status));
-  }
-  if (q.length > 0) {
-    const pattern = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
-    conditions.push(
-      or(
-        ilike(products.name, pattern),
-        ilike(products.brand, pattern),
-        ilike(products.category, pattern),
-        sql`exists (
-          select 1 from ${productVariants}
-          where ${productVariants.productId} = ${products.id}
-            and ${productVariants.sku} ilike ${pattern}
-        )`,
-      ),
-    );
-  }
-
-  const whereClause =
-    conditions.length === 0
-      ? undefined
-      : conditions.length === 1
-        ? conditions[0]
-        : and(...conditions);
-
-  const [rows, totalRows] = await Promise.all([
+  const [rows, totals] = await Promise.all([
     db
       .select({
         id: products.id,
         name: products.name,
-        slug: products.slug,
-        brand: products.brand,
-        category: products.category,
         status: products.status,
-        createdAt: products.createdAt,
-        variantCount: count(productVariants.id),
-        totalOnHand: sql<number>`coalesce(sum(${productVariants.quantityOnHand}), 0)::int`,
+        seriesName: productSeries.name,
       })
       .from(products)
-      .leftJoin(productVariants, eq(productVariants.productId, products.id))
-      .where(whereClause)
-      .groupBy(products.id)
-      .orderBy(desc(products.createdAt), desc(products.id))
+      .leftJoin(productSeries, eq(productSeries.id, products.seriesId))
+      .where(where)
+      .orderBy(asc(products.name), desc(products.id))
       .limit(pageSize)
       .offset(pageOffset(page, pageSize)),
-    db
-      .select({ total: count(products.id) })
-      .from(products)
-      .where(whereClause),
+    db.select({ total: count(products.id) }).from(products).where(where),
   ]);
 
-  const items = rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    slug: r.slug,
-    brand: r.brand,
-    category: r.category,
-    status: r.status,
-    createdAt: r.createdAt,
-    variantCount: Number(r.variantCount),
-    totalOnHand: Number(r.totalOnHand),
-  }));
+  const ids = rows.map((row) => row.id);
+  const [stock, website] = await Promise.all([
+    readPerfumeStock(ids, {
+      canViewPrice: hasOpsCapability(session.user.role, "catalog.manage-commercials"),
+    }),
+    readWebsiteStates(ids),
+  ]);
   return paginatedResult(
-    items,
-    Number(totalRows[0]?.total ?? 0),
+    rows.map((row) => ({
+      ...row,
+      sizes: stock.sizes.get(row.id) ?? [],
+      readyBottles: stock.readyBottles.get(row.id) ?? 0,
+      oilLeftMl: row.seriesName === null ? null : (stock.oilLeftMl.get(row.id) ?? 0),
+      website: website.get(row.id) ?? null,
+    })),
+    Number(totals[0]?.total ?? 0),
     page,
     pageSize,
   );
 }
 
+/** What was sold and what is left of one perfume, and who ordered it online. */
+export async function getPerfumeActivity(id: string): Promise<PerfumeActivity> {
+  const session = await requireCapability("catalog.view");
+  return readPerfumeActivity(z.string().uuid().parse(id), {
+    canViewOrders: hasOpsCapability(session.user.role, "commerce.view"),
+  });
+}
+
 export async function getProduct(id: string): Promise<ProductDetail | null> {
   const session = await requireCapability("catalog.view");
+  if (!z.string().uuid().safeParse(id).success) return null;
   const canManageCommercials = hasOpsCapability(
     session.user.role,
     "catalog.manage-commercials",
   );
 
-  const [product] = await db
-    .select()
+  const productQuery = db
+    .select({
+      id: products.id,
+      name: products.name,
+      slug: products.slug,
+      brand: products.brand,
+      category: products.category,
+      description: products.description,
+      status: products.status,
+      seriesId: products.seriesId,
+      seriesName: productSeries.name,
+      createdAt: products.createdAt,
+      updatedAt: products.updatedAt,
+    })
     .from(products)
+    .leftJoin(productSeries, eq(productSeries.id, products.seriesId))
     .where(eq(products.id, id))
     .limit(1);
-
-  if (!product) return null;
-
-  const variants = await db
+  const variantQuery = db
     .select({
       id: productVariants.id,
       productId: productVariants.productId,
@@ -232,26 +252,18 @@ export async function getProduct(id: string): Promise<ProductDetail | null> {
       quantityOnHand: productVariants.quantityOnHand,
       qtyReserved: productVariants.qtyReserved,
       reorderLevel: productVariants.reorderLevel,
+      isLow: sql<boolean>`coalesce(${lowBottle}, false)`,
       version: productVariants.version,
       status: productVariants.status,
     })
     .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
     .where(eq(productVariants.productId, id))
     .orderBy(productVariants.sizeMl, productVariants.id);
+  const [[product], variants] = await Promise.all([productQuery, variantQuery]);
+  if (!product) return null;
 
-  return {
-    id: product.id,
-    name: product.name,
-    slug: product.slug,
-    brand: product.brand,
-    category: product.category,
-    description: product.description,
-    status: product.status,
-    seriesId: product.seriesId,
-    createdAt: product.createdAt,
-    updatedAt: product.updatedAt,
-    variants,
-  };
+  return { ...product, variants };
 }
 
 function emptyToNull(value: string | undefined | null): string | null {
@@ -304,11 +316,11 @@ export async function createProductAction(
 
     return actionOk({ productId: created.productId });
   } catch (err) {
-    console.error("[createProductAction]", err);
+    logError("[createProductAction]", err);
     if (err instanceof DomainError) {
       if (err.code === "SKU_CONFLICT") {
         return actionError(err.message, {
-          sku: ["This SKU is already in use"],
+          sku: ["Another size already uses this item code"],
         });
       }
       return actionError(err.message);
@@ -349,11 +361,11 @@ export async function createVariantAction(
 
     return actionOk({ variantId: variant.variantId });
   } catch (err) {
-    console.error("[createVariantAction]", err);
+    logError("[createVariantAction]", err);
     if (err instanceof DomainError) {
       if (err.code === "SKU_CONFLICT") {
         return actionError(err.message, {
-          sku: ["This SKU is already in use"],
+          sku: ["Another size already uses this item code"],
         });
       }
       return actionError(err.message);
@@ -373,7 +385,7 @@ export async function archiveProductAction(
 
   const parsed = archiveProductSchema.safeParse(raw);
   if (!parsed.success) {
-    return actionError("Invalid product");
+    return actionError("This perfume was not found");
   }
 
   try {
@@ -385,7 +397,7 @@ export async function archiveProductAction(
 
     return actionOk();
   } catch (err) {
-    console.error("[archiveProductAction]", err);
+    logError("[archiveProductAction]", err);
     if (err instanceof DomainError) return actionError(err.message);
     return actionError(dbErrorMessage(err));
   }
@@ -418,7 +430,7 @@ export async function updateProductAction(
     revalidateProductPaths(data.productId);
     return actionOk({ updatedAt: result.updatedAt.toISOString() });
   } catch (error) {
-    return productActionFailure(error, "Could not update product");
+    return productActionFailure(error, "Could not save this perfume");
   }
 }
 
@@ -432,7 +444,7 @@ export async function reactivateProductAction(
   }
 
   const parsed = reactivateProductSchema.safeParse(raw);
-  if (!parsed.success) return actionError("Invalid product");
+  if (!parsed.success) return actionError("This perfume was not found");
 
   try {
     const result = await reactivateProduct({
@@ -442,7 +454,7 @@ export async function reactivateProductAction(
     revalidateProductPaths(parsed.data.productId);
     return actionOk({ updatedAt: result.updatedAt.toISOString() });
   } catch (error) {
-    return productActionFailure(error, "Could not reactivate product");
+    return productActionFailure(error, "Could not bring this perfume back");
   }
 }
 
@@ -480,10 +492,10 @@ export async function updateVariantAction(
   } catch (error) {
     if (error instanceof DomainError && error.code === "SKU_CONFLICT") {
       return actionError(error.message, {
-        sku: ["This SKU is already in use"],
+        sku: ["Another size already uses this item code"],
       });
     }
-    return productActionFailure(error, "Could not update variant");
+    return productActionFailure(error, "Could not save this size");
   }
 }
 
@@ -510,7 +522,7 @@ async function setVariantStatusAction(
   }
 
   const parsed = variantLifecycleSchema.safeParse(raw);
-  if (!parsed.success) return actionError("Invalid variant");
+  if (!parsed.success) return actionError("This size was not found");
 
   try {
     const operation =
@@ -522,8 +534,8 @@ async function setVariantStatusAction(
     return productActionFailure(
       error,
       status === "active"
-        ? "Could not reactivate variant"
-        : "Could not archive variant",
+        ? "Could not bring this size back"
+        : "Could not archive this size",
     );
   }
 }
@@ -533,6 +545,8 @@ function revalidateProductPaths(productId: string): void {
   revalidatePath(`/products/${productId}`);
   revalidatePath("/stock");
   revalidatePath("/stock/low");
+  revalidatePath("/stock/oil");
+  revalidatePath("/series");
   revalidatePath("/dashboard");
   revalidatePath("/finance");
   revalidatePath("/invoices");
@@ -546,7 +560,7 @@ function productActionFailure(
   fallback: string,
 ): ActionResult<never> {
   if (error instanceof DomainError) return actionError(error.message);
-  console.error(`[product-action] ${fallback}`, error);
+  logError(`[product-action] ${fallback}`, error);
   return actionError(dbErrorMessage(error));
 }
 
@@ -593,44 +607,10 @@ export async function listActiveVariantsForSelect(): Promise<
   }));
 }
 
-/** Stock receiving needs a safe selector without commercial values. */
-export async function listActiveVariantsForStockSelect(): Promise<
-  {
-    id: string;
-    label: string;
-  }[]
-> {
-  await requireCapability("stock.view");
-
-  const rows = await db
-    .select({
-      id: productVariants.id,
-      sku: productVariants.sku,
-      sizeMl: productVariants.sizeMl,
-      quantityOnHand: productVariants.quantityOnHand,
-      productName: products.name,
-      brand: products.brand,
-    })
-    .from(productVariants)
-    .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(
-      and(
-        eq(productVariants.status, "active"),
-        eq(products.status, "active"),
-      ),
-    )
-    .orderBy(products.name, productVariants.sizeMl, productVariants.id);
-
-  return rows.map((row) => ({
-    id: row.id,
-    label: `${row.productName}${row.brand ? ` · ${row.brand}` : ""} — ${row.sku} (${row.sizeMl} ml) · ${row.quantityOnHand} on hand`,
-  }));
-}
-
 function dbErrorMessage(err: unknown): string {
   const sqlState = postgresSqlState(err);
   if (sqlState?.startsWith("08") || sqlState === "28P01") {
-    return "Database unavailable. Check DATABASE_URL and try again.";
+    return "The shop records cannot be reached right now. Try again in a minute.";
   }
   return "Something went wrong. Please try again.";
 }

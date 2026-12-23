@@ -36,12 +36,12 @@ export function StaffInviteForm({ enabled }: { enabled: boolean }) {
       showToast({
         body:
           result.data?.state === "created"
-            ? "Staff invitation created"
-            : "Password-setup link resent",
+            ? "Invite sent"
+            : "Invite sent again",
       });
       router.refresh();
     } catch {
-      setError("The staff invitation could not be sent.");
+      setError("We could not tell if the invite was sent. Reload this page to check.");
     } finally {
       setPending(false);
     }
@@ -54,7 +54,7 @@ export function StaffInviteForm({ enabled }: { enabled: boolean }) {
           ref={requiredConstraints}
           id="staff-name"
           htmlName="name"
-          label="Staff member name"
+          label="Name"
           isDisabled={!enabled || pending}
           value={name}
           onChange={setName}
@@ -65,7 +65,7 @@ export function StaffInviteForm({ enabled }: { enabled: boolean }) {
           ref={requiredConstraints}
           id="staff-email"
           htmlName="email"
-          label="Work email"
+          label="Email"
           type="email"
           autoComplete="email"
           isDisabled={!enabled || pending}
@@ -76,7 +76,7 @@ export function StaffInviteForm({ enabled }: { enabled: boolean }) {
         />
         {error ? (
           <div role="alert">
-            <Banner status="error" title={error} />
+            <Banner role="alert" status="error" title={error} />
           </div>
         ) : null}
         <HStack justify="start">
@@ -85,7 +85,7 @@ export function StaffInviteForm({ enabled }: { enabled: boolean }) {
             variant="primary"
             isLoading={pending}
             isDisabled={!enabled}
-            label={pending ? "Sending…" : "Send password-setup link"}
+            label={pending ? "Sending…" : "Send invite"}
           />
         </HStack>
       </VStack>

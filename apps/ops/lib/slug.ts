@@ -23,3 +23,16 @@ export function shortId(length = 6): string {
     .join("")
     .slice(0, length);
 }
+
+/** An item code for one size, such as PA-NIGOUD-50, when nobody types their own. */
+export function suggestItemCode(name: string, sizeMl: number): string {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[^A-Za-z0-9]/g, "").slice(0, 3))
+    .filter(Boolean)
+    .join("")
+    .toUpperCase()
+    .slice(0, 8);
+  return `PA-${initials || "NEW"}-${sizeMl}`;
+}

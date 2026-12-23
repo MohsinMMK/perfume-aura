@@ -1,29 +1,209 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
+import { FormDialog } from "@/components/astryx/form-dialog";
+import { SectionCard } from "@/components/astryx/section-card";
+import { StatusText } from "@/components/astryx/status-text";
+import { CatalogMediaForm, CatalogPriceButton, ProductPhotoForm } from "@/components/commerce/catalog-commercial-controls";
 import { CatalogPublicationForm, type CatalogPublicationInitial } from "@/components/commerce/catalog-publication-form";
-import { CatalogMediaControl, CatalogVariantPriceControl, ProductPhotoControl } from "@/components/commerce/catalog-commercial-controls";
 import { DbUnavailableState } from "@/components/db-empty-state";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
+import { PageHeader } from "@/components/page-header";
 import { getCommerceCatalogProduct } from "@/lib/commerce";
 import { safeDbQuery } from "@/lib/db-safe";
+import { formatInr, formatQty } from "@/lib/money";
 import { requireCapability } from "@/lib/session";
-import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 
 export const dynamic = "force-dynamic";
 
-export default async function CatalogProductReviewPage({ params }: Readonly<{ params: Promise<{ productId: string }> }>) {
+type Params = Readonly<{ params: Promise<{ productId: string }> }>;
+type CatalogProduct = NonNullable<Awaited<ReturnType<typeof getCommerceCatalogProduct>>>;
+
+const readProduct = cache((productId: string) => safeDbQuery(() => getCommerceCatalogProduct(productId)));
+
+export async function generateMetadata({ params }: Params) {
   await requireCapability("catalog.manage-commercials", { redirectToLogin: true });
-  const { productId } = await params;
-  const result = await safeDbQuery(() => getCommerceCatalogProduct(productId));
-  if (result.error) return <DbUnavailableState message={result.error} />;
-  if (!result.data) notFound();
-  const { product, variants, media } = result.data;
-  const mainPhoto = media.find((asset) => asset.kind === "pack" && asset.position === 0);
-  const initial: CatalogPublicationInitial = {
+  const { data } = await readProduct((await params).productId);
+  return { title: data ? `${data.product.internalName} on the website` : "Website perfumes" };
+}
+
+function MissingSection({ website }: Readonly<{ website: CatalogProduct["website"] }>) {
+  if (!website || website.missing.length === 0) {
+    return (
+      <Text as="p">
+        {website?.state === "ready"
+          ? "Nothing is missing. Publish it at the bottom of this page."
+          : "Everything the website needs is here."}
+      </Text>
+    );
+  }
+  return (
+    <SectionCard title="What is missing">
+      <List hasDividers>{website.missing.map((line) => <ListItem key={line} label={line} />)}</List>
+    </SectionCard>
+  );
+}
+
+function SizesSection({ product, variants }: Pick<CatalogProduct, "product" | "variants">) {
+  const sizes = variants.filter((variant) => variant.status === "active");
+  const priceButton = (variant: CatalogProduct["variants"][number]) => (
+    <CatalogPriceButton
+      value={{
+        productId: product.productId,
+        variantId: variant.id,
+        sizeMl: variant.sizeMl,
+        amountMinor: variant.retailCents,
+        active: variant.priceActive ?? false,
+        version: variant.version,
+      }}
+    />
+  );
+  const price = (variant: CatalogProduct["variants"][number]) => (variant.retailCents > 0 ? formatInr(variant.retailCents) : "No price");
+  const forSale = (variant: CatalogProduct["variants"][number]) => (
+    <StatusText label={variant.priceActive ? "For sale" : "Not for sale"} tone={variant.priceActive ? "success" : "neutral"} />
+  );
+  return (
+    <SectionCard title="Sizes and prices" description="“Can order” is what the website lets customers buy now: free bottles, and bottles you can still make.">
+      {sizes.length === 0 ? (
+        <EmptyState
+          title="No sizes yet"
+          description="Add a size on the perfume's own page first."
+          actions={<Button label="Open perfume" href={`/products/${product.productId}`} variant="secondary" />}
+        />
+      ) : (
+        <>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow isHeaderRow>
+                  <TableHeaderCell>Size</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Price</TableHeaderCell>
+                  <TableHeaderCell className="text-right">On hand</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Held</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Can order</TableHeaderCell>
+                  <TableHeaderCell>On the website</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Action</TableHeaderCell>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sizes.map((variant) => (
+                  <TableRow key={variant.id}>
+                    <TableCell className="whitespace-nowrap font-medium tabular-nums">{variant.sizeMl} ml</TableCell>
+                    <TableCell className="text-right tabular-nums">{price(variant)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatQty(variant.quantityOnHand)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatQty(variant.qtyReserved)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatQty(variant.canOrder)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{forSale(variant)}</TableCell>
+                    <TableCell className="text-right">{priceButton(variant)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="md:hidden">
+            <List hasDividers>
+              {sizes.map((variant) => (
+                <ListItem
+                  key={variant.id}
+                  align="start"
+                  label={`${variant.sizeMl} ml · ${price(variant)}`}
+                  description={(
+                    <VStack gap={2}>
+                      {forSale(variant)}
+                      <Text type="supporting" hasTabularNumbers>
+                        {formatQty(variant.quantityOnHand)} on hand, {formatQty(variant.qtyReserved)} held, customers can order {formatQty(variant.canOrder)}
+                      </Text>
+                      <HStack>{priceButton(variant)}</HStack>
+                    </VStack>
+                  )}
+                />
+              ))}
+            </List>
+          </div>
+        </>
+      )}
+    </SectionCard>
+  );
+}
+
+function PhotosSection({ product, media }: Pick<CatalogProduct, "product" | "media">) {
+  const mainPhoto = media.find((photo) => photo.kind === "pack" && photo.position === 0);
+  return (
+    <SectionCard
+      title="Photos"
+      actions={(
+        <FormDialog
+          label={mainPhoto ? "Replace main photo" : "Add main photo"}
+          title={mainPhoto ? "Replace main photo" : "Add main photo"}
+          subtitle={product.internalName}
+        >
+          <ProductPhotoForm
+            productId={product.productId}
+            currentPath={mainPhoto?.storageKey ?? null}
+            currentAltText={mainPhoto?.altText ?? null}
+          />
+        </FormDialog>
+      )}
+    >
+      {media.length === 0 ? (
+        <EmptyState title="No photos yet" description="Add the main photo. The website cannot show a perfume without one." />
+      ) : (
+        <List hasDividers>
+          {media.map((photo) => (
+            <ListItem
+              key={photo.id}
+              align="start"
+              label={photo.id === mainPhoto?.id ? "Main photo" : `Photo ${photo.position + 1}`}
+              description={(
+                <VStack gap={0.5}>
+                  <Text>{photo.altText}</Text>
+                  <Text type="supporting" wordBreak="break-all">{photo.storageKey}</Text>
+                  <StatusText label={photo.approvedAt ? "Approved" : "Needs your approval"} tone={photo.approvedAt ? "success" : "warning"} />
+                </VStack>
+              )}
+              endContent={(
+                <FormDialog
+                  label={photo.approvedAt ? "Edit" : "Check and approve"}
+                  accessibleLabel={`${photo.approvedAt ? "Edit" : "Check and approve"} photo: ${photo.altText}`}
+                  title="Photo details"
+                  subtitle={product.internalName}
+                >
+                  <CatalogMediaForm
+                    value={{
+                      productId: product.productId,
+                      mediaId: photo.id,
+                      altText: photo.altText,
+                      position: photo.position,
+                      isApproved: Boolean(photo.approvedAt),
+                      approvalReference: photo.approvalReference,
+                      expectedUpdatedAt: photo.updatedAt.toISOString(),
+                    }}
+                  />
+                </FormDialog>
+              )}
+            />
+          ))}
+        </List>
+      )}
+    </SectionCard>
+  );
+}
+
+function publicationInitial(product: CatalogProduct["product"]): CatalogPublicationInitial {
+  return {
     productId: product.productId,
     expectedUpdatedAt: product.updatedAt?.toISOString() ?? "missing",
     publicName: product.publicName ?? "",
@@ -54,48 +234,29 @@ export default async function CatalogProductReviewPage({ params }: Readonly<{ pa
     mediaApprovalReference: product.mediaApprovalReference ?? "",
     featuredRank: product.featuredRank,
   };
+}
+
+export default async function WebsitePerfumePage({ params }: Params) {
+  await requireCapability("catalog.manage-commercials", { redirectToLogin: true });
+  const result = await readProduct((await params).productId);
+  if (result.error) return <DbUnavailableState message={result.error} />;
+  if (!result.data) notFound();
+  const { product, variants, media, website } = result.data;
+  const initial = publicationInitial(product);
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <HStack justify="between" align="start" gap={4} wrap="wrap">
-        <VStack gap={2}>
-          <PageBreadcrumbs
-            items={[
-              { label: "Store catalog", href: "/commerce/catalog" },
-              { label: product.internalName },
-            ]}
-          />
-          <VStack gap={1}>
-            <Heading level={1}>{product.internalName}</Heading>
-            <Text as="p" color="secondary">Review public copy and record evidence without changing internal inventory history.</Text>
-          </VStack>
-        </VStack>
-        <Token size="sm" label={product.status ?? "not started"} color={publicationColor(product.status)} />
-      </HStack>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <VStack gap={3}>
-            <Heading level={2}>Prices</Heading>
-            {variants.length === 0 ? <Text as="p" color="secondary">No variants exist.</Text> : variants.map((variant) => <CatalogVariantPriceControl key={variant.id} value={{ productId: product.productId, variantId: variant.id, sku: variant.sku, sizeMl: variant.sizeMl, amountMinor: variant.retailCents, active: variant.priceActive ?? false, version: variant.version }} />)}
-          </VStack>
-        </Card>
-        <Card>
-          <VStack gap={3}>
-            <Heading level={2}>Photos and approvals</Heading>
-            <ProductPhotoControl productId={product.productId} currentPath={mainPhoto?.storageKey ?? null} currentAltText={mainPhoto?.altText ?? null} />
-            {media.map((asset) => <CatalogMediaControl key={asset.id} value={{ productId: product.productId, mediaId: asset.id, kind: asset.kind, storageKey: asset.storageKey, altText: asset.altText, dimensions: `${asset.width}×${asset.height}`, position: asset.position, approvedAt: asset.approvedAt, approvalReference: asset.approvalReference, expectedUpdatedAt: asset.updatedAt.toISOString() }} />)}
-          </VStack>
-        </Card>
-      </div>
-      <CatalogPublicationForm initial={initial} />
+      <PageHeader
+        breadcrumbs={<PageBreadcrumbs items={[{ label: "Website perfumes", href: "/commerce/catalog" }, { label: product.internalName }]} />}
+        title={product.internalName}
+        status={website ? <StatusText label={website.label} tone={website.tone} /> : undefined}
+        actions={<Button label="Open perfume" href={`/products/${product.productId}`} variant="secondary" className="min-h-11" />}
+      />
+      <MissingSection website={website} />
+      <SizesSection product={product} variants={variants} />
+      <PhotosSection product={product} media={media} />
+      {/* A save starts the form again from what was saved. */}
+      <CatalogPublicationForm key={initial.expectedUpdatedAt} initial={initial} />
     </VStack>
   );
-}
-
-function publicationColor(status: string | null) {
-  if (status === "published") return "green" as const;
-  if (status === "approved") return "blue" as const;
-  if (status === "blocked") return "red" as const;
-  if (status === "withdrawn") return "orange" as const;
-  return "gray" as const;
 }

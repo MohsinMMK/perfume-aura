@@ -1,15 +1,15 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
+import { useToast } from "@astryxdesign/core/Toast";
 import { VStack } from "@astryxdesign/core/VStack";
+import { FormDialog, useFormDialog } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
 import { receiveInvoiceReturnAction } from "@/lib/invoices";
 
@@ -19,30 +19,56 @@ type ReturnableLine = {
   quantityReturnable: number;
 };
 
-export function ReceiveReturnForm({
+/** Holds the save key outside the form, so reopening after a lost answer is safe. */
+export function ReceiveReturn({
   invoiceId,
   lines,
 }: {
   invoiceId: string;
   lines: ReturnableLine[];
 }) {
+  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  return (
+    <FormDialog label="Take back bottles" title="Take back bottles">
+      <ReceiveReturnForm
+        invoiceId={invoiceId}
+        lines={lines}
+        idempotencyKey={idempotencyKey}
+        onIdempotencyKeyChange={setIdempotencyKey}
+      />
+    </FormDialog>
+  );
+}
+
+function ReceiveReturnForm({
+  invoiceId,
+  lines,
+  idempotencyKey,
+  onIdempotencyKeyChange,
+}: {
+  invoiceId: string;
+  lines: ReturnableLine[];
+  idempotencyKey: string | null;
+  onIdempotencyKeyChange: (key: string | null) => void;
+}) {
   const router = useRouter();
-  const [lineId, setLineId] = useState("");
+  const showToast = useToast();
+  const dialog = useFormDialog();
+  const [lineId, setLineId] = useState(lines.length === 1 ? (lines[0]?.id ?? "") : "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const idempotencyKeyRef = useRef<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
-    idempotencyKeyRef.current ??= crypto.randomUUID();
+    const key = idempotencyKey ?? crypto.randomUUID();
+    onIdempotencyKeyChange(key);
     setPending(true);
+    dialog?.setBusy(true);
     setError(null);
-    setSuccess(null);
     setFieldErrors({});
     try {
       const result = await receiveInvoiceReturnAction({
@@ -50,21 +76,25 @@ export function ReceiveReturnForm({
         lineId: String(form.get("lineId") ?? ""),
         quantity: Number(form.get("quantity")),
         reason: String(form.get("reason") ?? ""),
-        idempotencyKey: idempotencyKeyRef.current,
+        idempotencyKey: key,
       });
       if (!result.ok) {
         setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
         setPending(false);
+        dialog?.setBusy(false);
         return;
       }
-      idempotencyKeyRef.current = null;
-      setSuccess(`Return received. Finished stock is now ${result.data?.quantityAfter ?? 0}.`);
+      onIdempotencyKeyChange(null);
+      showToast({
+        body: `Bottles taken back. ${result.data?.quantityAfter ?? 0} on hand now.`,
+      });
       formElement.reset();
-      setLineId("");
+      dialog?.close();
       router.refresh();
     } catch {
-      setError("The return could not be saved");
+      setError("We could not tell if this was saved. Press Take back again; it will not be saved twice.");
+      dialog?.setBusy(false);
     }
     setPending(false);
   }
@@ -73,47 +103,40 @@ export function ReceiveReturnForm({
 
   return (
     <form onSubmit={onSubmit}>
-      <Card>
-        <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={2}>Receive a returned bottle</Heading>
-            <Text color="secondary">
-              Finished stock increases. Oil is not restored, and any refund must be handled separately.
-            </Text>
-          </VStack>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <Selector
-                label="Product"
-                htmlName="lineId"
-                isRequired
-                width="100%"
-                placeholder="Select fulfilled product…"
-                value={lineId}
-                onChange={setLineId}
-                options={lines.map((line) => ({
-                  value: line.id,
-                  label: `${line.description} · ${line.quantityReturnable} returnable`,
-                }))}
-                status={lineError ? { type: "error", message: lineError } : undefined}
-              />
-            </div>
-            <FormField label="Quantity" name="quantity" type="number" min={1} step={1} required error={fieldErrors.quantity?.[0]} />
-            <TextAreaField label="Reason" name="reason" required className="sm:col-span-2" error={fieldErrors.reason?.[0]} />
-          </div>
-          {error ? <Banner status="error" title={error} role="alert" /> : null}
-          {success ? <Banner status="success" title={success} role="status" /> : null}
-          <HStack gap={2}>
-            <Button
-              type="submit"
-              label="Receive return"
-              variant="secondary"
-              isLoading={pending}
-              isDisabled={lines.length === 0}
-            />
-          </HStack>
-        </VStack>
-      </Card>
+      <VStack gap={4}>
+        <Text color="secondary">
+          The bottles go back on your shelf. This does not give money back; do that yourself.
+        </Text>
+        <Selector
+          label="Bottle"
+          htmlName="lineId"
+          isRequired
+          width="100%"
+          placeholder="Choose what came back"
+          value={lineId}
+          onChange={setLineId}
+          options={lines.map((line) => ({
+            value: line.id,
+            label: `${line.description} · up to ${line.quantityReturnable}`,
+          }))}
+          status={lineError ? { type: "error", message: lineError } : undefined}
+        />
+        <FormField
+          label="How many"
+          name="quantity"
+          type="number"
+          min={1}
+          step={1}
+          required
+          defaultValue={1}
+          error={fieldErrors.quantity?.[0]}
+        />
+        <TextAreaField label="Why it came back" name="reason" required error={fieldErrors.reason?.[0]} />
+        {error ? <Banner status="error" title={error} role="alert" /> : null}
+        <HStack justify="end" gap={2}>
+          <Button type="submit" label="Take back" variant="primary" isLoading={pending} />
+        </HStack>
+      </VStack>
     </form>
   );
 }

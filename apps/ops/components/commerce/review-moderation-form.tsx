@@ -1,62 +1,58 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Selector } from "@astryxdesign/core/Selector";
+import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
+import { useDialogForm } from "@/components/commerce/use-dialog-form";
 import { moderateCommerceReviewAction } from "@/lib/commerce";
 
 type ReviewStatus = "pending" | "approved" | "rejected";
 
+const choices = [
+  { status: "approved", label: "Show on website" },
+  { status: "rejected", label: "Hide" },
+  { status: "pending", label: "Decide later" },
+] as const;
+
+/** One button for each other place the review can go. */
 export function ReviewModerationForm({
   reviewId,
   status,
+  about,
 }: Readonly<{
   reviewId: string;
   status: ReviewStatus;
+  /** Names the review for screen readers, since every row repeats the buttons. */
+  about: string;
 }>) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [nextStatus, setNextStatus] = useState<string>(status);
+  const form = useDialogForm({ action: moderateCommerceReviewAction, successMessage: "Review updated." });
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setError(null);
-    try {
-      const result = await moderateCommerceReviewAction(new FormData(event.currentTarget));
-      if (!result.ok) setError(result.error);
-    } catch {
-      setError("Review status could not be updated. Reload and try again.");
-    } finally {
-      setPending(false);
-    }
+  function choose(next: ReviewStatus) {
+    const formData = new FormData();
+    formData.set("reviewId", reviewId);
+    formData.set("expectedStatus", status);
+    formData.set("status", next);
+    void form.save(formData);
   }
 
   return (
-    <form onSubmit={submit}>
-      <input type="hidden" name="reviewId" value={reviewId} />
-      <input type="hidden" name="expectedStatus" value={status} />
-      <VStack gap={2}>
-        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <Selector
-            label="Review moderation status"
-            isLabelHidden
-            htmlName="status"
-            value={nextStatus}
-            onChange={(next) => setNextStatus(next)}
-            options={[
-              { value: "pending", label: "Pending" },
-              { value: "approved", label: "Approved" },
-              { value: "rejected", label: "Rejected" },
-            ]}
-            width="100%"
+    <VStack gap={2}>
+      <HStack gap={2} wrap="wrap">
+        {choices.filter((choice) => choice.status !== status).map((choice) => (
+          <Button
+            key={choice.status}
+            type="button"
+            label={choice.label}
+            aria-label={`${choice.label}: ${about}`}
+            variant={choice.status === "pending" ? "ghost" : "secondary"}
+            className="min-h-11"
+            isLoading={form.pending}
+            onClick={() => choose(choice.status)}
           />
-          <Button type="submit" size="sm" variant="secondary" label={pending ? "Saving…" : "Update"} isLoading={pending} />
-        </div>
-        {error ? <Banner status="error" title={error} role="alert" /> : null}
-      </VStack>
-    </form>
+        ))}
+      </HStack>
+      {form.error ? <Banner status="error" title={form.error} role="alert" /> : null}
+    </VStack>
   );
 }

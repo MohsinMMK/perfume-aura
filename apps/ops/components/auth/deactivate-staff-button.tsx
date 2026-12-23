@@ -30,11 +30,11 @@ export function DeactivateStaffButton({
         setOpen(false);
         return;
       }
-      showToast({ body: "Staff account deactivated and sessions revoked" });
+      showToast({ body: "Access removed" });
       setOpen(false);
       router.refresh();
     } catch {
-      setError("The staff account could not be deactivated.");
+      setError("We could not tell if access was removed. Reload this page to check.");
       setOpen(false);
     } finally {
       setPending(false);
@@ -46,7 +46,7 @@ export function DeactivateStaffButton({
       <Button
         type="button"
         variant="secondary"
-        label="Deactivate"
+        label="Remove access"
         onClick={() => {
           setError(null);
           setOpen(true);
@@ -65,10 +65,10 @@ export function DeactivateStaffButton({
           // Cancel and Escape wait until the request settles.
           if (!pending) setOpen(next);
         }}
-        title="Deactivate this staff account?"
-        description="This bans the account and revokes every active session. It does not delete the identity or its audit history."
+        title="Remove this person's access?"
+        description="They are signed out and cannot sign in again. What they did stays in your records."
         actionLabel={
-          pending ? "Deactivating…" : "Deactivate and revoke sessions"
+          pending ? "Removing…" : "Remove access"
         }
         actionVariant="destructive"
         isActionLoading={pending}

@@ -65,7 +65,7 @@ describe("Phase 05 UI and query contracts", () => {
 
   it("keeps every growing list bounded and deterministically ordered", async () => {
     const files = await Promise.all(
-      ["products.ts", "customers.ts", "invoices.ts", "payments.ts", "stock.ts"].map(
+      ["products.ts", "customer-reads.ts", "invoice-reads.ts", "payments.ts", "bottles.ts", "oil-reads.ts", "supplies.ts"].map(
         async (name) => ({
           name,
           source: await readFile(resolve(currentDirectory, name), "utf8"),

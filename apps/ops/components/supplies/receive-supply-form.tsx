@@ -1,57 +1,58 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { HStack } from "@astryxdesign/core/HStack";
+import { useToast } from "@astryxdesign/core/Toast";
+import { useFormDialog, useSaveKeys } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
-import { receiveSupplyAction } from "@/lib/production";
 import {
-  supplyOptionLabel,
-  supplyUnit,
+  formatSupply,
+  typedSupplyQuantity,
   type SupplyOption,
 } from "@/components/supplies/supply-options";
+import { formNumber } from "@/lib/price-change";
+import { receiveSupplyAction } from "@/lib/production";
 
 type Props = {
-  supplies: SupplyOption[];
+  supply: SupplyOption;
   canViewCost: boolean;
 };
 
-export function ReceiveSupplyForm({ supplies, canViewCost }: Props) {
+/** Adds what was bought of one bottle, box or the base. */
+export function ReceiveSupplyForm({ supply, canViewCost }: Props) {
   const router = useRouter();
+  const showToast = useToast();
+  const dialog = useFormDialog();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const [supplyId, setSupplyId] = useState("");
-  const idempotencyKeyRef = useRef<string | null>(null);
-  const selected = supplies.find((supply) => supply.id === supplyId);
-  const unit = selected ? supplyUnit(selected.kind) : "pcs or ml";
+  const saveKeys = useSaveKeys();
+  const saveName = `add:${supply.id}`;
+  const isBase = supply.kind === "base";
+
+  function setSaving(saving: boolean) {
+    setPending(saving);
+    dialog?.setBusy(saving);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // React clears currentTarget once the handler yields, so keep the form.
-    const formElement = event.currentTarget;
-    setPending(true);
+    if (pending) return;
+    setSaving(true);
     setError(null);
-    setSuccess(null);
     setFieldErrors({});
-    const form = new FormData(formElement);
-    idempotencyKeyRef.current ??= crypto.randomUUID();
+    const form = new FormData(event.currentTarget);
+    const cost = String(form.get("totalCost") ?? "").trim();
     const payload = {
-      idempotencyKey: idempotencyKeyRef.current,
-      supplyId: String(form.get("supplyId") ?? ""),
-      quantity: Number(form.get("quantity")),
+      idempotencyKey: saveKeys.take(saveName),
+      supplyId: supply.id,
+      quantity: typedSupplyQuantity(supply.kind, formNumber(form.get("quantity"))),
       supplierName: String(form.get("supplierName") ?? "").trim(),
-      totalCost:
-        String(form.get("totalCost") ?? "").trim() === ""
-          ? undefined
-          : Number(form.get("totalCost")),
+      totalCost: cost === "" ? undefined : Number(cost),
       note: String(form.get("note") ?? "").trim(),
     };
     try {
@@ -59,104 +60,73 @@ export function ReceiveSupplyForm({ supplies, canViewCost }: Props) {
       if (!result.ok) {
         setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
-        setPending(false);
+        setSaving(false);
         return;
       }
-      idempotencyKeyRef.current = null;
-      setSuccess(
-        `Received. ${selected?.name ?? "This supply"} now has ${result.data?.quantityAfter ?? 0} ${unit}.`,
-      );
-      formElement.reset();
-      setSupplyId("");
+      saveKeys.done(saveName);
+      showToast({
+        body: `Added. ${formatSupply(supply.kind, result.data?.quantityAfter ?? 0)} on hand now.`,
+      });
+      setSaving(false);
+      dialog?.close();
       router.refresh();
     } catch {
-      setError("The receipt could not be saved");
+      setError("We could not tell if this was saved. Try again: it will not be added twice.");
+      setSaving(false);
     }
-    setPending(false);
   }
 
   return (
     <form onSubmit={onSubmit}>
-      <Card>
-        <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={2}>Receive supplies</Heading>
-            <Text color="secondary">
-              Empty bottles and boxes count in pieces. The base mixture counts in
-              ml.
-            </Text>
-          </VStack>
-          <Selector
-            label="Supply"
-            htmlName="supplyId"
-            options={supplies.map((supply) => ({
-              value: supply.id,
-              label: supplyOptionLabel(supply),
-            }))}
-            value={supplyId}
-            onChange={setSupplyId}
-            placeholder="Select a bottle, box or the base…"
-            hasSearch
-            isRequired
-            width="100%"
-            status={
-              fieldErrors.supplyId?.[0]
-                ? { type: "error", message: fieldErrors.supplyId[0] }
-                : undefined
-            }
-            controlClassName="min-h-11"
-          />
+      <FormLayout>
+        <FormField
+          label={isBase ? "Litres to add" : "How many to add"}
+          name="quantity"
+          id="receive-supply-quantity"
+          type="number"
+          min={isBase ? 0.001 : 1}
+          step={isBase ? 0.5 : 1}
+          required
+          error={fieldErrors.quantity?.[0]}
+          inputClassName="min-h-11"
+        />
+        {canViewCost ? (
           <FormField
-            label={`Quantity received (${unit})`}
-            name="quantity"
+            label="Total paid (₹)"
+            name="totalCost"
+            id="receive-supply-cost"
             type="number"
-            min={1}
-            step={1}
-            required
-            error={fieldErrors.quantity?.[0]}
+            min={0}
+            step="0.01"
+            error={fieldErrors.totalCost?.[0]}
+            inputClassName="min-h-11"
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label="Supplier"
-              name="supplierName"
-              placeholder="Supplier or seller"
-              error={fieldErrors.supplierName?.[0]}
-            />
-            {canViewCost ? (
-              <FormField
-                label="Total purchase cost (INR)"
-                name="totalCost"
-                type="number"
-                min={0}
-                step="0.01"
-                error={fieldErrors.totalCost?.[0]}
-              />
-            ) : null}
-          </div>
-          <TextAreaField
-            label="Internal note"
-            name="note"
-            id="receive-supply-note"
-            error={fieldErrors.note?.[0]}
+        ) : null}
+        <FormField
+          label="Supplier"
+          name="supplierName"
+          id="receive-supply-supplier"
+          error={fieldErrors.supplierName?.[0]}
+          inputClassName="min-h-11"
+        />
+        <TextAreaField
+          label="Note"
+          name="note"
+          id="receive-supply-note"
+          rows={2}
+          error={fieldErrors.note?.[0]}
+        />
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
+        <HStack justify="end">
+          <Button
+            type="submit"
+            variant="primary"
+            label="Add"
+            isLoading={pending}
+            className="min-h-11"
           />
-          {error ? <Banner status="error" title={error} /> : null}
-          {success ? (
-            <div role="status">
-              <Text color="secondary">{success}</Text>
-            </div>
-          ) : null}
-          <div>
-            <Button
-              type="submit"
-              variant="primary"
-              label="Receive"
-              isLoading={pending}
-              isDisabled={supplies.length === 0}
-              className="min-h-11"
-            />
-          </div>
-        </VStack>
-      </Card>
+        </HStack>
+      </FormLayout>
     </form>
   );
 }

@@ -1,18 +1,22 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
 import { VStack } from "@astryxdesign/core/VStack";
+import { useDialogForm } from "@/components/commerce/use-dialog-form";
 import { TextAreaField } from "@/components/form-field";
 import { updateCommerceReturnStatusAction } from "@/lib/commerce";
 import {
   returnStatusTransitions,
   type CommerceReturnStatus,
 } from "@/lib/commerce-lifecycle";
+import { statusWord } from "@/lib/status-words";
 import { SellableBottlesFields, type SellableItem } from "./sellable-bottles-fields";
 
+/** Moves an open return one step. A finished return has no form. */
 export function ReturnStatusForm({
   returnId,
   status,
@@ -22,63 +26,43 @@ export function ReturnStatusForm({
   status: CommerceReturnStatus;
   items: readonly SellableItem[];
 }>) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [nextStatus, setNextStatus] = useState<string>(status);
-  const [savedStatus, setSavedStatus] = useState(status);
-  // After a save the select follows the saved status, not the last choice.
-  if (savedStatus !== status) {
-    setSavedStatus(status);
-    setNextStatus(status);
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setError(null);
-    try {
-      const result = await updateCommerceReturnStatusAction(new FormData(event.currentTarget));
-      if (!result.ok) setError(result.error);
-    } catch {
-      setError("Return status could not be updated. Reload and try again.");
-    } finally {
-      setPending(false);
-    }
-  }
+  const steps = returnStatusTransitions[status].filter((next) => next !== status);
+  const [nextStatus, setNextStatus] = useState<string>(steps[0] ?? status);
+  const form = useDialogForm({ action: updateCommerceReturnStatusAction, successMessage: "Return updated." });
+  const isRefusal = nextStatus === "rejected" || nextStatus === "cancelled";
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={form.onSubmit}>
       <input type="hidden" name="returnId" value={returnId} />
       <input type="hidden" name="expectedStatus" value={status} />
-      <VStack gap={3}>
-        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <Selector
-            label="Return status"
-            isLabelHidden
-            htmlName="status"
-            value={nextStatus}
-            onChange={(next) => setNextStatus(next)}
-            options={returnStatusTransitions[status].map((value) => ({
-              value,
-              label: `${value[0]?.toUpperCase() ?? ""}${value.slice(1)}`,
-            }))}
-            width="100%"
-          />
-          <Button type="submit" size="sm" variant="secondary" label={pending ? "Saving…" : "Update"} isLoading={pending} />
-        </div>
-        {nextStatus === "received" && status !== "received" ? (
-          <SellableBottlesFields idPrefix={`return-sellable-${returnId}`} items={items} />
+      <VStack gap={4}>
+        <Selector
+          label="Move to"
+          htmlName="status"
+          value={nextStatus}
+          onChange={(next) => setNextStatus(next)}
+          options={steps.map((value) => ({ value, label: statusWord("customerReturn", value).label }))}
+          description={nextStatus === "refunded" ? "Only after the refund on the order shows as refunded." : undefined}
+          width="100%"
+        />
+        {nextStatus === "received" ? (
+          <SellableBottlesFields idPrefix={`return-sellable-${returnId}`} items={items} error={form.fieldError("sellable")} />
         ) : null}
         <TextAreaField
           id={`return-resolution-${returnId}`}
           label="Message to the customer"
           name="resolutionNotes"
-          placeholder={nextStatus === "approved"
-            ? "Say where and how to send the bottles back"
-            : "The customer sees this. Required when rejecting or cancelling"}
+          required={isRefusal}
+          hint={isRefusal
+            ? "Say why. The customer sees this."
+            : nextStatus === "approved" ? "Say where and how to send the bottles back." : "The customer sees this."}
+          error={form.fieldError("resolutionNotes")}
           rows={3}
         />
-        {error ? <Banner status="error" title={error} role="alert" /> : null}
+        {form.error ? <Banner status="error" title={form.error} role="alert" /> : null}
+        <HStack justify="end">
+          <Button type="submit" variant="primary" label="Save" isLoading={form.pending} />
+        </HStack>
       </VStack>
     </form>
   );

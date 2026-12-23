@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { List, ListItem } from "@astryxdesign/core/List";
 import {
   Table,
   TableBody,
@@ -13,164 +13,217 @@ import {
   TableRow,
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
-import { listProducts } from "@/lib/products";
-import { safeDbQuery } from "@/lib/db-safe";
-import { formatQty } from "@/lib/money";
-import {
-  CatalogEmptyState,
-  DbUnavailableState,
-} from "@/components/db-empty-state";
-import { ProductFilters } from "@/components/products/product-filters";
-import { hasOpsCapability } from "@/lib/ops-access";
-import { requireCapability } from "@/lib/session";
-import {
-  canonicalPage,
-  paginationHref,
-  parsePage,
-} from "@/lib/pagination";
-import { PaginationNav } from "@/components/pagination-nav";
+import { StatusText } from "@/components/astryx/status-text";
+import { CatalogEmptyState, DbUnavailableState } from "@/components/db-empty-state";
 import { PageHeader } from "@/components/page-header";
+import { PaginationNav } from "@/components/pagination-nav";
+import {
+  PerfumeFilters,
+  type PerfumeStatusFilter,
+} from "@/components/products/perfume-filters";
+import { safeDbQuery } from "@/lib/db-safe";
+import { formatInr, formatQty } from "@/lib/money";
+import { hasOpsCapability } from "@/lib/ops-access";
+import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
+import { listActiveSeriesOptions } from "@/lib/production";
+import { listProducts, type ProductListItem } from "@/lib/products";
+import { requireCapability } from "@/lib/session";
+import { statusWord } from "@/lib/status-words";
+import { formatVolume } from "@/lib/volume";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ q?: string; status?: string; page?: string }>;
+type SearchParams = { q?: string; status?: string; series?: string; page?: string };
 
-function parseStatus(
-  raw: string | undefined,
-): "active" | "archived" | "all" {
-  if (raw === "archived" || raw === "all") return raw;
-  return "active";
+function parseStatus(raw: string | undefined): PerfumeStatusFilter {
+  return raw === "archived" || raw === "all" ? raw : "active";
 }
 
-export default async function ProductsPage({
+export default async function PerfumesPage({
   searchParams,
 }: {
-  searchParams: SearchParams;
+  searchParams: Promise<SearchParams>;
 }) {
-  const session = await requireCapability("catalog.view", {
-    redirectToLogin: true,
+  const session = await requireCapability("catalog.view", { redirectToLogin: true });
+  const canCreate = hasOpsCapability(session.user.role, "catalog.manage-commercials");
+  const params = await searchParams;
+  const q = params.q?.trim() ?? "";
+  const status = parseStatus(params.status);
+
+  const loaded = await safeDbQuery(async () => {
+    const seriesOptions = await listActiveSeriesOptions();
+    // An old or mistyped series link shows every series, and the filter says so.
+    const series =
+      params.series === "none" || seriesOptions.some(({ id }) => id === params.series)
+        ? (params.series ?? "")
+        : "";
+    const result = await listProducts({ q, status, series, page: parsePage(params.page) });
+    return { seriesOptions, series, result };
   });
-  const canManageCommercials = hasOpsCapability(
-    session.user.role,
-    "catalog.manage-commercials",
-  );
-  const sp = await searchParams;
-  const q = sp.q?.trim() ?? "";
-  const status = parseStatus(sp.status);
-  const page = parsePage(sp.page);
-
-  const result = await safeDbQuery(() => listProducts({ q, status, page }));
-  if (result.data) {
-    const canonical = canonicalPage(
-      result.data.page,
-      result.data.totalPages,
-      result.data.total,
-    );
-    if (canonical) {
-      redirect(
-        paginationHref("/products", canonical, {
-          q: q || undefined,
-          status: status === "active" ? undefined : status,
-        }),
-      );
-    }
+  const search = {
+    q: q || undefined,
+    status: status === "active" ? undefined : status,
+    series: loaded.data?.series || undefined,
+  };
+  if (loaded.data) {
+    const { page, totalPages, total } = loaded.data.result;
+    const lastPage = canonicalPage(page, totalPages, total);
+    if (lastPage) redirect(paginationHref("/products", lastPage, search));
   }
-
-  const hasFilters = q.length > 0 || status !== "active";
+  const hasFilters = Object.values(search).some(Boolean);
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
-        title="Products"
-        description="Catalog of fragrances and sellable sizes."
+        title="Perfumes"
         actions={
-          canManageCommercials ? (
-            <Button label="New product" href="/products/new" variant="primary" />
+          canCreate ? (
+            <Button label="New perfume" href="/products/new" variant="primary" />
           ) : undefined
         }
       />
-
-      <Suspense fallback={null}>
-        <ProductFilters q={q} status={status} />
-      </Suspense>
-
-      {result.error || !result.data ? (
-        <DbUnavailableState message={result.error ?? "No data returned."} />
-      ) : result.data.items.length === 0 ? (
-        hasFilters ? (
-          <Card variant="muted">
-            <EmptyState
-              title="No products match your filters."
-              actions={
-                <Button label="Clear filters" href="/products" variant="secondary" />
-              }
-            />
-          </Card>
-        ) : (
-          <CatalogEmptyState canCreate={canManageCommercials} />
-        )
+      {loaded.error || !loaded.data ? (
+        <DbUnavailableState message={loaded.error ?? undefined} />
       ) : (
-        <Card padding={0} className="overflow-hidden">
-          <Table hasHover>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Name</TableHeaderCell>
-                <TableHeaderCell>Brand</TableHeaderCell>
-                <TableHeaderCell className="text-right">Variants</TableHeaderCell>
-                <TableHeaderCell className="text-right">On hand</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {result.data.items.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell>
-                    <VStack gap={0.5}>
-                      <Link
-                        href={`/products/${p.id}`}
-                        className="font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        {p.name}
-                      </Link>
-                      {p.category ? (
-                        <Text type="supporting">{p.category}</Text>
-                      ) : null}
-                    </VStack>
-                  </TableCell>
-                  <TableCell>
-                    <Text color="secondary">{p.brand ?? "—"}</Text>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatQty(p.variantCount)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatQty(p.totalOnHand)}
-                  </TableCell>
-                  <TableCell>
-                    <Token
-                      size="sm"
-                      label={p.status}
-                      color={p.status === "active" ? "green" : "gray"}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <PaginationNav
-            pathname="/products"
-            page={result.data.page}
-            totalPages={result.data.totalPages}
-            total={result.data.total}
-            search={{
-              q: q || undefined,
-              status: status === "active" ? undefined : status,
-            }}
+        <>
+          <PerfumeFilters
+            // Going back or clearing changes the address, so the box follows it.
+            key={q}
+            q={q}
+            status={status}
+            series={loaded.data.series}
+            seriesOptions={loaded.data.seriesOptions}
           />
-        </Card>
+          {loaded.data.result.items.length > 0 ? (
+            <Card padding={0} className="overflow-hidden">
+              <PerfumeTable rows={loaded.data.result.items} />
+              <PerfumeList rows={loaded.data.result.items} />
+              <PaginationNav
+                pathname="/products"
+                page={loaded.data.result.page}
+                totalPages={loaded.data.result.totalPages}
+                total={loaded.data.result.total}
+                search={search}
+              />
+            </Card>
+          ) : hasFilters ? (
+            <Card variant="muted">
+              <EmptyState
+                title="No perfumes match"
+                description="Check the spelling, or clear the filters."
+                actions={
+                  <Button label="Clear filters" href="/products" variant="secondary" />
+                }
+              />
+            </Card>
+          ) : (
+            <CatalogEmptyState canCreate={canCreate} />
+          )}
+        </>
       )}
     </VStack>
   );
+}
+
+function PerfumeTable({ rows }: { rows: ProductListItem[] }) {
+  return (
+    <div className="hidden md:block">
+      <Table hasHover>
+        <TableHeader>
+          <TableRow isHeaderRow>
+            <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
+            <TableHeaderCell className="min-w-52">Sizes and prices</TableHeaderCell>
+            <TableHeaderCell className="w-28 text-right">Oil left</TableHeaderCell>
+            <TableHeaderCell className="w-32 text-right">Ready bottles</TableHeaderCell>
+            <TableHeaderCell className="w-28">On website</TableHeaderCell>
+            <TableHeaderCell className="w-28">Status</TableHeaderCell>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.id}>
+              <TableCell>
+                <VStack gap={0.5}>
+                  <Link
+                    href={`/products/${row.id}`}
+                    className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                  >
+                    {row.name}
+                  </Link>
+                  <Text size="sm" color="secondary">
+                    {row.seriesName ?? "No series"}
+                  </Text>
+                </VStack>
+              </TableCell>
+              <TableCell className="tabular-nums">{sizeWords(row)}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {row.oilLeftMl === null ? "—" : formatVolume(row.oilLeftMl)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatQty(row.readyBottles)}
+              </TableCell>
+              <TableCell>{isOnWebsite(row) ? "Yes" : "No"}</TableCell>
+              <TableCell>
+                <StatusText status={statusWord("record", row.status)} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function PerfumeList({ rows }: { rows: ProductListItem[] }) {
+  return (
+    <div className="md:hidden">
+      <List hasDividers>
+        {rows.map((row) => (
+          <ListItem
+            key={row.id}
+            align="start"
+            href={`/products/${row.id}`}
+            label={<Text weight="medium">{row.name}</Text>}
+            endContent={
+              row.status === "archived" ? (
+                <StatusText status={statusWord("record", row.status)} />
+              ) : undefined
+            }
+            description={
+              <VStack gap={0.5}>
+                <Text size="sm" color="secondary">
+                  {row.seriesName ?? "No series"}
+                </Text>
+                <Text size="sm" color="secondary" hasTabularNumbers>
+                  {sizeWords(row)}
+                </Text>
+                <Text size="sm" color="secondary" hasTabularNumbers>
+                  {[
+                    row.oilLeftMl === null ? null : `${formatVolume(row.oilLeftMl)} oil`,
+                    `${formatQty(row.readyBottles)} ready`,
+                    isOnWebsite(row) ? "on website" : "not on website",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              </VStack>
+            }
+          />
+        ))}
+      </List>
+    </div>
+  );
+}
+
+const isOnWebsite = (row: ProductListItem) => row.website?.state === "on_website";
+
+/** "30 ml ₹480 · 50 ml ₹680"; sizes alone for staff, who do not see prices here. */
+function sizeWords(row: ProductListItem): string {
+  if (row.sizes.length === 0) return "No sizes";
+  return row.sizes
+    .map(({ sizeMl, retailCents }) =>
+      retailCents === null ? `${sizeMl} ml` : `${sizeMl} ml ${formatInr(retailCents)}`,
+    )
+    .join(" · ");
 }

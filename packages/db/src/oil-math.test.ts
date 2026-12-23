@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { InventoryMathError } from "./inventory-math";
 import {
+  MAX_OIL_RECEIPT_ML,
   ML_PER_KG_OIL_BOTTLE,
   OIL_CONCENTRATION_PERCENT,
   availableOilMl,
+  bottlesFromOil,
+  oilDaysLeft,
   oilMlForBottles,
   receiveOilMl,
   remainingOilAfterDelta,
@@ -34,6 +37,40 @@ describe("receiveOilMl", () => {
     assert.equal(ML_PER_KG_OIL_BOTTLE, 1000);
     assert.equal(receiveOilMl(1), 1000);
     assert.equal(receiveOilMl(3), 3000);
+  });
+
+  it("adds any whole-ml container size", () => {
+    assert.equal(receiveOilMl(5, 500), 2500);
+    assert.equal(receiveOilMl(1, 250), 250);
+  });
+
+  it("refuses part millilitres, nothing, and more than a purchase can hold", () => {
+    assert.equal(receiveOilMl(1000, 1000), MAX_OIL_RECEIPT_ML);
+    for (const [containers, size] of [[0, 500], [1.5, 500], [1, 0.5], [1, 0], [1001, 1000]] as const) {
+      assert.throws(() => receiveOilMl(containers, size), InventoryMathError);
+    }
+  });
+});
+
+describe("bottlesFromOil", () => {
+  it("is the most bottles whose rounded-up oil still fits", () => {
+    for (const percent of [35, 50, 100]) {
+      for (const size of [30, 105]) {
+        for (const oil of [0, 14, 15, 53, 105, 999, 1400]) {
+          const made = bottlesFromOil(oil, size, percent);
+          if (made > 0) assert.ok(oilMlForBottles(size, made, percent) <= oil);
+          assert.ok(oilMlForBottles(size, made + 1, percent) > oil);
+        }
+      }
+    }
+  });
+});
+
+describe("oilDaysLeft", () => {
+  it("goes by the recent pace, and says nothing when none was used", () => {
+    assert.equal(oilDaysLeft(1400, 300, 30), 140);
+    assert.equal(oilDaysLeft(0, 300, 30), 0);
+    assert.equal(oilDaysLeft(1400, 0, 30), null);
   });
 });
 
