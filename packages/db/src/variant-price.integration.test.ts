@@ -127,6 +127,18 @@ describe("one price per size", { concurrency: false }, () => {
     await assertPrice(size.variantId, 52_000, true);
   });
 
+  it("refuses an invoice line for a size nobody has priced", async () => {
+    const size = await createSize(0);
+    const customerId = await api.createCustomer({ name: `Unpriced ${randomUUID()}` });
+    const { invoiceId } = await api.createInvoiceDraft({ customerId });
+    const addLine = (unitPriceCents: number) =>
+      api.addInvoiceLine({ invoiceId, variantId: size.variantId, description: "", quantity: 1, unitPriceCents });
+
+    await assert.rejects(() => addLine(0), (error: unknown) =>
+      isError("INVALID_INPUT")(error) && /has no price yet/u.test((error as Error).message));
+    await addLine(45_000);
+  });
+
   it("keeps a size on sale when its price changes, and approves again only then", async () => {
     const size = await createSize();
     await size.savePrice(0, 48_000, true);

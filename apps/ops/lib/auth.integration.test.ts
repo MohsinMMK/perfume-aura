@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { hashPassword, symmetricDecrypt, verifyPassword } from "better-auth/crypto";
+import { admin } from "better-auth/plugins";
 import { requireDisposableTestDatabaseUrl } from "../../../packages/db/src/test-database-guard";
 
 const testDatabaseUrl = requireDisposableTestDatabaseUrl(
@@ -412,16 +413,17 @@ describe(
       assert.equal(sessionBody.user?.role, "owner");
     });
 
-    it("keeps direct Better Auth admin mutations unavailable", async () => {
-      for (const path of [
-        "/admin/ban-user",
-        "/admin/create-user",
-        "/admin/remove-user",
-        "/admin/revoke-user-sessions",
-        "/admin/set-role",
-        "/admin/unban-user",
-      ]) {
-        const response = await auth.handler(postRequest(path, {}));
+    it("keeps every admin endpoint Better Auth ships unavailable", async () => {
+      // Read from the library, so an endpoint added by an upgrade fails here.
+      const endpoints = Object.values(admin().endpoints).filter(({ path }) => path?.startsWith("/admin/"));
+      assert.ok(endpoints.length >= 15);
+      for (const { path, options } of endpoints) {
+        const [method] = [options.method].flat();
+        const response = await auth.handler(
+          method === "GET"
+            ? new Request(`${baseUrl}/api/auth${path}`, { headers: { "x-forwarded-for": "127.0.0.1" } })
+            : postRequest(path, {}),
+        );
         assert.equal(response.status, 404, `${path} must remain disabled`);
       }
     });

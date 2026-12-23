@@ -5,6 +5,7 @@ import { Button } from "@perfume-aura/ui/components/button";
 import { OrderTimeline, ShipmentTracking } from "@/components/order-tracking";
 import { getOrderStatusByAccessToken } from "@/lib/customer-orders";
 import { formatMoney } from "@/lib/money";
+import { HeaderBand } from "@/components/header-band";
 import { noIndexRobots } from "@/lib/seo";
 import { formatOrderTime } from "@/lib/order-time";
 
@@ -29,6 +30,7 @@ export default async function OrderStatusPage({
 
   return (
     <section className="min-h-[75svh] bg-[var(--aura-ivory)] px-5 pb-20 pt-28 text-[var(--aura-ink)] sm:px-8 lg:px-10 lg:pt-32">
+      <HeaderBand />
       <div className="mx-auto max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#79633e]">Private order status</p>
         <h1 className="mt-3 font-display text-5xl sm:text-7xl">{headings[order.status] ?? "Thank you."}</h1>
