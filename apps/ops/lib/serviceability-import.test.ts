@@ -132,6 +132,25 @@ describe("India Post directory conversion", () => {
     assert.equal(checked.rows.length, 3);
   });
 
+  it("leaves out PINs where no post office delivers", () => {
+    const result = directoryToImportCsv([
+      "officename,pincode,delivery,district,statename",
+      "Counter S.O,500002,Non Delivery,HYDERABAD,TELANGANA",
+      "Mixed S.O,500003,Non-Delivery,HYDERABAD,TELANGANA",
+      "Mixed B.O,500003,Delivery,HYDERABAD,TELANGANA",
+      "Elsewhere S.O,520001,,KRISHNA,ANDHRA PRADESH",
+    ].join("\n"), { courier: "shiprocket", minDays: 2, maxDays: 5 });
+    assert.equal(result.csv, `${header}\n500003,Telangana,Hyderabad,shiprocket,2,5\n`);
+    assert.deepEqual(result.nonDeliveryPostalCodes, ["500002"]);
+  });
+
+  it("stops on an unknown delivery value", () => {
+    assert.throws(() => directoryToImportCsv(
+      "pincode,delivery,district,statename\n500001,NA,HYDERABAD,TELANGANA",
+      { courier: "shiprocket", minDays: 2, maxDays: 5 },
+    ), /found "NA"/);
+  });
+
   it("refuses bad options and a directory without the needed columns", () => {
     assert.throws(() => directoryToImportCsv(directory, { courier: "delhivery", minDays: 2, maxDays: 5 }), /Courier/);
     assert.throws(() => directoryToImportCsv(directory, { courier: "shiprocket", minDays: 6, maxDays: 5 }), /Delivery days/);

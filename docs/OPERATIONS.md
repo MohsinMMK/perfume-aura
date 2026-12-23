@@ -273,8 +273,8 @@ anyway and expect no drift. Apply window: between the apply and the redeploy,
 the running Ops settings page and the (flag-closed) checkout still select the
 dropped columns and error, so apply and redeploy together. The Telangana PIN
 list is built locally with `pnpm --filter @perfume-aura/ops pincodes:telangana`
-from the India Post directory CSV (not committed), reviewed (it keeps PINs
-whose only offices are non-delivery; drop those), then imported in
+from the India Post directory CSV (not committed; the tool leaves out PINs
+where no post office delivers), reviewed, then imported in
 Ops → Website settings; never load it into production from a shell.
 
 `0023_storefront_make_at_sale` was applied on 2026-12-21 after full backup

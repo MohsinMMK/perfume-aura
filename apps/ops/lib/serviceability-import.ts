@@ -171,6 +171,8 @@ export type DirectoryConversion = Readonly<{
   conflictingPostalCodes: readonly string[];
   /** PINs whose offices name more than one district; the most common is kept. */
   multiDistrictPostalCodes: readonly string[];
+  /** Telangana PINs where no post office delivers; left out. */
+  nonDeliveryPostalCodes: readonly string[];
 }>;
 
 function headerIndex(header: readonly string[], names: readonly string[]): number {
@@ -180,6 +182,14 @@ function headerIndex(header: readonly string[], names: readonly string[]): numbe
     if (index !== -1) return index;
   }
   throw new Error(`The directory has no ${names.join(" or ")} column. Found: ${header.join(",")}`);
+}
+
+/** An unknown value stops the conversion instead of guessing. */
+function officeDelivers(value: string, pin: string): boolean {
+  const normalized = value.toLowerCase().replace(/[^a-z]/g, "");
+  if (normalized === "delivery") return true;
+  if (normalized === "nondelivery") return false;
+  throw new Error(`PIN ${pin}: delivery must be Delivery or Non Delivery, found "${value}".`);
 }
 
 function titleCase(value: string): string {
@@ -204,9 +214,11 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
   const pinColumn = headerIndex(header, ["pincode"]);
   const stateColumn = headerIndex(header, ["statename"]);
   const districtColumn = headerIndex(header, ["district", "districtname"]);
+  const deliveryColumn = headerIndex(header, ["delivery", "deliverystatus"]);
 
   const statesByPin = new Map<string, Set<string>>();
   const districtsByPin = new Map<string, Map<string, number>>();
+  const deliveryPins = new Set<string>();
   for (const record of records) {
     if (isBlank(record)) continue;
     const pin = (record[pinColumn] ?? "").trim();
@@ -217,6 +229,7 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
     states.add(deliverable ?? `other:${state.toLowerCase()}`);
     statesByPin.set(pin, states);
     if (!deliverable) continue;
+    if (officeDelivers(record[deliveryColumn] ?? "", pin)) deliveryPins.add(pin);
     const district = titleCase(record[districtColumn] ?? "");
     if (!district) continue;
     const counts = districtsByPin.get(pin) ?? new Map<string, number>();
@@ -227,6 +240,7 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
   const lines: string[] = [SERVICEABILITY_IMPORT_HEADERS.join(",")];
   const conflicting: string[] = [];
   const multiDistrict: string[] = [];
+  const nonDelivery: string[] = [];
   let pinCount = 0;
   for (const pin of [...statesByPin.keys()].sort()) {
     const states = statesByPin.get(pin) ?? new Set<string>();
@@ -234,6 +248,10 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
     if (!inTelangana) continue;
     if (states.size > 1) {
       conflicting.push(pin);
+      continue;
+    }
+    if (!deliveryPins.has(pin)) {
+      nonDelivery.push(pin);
       continue;
     }
     const counts = [...(districtsByPin.get(pin) ?? new Map<string, number>())]
@@ -258,5 +276,6 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
     pinCount,
     conflictingPostalCodes: conflicting,
     multiDistrictPostalCodes: multiDistrict,
+    nonDeliveryPostalCodes: nonDelivery,
   };
 }
