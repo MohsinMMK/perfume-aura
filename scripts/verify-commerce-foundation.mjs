@@ -1040,10 +1040,10 @@ async function verifyCommerceFoundation() {
   const decisionIds = decisionRows.map(([id]) => id);
   assert.deepEqual(
     decisionIds,
-    Array.from({ length: 36 }, (_, index) =>
+    Array.from({ length: 37 }, (_, index) =>
       `COM-ADR-${String(index + 1).padStart(3, "0")}`,
     ),
-    "commerce decision IDs must be unique and sequential through COM-ADR-036",
+    "commerce decision IDs must be unique and sequential through COM-ADR-037",
   );
   for (const [id, date, status, decision, reason] of decisionRows) {
     assertCalendarDate(date, `${id} decision date`);
@@ -1091,6 +1091,7 @@ async function verifyCommerceFoundation() {
     ["COM-ADR-034", "Accepted"],
     ["COM-ADR-035", "Accepted"],
     ["COM-ADR-036", "Accepted"],
+    ["COM-ADR-037", "Accepted"],
   ]) {
     assert.equal(
       decisionStatuses.get(id),
@@ -1162,6 +1163,10 @@ async function verifyCommerceFoundation() {
     [
       "COM-ADR-036",
       "Change main-list retail prices only: rows 1–16 (premium) to ₹700/₹1,000/₹1,500 for 30/50/100 ml, and rows 17–94 to ₹480/₹680 for 30/50 ml with 100 ml unchanged at ₹1,200. Signature prices do not change.",
+    ],
+    [
+      "COM-ADR-037",
+      "Make Ops the one place to change a bottle's price. An owner's confirmed save sets one amount for the website, shop sales and new invoices, and counts as the price approval; staff cannot change prices. `launch-variants.csv` gives only the starting prices, and no import or load may overwrite a price already in Ops.",
     ],
   ]);
   for (const [id, , , decision] of decisionRows) {

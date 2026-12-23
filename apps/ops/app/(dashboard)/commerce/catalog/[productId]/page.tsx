@@ -75,8 +75,8 @@ export default async function CatalogProductReviewPage({ params }: Readonly<{ pa
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <VStack gap={3}>
-            <Heading level={2}>Variant price approvals</Heading>
-            {variants.length === 0 ? <Text as="p" color="secondary">No variants exist.</Text> : variants.map((variant) => <CatalogVariantPriceControl key={variant.id} value={{ productId: product.productId, variantId: variant.id, sku: variant.sku, sizeMl: variant.sizeMl, amountMinor: variant.amountMinor, active: variant.priceActive ?? false, approvedAt: variant.priceApprovedAt, approvalReference: variant.priceApprovalReference, expectedUpdatedAt: variant.priceUpdatedAt?.toISOString() ?? "missing" }} />)}
+            <Heading level={2}>Prices</Heading>
+            {variants.length === 0 ? <Text as="p" color="secondary">No variants exist.</Text> : variants.map((variant) => <CatalogVariantPriceControl key={variant.id} value={{ productId: product.productId, variantId: variant.id, sku: variant.sku, sizeMl: variant.sizeMl, amountMinor: variant.retailCents, active: variant.priceActive ?? false, version: variant.version }} />)}
           </VStack>
         </Card>
         <Card>

@@ -68,7 +68,7 @@ export default async function CommercePage() {
           </VStack>
           <Grid columns={{ minWidth: 200 }} gap={3}>
             {[
-              "Approve each product’s legal, content, media, SKU, stock, cost, and price data.",
+              "Approve each product’s legal, content and media data, and set its SKU, stock, cost and price.",
               "Approve shipping, returns, cancellation, tax, and support settings.",
               "Verify Cashfree, customer-auth, OAuth, email, and production callback domains.",
               "Run the authorized prepaid UPI lifecycle acceptance tests before release.",

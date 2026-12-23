@@ -10,11 +10,7 @@ import {
   type BottleRecipe,
   type CanMakeResult,
 } from "./production-math";
-import {
-  recordOpsAuditInTransaction,
-  recordVariantPricesInTransaction,
-  type AuditActor,
-} from "./ops-audit-log";
+import { recordOpsAuditInTransaction, type AuditActor } from "./ops-audit-log";
 import { mapProductConstraint } from "./product-workflows";
 import {
   oilLots,
@@ -31,6 +27,7 @@ import {
   runDomainTransaction,
   type DbTransaction,
 } from "./transactions";
+import { writeVariantPriceInTransaction } from "./variant-price";
 
 export type SupplyKind = (typeof supplyItems.$inferSelect)["kind"];
 
@@ -310,13 +307,12 @@ export async function createSeriesProduct(
             sku: variant.sku,
             sizeMl: variant.sizeMl,
             costCents: variant.costCents,
-            retailCents: variant.retailCents,
             reorderLevel: variant.reorderLevel,
             status: "active",
           })
           .returning({ id: productVariants.id });
         if (!created) throw new DomainError("CONFLICT", "Failed to create a size");
-        await recordVariantPricesInTransaction(tx, {
+        await writeVariantPriceInTransaction(tx, {
           actorUserId: input.actorUserId,
           variantId: created.id,
           productId: product.id,

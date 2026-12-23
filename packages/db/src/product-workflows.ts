@@ -1,12 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import { DomainError } from "./domain-errors";
-import { recordVariantPricesInTransaction, type AuditActor } from "./ops-audit-log";
+import type { AuditActor } from "./ops-audit-log";
 import { products, productVariants } from "./schema";
 import {
   isUniqueViolation,
   postgresConstraint,
   runDomainTransaction,
 } from "./transactions";
+import { writeVariantPriceInTransaction } from "./variant-price";
 
 type InitialVariantInput = {
   sku: string;
@@ -39,6 +40,15 @@ export type UpdateProductVariantInput = InitialVariantInput & AuditActor & {
   productId: string;
   variantId: string;
   expectedVersion: number;
+};
+
+export type UpdateVariantPriceInput = AuditActor & {
+  productId: string;
+  variantId: string;
+  expectedVersion: number;
+  retailCents: number;
+  /** "Active for sale": whether the website may sell this size. */
+  active: boolean;
 };
 
 export type ProductLifecycleInput = {
@@ -138,7 +148,6 @@ export async function createProductWithInitialVariant(
           barcode: input.initialVariant.barcode ?? null,
           sizeMl: input.initialVariant.sizeMl,
           costCents: input.initialVariant.costCents,
-          retailCents: input.initialVariant.retailCents,
           reorderLevel: input.initialVariant.reorderLevel,
           status: "active",
         })
@@ -147,7 +156,7 @@ export async function createProductWithInitialVariant(
       if (!variant) {
         throw new DomainError("CONFLICT", "Failed to create initial variant");
       }
-      await recordVariantPricesInTransaction(tx, {
+      await writeVariantPriceInTransaction(tx, {
         actorUserId: input.actorUserId,
         variantId: variant.id,
         productId: product.id,
@@ -193,7 +202,6 @@ export async function createProductVariant(
           barcode: input.barcode ?? null,
           sizeMl: input.sizeMl,
           costCents: input.costCents,
-          retailCents: input.retailCents,
           reorderLevel: input.reorderLevel,
           status: "active",
         })
@@ -202,7 +210,7 @@ export async function createProductVariant(
       if (!variant) {
         throw new DomainError("CONFLICT", "Failed to create variant");
       }
-      await recordVariantPricesInTransaction(tx, {
+      await writeVariantPriceInTransaction(tx, {
         actorUserId: input.actorUserId,
         variantId: variant.id,
         productId,
@@ -295,14 +303,13 @@ export async function updateProductVariant(
           barcode: input.barcode ?? null,
           sizeMl: input.sizeMl,
           costCents: input.costCents,
-          retailCents: input.retailCents,
           reorderLevel: input.reorderLevel,
           version,
           updatedAt: new Date(),
         })
         .where(eq(productVariants.id, input.variantId));
 
-      await recordVariantPricesInTransaction(tx, {
+      await writeVariantPriceInTransaction(tx, {
         actorUserId: input.actorUserId,
         variantId: variant.id,
         productId: variant.productId,
@@ -316,6 +323,56 @@ export async function updateProductVariant(
   } catch (error) {
     mapProductConstraint(error);
   }
+}
+
+/** Change a size's price and whether the website may sell it, nothing else. */
+export async function updateVariantPrice(
+  input: UpdateVariantPriceInput,
+): Promise<{ version: number }> {
+  return runDomainTransaction(async (tx) => {
+    const [product] = await tx
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.id, input.productId))
+      .for("update")
+      .limit(1);
+    if (!product) throw new DomainError("NOT_FOUND", "Product not found");
+
+    const [variant] = await tx
+      .select({
+        sku: productVariants.sku,
+        version: productVariants.version,
+        costCents: productVariants.costCents,
+        retailCents: productVariants.retailCents,
+      })
+      .from(productVariants)
+      .where(
+        and(
+          eq(productVariants.id, input.variantId),
+          eq(productVariants.productId, input.productId),
+        ),
+      )
+      .for("update")
+      .limit(1);
+    if (!variant) throw new DomainError("NOT_FOUND", "Variant not found");
+    assertCurrentVariant(variant.version, input.expectedVersion);
+
+    const version = variant.version + 1;
+    await tx
+      .update(productVariants)
+      .set({ version })
+      .where(eq(productVariants.id, input.variantId));
+    await writeVariantPriceInTransaction(tx, {
+      actorUserId: input.actorUserId,
+      variantId: input.variantId,
+      productId: input.productId,
+      sku: variant.sku,
+      from: variant,
+      to: { costCents: variant.costCents, retailCents: input.retailCents },
+      active: input.active,
+    });
+    return { version };
+  });
 }
 
 /**

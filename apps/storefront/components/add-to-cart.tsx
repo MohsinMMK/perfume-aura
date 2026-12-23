@@ -15,7 +15,7 @@ import { useCart } from "./cart-provider";
 import { ProductWhatsAppAction } from "./whatsapp-contact-action";
 
 export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>) {
-  const firstVariant = product.variants[0];
+  const firstVariant = product.variants.find((candidate) => candidate.price) ?? product.variants[0];
   const [variantId, setVariantId] = useState(firstVariant?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);

@@ -9,31 +9,51 @@ import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { FormField } from "@/components/form-field";
+import { PriceChangeDialog } from "@/components/price-change-dialog";
+import type { ActionResult } from "@/lib/action-result";
 import {
   setProductPhotoAction,
   updateCatalogMediaAction,
   updateCatalogVariantPriceAction,
 } from "@/lib/commerce";
-
-type Result = Awaited<ReturnType<typeof updateCatalogVariantPriceAction>>;
+import { describePriceChange, formNumber } from "@/lib/price-change";
 
 function AuditedControlForm({
   action,
   children,
+  describeChange,
+  submitLabel = "Save audited record",
   successMessage,
 }: Readonly<{
-  action: (formData: FormData) => Promise<Result>;
+  action: (formData: FormData) => Promise<ActionResult>;
   children: ReactNode;
+  /** Text to confirm before saving, or null to save at once. */
+  describeChange?: (formData: FormData) => string | null;
+  submitLabel?: string;
   successMessage: string;
 }>) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  const [unconfirmed, setUnconfirmed] = useState<{ formData: FormData; change: string } | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true); setMessage(null); setError(null);
+    if (pending) return;
+    setMessage(null); setError(null);
+    const formData = new FormData(event.currentTarget);
+    const change = describeChange?.(formData);
+    if (change) {
+      setUnconfirmed({ formData, change });
+      setConfirmOpen(true);
+      return;
+    }
+    void save(formData);
+  }
+  async function save(formData: FormData) {
+    setPending(true);
     try {
-      const result = await action(new FormData(event.currentTarget));
+      const result = await action(formData);
       if (!result.ok) {
         const fieldError = result.fieldErrors ? Object.values(result.fieldErrors).flat()[0] : undefined;
         setError(fieldError ?? result.error);
@@ -46,16 +66,24 @@ function AuditedControlForm({
       setPending(false);
     }
   }
-  return <form onSubmit={onSubmit} className="rounded-md border border-border p-4">
+  return <>
+  <form onSubmit={onSubmit} className="rounded-md border border-border p-4">
     <VStack gap={3}>
       {children}
       {error ? <Banner status="error" title={error} role="alert" /> : null}
       {message ? <Banner status="success" title={message} role="status" /> : null}
       <HStack justify="end">
-        <Button type="submit" size="sm" variant="secondary" label={pending ? "Saving…" : "Save audited record"} isLoading={pending} />
+        <Button type="submit" size="sm" variant="secondary" label={pending ? "Saving…" : submitLabel} isLoading={pending} />
       </HStack>
     </VStack>
-  </form>;
+  </form>
+  {describeChange ? <PriceChangeDialog
+    change={unconfirmed?.change ?? ""}
+    isOpen={confirmOpen}
+    onOpenChange={setConfirmOpen}
+    onConfirm={() => { if (unconfirmed) void save(unconfirmed.formData); }}
+  /> : null}
+  </>;
 }
 
 /** Controlled Astryx checkbox that still posts "on" under `name`, like the native one it replaces. */
@@ -71,28 +99,38 @@ function ActiveSwitch({ name, label, defaultChecked }: Readonly<{ name: string; 
 
 export function CatalogVariantPriceControl({ value }: Readonly<{ value: {
   active: boolean;
-  amountMinor: number | null;
-  approvalReference: string | null;
-  approvedAt: Date | null;
-  expectedUpdatedAt: string;
+  amountMinor: number;
   productId: string;
   sizeMl: number;
   sku: string;
   variantId: string;
+  version: number;
 } }>) {
-  return <AuditedControlForm action={updateCatalogVariantPriceAction} successMessage="Price evidence saved and audited.">
+  // What the typed values are based on. It moves only with this form's own
+  // saves, so a page refresh cannot let an old price replace a newer one.
+  const [saved, setSaved] = useState({ amountMinor: value.amountMinor, version: value.version });
+  async function save(formData: FormData): Promise<ActionResult> {
+    const result = await updateCatalogVariantPriceAction(formData);
+    if (!result.ok) return result;
+    if (result.data) setSaved(result.data);
+    return { ok: true };
+  }
+  return <AuditedControlForm
+    action={save}
+    describeChange={(formData) => describePriceChange({
+      sizeMl: value.sizeMl,
+      fromPaise: saved.amountMinor,
+      toRupees: formNumber(formData.get("amount")),
+    })}
+    submitLabel="Save price"
+    successMessage="Price saved."
+  >
     <input type="hidden" name="productId" value={value.productId} />
     <input type="hidden" name="variantId" value={value.variantId} />
-    <input type="hidden" name="expectedUpdatedAt" value={value.expectedUpdatedAt} />
+    <input type="hidden" name="expectedVersion" value={saved.version} />
     <Text as="p" weight="medium">{value.sizeMl} ml · {value.sku}</Text>
-    <div className="grid gap-3 sm:grid-cols-2">
-      <FormField id={`amount-${value.variantId}`} label="Full customer price (INR)" name="amount" type="number" min="0.01" step="0.01" required defaultValue={value.amountMinor == null ? "" : value.amountMinor / 100} />
-      <FormField id={`price-ref-${value.variantId}`} label="CA/owner price approval reference" name="approvalReference" defaultValue={value.approvalReference ?? ""} />
-    </div>
-    <HStack gap={5} wrap="wrap">
-      <ApprovalCheckbox name="approved" label="Approved" defaultChecked={Boolean(value.approvedAt)} />
-      <ActiveSwitch name="active" label="Active for sale" defaultChecked={value.active} />
-    </HStack>
+    <FormField id={`amount-${value.variantId}`} label="Price (INR)" name="amount" type="number" min={0} step="0.01" required defaultValue={value.amountMinor / 100} />
+    <ActiveSwitch name="active" label="Active for sale" defaultChecked={value.active} />
   </AuditedControlForm>;
 }
 

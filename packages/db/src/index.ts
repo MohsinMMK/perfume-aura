@@ -76,6 +76,7 @@ export {
   createProductVariant,
   updateProduct,
   updateProductVariant,
+  updateVariantPrice,
   archiveProduct,
   reactivateProduct,
   archiveProductVariant,
@@ -83,6 +84,7 @@ export {
   type CreateProductWithInitialVariantInput,
   type UpdateProductInput,
   type UpdateProductVariantInput,
+  type UpdateVariantPriceInput,
   type ProductLifecycleInput,
   type VariantLifecycleInput,
 } from "./product-workflows";

@@ -1,7 +1,8 @@
 import { cache } from "react";
 import type { Money } from "./money";
-import { isPublicCatalogEnabled } from "./catalog-policy";
+import { isOpsPricesEnabled, isPublicCatalogEnabled } from "./catalog-policy";
 import {
+  featuredListingSlugs,
   isListingCollectionSlug,
   listingCollections,
   loadFeaturedListingProducts,
@@ -62,6 +63,10 @@ async function loadStorefrontProducts(): Promise<
     const { loadPublishedProducts } = await import("./public-catalog");
     return loadPublishedProducts();
   }
+  if (isOpsPricesEnabled()) {
+    const { withOpsPrices } = await import("./ops-prices");
+    return withOpsPrices(loadListedWorkbookProducts());
+  }
   return loadListedWorkbookProducts();
 }
 
@@ -86,6 +91,12 @@ export async function getFeaturedProducts(): Promise<
       (product): product is StorefrontProduct => product !== undefined,
     );
   }
+  if (isOpsPricesEnabled()) {
+    const products = await getStorefrontProducts();
+    return featuredListingSlugs.flatMap(
+      (slug) => products.find((product) => product.slug === slug) ?? [],
+    );
+  }
   return loadFeaturedListingProducts();
 }
 
@@ -95,14 +106,17 @@ export async function findStorefrontProduct(
   return (await getStorefrontProducts()).find((product) => product.slug === slug);
 }
 
-export async function findStorefrontVariant(variantId: string): Promise<
+export async function findStorefrontVariant(
+  variantId: string,
+  products?: readonly StorefrontProduct[],
+): Promise<
   | Readonly<{
       product: StorefrontProduct;
       variant: StorefrontVariant;
     }>
   | undefined
 > {
-  for (const product of await getStorefrontProducts()) {
+  for (const product of products ?? (await getStorefrontProducts())) {
     const variant = product.variants.find(
       (candidate) => candidate.id === variantId,
     );
@@ -141,7 +155,9 @@ export async function getStorefrontCollection(slug: string): Promise<Readonly<{
   }
 
   if (!isListingCollectionSlug(slug)) return null;
-  const products = loadListedWorkbookProducts().filter(
+  const products = (
+    isOpsPricesEnabled() ? await getStorefrontProducts() : loadListedWorkbookProducts()
+  ).filter(
     (product) => product.collectionSlug === slug,
   );
   return { ...listingCollections[slug], products };

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { after, before, describe, it, mock } from "node:test";
 import { requireDisposableTestDatabaseUrl } from "../../../packages/db/src/test-database-guard";
 import type { ReviewedPublicationContent } from "./catalog-approval-policy";
@@ -24,6 +25,7 @@ const content: ReviewedPublicationContent = {
 describe("Ops catalog steps", { concurrency: false }, () => {
   let database: typeof import("@perfume-aura/db");
   let catalog: typeof import("./commerce-catalog");
+  let refusal: typeof import("./commerce-refusal");
   let photo: Buffer;
   let served: () => Response;
   const suffix = randomUUID().slice(0, 8);
@@ -34,6 +36,7 @@ describe("Ops catalog steps", { concurrency: false }, () => {
   before(async () => {
     database = await import("@perfume-aura/db");
     catalog = await import("./commerce-catalog");
+    refusal = await import("./commerce-refusal");
     photo = await readFile(new URL("../../storefront/public/images/bottle-50ml.webp", import.meta.url));
     mock.method(globalThis, "fetch", async (input: string) => {
       assert.ok(input.startsWith("https://perfumeaura.com/images/"));
@@ -95,18 +98,39 @@ describe("Ops catalog steps", { concurrency: false }, () => {
   });
 
   it("names every missing step, then none", async () => {
-    const { db, eq, productMedia, productVariants, variantPrices } = database;
+    const { db, eq, productMedia, productVariants, updateVariantPrice, variantPrices } = database;
     assert.deepEqual(await blockers({ ...content, topNotes: [], contentFields: { ...content.contentFields, scentFamily: null } }), [
-      "fill in scent family, top notes", "50 ml has no approved price", "50 ml has no cost", "50 ml has no stock", "a photo is not approved",
+      "fill in scent family, top notes", "50 ml has no price", "50 ml has no cost", "50 ml has no stock", "a photo is not approved",
     ]);
-    await db.insert(variantPrices).values({ variantId, amountMinor: 120_000, approvedAt: new Date(), approvalReference: "price-ok", active: false });
+    const price = { actorUserId: userId, productId, variantId, retailCents: 120_000 };
+    let { version } = await updateVariantPrice({ ...price, expectedVersion: 0, active: false });
     await db.update(productVariants).set({ costCents: 40_000 }).where(eq(productVariants.id, variantId));
     await db.update(productMedia).set({ approvedAt: new Date(), approvalReference: "photo-ok" }).where(eq(productMedia.productId, productId));
     assert.deepEqual(await blockers(), ['50 ml is not "Active for sale"', "50 ml has no stock"]);
-    await db.update(variantPrices).set({ active: true }).where(eq(variantPrices.variantId, variantId));
+    await db.update(variantPrices).set({ approvedAt: null }).where(eq(variantPrices.variantId, variantId));
+    assert.deepEqual(await blockers(content, false), ["50 ml needs its price saved again"], "a row older than the shared price writer");
+    ({ version } = await updateVariantPrice({ ...price, expectedVersion: version, active: true }));
     assert.deepEqual(await blockers(content, false), [], "a product on sale may sell out");
     await db.update(productVariants).set({ quantityOnHand: 3 }).where(eq(productVariants.id, variantId));
     assert.deepEqual(await blockers(), []);
+  });
+
+  it("shows a refused price save as readable text", async () => {
+    // tsx loads the package twice here, and commerce-refusal knows only the
+    // errors of the required copy.
+    const { db, eq, productVariants, updateVariantPrice, pool } =
+      createRequire(import.meta.url)("@perfume-aura/db") as typeof database;
+    const [variant] = await db.select({ version: productVariants.version }).from(productVariants).where(eq(productVariants.id, variantId));
+    assert.ok(variant);
+    const save = (expectedVersion: number, retailCents: number) => refusal.runCommerceChangeFor(() =>
+      updateVariantPrice({ actorUserId: userId, productId, variantId, expectedVersion, retailCents, active: true }));
+    assert.deepEqual(await save(variant.version - 1, 130_000), {
+      ok: false, error: "This variant changed after you opened it. Reload and try again.",
+    });
+    assert.deepEqual(await save(variant.version, 0), {
+      ok: false, error: 'A size on sale needs a price above ₹0. Set a price, or turn off "Active for sale" in the store catalog first.',
+    });
+    await pool.end();
   });
 
   it("lists the product once on its series page and moves it when the series changes", async () => {

@@ -113,7 +113,7 @@ export function CreateProductForm() {
               <Heading level={3}>First variant (SKU)</Heading>
             </legend>
             <Text as="p" color="secondary">
-              Size, cost, and retail. You can add more variants on the product
+              Size, cost and price. You can add more variants on the product
               page.
             </Text>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -161,7 +161,7 @@ export function CreateProductForm() {
                 error={fe("cost")}
               />
               <FormField
-                label="Retail (INR)"
+                label="Price (INR)"
                 name="retail"
                 type="number"
                 required

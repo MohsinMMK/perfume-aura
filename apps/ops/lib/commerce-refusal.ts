@@ -34,7 +34,7 @@ export async function runCommerceChangeFor<T>(change: () => Promise<T>): Promise
     // A restock refusal (more bottles than were sold) is readable as written;
     // ledger and retry errors are not for staff.
     if (error instanceof DomainError && !(error instanceof InventoryError) && error.code !== "DATABASE_RETRY_EXHAUSTED") {
-      return { ok: false, error: `${error.message}.` };
+      return { ok: false, error: /[.!?]$/.test(error.message) ? error.message : `${error.message}.` };
     }
     if (!(error instanceof CommerceRefusal)) throw error;
     const fieldErrors = error.fields.length > 0

@@ -12,7 +12,9 @@ for (const contract of [
   "/etc/khanect/perfume-aura-storefront.env", "b.commit!==process.env.EXPECTED_SOURCE_SHA",
 ]) assert.ok(compose.includes(contract), `missing isolation contract: ${contract}`);
 assert.doesNotMatch(compose, /docker.sock|privileged:|3020:|perfume-aura-ops.env/);
-for (const flag of ["CUSTOMER_AUTH_ENABLED", "INQUIRIES_ENABLED", "PREVIEW_CATALOG", "PUBLIC_RELEASE", "CHECKOUT_RELEASE_APPROVED"])
+const previewCompose = readFileSync(`${prefix}compose.preview.yaml`, "utf8");
+assert.ok(previewCompose.includes('STOREFRONT_OPS_PRICES: "false"'));
+for (const flag of ["CUSTOMER_AUTH_ENABLED", "INQUIRIES_ENABLED", "PREVIEW_CATALOG", "PUBLIC_RELEASE", "OPS_PRICES", "CHECKOUT_RELEASE_APPROVED"])
   assert.ok(compose.includes(`STOREFRONT_${flag}: "false"`));
 
 const sshCommand = `${prefix}deploy-ssh.sh`;

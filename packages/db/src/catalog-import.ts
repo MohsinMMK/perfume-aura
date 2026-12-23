@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Pool, type PoolClient } from "pg";
+import { parseCsvRows, type CsvRow } from "./catalog-csv";
+import { deterministicUuid } from "./catalog-identity";
 import { validateServiceabilityRow, type ServiceabilityRowInput } from "./serviceability-rules";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -12,8 +14,6 @@ const templateRoot = process.env.CATALOG_TEMPLATE_ROOT
   : resolve(repositoryRoot, "data/catalog/templates");
 const apply = process.argv.includes("--apply");
 const dryRun = process.argv.includes("--dry-run") || !apply;
-
-type CsvRow = Record<string, string>;
 
 export type ApprovedPublicUrlManifest = Readonly<{
   schemaVersion: 1;
@@ -40,36 +40,8 @@ const inputs = {
   },
 } as const;
 
-function parseCsv(input: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let index = 0; index < input.length; index += 1) {
-    const character = input[index];
-    if (quoted) {
-      if (character === '"') {
-        if (input[index + 1] === '"') { field += '"'; index += 1; }
-        else quoted = false;
-      } else field += character;
-    } else if (character === '"') {
-      assert.equal(field, "", "quote must begin a CSV field"); quoted = true;
-    } else if (character === ",") { row.push(field); field = ""; }
-    else if (character === "\n") { row.push(field.replace(/\r$/, "")); rows.push(row); row = []; field = ""; }
-    else field += character;
-  }
-  assert.equal(quoted, false, "CSV contains an unterminated quote");
-  if (field !== "" || row.length > 0) { row.push(field.replace(/\r$/, "")); rows.push(row); }
-  return rows.filter((candidate) => candidate.some((value) => value !== ""));
-}
-
 async function loadRows(path: string, headers: readonly string[]): Promise<CsvRow[]> {
-  const [actualHeaders, ...rows] = parseCsv(await readFile(path, "utf8"));
-  assert.deepEqual(actualHeaders, headers, `${path} headers changed`);
-  return rows.map((values, index) => {
-    assert.equal(values.length, headers.length, `${path}:${index + 2} has the wrong field count`);
-    return Object.fromEntries(headers.map((header, column) => [header, values[column] ?? ""]));
-  });
+  return parseCsvRows(await readFile(path, "utf8"), headers, path);
 }
 
 function required(row: CsvRow, key: string): string {
@@ -97,13 +69,6 @@ function nullable(value: string | undefined): string | null {
 function notes(value: string | undefined): string[] | null {
   const parsed = value?.split("|").map((note) => note.trim()).filter(Boolean) ?? [];
   return parsed.length > 0 ? [...new Set(parsed)] : null;
-}
-
-function deterministicUuid(key: string): string {
-  const hex = createHash("sha256").update(key).digest("hex").slice(0, 32).split("");
-  hex[12] = "4";
-  hex[16] = ["8", "9", "a", "b"][Number.parseInt(hex[16] ?? "0", 16) % 4] ?? "8";
-  return `${hex.slice(0, 8).join("")}-${hex.slice(8, 12).join("")}-${hex.slice(12, 16).join("")}-${hex.slice(16, 20).join("")}-${hex.slice(20).join("")}`;
 }
 
 function createApprovedPublicUrlManifest(
@@ -292,16 +257,26 @@ async function upsertPublication(client: PoolClient, productId: string, row: Csv
 async function upsertVariant(client: PoolClient, productIds: Map<string, string>, row: CsvRow, manifestDigest: string): Promise<void> {
   const productId = productIds.get(required(row, "product_key")); assert.ok(productId);
   const sku = required(row, "sku"); const size = integer(row, "size_ml", 1);
-  const conflict = await client.query<{ id: string; product_id: string; size_ml: number }>("SELECT id, product_id, size_ml FROM product_variants WHERE sku=$1 OR (product_id=$2 AND size_ml=$3) FOR UPDATE", [sku, productId, size]);
+  // Also matched by ID: Ops can rename and resize a variant this importer created.
+  const newId = deterministicUuid(`variant:${sku}`);
+  const conflict = await client.query<{ id: string; product_id: string; size_ml: number; retail_cents: number }>("SELECT id, product_id, size_ml, retail_cents FROM product_variants WHERE sku=$1 OR (product_id=$2 AND size_ml=$3) OR id=$4 FOR UPDATE", [sku, productId, size, newId]);
   assert.ok(conflict.rows.every((existing) => existing.product_id === productId && existing.size_ml === size), `SKU or size conflict for ${sku}`);
   assert.ok(conflict.rows.length <= 1, `SKU and size resolve to different variants for ${sku}`);
-  const id = conflict.rows[0]?.id ?? deterministicUuid(`variant:${sku}`);
+  const saved = conflict.rows[0];
+  const id = saved?.id ?? newId;
+  const retail = integer(row, "retail_amount_minor", 1);
+  if (saved) {
+    const price = await client.query<{ amount_minor: number }>("SELECT amount_minor FROM variant_prices WHERE variant_id=$1 FOR UPDATE", [id]);
+    for (const current of [saved.retail_cents, price.rows[0]?.amount_minor ?? retail]) {
+      assert.equal(current, retail, `price changed for ${sku}; change prices in Ops instead`);
+    }
+  }
   await client.query(`INSERT INTO product_variants (id, product_id, sku, size_ml, cost_cents, retail_cents, reorder_level, status)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO UPDATE SET sku=excluded.sku, size_ml=excluded.size_ml, cost_cents=excluded.cost_cents, retail_cents=excluded.retail_cents, reorder_level=excluded.reorder_level, status=excluded.status, version=product_variants.version+1, updated_at=now()`, [
-      id, productId, sku, size, integer(row, "cost_amount_minor", 0), integer(row, "retail_amount_minor", 1), integer(row, "reorder_level", 0), boolean(row, "active") ? "active" : "archived",
+      id, productId, sku, size, integer(row, "cost_amount_minor", 0), retail, integer(row, "reorder_level", 0), boolean(row, "active") ? "active" : "archived",
     ]);
   await client.query(`INSERT INTO variant_prices (variant_id, currency, amount_minor, approved_at, approval_reference, active)
-    VALUES ($1,'INR',$2,now(),$3,$4) ON CONFLICT (variant_id) DO UPDATE SET amount_minor=excluded.amount_minor, approved_at=excluded.approved_at, approval_reference=excluded.approval_reference, active=excluded.active, updated_at=now()`, [id, integer(row, "retail_amount_minor", 1), required(row, "price_approval_reference"), boolean(row, "active")]);
+    VALUES ($1,'INR',$2,now(),$3,$4) ON CONFLICT (variant_id) DO UPDATE SET amount_minor=excluded.amount_minor, approved_at=excluded.approved_at, approval_reference=excluded.approval_reference, active=excluded.active, updated_at=now()`, [id, retail, required(row, "price_approval_reference"), boolean(row, "active")]);
   await applyOpeningStock(client, { manifestDigest, openingStock: integer(row, "opening_stock", 0), sku, variantId: id });
 }
 

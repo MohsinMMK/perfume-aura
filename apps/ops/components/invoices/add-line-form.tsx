@@ -111,7 +111,7 @@ export function AddInvoiceLineForm({
               step="0.01"
               required
               defaultValue="0"
-              placeholder="0 = use retail for SKU"
+              placeholder="0 = use the SKU price"
               min={0}
               error={fieldErrors.unitPrice?.[0]}
             />

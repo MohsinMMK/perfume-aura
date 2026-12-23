@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 import { Field } from "@astryxdesign/core/Field";
-import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { NumberInput, type NumberInputEntryError } from "@astryxdesign/core/NumberInput";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -63,6 +63,10 @@ function useFieldValue<T extends FormControl>(
 
   return {
     attach: ref,
+    // Text the number field rejects is posted as the last good number, so the
+    // browser must stop the submit instead of saving an old value as if new.
+    setEntryError: (rejected: boolean) =>
+      control?.setCustomValidity(rejected ? "Enter a number." : ""),
     value: isControlled ? String(value) : ownValue,
     update,
   };
@@ -135,6 +139,8 @@ export function FormField({
       labelTooltip: hint,
       "aria-describedby": describedBy,
       autoComplete,
+      onEntryErrorChange: (entryError: NumberInputEntryError | null) =>
+        field.setEntryError(entryError !== null),
       containerClassName: cn(className),
       controlClassName: cn(inputClassName),
     };

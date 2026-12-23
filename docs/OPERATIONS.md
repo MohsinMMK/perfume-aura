@@ -482,10 +482,29 @@ Read the secret from the root-owned env on the VPS; never paste it in chat or
 logs.
 
 The storefront release switches in the env file have no effect:
-`deploy/storefront-vps/compose.yaml` sets all six to `"false"`, and a CI deploy
+`deploy/storefront-vps/compose.yaml` sets every one to `"false"`, and a CI deploy
 does not install a new Compose file. Opening one, `STOREFRONT_POLICIES_PUBLISHED`
 included, needs a reviewed change to that file (and `test-contract.mjs`), the
-file installed on the VPS, then a deploy.
+file installed on the VPS, then a deploy. `STOREFRONT_OPS_PRICES` is switched the
+same way.
+
+### Launch perfumes and prices in Ops
+
+Two steps, each with its own owner approval. Neither opens checkout.
+
+1. **Load the 114 perfumes.** Take a pgBackRest backup and prove the Inspired
+   and Signature series are active. Run `pnpm -s catalog:seed-ops` (it never
+   connects to a database), review the SQL and record its SHA-256. Pipe that
+   exact file as the owner role to `psql -X -At --set=ON_ERROR_STOP=1`. It is one
+   transaction, only inserts and stops on any clash. Expect 114 products, 322
+   sizes with equal shop and website prices, zero cost and stock, provisional
+   SKUs and nothing published.
+2. **Switch the website to Ops prices.** Compare all 322 Ops prices with the live
+   site first, and prove the running storefront can read `variant_prices` through
+   its own pooler and role. Then change the Compose switch as above. Compare the
+   live prices again. To go back, set the switch to `"false"` and deploy; the
+   website then shows the file prices, so update the file first if Ops prices
+   have changed.
 
 ## Delivery and payment providers
 

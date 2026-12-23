@@ -50,6 +50,12 @@ describe("direct operations action capability boundaries", () => {
       ].map((action) => ({ ...action, source: commerce, capability: "commerce.shipments.update" })),
       {
         source: commerce,
+        name: "updateCatalogVariantPriceAction",
+        capability: "catalog.manage-commercials",
+        input: "catalogVariantPriceSchema.safeParse",
+      },
+      {
+        source: commerce,
         name: "requestRefundAction",
         capability: "commerce.refunds.manage",
         input: "refundRequestSchema.safeParse",

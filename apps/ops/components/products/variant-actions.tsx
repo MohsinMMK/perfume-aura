@@ -14,6 +14,9 @@ import {
 } from "@astryxdesign/core/Layout";
 import { useToast } from "@astryxdesign/core/Toast";
 import { FormField } from "@/components/form-field";
+import { PriceChangeDialog } from "@/components/price-change-dialog";
+import { describePriceChange, formNumber } from "@/lib/price-change";
+import type { UpdateVariantInput } from "@perfume-aura/validators";
 import {
   archiveVariantAction,
   reactivateVariantAction,
@@ -21,6 +24,11 @@ import {
   type VariantRow,
 } from "@/lib/products";
 import { VariantStockDialogs } from "@/components/stock/variant-stock-dialogs";
+
+type VariantEdit = Omit<
+  UpdateVariantInput,
+  "productId" | "variantId" | "expectedVersion"
+>;
 
 type Props = {
   productId: string;
@@ -40,6 +48,11 @@ export function VariantActions({
   const formId = useId();
   const [version, setVersion] = useState(variant.version);
   const [editOpen, setEditOpen] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState<{
+    edit: VariantEdit;
+    change: string;
+  } | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [lifecycleOpen, setLifecycleOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,25 +65,44 @@ export function VariantActions({
   }
 
   const archiving = variant.status === "active";
+  const savedPaise = variant.retailCents;
 
-  async function onEdit(event: FormEvent<HTMLFormElement>) {
+  function onEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    const edit: VariantEdit = {
+      sku: String(form.get("sku") ?? "").trim(),
+      barcode: String(form.get("barcode") ?? "").trim(),
+      sizeMl: Number(form.get("sizeMl")),
+      cost: formNumber(form.get("cost")),
+      retail: formNumber(form.get("retail")),
+      reorderLevel: Number(form.get("reorderLevel")),
+    };
+    const change = describePriceChange({
+      sizeMl: edit.sizeMl,
+      fromPaise: savedPaise,
+      toRupees: edit.retail,
+    });
+    if (change) {
+      setPendingEdit({ edit, change });
+      setConfirmOpen(true);
+      return;
+    }
+    void saveEdit(edit);
+  }
+
+  async function saveEdit(edit: VariantEdit) {
     setPending(true);
     setError(null);
     setFieldErrors({});
-    const form = new FormData(event.currentTarget);
     let result: Awaited<ReturnType<typeof updateVariantAction>>;
     try {
       result = await updateVariantAction({
         productId,
         variantId: variant.id,
         expectedVersion: version,
-        sku: String(form.get("sku") ?? "").trim(),
-        barcode: String(form.get("barcode") ?? "").trim(),
-        sizeMl: Number(form.get("sizeMl")),
-        cost: Number(form.get("cost")),
-        retail: Number(form.get("retail")),
-        reorderLevel: Number(form.get("reorderLevel")),
+        ...edit,
       });
     } catch {
       const message = "The variant update could not be completed";
@@ -162,6 +194,14 @@ export function VariantActions({
         size="sm"
         onClick={() => setEditOpen(true)}
       />
+      <PriceChangeDialog
+        change={pendingEdit?.change ?? ""}
+        isOpen={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        onConfirm={() => {
+          if (pendingEdit) void saveEdit(pendingEdit.edit);
+        }}
+      />
       <Dialog
         isOpen={editOpen}
         onOpenChange={onEditOpenChange}
@@ -233,7 +273,7 @@ export function VariantActions({
                   error={fieldError("cost")}
                 />
                 <FormField
-                  label="Retail (INR)"
+                  label="Price (INR)"
                   name="retail"
                   id={`${formId}-retail`}
                   type="number"

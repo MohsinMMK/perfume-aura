@@ -15,7 +15,7 @@ import { AddToCart } from "@/components/add-to-cart";
 import { ProductCard } from "@/components/product-card";
 import { findStorefrontProduct, getStorefrontProducts } from "@/lib/catalog";
 import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, lowestPrice } from "@/lib/money";
 import { loadApprovedProductReviews } from "@/lib/public-catalog";
 import {
   createProductStructuredData,
@@ -70,7 +70,7 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
   ]);
   if (!product) notFound();
 
-  const firstPrice = product.variants.find((variant) => variant.price)?.price;
+  const fromPrice = lowestPrice(product.variants.map((variant) => variant.price));
   const [allProducts, approvedReviews] = await Promise.all([
     getStorefrontProducts(),
     product.publicationState === "published" ? loadApprovedProductReviews(product.id) : Promise.resolve([]),
@@ -135,7 +135,7 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
               </h1>
               <p className="aura-product-summary mt-2 hidden max-w-xl text-xs leading-4 text-[color:rgb(245_228_199_/_62%)] min-[360px]:line-clamp-2 sm:mt-3 sm:block sm:text-sm sm:leading-6 lg:mx-auto lg:max-w-[30rem]">{product.summary}</p>
             </div>
-            <p className="font-display mt-3 text-2xl sm:mt-4 sm:text-4xl lg:mt-5 lg:px-2">{firstPrice ? `From ${formatMoney(firstPrice)}` : "Price not available yet"}</p>
+            <p className="font-display mt-3 text-2xl sm:mt-4 sm:text-4xl lg:mt-5 lg:px-2">{fromPrice ? `From ${formatMoney(fromPrice)}` : "Price not available yet"}</p>
 
             <div className="aura-product-purchase-grid mt-3 grid min-h-0 flex-1 grid-cols-2 gap-[var(--aura-gap)] sm:mt-5 sm:flex-none lg:mt-6">
               <div className="hidden min-h-28 flex-col justify-between rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] p-4 sm:flex lg:min-h-40 lg:p-5">

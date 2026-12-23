@@ -133,7 +133,7 @@ export function CatalogPublicationForm({ initial }: Readonly<{ initial: CatalogP
                 ]}
               />
               <FormField label="Featured rank" name="featuredRank" type="number" min={0} defaultValue={initial.featuredRank ?? ""} />
-              <Text as="p" color="secondary" className="sm:col-span-2">Approval and publication fail closed until every active variant has an approved price reference and approved product media exists. Changed customer-facing copy must first be saved as Draft with legal and content approvals cleared.</Text>
+              <Text as="p" color="secondary" className="sm:col-span-2">Approval and publication fail closed until every active size has a price and is active for sale, and approved product media exists. Changed customer-facing copy must first be saved as Draft with legal and content approvals cleared.</Text>
               {error ? <div className="sm:col-span-2"><Banner status="error" title={error} role="alert" /></div> : null}
               {message ? <div className="sm:col-span-2"><Banner status="success" title={message} role="status" /></div> : null}
             </div>

@@ -55,7 +55,12 @@ No static marketing app, generated storefront branch, root `tsconfig.json`, or
 `turbo.json` remains.
 
 - Until `STOREFRONT_PUBLIC_RELEASE=true`, `/shop` is the workbook listing in
-  `apps/storefront/lib/listing-catalog.ts`, not the database projection.
+  `apps/storefront/lib/listing-catalog.ts`, not the database projection. With
+  `STOREFRONT_OPS_PRICES=true`, `lib/ops-prices.ts` replaces only its prices with
+  active, approved `variant_prices`, joined by the IDs in
+  `packages/db/src/catalog-identity.ts` plus size. It has its own two-connection
+  pool and a 2 s limit, keeps the last good prices on error, and never falls
+  back to the file price.
 - Public catalog queries omit cost, raw stock, internal notes, and archives.
 - Cart cookie is `pa_storefront_cart`. Customer cookies use prefix `pa_customer`.
 - `www` → apex is `apps/storefront/next.config.ts` `redirects()` (`permanent:
@@ -335,6 +340,12 @@ saved before the next call.
 Catalog: `lib/commerce-catalog.ts` owns the product photo, the publication
 blockers and series-page placement. Refusals reach staff through
 `runCommerceChangeFor` (`lib/commerce-refusal.ts`); anything else stays generic.
+Prices: `writeVariantPriceInTransaction` (`packages/db/src/variant-price.ts`) is
+the only writer of a price in Ops. It sets `product_variants.retail_cents` (shop,
+invoices, finance) and `variant_prices.amount_minor` (website, checkout; the only
+one the storefront role can read) to one amount and audits the change. The
+importer refuses to change a saved price, and `pnpm catalog:seed-ops` prints
+insert-only SQL.
 The storefront's `commercePolicyIssues` (`lib/commerce-policy.ts`) is the one
 list of settings that block checkout; the launch check reads it too.
 The storefront reads shipments only through `lib/customer-orders.ts`, whose
