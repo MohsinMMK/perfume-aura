@@ -13,6 +13,7 @@ import { sendInquiryNotification } from "./customer-mail";
 
 export async function drainInquiryNotificationOutbox(input: Readonly<{
   limit?: number;
+  isOutOfTime?: () => boolean;
   now?: Date;
   sendImplementation?: typeof sendInquiryNotification;
 }> = {}): Promise<Readonly<{ failed: number; sent: number }>> {
@@ -55,7 +56,23 @@ export async function drainInquiryNotificationOutbox(input: Readonly<{
 
   let sent = 0;
   let failed = 0;
-  for (const claim of claimed) {
+  for (const [index, claim] of claimed.entries()) {
+    if (input.isOutOfTime?.()) {
+      // Hand the rest back untried, so the next run sends them without waiting.
+      for (const untried of claimed.slice(index)) {
+        await db.update(inquiryNotificationOutbox).set({
+          status: untried.attemptCount > 1 ? "failed" : "pending",
+          attemptCount: untried.attemptCount - 1,
+          leaseExpiresAt: null,
+          updatedAt: new Date(),
+        }).where(and(
+          eq(inquiryNotificationOutbox.id, untried.id),
+          eq(inquiryNotificationOutbox.status, "processing"),
+          eq(inquiryNotificationOutbox.attemptCount, untried.attemptCount),
+        ));
+      }
+      break;
+    }
     const [notification] = await db
       .select({
         businessName: commerceInquiries.businessName,

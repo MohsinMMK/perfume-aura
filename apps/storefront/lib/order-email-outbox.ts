@@ -105,6 +105,7 @@ async function mailExtras(
 export async function drainOrderEmailOutbox(input: Readonly<{
   now?: Date;
   limit?: number;
+  isOutOfTime?: () => boolean;
   sendImplementation?: typeof sendCommerceOrderEmail;
   sendAlertImplementation?: typeof sendStaffOrderAlert;
 }> = {}): Promise<Readonly<{ sent: number; failed: number }>> {
@@ -148,7 +149,23 @@ export async function drainOrderEmailOutbox(input: Readonly<{
 
   let sent = 0;
   let failed = 0;
-  for (const claim of claimed) {
+  for (const [index, claim] of claimed.entries()) {
+    if (input.isOutOfTime?.()) {
+      // Hand the rest back untried, so the next run sends them without waiting.
+      for (const untried of claimed.slice(index)) {
+        await db.update(notificationOutbox).set({
+          status: untried.attemptCount > 1 ? "failed" : "pending",
+          attemptCount: untried.attemptCount - 1,
+          leaseExpiresAt: null,
+          updatedAt: new Date(),
+        }).where(and(
+          eq(notificationOutbox.id, untried.id),
+          eq(notificationOutbox.status, "processing"),
+          eq(notificationOutbox.attemptCount, untried.attemptCount),
+        ));
+      }
+      break;
+    }
     const [message] = await db.select({
       kind: notificationOutbox.kind,
       eventType: commerceOrderEvents.eventType,

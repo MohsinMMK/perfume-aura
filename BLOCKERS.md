@@ -174,6 +174,11 @@ to `true` in the same release that opens checkout, and install the
 those jobs close unpaid orders, release their stock and send the order emails. Set
 `STOREFRONT_INQUIRY_EMAIL_ENABLED` when the contact form opens.
 
+Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random characters) and
+`STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which Caddy sets from
+Cloudflare's address) in the root-owned storefront env. Neither is set yet, so
+the cart has no limit per address.
+
 Before asking for approval, run the
 [launch check](docs/OPERATIONS.md#launch-check); `isReadyToOpen` must be `true`.
 Opening the public catalog replaces the 114 listed scents with only the products
