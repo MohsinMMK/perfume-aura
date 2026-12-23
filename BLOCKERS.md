@@ -151,6 +151,8 @@ Defects to fix before accounts or checkout open:
 - **Backups:** copy the pgBackRest backups and the cipher passphrase off the
   VPS. No runbook yet covers rebuilding the VPS itself.
 - **Ops security:** sign in to Ops and enroll TOTP, then prove staff denial.
+- **Try photo upload in Ops:** live, but tried only on a local copy. Sign in,
+  upload one real photo and approve it.
 - **Automated database release:** install it on the VPS and set
   `VPS_DATABASE_AUTO_RELEASE_ENABLED`. Until then every migration is applied
   by hand.
