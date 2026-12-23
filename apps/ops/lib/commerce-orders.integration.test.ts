@@ -940,6 +940,11 @@ describe("Ops order handling", { concurrency: false }, () => {
       const refunded = await back({ paymentState: "refunded" });
       await assert.rejects(sendAgain(refunded.orderId), isRefusal(/has their money back/));
 
+      const partRefunded = await back({ paymentState: "partially_refunded" });
+      await assert.rejects(sendAgain(partRefunded.orderId), isRefusal(/Part of the customer's money has gone back/));
+      assert.equal((await readDetail(partRefunded.orderNumber)).canSendAgain, false);
+      assert.deepEqual(await onHand(partRefunded.variantIds), [5, 4], "a refusal takes nothing");
+
       const refunding = await back();
       await refundModule.prepareRefund(refundInput(refunding.orderId, 100), ownerId);
       await assert.rejects(sendAgain(refunding.orderId), isRefusal(/refund for this order is on its way/));

@@ -47,7 +47,8 @@ export function readOrderResendForm(formData: FormData) {
 /**
  * Takes the order's bottles from ready stock and puts the order back to be
  * packed, in one transaction with the order row locked first. The returned
- * parcel must be back at the shop and its money still here.
+ * parcel must be back at the shop and all of its money still here: every bottle
+ * goes out again, so one already paid back would be given away.
  *
  * The same shipment row starts over; its earlier trip stays in
  * `shipment_events`. Everything keyed "once per order" is keyed by the number
@@ -77,7 +78,10 @@ export async function sendOrderAgain(input: OrderResendInput, actorUserId: strin
     const [received] = await tx.select({ id: commerceOrderEvents.id }).from(commerceOrderEvents)
       .where(eq(commerceOrderEvents.idempotencyKey, `parcel-received:${order.id}${orderRoundSuffix(earlierResends)}`)).limit(1);
     if (!received) throw new CommerceRefusal("Receive the returned parcel first, then send it again.");
-    if (order.paymentState !== "paid" && order.paymentState !== "partially_refunded") {
+    if (order.paymentState === "partially_refunded") {
+      throw new CommerceRefusal("Part of the customer's money has gone back, so the whole order cannot be sent again. Refund the rest instead.");
+    }
+    if (order.paymentState !== "paid") {
       throw new CommerceRefusal("The customer has their money back, so this order cannot be sent again.");
     }
     const [openRefund] = await tx.select({ id: commerceRefunds.id }).from(commerceRefunds)

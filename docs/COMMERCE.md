@@ -797,8 +797,9 @@ bottles of each item are fit to sell and restocks only those. Neither sends a
 refund; that stays a separate `commerce.refunds.manage` action.
 
 Sending again (`commerce.shipments.update`): once an RTO parcel is received
-back, staff may send the same order again while the customer's money is still
-here, no refund or return is open and enough ready bottles are on the shelf.
+back, staff may send the same order again while all of the customer's money is
+still here, no refund or return is open and enough ready bottles are on the
+shelf. A part-refunded order cannot be sent again: every bottle would go out.
 The bottles leave stock at once, the order goes back to processing with an
 empty shipment, and the customer gets the shipping emails again. It can be
 repeated. The earlier trip stays in the history.

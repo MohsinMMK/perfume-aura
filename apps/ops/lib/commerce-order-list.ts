@@ -105,7 +105,7 @@ const hasRefund = (isWithCashfree: boolean) => sql`EXISTS (
 /** A returned order `sendOrderAgain` would accept, apart from the bottles it needs. */
 export const canSendAgain = sql<boolean>`(${commerceOrders.status} = 'returned'
   AND coalesce(${shipments.status} = 'rto', false) AND NOT ${awaitsParcel}
-  AND ${commerceOrders.paymentState} IN ('paid', 'partially_refunded')
+  AND ${commerceOrders.paymentState} = 'paid'
   AND NOT ${hasRefund(true)} AND NOT ${hasRefund(false)}
   AND NOT EXISTS (
     SELECT 1 FROM commerce_returns AS open_return
