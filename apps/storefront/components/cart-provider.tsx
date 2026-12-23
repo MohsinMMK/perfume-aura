@@ -137,11 +137,8 @@ export function CartProvider({
   const addItem = useCallback(
     async (variantId: string, count = 1) => {
       // The server stores totals, so an unread cart must be read before adding.
-      const quantityIn = ({ lines }: CartSnapshot) =>
-        lines.find((line) => line.variantId === variantId)?.quantity ?? 0;
-      let inCart = quantityIn(cart ?? (await refreshCart()));
-      // Another tab may have emptied the cart, so ask the server before refusing.
-      if (inCart + count > 10) inCart = quantityIn(await refreshCart());
+      const { lines } = cart ?? (await refreshCart());
+      const inCart = lines.find((line) => line.variantId === variantId)?.quantity ?? 0;
       if (inCart + count > 10) {
         throw new Error(`Your cart already has ${inCart} of this size. 10 is the most per size.`);
       }

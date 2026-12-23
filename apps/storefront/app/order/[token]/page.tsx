@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order status", robots: noIndexRobots };
 
 const headings: Readonly<Record<string, string>> = {
-  pending: "We are waiting for payment confirmation.",
+  pending: "This order is awaiting payment.",
   shipped: "Your order is on its way.",
   delivered: "Your order was delivered.",
   cancelled: "This order is closed.",
