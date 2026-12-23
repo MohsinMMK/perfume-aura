@@ -178,8 +178,8 @@ No Perfume Aura Web App remains on Hostinger: the `perfumeaura.com` and
 Business plan serves nothing: checked on 2026-12-24, `khanect.com` and
 `alarifgeneralhospital.com` run on Cloudflare Workers and `mobitron.in` on the
 VPS. Hostinger deletes the plan's old data on 2027-01-01 unless it is renewed;
-no renewal is needed. Keep the Hostinger account: it holds those three domain
-registrations.
+no renewal is needed. Keep the Hostinger account: it holds the VPS and those
+three domain registrations.
 The owner holds an offline files-only plan backup (2026-12-11 snapshot, no
 databases or mail). It includes the retired Perfume Aura Web App env files,
 so keep it private and never reuse its credentials.
