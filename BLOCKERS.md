@@ -7,8 +7,9 @@ outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
-**Where things stand (2026-12-23):** both sites are live with every commerce
-and staff flag off. Customer accounts (sign-up, password reset, settings,
+**Where things stand (2026-12-24):** both sites are live with every commerce
+and staff flag off. The terms, shipping, returns and privacy pages are public.
+Customer accounts (sign-up, password reset, settings,
 addresses, orders), checkout, Cashfree UPI with payment recovery, order
 tracking and Ops order handling from payment through delivery, cancellation,
 returns, sending again and refund are built, as are Shiprocket booking, photo
@@ -37,20 +38,14 @@ wallets or submit KYC. These steps are yours.
 4. **Telangana PIN list:** 671 PINs are ready for the owner's review, not
    loaded (user's file `telangana-pins-for-review.csv`, from the 2026-01-07
    India Post directory). Once Shiprocket confirms the route (step 3), replace
-   the placeholder 1–15 days, approve the list and import it in Ops → Website
+   the placeholder 1–15 days (stay inside it: the shipping page promises 1 to
+   15 business days), approve the list and import it in Ops → Website
    settings. Until then checkout delivers nowhere. When rebuilding it: 17 PINs
    the tool sets aside as shared are Telangana, each with one mistyped office
    from another district; 531149, 535559 and 825132 are not; 500108 (Hyderabad
    airport) is wrongly marked Andhra Pradesh; "Parkal" is not a district.
-5. **Policy pages** (Cashfree reviews the live site, so do this before Cashfree
-   KYC): put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
-   storefront env. Then an engineer opens `STOREFRONT_POLICIES_PUBLISHED` in
-   Compose; the env file alone changes nothing
-   ([Operations](docs/OPERATIONS.md#launch-check)).
-   The shipping page says 1 to 15 business days by PIN code; keep every PIN's
-   range inside that.
-6. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510). KYC can
-   start once the policy pages are live (step 5).
+5. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510). The policy
+   pages they review are live, so KYC can start (step 6).
    - `Inspired by <brand>` is "not a concern by itself", but this is not
      approval: they review the listings and the business after KYC and may still
      refuse.
@@ -65,12 +60,12 @@ wallets or submit KYC. These steps are yours.
      the same day needs approval. They list no weekly or monthly schedule. Both
      points were asked on the same ticket on 2026-12-23; waiting for the reply.
      Confirm in the first live settlement.
-7. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
+6. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
    business proofs (Udyam is free), then the bank account and submit.
-8. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
+7. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
    origins for project `perfume-aura-signin` and publish the consent screen.
    No real Google sign-in has been tested.
-9. **Outgoing email:** pick Resend, Brevo or Hostinger mail (all three are
+8. **Outgoing email:** pick Resend, Brevo or Hostinger mail (all three are
    accepted by the code), add its SPF and DKIM to DNS, then set
    `CUSTOMER_SMTP_*`, `CUSTOMER_INQUIRY_NOTIFICATION_TO` and the Ops `SMTP_*`.
 
@@ -80,8 +75,8 @@ wallets or submit KYC. These steps are yours.
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, no API user, brand name and logo empty |
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
-| Google OAuth | Project exists; consent screen in testing | Origin and publishing (§1.8) |
-| Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Configured, **not yet tested** (§1.1) |
+| Google OAuth | Project exists; consent screen in testing | Origin and publishing (§1.7) |
+| Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Cloudflare accepts mail for `support@` and refuses other names; forwarding to Gmail **not yet tested** (§1.1). The policy pages now show this address |
 | Mail send | None. DMARC is `p=reject`, SPF covers only Cloudflare routing | Provider choice, SPF merge and DKIM |
 
 ## 3. Engineering: next work
@@ -93,7 +88,7 @@ Built, waiting on a provider or an account:
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
   the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
   `CASHFREE_CLIENT_SECRET`. Set them with the storefront's once Cashfree
-  approves the account (§1.7), then prove one sandbox refund and one
+  approves the account (§1.6), then prove one sandbox refund and one
   cancellation; tests use a stand-in for the Cashfree API.
 - **Rejected refunds:** when Cashfree refuses a refund request outright, Ops
   treats it like an unanswered one: the amount stays reserved and only "Send

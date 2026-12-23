@@ -29,6 +29,13 @@ it("drops every closed-store answer once checkout is open", () => {
   assert.equal(createFaqItems(true).length, createFaqItems(false).length);
 });
 
+it("stops promising the policies once they are published", () => {
+  const published = createFaqItems(false, true).map((item) => item.answer).join("\n");
+  assert.doesNotMatch(published, /will be published|policy details/iu);
+  assert.match(published, /It will cost ₹99, and be free on orders of ₹2,000 or more/u);
+  assert.match(published, /Online checkout is not available/u);
+});
+
 it("uses the exact header bottle geometry for the square favicon", async () => {
   const original = await readFile(new URL("../public/brand/perfume-aura-icon.svg", import.meta.url), "utf8");
   const favicon = await readFile(new URL("../public/favicon.svg", import.meta.url), "utf8");

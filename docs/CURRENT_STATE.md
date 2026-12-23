@@ -93,8 +93,8 @@ outside it is still open.
   browser reach Cashfree, all closed; the PIN-first checkout, the address book
   of up to 10 addresses,
   Telangana-only per-PIN delivery (the public PIN check stays 404 while flags
-  are closed), the cart drawer loading after the page, the hidden policy drafts (`STOREFRONT_POLICIES_PUBLISHED`
-  false) worded for 1 to 15 business days by PIN, order times in IST, and
+  are closed), the cart drawer loading after the page, the public policy pages (`STOREFRONT_POLICIES_PUBLISHED`
+  true) worded for 1 to 15 business days by PIN, order times in IST, and
   `/checkout` 404 while checkout is closed. Storefront and Ops acceptance
   pass.
 - Markdown-only changes must not deploy. Storefront-only releases must not
@@ -119,12 +119,14 @@ production verifier run (see Operations).
 
 All remain false: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
-`STOREFRONT_INQUIRIES_ENABLED`, `STOREFRONT_POLICIES_PUBLISHED`,
+`STOREFRONT_INQUIRIES_ENABLED`,
 `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`,
 `STOREFRONT_INQUIRY_EMAIL_ENABLED`,
 `OPS_TWO_FACTOR_REQUIRED`, and
 `OPS_STAFF_INVITES_ENABLED`.
-Database checkout must also remain disabled.
+Database checkout must also remain disabled. `STOREFRONT_POLICIES_PUBLISHED` is
+true: the policy pages are public, with the operator's legal name from the
+root-owned env.
 
 Production Compose explicitly keeps `STOREFRONT_PREVIEW_CATALOG=false` along
 with the other storefront release locks; discovery catalog acceptance passes.

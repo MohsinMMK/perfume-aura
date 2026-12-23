@@ -517,9 +517,9 @@ Read the secret from the root-owned env on the VPS; never paste it in chat or
 logs.
 
 The storefront release switches in the env file have no effect:
-`deploy/storefront-vps/compose.yaml` sets each of them to `"false"`, and a CI deploy
-does not install a new Compose file. Opening one, `STOREFRONT_POLICIES_PUBLISHED`
-included, needs a reviewed change to that file (and `test-contract.mjs`), the
+`deploy/storefront-vps/compose.yaml` sets each of them, all `"false"` except
+`STOREFRONT_POLICIES_PUBLISHED`, and a CI deploy does not install a new Compose
+file. Changing one needs a reviewed change to that file (and `test-contract.mjs`), the
 file installed on the VPS, then a deploy. `STOREFRONT_OPS_PRICES` is not a release
 switch; it is `"true"` there and is changed the same way.
 

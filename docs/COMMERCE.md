@@ -637,11 +637,12 @@ slides plus editorial studies.
 - Persistent labels, visible focus, inert closed drawers, 44px targets.
 - Cart cookie `pa_storefront_cart`. Quantity 0–10. Browser mutations require
   the exact storefront `Origin`; cross-site Fetch Metadata is `403`.
-- Policy pages (`/terms`, `/shipping`, `/returns`, `/privacy`) are shells until
-  the owner approves their text and sets `STOREFRONT_POLICIES_PUBLISHED=true`
-  with `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the runtime env. Then
-  they render the Telangana-only text in `lib/policy-content.ts`, including
-  ₹99/₹2,000. `/contact` adds the operator, email and Grievance Officer.
+- Policy pages (`/terms`, `/shipping`, `/returns`, `/privacy`) are public,
+  approved by the owner on 2026-12-24. `STOREFRONT_POLICIES_PUBLISHED` (Compose)
+  and `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN, runtime env, never committed)
+  open them; without both they fall back to shells. They render
+  the Telangana-only text in `lib/policy-content.ts`, including ₹99/₹2,000. `/contact` adds the operator, email and Grievance Officer, and the
+  FAQ states the delivery charge. Change `policyEffectiveDate` with the text.
   Publication is separate from checkout: Cashfree reviews these pages before
   approval, and checkout keeps its own flags and DB approvals
   ([Operating policies](#operating-policies)). Publishing is not counsel or CA

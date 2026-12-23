@@ -6,8 +6,8 @@ import {
 
 export type FaqItem = Readonly<{ question: string; answer: string; href?: string; linkLabel?: string }>;
 
-/** Answers follow the real checkout state, so opening the store needs no edit here. */
-export function createFaqItems(isCheckoutOpen: boolean): readonly FaqItem[] {
+/** Answers follow the real checkout and policy state, so opening either needs no edit here. */
+export function createFaqItems(isCheckoutOpen: boolean, arePoliciesPublished = false): readonly FaqItem[] {
   return [
     {
       question: "What is Perfume Aura?",
@@ -42,7 +42,7 @@ export function createFaqItems(isCheckoutOpen: boolean): readonly FaqItem[] {
       answer:
         isCheckoutOpen
           ? "Yes. Sign in, check your PIN code, and pay by UPI. We currently deliver within Telangana only."
-          : "Not yet. Online checkout is not available while product, payment, delivery, and policy details are being completed.",
+          : `Not yet. Online checkout is not available while product, payment${arePoliciesPublished ? " and delivery" : ", delivery, and policy"} details are being completed.`,
     },
     {
       question: isCheckoutOpen ? "Which sizes can I buy?" : "Which sizes are planned?",
@@ -63,7 +63,9 @@ export function createFaqItems(isCheckoutOpen: boolean): readonly FaqItem[] {
       answer:
         isCheckoutOpen
           ? `We deliver within Telangana. Delivery costs ${deliveryFeeText}, and is free on orders of ${freeDeliveryFromText} or more. Enter your PIN code on a product page to see its delivery estimate.`
-          : "Delivery will start within Telangana. Fees, courier details, and delivery estimates will be published with the shipping policy.",
+          : arePoliciesPublished
+            ? `Delivery will start within Telangana, by road. It will cost ${deliveryFeeText}, and be free on orders of ${freeDeliveryFromText} or more. The Shipping page has the details.`
+            : "Delivery will start within Telangana. Fees, courier details, and delivery estimates will be published with the shipping policy.",
     },
   ];
 }

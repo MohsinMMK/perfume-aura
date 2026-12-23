@@ -16,6 +16,9 @@ const previewCompose = readFileSync(`${prefix}compose.preview.yaml`, "utf8");
 assert.ok(previewCompose.includes('STOREFRONT_OPS_PRICES: "false"'));
 // Not a release lock: the website follows Ops prices (COM-ADR-037).
 assert.ok(compose.includes('STOREFRONT_OPS_PRICES: "true"'));
+// Published with owner approval; checkout stays closed below.
+assert.ok(compose.includes('STOREFRONT_POLICIES_PUBLISHED: "true"'));
+assert.ok(previewCompose.includes('STOREFRONT_POLICIES_PUBLISHED: "false"'));
 for (const flag of ["CUSTOMER_AUTH_ENABLED", "INQUIRIES_ENABLED", "PREVIEW_CATALOG", "PUBLIC_RELEASE", "CHECKOUT_RELEASE_APPROVED"])
   assert.ok(compose.includes(`STOREFRONT_${flag}: "false"`));
 

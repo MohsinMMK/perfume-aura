@@ -3,6 +3,7 @@ import { DiscoveryGuideLinks } from "@/components/discovery-guide-links";
 import { EditorialPage } from "@/components/editorial-page";
 import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
 import { createFaqItems } from "@/lib/faq";
+import { resolvePolicyOperator } from "@/lib/policy-publication";
 import { createFaqStructuredData, createShareMetadata, serializeJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -19,7 +20,8 @@ export const metadata: Metadata = {
 
 export default async function FaqPage() {
   const isCheckoutOpen = (await loadApprovedCommercePolicy()) !== null;
-  const faqItems = createFaqItems(isCheckoutOpen);
+  const arePoliciesPublished = resolvePolicyOperator() !== null;
+  const faqItems = createFaqItems(isCheckoutOpen, arePoliciesPublished);
   const structuredData = createFaqStructuredData(faqItems);
 
   return (
@@ -28,7 +30,7 @@ export default async function FaqPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
-      <EditorialPage eyebrow="Clear answers" title="Frequently asked questions" intro={isCheckoutOpen ? "How to choose, order, pay and get your perfume delivered." : "Only confirmed shopping details appear here. Policies will be added when they are complete and ready to publish."}>
+      <EditorialPage eyebrow="Clear answers" title="Frequently asked questions" intro={isCheckoutOpen ? "How to choose, order, pay and get your perfume delivered." : arePoliciesPublished ? "Only confirmed shopping details appear here." : "Only confirmed shopping details appear here. Policies will be added when they are complete and ready to publish."}>
         <div className="divide-y divide-[color:var(--aura-rule)] border-y border-[color:var(--aura-rule)]">
           {faqItems.map((item) => (
             <details key={item.question} className="group open:bg-white/5">
