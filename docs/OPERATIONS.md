@@ -448,6 +448,8 @@ CONFIRM_OWNER_RECOVERY=REVOKE_ALL_OWNER_SESSIONS pnpm --filter @perfume-aura/ops
 CONFIRM_OWNER_TWO_FACTOR_RESET=RESET_OWNER_TWO_FACTOR_AND_REVOKE_SESSIONS pnpm --filter @perfume-aura/ops reset:owner-two-factor
 ```
 
+Run them on the VPS with `DATABASE_URL` set to the loopback owner connection, as
+seeding does: the runtime role cannot lock `user` rows and is refused.
 Both revoke every owner session. Never print passwords, setup links, TOTP
 secrets, recovery codes or sensitive audit metadata.
 
