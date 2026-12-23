@@ -158,6 +158,9 @@ Defects to fix before accounts or checkout open:
 - **Ops security:** sign in to Ops and enroll TOTP, then prove staff denial.
 - **Try photo upload in Ops:** live, but tried only on a local copy. Sign in,
   upload one real photo and approve it.
+- **Database update:** production runs PostgreSQL `18.6` and `18.7` is out. The
+  update restarts the live database, so it needs your approval, a full backup and
+  the production verifier ([Operations](docs/OPERATIONS.md)).
 - **Automated database release:** install it on the VPS and set
   `VPS_DATABASE_AUTO_RELEASE_ENABLED`. Until then every migration is applied
   by hand.
