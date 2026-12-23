@@ -244,7 +244,7 @@ Unexpected effective privileges fail acceptance: no runtime DDL, TEMP, role
 membership or broad sequence power. Finalizer has function-only access, no table
 grants. Preserve append-only stock/audit/invitation records.
 
-Migrations `0000`–`0026` are applied and recorded in the production journal.
+Migrations `0000`–`0027` are applied and recorded in the production journal.
 `0018` keys Better Auth accounts by provider identity and stops on duplicate
 provider identities; `0019` revokes PUBLIC EXECUTE from the `0010` trigger
 functions. `0020` adds series, supplies and the append-only supply ledger.
@@ -306,18 +306,18 @@ function.
 only adds `record_late_storefront_cashfree_payment`, so the release before it
 keeps working. `storefront_payment_finalizer` alone may execute the routine.
 
-`0027_resend_and_photos` is **not applied yet**. It adds `product_photo_files`
-(photos uploaded in Ops: Ops selects and inserts, the storefront only selects,
+`0027_resend_and_photos` was applied on 2026-12-23 after full backup
+`20261223-123739F`, with all three grant scripts reapplied without drift. It
+adds `product_photo_files` (photos uploaded in Ops: Ops selects and inserts, the storefront only selects,
 nobody updates or deletes) and lets the Ops role move a `returned` order back
 to `processing` while its money is `paid` or `partially_refunded`. The
 storefront grant script also gains column-level INSERT on `commerce_reviews`,
-without `status`. The release before it keeps working on the new schema; the
-release that ships it needs it applied first.
+without `status`. The release before it keeps working on the new schema.
 
 CI blocks deploys only for the merge that adds a migration; the next code merge
 deploys. Apply a merged migration straight away, before any other code merges.
 
-Manual apply sequence (used for `0020`–`0026`): pgBackRest full backup →
+Manual apply sequence (used for `0020`–`0027`): pgBackRest full backup →
 confirm the journal ends at the previous migration → apply the file and its
 journal row in one transaction over the loopback owner connection → reapply
 `ops-runtime-grants.sql`, `storefront-runtime-grants.sql` and
@@ -349,7 +349,7 @@ Prerequisites:
 1. Distinct login roles for Ops, storefront and the payment finalizer, each with
    no DDL, TEMP or membership, including through PUBLIC. The runner refuses a
    shared role. Met on the VPS PostgreSQL.
-2. Complete recorded history. Met: `0000`–`0026` are recorded.
+2. Complete recorded history. Met: `0000`–`0027` are recorded.
 3. Reviewed admin install on the VPS: the `perfume-database-release` user with only
    the CI public key and a forced command, root-owned `release-ssh.sh` and
    `release-root.sh` in `/usr/local/libexec/`, the `sudoers` and `sshd.conf`
