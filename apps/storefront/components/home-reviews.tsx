@@ -91,7 +91,7 @@ export function HomeReviews() {
                   <blockquote cite={perfumeAuraGoogleMapsListingUrl} className="mt-auto pt-10">
                     <p className="font-display text-[clamp(1.75rem,2.6vw,2.6rem)] leading-[1.02] text-balance">“{review.quote}”</p>
                   </blockquote>
-                  <figcaption className="mt-8 border-t border-dashed border-current pt-4 text-xs font-semibold uppercase tracking-[0.18em] opacity-80">
+                  <figcaption className="mt-8 border-t border-dashed border-current pt-4 text-xs font-semibold uppercase tracking-[0.18em]">
                     Google Maps review
                   </figcaption>
                 </figure>

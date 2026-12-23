@@ -84,7 +84,7 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
           })}
         </div>
       </fieldset>
-      <div className="grid min-h-12 grid-cols-[1fr_8rem] overflow-hidden rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] sm:min-h-[4.75rem] sm:grid-cols-[1fr_8.5rem] lg:grid-cols-[1fr_10rem]">
+      <div data-floating-action-avoid className="grid min-h-12 grid-cols-[1fr_8rem] overflow-hidden rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] sm:min-h-[4.75rem] sm:grid-cols-[1fr_8.5rem] lg:grid-cols-[1fr_10rem]">
         <p className="grid content-center px-4 font-display text-lg sm:text-xl">
           {variant?.price ? formatMoney(variant.price) : "Price pending"}
         </p>

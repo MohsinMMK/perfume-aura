@@ -16,7 +16,7 @@ export function CartUnread({ onLoaded }: Readonly<{ onLoaded: () => void }>) {
       {!loading || retried ? (
         <Button
           type="button"
-          className="mt-6 min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-8 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0 aria-disabled:opacity-50"
+          className="mt-6 min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-8 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0 aria-disabled:opacity-50"
           disabled={loading}
           focusableWhenDisabled
           onClick={() => {

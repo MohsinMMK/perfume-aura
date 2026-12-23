@@ -242,7 +242,7 @@ export function AccountForm({
         {!enabled ? (
           <p
             id="auth-availability"
-            className="rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]"
+            className="rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6"
           >
             Customer accounts are not open yet. You can still explore every scent, and order through WhatsApp.
           </p>

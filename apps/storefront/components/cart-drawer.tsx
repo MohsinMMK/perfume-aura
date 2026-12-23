@@ -32,7 +32,7 @@ export function CartDrawer() {
             <Button
               variant="outline"
               size="icon-lg"
-              className="absolute right-4 top-4 z-10 min-h-12 min-w-12 rounded-full border-black/30 bg-transparent text-[var(--aura-ink)] hover:bg-[var(--aura-ink)] hover:text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+              className="absolute right-4 top-4 z-10 min-h-12 min-w-12 rounded-full border-black/30 bg-transparent text-[var(--aura-ink)] hover:bg-[var(--aura-ink)] hover:text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0"
               aria-label="Close cart"
             />
           }
@@ -67,7 +67,7 @@ export function CartDrawer() {
             <Button
               render={<Link href={cart?.checkoutEnabled ? "/checkout" : "/cart"} />}
               nativeButton={false}
-              className="min-h-16 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] font-display text-xl text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+              className="min-h-16 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] font-display text-xl text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0"
               onClick={() => setDrawerOpen(false)}
             >
               {cart?.checkoutEnabled ? "Continue to checkout" : "Review cart"}
@@ -106,7 +106,7 @@ function CartDrawerLines() {
             <Button
               render={<Link href="/shop" />}
               nativeButton={false}
-              className="mt-6 min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+              className="mt-6 min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0"
               onClick={() => setDrawerOpen(false)}
             >
               Shop the collection
@@ -135,7 +135,7 @@ function CartDrawerLines() {
                       type="button"
                       variant="ghost"
                       size="icon-lg"
-                      className="min-h-11 min-w-11 rounded-l-[calc(var(--aura-radius)-1px)] rounded-r-none border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0 aria-disabled:opacity-50"
+                      className="min-h-11 min-w-11 rounded-l-[calc(var(--aura-radius)-1px)] rounded-r-none border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0 aria-disabled:opacity-50"
                       aria-label={`Decrease ${line.productName} quantity`}
                       disabled={loading}
                       focusableWhenDisabled
@@ -150,7 +150,7 @@ function CartDrawerLines() {
                       type="button"
                       variant="ghost"
                       size="icon-lg"
-                      className="min-h-11 min-w-11 rounded-l-none rounded-r-[calc(var(--aura-radius)-1px)] border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0 aria-disabled:opacity-50"
+                      className="min-h-11 min-w-11 rounded-l-none rounded-r-[calc(var(--aura-radius)-1px)] border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0 aria-disabled:opacity-50"
                       aria-label={`Increase ${line.productName} quantity`}
                       disabled={loading || line.quantity >= 10}
                       focusableWhenDisabled

@@ -37,7 +37,7 @@ export function CartPageContent() {
         <div className="border border-dashed border-black/30 px-6 py-20 text-center">
           <h2 className="font-display text-4xl">Your cart is quiet.</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">Explore the collection and choose a scent to add here.</p>
-          <Button render={<Link href="/shop" />} nativeButton={false} className="mt-7 min-h-12 rounded-none bg-[var(--aura-ink)] px-8 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0">Explore the collection</Button>
+          <Button render={<Link href="/shop" />} nativeButton={false} className="mt-7 min-h-12 rounded-none bg-[var(--aura-ink)] px-8 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0">Explore the collection</Button>
         </div>
       </div>
     );
@@ -56,16 +56,16 @@ export function CartPageContent() {
               <CartLineImage line={line} sizes="144px" />
               <div className="flex min-w-0 flex-col justify-between py-1 sm:flex-row sm:items-center">
                 <div>
-                  <Link href={`/products/${line.productSlug}`} className="font-display text-2xl hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)]">{line.productName}</Link>
+                  <Link href={`/products/${line.productSlug}`} className="inline-flex min-h-11 max-w-full items-center break-words font-display text-2xl leading-tight hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)]">{line.productName}</Link>
                   <p className="mt-1 text-xs uppercase tracking-[0.16em] text-[#655f57]">{line.sizeMl} ml</p>
                   <p className="mt-2 text-sm">{formatMoney(line.unitPrice)}</p>
                 </div>
                 <div className="mt-4 flex items-center sm:mt-0">
-                  <Button type="button" variant="outline" size="icon-lg" className="min-h-11 min-w-11 rounded-none border-black/25 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0 aria-disabled:opacity-50" aria-label={`Decrease ${line.productName} quantity`} disabled={loading} focusableWhenDisabled onClick={() => changeQuantity(line.variantId, line.quantity - 1)}>
+                  <Button type="button" variant="outline" size="icon-lg" className="min-h-11 min-w-11 rounded-none border-black/25 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0 aria-disabled:opacity-50" aria-label={`Decrease ${line.productName} quantity`} disabled={loading} focusableWhenDisabled onClick={() => changeQuantity(line.variantId, line.quantity - 1)}>
                     <HugeiconsIcon icon={MinusSignIcon} strokeWidth={1.8} />
                   </Button>
                   <output className="grid min-h-11 min-w-11 place-items-center" aria-live="polite">{line.quantity}</output>
-                  <Button type="button" variant="outline" size="icon-lg" className="min-h-11 min-w-11 rounded-none border-black/25 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0 aria-disabled:opacity-50" aria-label={`Increase ${line.productName} quantity`} disabled={loading || line.quantity >= 10} focusableWhenDisabled onClick={() => changeQuantity(line.variantId, line.quantity + 1)}>
+                  <Button type="button" variant="outline" size="icon-lg" className="min-h-11 min-w-11 rounded-none border-black/25 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0 aria-disabled:opacity-50" aria-label={`Increase ${line.productName} quantity`} disabled={loading || line.quantity >= 10} focusableWhenDisabled onClick={() => changeQuantity(line.variantId, line.quantity + 1)}>
                     <HugeiconsIcon icon={Add01Icon} strokeWidth={1.8} />
                   </Button>
                 </div>
@@ -95,7 +95,7 @@ export function CartPageContent() {
         {cart.checkoutEnabled ? <DeliveryPinCheck className="mt-5" /> : null}
         <Button
           render={cart.checkoutEnabled ? <Link href="/checkout" /> : undefined}
-          className="mt-6 min-h-12 w-full rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+          className="mt-6 min-h-12 w-full rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0"
           disabled={!cart.checkoutEnabled}
         >
           {cart.checkoutEnabled ? "Continue to checkout" : "Checkout not yet available"}

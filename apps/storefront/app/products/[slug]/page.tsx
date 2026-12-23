@@ -56,6 +56,9 @@ const galleryColors = {
   brass: "#be8d3f",
 } as const;
 
+const accordionTriggerClass =
+  "min-h-16 px-5 font-display text-2xl hover:no-underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--aura-ink)]";
+
 const productAssurances = [
   [PackageIcon, "Product details"],
   [Shield01Icon, "Availability checked"],
@@ -124,7 +127,7 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
         <div className="aura-product-info-panel flex min-h-0 items-stretch px-5 sm:items-end sm:px-10 sm:py-12 lg:min-h-[100svh] lg:items-stretch lg:px-3 lg:pb-3 lg:pt-24 xl:px-5">
           <div className="flex min-h-0 w-full flex-col">
             <div className="lg:flex lg:flex-1 lg:flex-col lg:justify-center lg:text-center">
-              <Link href="/shop" className="aura-product-breadcrumb inline-flex min-h-11 items-center font-display text-sm text-[color:rgb(245_228_199_/_62%)] underline-offset-8 hover:underline sm:min-h-8 sm:text-lg lg:self-center">Shop / {product.collectionSlug === "signature" ? "Signature" : product.collectionSlug === "inspired" ? "Inspired" : product.collectionSlug === "unknown" ? "Unknown" : "Collection"}</Link>
+              <Link href="/shop" className="aura-product-breadcrumb inline-flex min-h-11 items-center font-display text-sm text-[color:rgb(245_228_199_/_62%)] underline-offset-8 hover:underline sm:text-lg lg:self-center">Shop / {product.collectionSlug === "signature" ? "Signature" : product.collectionSlug === "inspired" ? "Inspired" : product.collectionSlug === "unknown" ? "Unknown" : "Collection"}</Link>
               <h1 className="aura-product-title font-display mt-2 text-[clamp(2.25rem,10vw,2.75rem)] leading-[0.86] text-balance sm:mt-1 sm:text-[clamp(3.6rem,7vw,7.8rem)] sm:leading-[0.77] lg:mx-auto lg:max-w-[8.5ch]">
                 {inspiredReferenceName ? (
                   <>
@@ -202,15 +205,15 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
           <h2 className="font-display mx-auto mt-4 max-w-[11ch] text-center text-[clamp(5rem,11vw,11rem)] leading-[0.75]">Built from the detail up</h2>
           <Accordion className="mx-auto mt-14 max-w-4xl rounded-none border-black/25">
             <AccordionItem value="profile" className="border-black/20 data-open:bg-black/5">
-              <AccordionTrigger className="min-h-16 px-5 font-display text-2xl hover:no-underline">Scent profile</AccordionTrigger>
+              <AccordionTrigger className={accordionTriggerClass}>Scent profile</AccordionTrigger>
               <AccordionContent className="px-5 text-black/62">{product.publicationState === "published" ? `${product.family} · ${product.concentration} · ${product.intensity}. For ${product.audience}; ${product.occasion}; ${product.season}. Top: ${product.notes.top.join(", ")}. Heart: ${product.notes.heart.join(", ")}. Base: ${product.notes.base.join(", ")}. ${product.longevity} Sillage: ${product.sillage}.` : "Scent profile details are coming soon."}</AccordionContent>
             </AccordionItem>
             <AccordionItem value="ingredients" className="border-black/20 data-open:bg-black/5">
-              <AccordionTrigger className="min-h-16 px-5 font-display text-2xl hover:no-underline">Ingredients and usage</AccordionTrigger>
+              <AccordionTrigger className={accordionTriggerClass}>Ingredients and usage</AccordionTrigger>
               <AccordionContent className="px-5 text-black/62">{product.publicationState === "published" ? `${product.ingredients} ${product.usage}` : "Ingredients, warnings, and usage details are coming soon."}</AccordionContent>
             </AccordionItem>
             <AccordionItem value="delivery" className="data-open:bg-black/5">
-              <AccordionTrigger className="min-h-16 px-5 font-display text-2xl hover:no-underline">Delivery and returns</AccordionTrigger>
+              <AccordionTrigger className={accordionTriggerClass}>Delivery and returns</AccordionTrigger>
               <AccordionContent className="px-5 text-black/62">{commercePolicy ? `${commercePolicy.deliveryArea} ${commercePolicy.deliveryEstimate} ${commercePolicy.cancellationSummary} ${commercePolicy.returnsSummary}` : "Shipping, cancellation, and return details are not available yet."}</AccordionContent>
             </AccordionItem>
           </Accordion>
