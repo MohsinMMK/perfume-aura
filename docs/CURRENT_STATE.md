@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `9578b01c5099cbdd98c4257b39a0e929fc340815` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `8e00d65922b2864951903f01abc95a358a43e368` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `1c85cf62e82658a23f67ea9492663df79980ec8f` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `ca1ee3fb4675eed5acee5c98799a4813cc7e915f` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,7 +68,7 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops runs `1c85cf62`, the storefront `9578b01c`. Ops: screens rebuilt around oil,
+- Ops runs `ca1ee3fb`, the storefront `8e00d659`. Ops: screens rebuilt around oil,
   bottles, packaging and base, what to buy, online orders and money; sales by
   channel; stock never recorded twice after a lost answer; business days in
   India time (`BUSINESS_TIMEZONE=Asia/Kolkata` in the runtime env). Live oil,
@@ -79,7 +79,8 @@ outside it is still open.
   by open checkouts shown in Packaging and base and kept out of sales. Cancelling and
   refunding stay refused until Ops has Cashfree keys. Shiprocket booking,
   label, tracking and cancelling are hidden until its settings exist. Staff can
-  set product photos, and a refused publish names what is missing. A payment that
+  upload or set product photos, and a refused publish names what is missing. A
+  returned order can be sent again while all of its money is still here. A payment that
   lands after its order closed is recorded and listed under Refund due; staff
   refund it by hand. Customers get
   an email for each parcel and return step once mail is set up. Storefront: the
