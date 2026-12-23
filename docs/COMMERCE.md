@@ -674,6 +674,7 @@ that capability, by payment. A delivery problem is a failed delivery, or a
 parcel coming back that nobody has received. Search covers order number, name,
 phone and email inside the chosen tab; the text is bounded, `%` and `_` are
 literal, and it is kept in a 10-minute cookie, never in the URL or a log.
+Invoice and customer search work the same way.
 Anyone with `commerce.view` sees how many paid orders wait to be packed on the
 dashboard and in the sidebar; the count refreshes every minute while the page is
 open and announces a rise. It is in-app only: no email is sent.
@@ -834,15 +835,37 @@ closed never reopens it: nothing is sent, the customer is told a refund is
 coming, and support is emailed to make it. Until dispatch the order page offers
 "Ask to cancel this order", an email to support; nothing cancels by itself.
 
-Ops flow: receive oil (1 kg/1 L bottles), base and packaging; each series sets
-its oil share and per-size bottle/box; a local sale makes missing bottles from
-those materials. Products show how many more each size can make and the first
-material to run out. Dashboard and `/stock/low` warn once unreserved oil, base
-or packaging reaches its reorder level. Online checkout uses the same recipe
-and holds the materials while the customer pays; Supplies shows how much is
-held.
+Stock flow: add oil in ml, litres or 1 kg bottles (1 kg is 1000 ml; at most
+1,000 litres an entry), base and packaging. Each series sets its oil share and
+the bottle and box for each size; a shop sale makes missing bottles from those
+materials. Online checkout uses the same recipe and holds the materials while
+the customer pays. Adding ready bottles by hand takes no oil or packaging off.
 
-Roles are exact `owner`, `staff`, or `user`. Staff can update shipment state
+- Oil (`/stock/oil`): litres left, held and used, and the same in 1 kg bottles,
+  for each perfume. Owners correct a count, a spill or a test, down to what is
+  held and never above what was added.
+- Bottles (`/stock`): ready, held and free bottles, and how many more each size
+  can make with what runs out first. "Can make" is never added up: sizes share
+  the same oil.
+- What to buy (`/stock/low`) and Home list oil, base, packaging and ready
+  bottles whose free amount is at or below the reorder level
+  (`apps/ops/lib/low-stock.ts`). Perfumes that never had oil are only counted,
+  and ready bottles of a series perfume count only when a reorder level is set,
+  because they are made at sale.
+
+Money: Home, Reports and Profit split sales into Shop and Website (rules in
+[Engineering](ENGINEERING.md#data-database-and-auth-contracts)). Profit uses the
+cost saved with each sale; a cost of ₹0 counts as missing and is warned about.
+Returned bottles give back their cost. Money given back for a shop return is not
+recorded, so profit does not include it. Invoices have no due date, so one
+counts as due from the day it was issued. Only owners record payments, and a
+draft invoice cannot be cancelled or deleted.
+
+Customers: a phone number another customer already has asks before a second
+customer is made. Changing the phone of an existing customer does not ask.
+
+Roles are exact `owner`, `staff`, or `user`. Staff see no costs, profit or
+website payment amounts. They can update shipment state
 and receive returns and RTO parcels, and cannot cancel paid orders or manage
 refunds, costs, finance, promotions, publication, or staff.
 Cookie proxy covers dashboard routes; `/reports` and `/sales` still

@@ -275,7 +275,7 @@ dropped columns and error, so apply and redeploy together. The Telangana PIN
 list is built locally with `pnpm --filter @perfume-aura/ops pincodes:telangana`
 from the India Post directory CSV (not committed), reviewed (it keeps PINs
 whose only offices are non-delivery; drop those), then imported in
-Ops → Commerce → Settings; never load it into production from a shell.
+Ops → Website settings; never load it into production from a shell.
 
 `0023_storefront_make_at_sale` was applied on 2026-12-21 after full backup
 `20261221-083011F`, with all three grant scripts reapplied without drift. It
@@ -492,7 +492,8 @@ same way.
 
 Two steps, each with its own owner approval. Neither opens checkout.
 
-1. **Load the 114 perfumes.** Take a pgBackRest backup and prove the Inspired
+1. **Load the 114 perfumes** (done on live, 2026-12-23; never run it there
+   again). Take a pgBackRest backup and prove the Inspired
    and Signature series are active. Run `pnpm -s catalog:seed-ops` (it never
    connects to a database), review the SQL and record its SHA-256. Pipe that
    exact file as the owner role to `psql -X -At --set=ON_ERROR_STOP=1`. It is one

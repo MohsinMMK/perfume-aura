@@ -132,7 +132,8 @@ Ops (Astryx):
   lists one section and collapses to icons from its top toggle; the
   `ops-nav-collapsed` cookie keeps that state. Narrow screens use AppShell's
   drawer with a segmented section switcher. ⌘K / Ctrl+K opens a page search.
-- Detail and create pages start with `PageBreadcrumbs`; URL filters use
+- Detail and create pages pass `PageBreadcrumbs` to `PageHeader`'s `breadcrumbs`
+  slot, so other pages do not ship that code; URL filters use
   `navigation/filter-tabs.tsx` (link tabs in a `<nav>`).
 - Astryx components are client components: server pages use Table children
   mode and pass icon elements, never functions. Pending submits use
@@ -147,6 +148,15 @@ Ops (Astryx):
 - Stored codes become words only through `lib/status-words.ts`; ml become litres
   and 1 kg bottles only through `lib/volume.ts` (1 kg bottles are always ml
   divided by 1000, never a sum of `kg_bottles`).
+- Forms that add or take off stock take their idempotency key from
+  `useSaveKeys` (`components/astryx/form-dialog.tsx`), never from their own
+  state. The dialog keeps the key after a lost answer, even when it is closed
+  and opened again, and drops it only once the save is known to have worked.
+- Lists searched by a customer's name, phone or email (online orders, invoices,
+  customers) go through `lib/private-search.ts`: the words stay in a 10-minute
+  httpOnly cookie and the address carries only `search=1`.
+- Log failures with `logError` (`lib/log-error.ts`), never the error itself: a
+  database error's message holds the saved values.
 - Ops words, one per idea: Perfume (not product or fragrance), Bottles (ready to
   sell, not units or SKU), Oil, Packaging, Base, On hand, Held (for a website
   checkout), Free (on hand minus held), Can make, Add (not receive), Correct
@@ -167,6 +177,23 @@ Never use Vercel deploy skills.
 - Money persists as integer INR paise. Ops/invoice columns often `*_cents`;
   commerce columns often `amount_minor`. Same unit. No browser float is
   authoritative.
+- Sales figures on Home, Reports and Profit come only from `getSalesByChannel`
+  (`packages/db/src/sales-channels.ts`). Shop is every issued or paid invoice,
+  dated when issued. Website is every order with a succeeded payment and no
+  invoice, dated by its first succeeded payment, with delivery on its own line.
+  Refunds are dated when the money went back; net is sales plus delivery less
+  refunds. An order linked to an invoice counts its money under Shop and its
+  bottles under Website. A payment that lands after its order was cancelled
+  counts until it is refunded, and refunding a duplicate payment lowers net.
+- Days start and end in `BUSINESS_TIMEZONE`, `Asia/Kolkata` unless set
+  (`packages/db/src/business-time.ts`).
+- `correctOil` records a count, a spill or a test, spread over the purchases
+  with one movement each. It is refused when the record moved since the person
+  looked, below what is held, or above what was ever added.
+- `createCustomer` refuses a phone another customer already has, however it is
+  spelled, unless the person confirms with `allowSharedPhone`.
+- `upsertSeriesSize` with `isNew` refuses a size the series already has. A sale
+  or an issued invoice totalling ₹0 is refused.
 - Repo migrations: `0000`–`0026` (27 files). What production has applied is in
   [`CURRENT_STATE.md`](CURRENT_STATE.md).
 - Checkout tax: `checkoutTaxTreatments` (`packages/db/src/tax-treatment.ts`) is
