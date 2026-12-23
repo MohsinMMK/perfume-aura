@@ -174,10 +174,12 @@ VPS; no workflow creates or advances a Hostinger source branch.
 
 No Perfume Aura Web App remains on Hostinger: the `perfumeaura.com` and
 `app.perfumeaura.com` Web Apps, their provider Git connections and the
-`HOSTINGER_*` repository variables are removed. The Hostinger Business plan
-still holds `mobitron.in`, `khanect.com` and `alarifgeneralhospital.com`; keep
-them, email and DNS. That plan has expired and its sites are offline; Hostinger
-deletes them and their data unless it is renewed by 2027-01-01.
+`HOSTINGER_*` repository variables are removed. The expired Hostinger
+Business plan serves nothing: checked on 2026-12-24, `khanect.com` and
+`alarifgeneralhospital.com` run on Cloudflare Workers and `mobitron.in` on the
+VPS. Hostinger deletes the plan's old data on 2027-01-01 unless it is renewed;
+no renewal is needed. Keep the Hostinger account: it holds the VPS and those
+three domain registrations.
 The owner holds an offline files-only plan backup (2026-12-11 snapshot, no
 databases or mail). It includes the retired Perfume Aura Web App env files,
 so keep it private and never reuse its credentials.

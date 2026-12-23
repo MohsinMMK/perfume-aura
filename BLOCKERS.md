@@ -144,9 +144,6 @@ Defects to fix before accounts or checkout open:
 
 ## 4. Owner, not launch-critical
 
-- **Hostinger:** renew or retire the Business plan before **2027-01-01**. It
-  holds unrelated sites (including khanect.com, which may frame the storefront
-  homepage); Perfume Aura no longer depends on it.
 - **Backups:** copy the pgBackRest backups and the cipher passphrase off the
   VPS. No runbook yet covers rebuilding the VPS itself.
 - **Ops security:** sign in to Ops and enroll TOTP, then prove staff denial.
