@@ -47,8 +47,8 @@ const words = {
     cancelled: { label: "Cancelled", tone: "neutral" },
   },
   refund: {
-    requested: { label: "Requested", tone: "warning" },
-    processing: { label: "Being sent", tone: "accent" },
+    requested: { label: "To send", tone: "warning" },
+    processing: { label: "On its way", tone: "accent" },
     succeeded: { label: "Refunded", tone: "success" },
     failed: { label: "Refund failed", tone: "error" },
     cancelled: { label: "Cancelled", tone: "neutral" },
@@ -67,6 +67,18 @@ const words = {
     approved: { label: "Ready to publish", tone: "accent" },
     published: { label: "Published", tone: "success" },
     withdrawn: { label: "Taken off website", tone: "neutral" },
+  },
+  /** Whether shoppers can see a perfume, whatever its publication says. */
+  website: {
+    on_website: { label: "On website", tone: "success" },
+    ready: { label: "Ready to publish", tone: "accent" },
+    needs_work: { label: "Needs work", tone: "warning" },
+  },
+  email: {
+    pending: { label: "Waiting to send", tone: "warning" },
+    processing: { label: "Being sent", tone: "accent" },
+    sent: { label: "Sent", tone: "success" },
+    failed: { label: "Not sent", tone: "error" },
   },
   review: {
     pending: { label: "Waiting for you", tone: "warning" },

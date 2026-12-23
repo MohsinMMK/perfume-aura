@@ -221,7 +221,7 @@ export async function receiveReturnedParcel(input: ParcelReceivedInput, actorUse
     const [shipment] = await tx.select({ status: shipments.status })
       .from(shipments).where(eq(shipments.orderId, order.id)).for("update").limit(1);
     if (shipment?.status !== "rto") {
-      throw new CommerceRefusal("Mark the shipment as returning to origin (RTO) before receiving it back.");
+      throw new CommerceRefusal("Mark the parcel as coming back to the shop before you receive it.");
     }
     const [event] = await tx.insert(commerceOrderEvents).values({
       orderId: order.id,

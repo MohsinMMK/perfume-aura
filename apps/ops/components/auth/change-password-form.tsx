@@ -38,12 +38,12 @@ export function ChangePasswordForm() {
       newPassword.length > AUTH_PASSWORD_MAX_LENGTH
     ) {
       setError(
-        `Password must be ${AUTH_PASSWORD_MIN_LENGTH}–${AUTH_PASSWORD_MAX_LENGTH} characters.`,
+        `Use ${AUTH_PASSWORD_MIN_LENGTH} to ${AUTH_PASSWORD_MAX_LENGTH} characters for the new password.`,
       );
       return;
     }
     if (newPassword !== confirmation) {
-      setError("New passwords do not match.");
+      setError("The two new passwords are not the same.");
       return;
     }
 
@@ -56,16 +56,16 @@ export function ChangePasswordForm() {
       });
 
       if (result.error) {
-        setError("Password could not be changed.");
+        setError("The password was not changed. Check your current password and try again.");
         return;
       }
 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmation("");
-      setSuccess("Password changed. Other sessions were revoked.");
+      setSuccess("Password changed. Your other devices are signed out.");
     } catch {
-      setError("Password could not be changed.");
+      setError("We could not tell if the password changed. Sign out, then sign in with the new one to check.");
     } finally {
       setPending(false);
     }
@@ -94,7 +94,7 @@ export function ChangePasswordForm() {
           autoComplete="new-password"
           value={newPassword}
           onChange={setNewPassword}
-          description={`Use ${AUTH_PASSWORD_MIN_LENGTH}–${AUTH_PASSWORD_MAX_LENGTH} characters.`}
+          description={`${AUTH_PASSWORD_MIN_LENGTH} to ${AUTH_PASSWORD_MAX_LENGTH} characters.`}
           status={invalid}
           controlClassName="min-h-11"
         />
@@ -102,7 +102,7 @@ export function ChangePasswordForm() {
         <TextInput
           ref={passwordConstraints}
           id="settings-confirm-password"
-          label="Confirm new password"
+          label="New password again"
           type="password"
           autoComplete="new-password"
           value={confirmation}

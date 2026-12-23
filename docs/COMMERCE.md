@@ -661,17 +661,32 @@ Inventory: `/dashboard`, `/products`, `/series`, `/stock`, `/stock/oil`,
 `/commerce/reviews`, `/commerce/support`, `/commerce/settings`. Settings:
 `/settings/security`, `/settings/staff`.
 
-Orders: the list shows 25 orders a page, filters by stage (to pack, packed,
-with courier, delivered, cancelled, returned, pending) and, with
-`commerce.refunds.manage`, by payment state; it links each order to its detail
-page and shows only the last four phone digits. Anyone with `commerce.view`
-sees how many paid orders wait to be packed on the dashboard and in the
-sidebar; the count refreshes every minute while the page is open and announces
-a rise. It is in-app only: no email is sent. The detail page shows items, the order's address snapshot,
-order history, shipment history and the shipment card; payment state, prices
-and totals are read only with `commerce.refunds.manage`. Fulfilment
-(`commerce.shipments.update`) is one write path: "Next step" buttons offer only
-the legal next steps, and "Correct or cancel" saves in place. Steps: pending →
+Website overview (`/commerce`): each tile counts something to do and links to
+exactly those rows (To pack, Delivery problems, Refunds to send, On the way,
+Waiting for payment, New messages, Returns, Reviews). A count and its list
+share one SQL condition; refund counts need `commerce.refunds.manage`.
+
+Orders: the list shows 25 orders a page with items, delivery status and one
+next step per row; payment and total are null from the query without
+`commerce.refunds.manage`. It filters by stage (To pack, Packed, With courier,
+Delivery problem, Delivered, Cancelled, Returned, Waiting for payment) and, with
+that capability, by payment. A delivery problem is a failed delivery, or a
+parcel coming back that nobody has received. Search covers order number, name,
+phone and email inside the chosen tab; the text is bounded, `%` and `_` are
+literal, and it is kept in a 10-minute cookie, never in the URL or a log.
+Anyone with `commerce.view` sees how many paid orders wait to be packed on the
+dashboard and in the sidebar; the count refreshes every minute while the page is
+open and announces a rise. It is in-app only: no email is sent.
+
+The order page shows the status and the single next action, the steps Paid →
+Packed → With courier → Out for delivery → Delivered, items, what the order was
+made from (`commerce_order` stock, oil and supply movements; cost only with
+`stock.view-cost`), delivery, address, returns, customer emails by state (never
+their text) and one history, newest first, of order, parcel, payment and refund
+events. Payment state, prices, totals, and payment or refund history and emails
+are read only with `commerce.refunds.manage`. Fulfilment
+(`commerce.shipments.update`) is one write path: the next-step buttons offer only
+legal steps, and "Correct details" saves the rest. Steps: pending →
 packed → booked → shipped → out for delivery ⇄ delivery failed → delivered,
 with RTO from shipped onwards (and after delivery) and cancel only before
 shipping; a new shipment starts as pending, packed, booked or cancelled. Any
@@ -680,8 +695,8 @@ and later need courier and AWB; own rider needs only the courier and keeps no
 tracking link. The tracking link is optional and must be a public `https` URL
 (no credentials, port, IP address or local host; 2048 characters at most); a new
 AWB without a new link drops the old link. Delivery failed needs a reason (280
-characters at most). A blank courier or AWB field keeps the saved value; "Clear
-courier and AWB" (also clears the link) is the only way to remove them and is
+characters at most). A blank courier or AWB field keeps the saved value; "Remove
+courier and tracking" (also clears the link) is the only way to remove them and is
 refused once shipped. Each save or clear sends the shipment's `updated_at` as
 rendered; if the row changed since, it is refused and staff refresh. Every
 write to a shipment therefore moves `updated_at` forward
@@ -704,17 +719,21 @@ returning to us, delivered. Emails carry the courier, AWB and checked tracking
 link, never the staff failure reason; nothing is sent until customer SMTP
 exists. Without
 `commerce.refunds.manage`, order history names only order and fulfilment
-milestones (placed, cancelled, packed, booked, shipped, out for delivery,
-delivery failed, delivered, returned); any other event that changed the order
-status shows as "Status changed", and the rest are hidden.
+milestones and never says that money moved.
 
 Changing a price (`catalog.manage-commercials`, owners only): the product page
-and Commerce → Store catalog save the same single price. Ops shows the old and
+and Website perfumes save the same single price. Ops shows the old and
 new price and asks once; that confirmed save is the approval. It sets the shop,
 new-invoice and website price together, and issued invoices never change.
-"Active for sale" off keeps the price in Ops and shows "Price pending" on the
+"For sale on the website" off keeps the price in Ops and shows "Price pending" on the
 website. A size on sale cannot be ₹0. A form opened before someone else changed
 the bottle or its stock is refused and asks for a reload.
+
+Website perfumes (`/commerce/catalog`): search and the tabs On website, Ready to
+publish, Needs work and All. `lib/commerce-website-state.ts` decides the state
+and names what is missing, by the same rules as the storefront's
+`loadPublishedProducts`; change both together. While catalog publication is off
+the public site shows its fixed list of 114 perfumes, and the page says so.
 
 Publishing a product (`catalog.manage-commercials`): staff give the path of a
 WebP photo that the storefront already serves (`/images/….webp`); Ops reads its
@@ -723,7 +742,8 @@ its approval, so the product leaves sale until it is approved again. Publishing
 is refused with the full list of what is missing: public text, price, cost,
 opening stock, main photo or an approval. A product already on sale may sell
 out. Publishing also puts it on its series page (`/collections/signature` or
-`/collections/inspired`), and moves it when its series changes.
+`/collections/inspired`), moves it when its series
+changes, and takes it off when it has no series.
 
 Shiprocket booking (`commerce.shipments.update`, shown only when connected):
 staff enter a packed parcel's weight and size, see road couriers with prices,
@@ -759,9 +779,11 @@ was left behind by a crash: the storefront maintenance job looks it up at
 Cashfree and, only if Cashfree has none, sends that same request once. The
 storefront reconciliation decides whether a refund succeeded or failed; a
 failed one frees its amount for a new refund, also on a cancelled order. The
-"Refund due" payment filter, its Commerce tile and a notice on the order page
-show cancelled orders whose money has no refund on its way, and late payments
-Cashfree has not confirmed (listed for 14 days; check those in Cashfree).
+"Refund to send" filter, its tile and the order's payment state cover cancelled
+orders whose money has no refund on its way, refunds Cashfree has not confirmed
+receiving, and late payments Cashfree has not confirmed (listed for 14 days;
+check those in Cashfree). Once Cashfree has a refund, the order shows "Refund on
+its way".
 A late payment is never refunded automatically.
 
 Coming back: marking a return received (`commerce.support.manage`) or receiving
@@ -776,6 +798,11 @@ approved, cancelled) emails the customer with staff's "Message to the
 customer", which the order page also shows. Staff can mark a return refunded
 once Cashfree confirms the full refund, or a partial refund made after the
 request.
+
+Messages, returns and reviews filter by status and page through every row.
+Website settings has three tabs: checkout rules, delivery areas (`?tab=areas`)
+and Before you open (`?tab=open`), which lists what `openingSteps` still finds
+missing. Promotions is reachable by URL only: checkout cannot use discounts.
 
 Every action above locks the order row first and writes `ops_audit_events` with
 the staff actor in the same transaction: `commerce.order.cancelled`,

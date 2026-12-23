@@ -3,11 +3,10 @@
 import {
   addInvoiceLine,
   and,
-  count,
+  businessDateAt,
   createInvoiceDraft,
   customers,
   db,
-  desc,
   DomainError,
   eq,
   fulfillInvoice,
@@ -43,25 +42,18 @@ import {
   zodFieldErrors,
 } from "@/lib/action-result";
 import {
-  normalizePageSize,
-  pageOffset,
-  paginatedResult,
-  parsePage,
-  type PaginatedResult,
-} from "@/lib/pagination";
+  readInvoices,
+  readUnpaidInvoices,
+  readUnpaidTotals,
+  type InvoiceListItem,
+  type UnpaidInvoiceItem,
+  type UnpaidTotals,
+} from "@/lib/invoice-reads";
+import type { InvoiceFilter } from "@/lib/invoice-filters";
+import type { PaginatedResult } from "@/lib/pagination";
+import { revalidateStockPages } from "@/lib/stock-revalidation";
 
-export type InvoiceListItem = {
-  id: string;
-  number: string | null;
-  status: "draft" | "issued" | "paid" | "void";
-  customerId: string;
-  customerName: string;
-  totalCents: number;
-  amountPaidCents: number;
-  balanceCents: number;
-  issueDate: string | null;
-  createdAt: Date;
-};
+export type { InvoiceListItem, UnpaidInvoiceItem } from "@/lib/invoice-reads";
 
 type InvoiceLineRow = {
   id: string;
@@ -102,6 +94,9 @@ function revalidateInvoicePaths(invoiceId?: string) {
   revalidatePath("/invoices");
   revalidatePath("/invoices/ar");
   revalidatePath("/dashboard");
+  // Customer pages show the last sale, invoice count and what is owed.
+  revalidatePath("/customers");
+  revalidatePath("/(dashboard)/customers/[id]", "page");
   if (invoiceId) {
     revalidatePath(`/invoices/${invoiceId}`);
     revalidatePath(`/invoices/${invoiceId}/print`);
@@ -115,67 +110,27 @@ function expectedDomainFailure(error: unknown, fallback: string) {
 }
 
 export async function listInvoices(opts?: {
-  status?: "draft" | "issued" | "paid" | "void" | "all" | "ar";
+  filter?: InvoiceFilter;
+  search?: string;
+  customerId?: string;
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedResult<InvoiceListItem>> {
   await requireCapability("invoices.view");
-  const status = opts?.status ?? "all";
-  const page = parsePage(opts?.page);
-  const pageSize = normalizePageSize(opts?.pageSize);
-  const where =
-    status === "ar"
-      ? eq(invoices.status, "issued")
-      : status === "all"
-        ? undefined
-        : eq(invoices.status, status);
-
-  const [rows, totalRows] = await Promise.all([
-    db
-      .select({
-        id: invoices.id,
-        number: invoices.number,
-        status: invoices.status,
-        customerId: invoices.customerId,
-        customerName: customers.name,
-        totalCents: invoices.totalCents,
-        amountPaidCents: invoices.amountPaidCents,
-        issueDate: invoices.issueDate,
-        createdAt: invoices.createdAt,
-      })
-      .from(invoices)
-      .innerJoin(customers, eq(customers.id, invoices.customerId))
-      .where(where)
-      .orderBy(desc(invoices.createdAt), desc(invoices.id))
-      .limit(pageSize)
-      .offset(pageOffset(page, pageSize)),
-    db.select({ total: count(invoices.id) }).from(invoices).where(where),
-  ]);
-
-  const items = rows.map((row) => ({
-    ...row,
-    balanceCents: invoiceBalanceCents(
-      row.totalCents,
-      row.amountPaidCents,
-    ),
-  }));
-  return paginatedResult(
-    items,
-    Number(totalRows[0]?.total ?? 0),
-    page,
-    pageSize,
-  );
+  return readInvoices(opts ?? {});
 }
 
-export async function getOpenArTotalCents(): Promise<number> {
+/** Who still owes money, longest overdue first. */
+export async function listUnpaidInvoices(opts?: {
+  page?: number;
+}): Promise<PaginatedResult<UnpaidInvoiceItem>> {
   await requireCapability("finance.view");
-  const [row] = await db
-    .select({
-      total: sql<number>`coalesce(sum(${invoices.totalCents} - ${invoices.amountPaidCents}), 0)::bigint`,
-    })
-    .from(invoices)
-    .where(eq(invoices.status, "issued"));
-  return Number(row?.total ?? 0);
+  return readUnpaidInvoices({ today: businessDateAt(), page: opts?.page });
+}
+
+export async function getUnpaidTotals(): Promise<UnpaidTotals> {
+  await requireCapability("finance.view");
+  return readUnpaidTotals();
 }
 
 export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
@@ -320,7 +275,7 @@ export async function addInvoiceLineAction(
     revalidateInvoicePaths(parsed.data.invoiceId);
     return actionOk();
   } catch (error) {
-    return expectedDomainFailure(error, "Could not add line");
+    return expectedDomainFailure(error, "Could not add the item");
   }
 }
 
@@ -341,7 +296,7 @@ export async function removeInvoiceLineAction(
     revalidateInvoicePaths(parsed.data.invoiceId);
     return actionOk();
   } catch (error) {
-    return expectedDomainFailure(error, "Could not remove line");
+    return expectedDomainFailure(error, "Could not remove the item");
   }
 }
 
@@ -384,7 +339,7 @@ export async function voidInvoiceAction(
     revalidateInvoicePaths(parsed.data.invoiceId);
     return actionOk();
   } catch (error) {
-    return expectedDomainFailure(error, "Could not void invoice");
+    return expectedDomainFailure(error, "Could not cancel the invoice");
   }
 }
 
@@ -413,6 +368,7 @@ export async function markInvoicePaidAction(
     });
     revalidateInvoicePaths(parsed.data.invoiceId);
     revalidatePath("/payments");
+    revalidatePath("/reports");
     revalidatePath("/finance");
     return actionOk();
   } catch (error) {
@@ -440,13 +396,10 @@ export async function fulfillInvoiceAction(
       userId: session.user.id,
     });
     revalidateInvoicePaths(parsed.data.invoiceId);
-    revalidatePath("/stock");
-    revalidatePath("/stock/low");
-    revalidatePath("/products");
-    revalidatePath("/finance");
+    revalidateStockPages();
     return actionOk({ fulfilledLines: result.fulfilledLines });
   } catch (error) {
-    return expectedDomainFailure(error, "Fulfill failed");
+    return expectedDomainFailure(error, "Could not hand over the bottles");
   }
 }
 
@@ -471,9 +424,7 @@ export async function receiveInvoiceReturnAction(
       userId: session.user.id,
     });
     revalidateInvoicePaths(parsed.data.invoiceId);
-    revalidatePath("/stock");
-    revalidatePath("/stock/low");
-    revalidatePath("/reports");
+    revalidateStockPages();
     return actionOk({ quantityAfter: result.quantityAfter });
   } catch (error) {
     return expectedDomainFailure(error, "Could not receive the return");

@@ -6,9 +6,9 @@ import { z } from "zod";
 export const variantFormSchema = z.object({
   sku: z
     .string()
-    .min(1, "SKU is required")
+    .min(1, "Enter an item code")
     .max(64)
-    .regex(/^[A-Za-z0-9._-]+$/, "SKU: letters, numbers, . _ - only"),
+    .regex(/^[A-Za-z0-9._-]+$/, "Use letters, numbers, dots, dashes and underscores only"),
   barcode: z.string().max(64).optional(),
   sizeMl: z.number().int().positive("Size (ml) must be positive"),
   /** Major units (rupees), e.g. 4500.5 */
@@ -39,13 +39,13 @@ export const createProductSchema = z
     if (!data.sku || data.sku.trim().length === 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "SKU is required for the first variant",
+        message: "Enter an item code for the first size",
         path: ["sku"],
       });
     } else if (!/^[A-Za-z0-9._-]+$/.test(data.sku)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "SKU: letters, numbers, . _ - only",
+        message: "Use letters, numbers, dots, dashes and underscores only",
         path: ["sku"],
       });
     }
@@ -108,20 +108,45 @@ export const variantLifecycleSchema = z.object({
 
 export const receiveStockSchema = z.object({
   idempotencyKey: z.string().uuid(),
-  variantId: z.string().uuid("Select a variant"),
-  quantity: z.number().int().positive("Quantity must be a positive integer"),
+  variantId: z.string().uuid("Choose a size"),
+  quantity: z.number().int().positive("Enter 1 or more, in whole bottles"),
   note: z.string().max(1000).optional(),
 });
 
-export const adjustStockSchema = z.object({
+/**
+ * A count correction: what is on the shelf now, and the recorded amount the
+ * person was looking at. The server works out the difference.
+ */
+const countCorrectionFields = {
   idempotencyKey: z.string().uuid(),
-  variantId: z.string().uuid("Select a variant"),
-  /** Signed delta: positive adds, negative removes. */
-  quantityDelta: z
+  countedQuantity: z
     .number()
-    .int("Must be a whole number")
-    .refine((n) => n !== 0, "Delta cannot be zero"),
-  note: z.string().min(1, "Note is required for adjustments").max(1000),
+    .int("Whole numbers only")
+    .min(0, "The count cannot be below zero"),
+  recordedQuantity: z.number().int().min(0),
+  note: z.string().trim().min(1, "Say why the count changed").max(1000),
+};
+const countChanged = (value: {
+  countedQuantity: number;
+  recordedQuantity: number;
+}) => value.countedQuantity !== value.recordedQuantity;
+const countUnchangedIssue = {
+  message: "This is already the recorded count",
+  path: ["countedQuantity"],
+};
+
+export const adjustStockSchema = z
+  .object({ ...countCorrectionFields, variantId: z.string().uuid("Pick a size") })
+  .refine(countChanged, countUnchangedIssue);
+
+export const damageStockSchema = z.object({
+  idempotencyKey: z.string().uuid(),
+  variantId: z.string().uuid("Pick a size"),
+  quantity: z
+    .number()
+    .int("Whole numbers only")
+    .positive("Enter how many bottles were damaged"),
+  note: z.string().max(1000).optional(),
 });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
@@ -130,6 +155,7 @@ export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type UpdateVariantInput = z.infer<typeof updateVariantSchema>;
 export type ReceiveStockInput = z.infer<typeof receiveStockSchema>;
 export type AdjustStockInput = z.infer<typeof adjustStockSchema>;
+export type DamageStockInput = z.infer<typeof damageStockSchema>;
 
 /* ─── Phase 2: customers & invoices ─── */
 
@@ -147,6 +173,13 @@ export const customerFormSchema = z.object({
   notes: z.string().max(5000).optional(),
 });
 
+export const createCustomerSchema = customerFormSchema.extend({
+  /** True only after the person saw who has this number already. */
+  allowSharedPhone: z.boolean().optional(),
+});
+
+export const customerPhoneSchema = z.string().max(40);
+
 export const updateCustomerSchema = customerFormSchema.extend({
   customerId: z.string().uuid(),
 });
@@ -160,14 +193,20 @@ export const createInvoiceDraftSchema = z.object({
   notes: z.string().max(5000).optional(),
 });
 
-export const invoiceLineSchema = z.object({
-  invoiceId: z.string().uuid(),
-  variantId: z.string().uuid().optional().or(z.literal("")),
-  description: z.string().min(1, "Description is required").max(500),
-  quantity: z.number().int().positive("Quantity must be positive"),
-  /** Major INR (rupees) */
-  unitPrice: z.number().min(0, "Price cannot be negative"),
-});
+export const invoiceLineSchema = z
+  .object({
+    invoiceId: z.string().uuid(),
+    variantId: z.string().uuid().optional().or(z.literal("")),
+    /** Empty for a bottle: the saved line takes the perfume, size and code. */
+    description: z.string().max(500),
+    quantity: z.number().int().positive("Quantity must be positive"),
+    /** Major INR (rupees) */
+    unitPrice: z.number().min(0, "Price cannot be negative"),
+  })
+  .refine((line) => Boolean(line.variantId || line.description.trim()), {
+    path: ["description"],
+    message: "Say what this item is",
+  });
 
 export const removeInvoiceLineSchema = z.object({
   lineId: z.string().uuid(),
@@ -198,7 +237,6 @@ export const returnInvoiceLineSchema = z.object({
   idempotencyKey: z.string().uuid(),
 });
 
-export type CustomerFormInput = z.infer<typeof customerFormSchema>;
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
 export type CreateInvoiceDraftInput = z.infer<typeof createInvoiceDraftSchema>;
 export type InvoiceLineInput = z.infer<typeof invoiceLineSchema>;
@@ -233,7 +271,17 @@ export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
 export const receiveOilSchema = z.object({
   idempotencyKey: z.string().uuid(),
   productId: z.string().uuid("Select a perfume"),
-  kgBottles: z.number().int().positive("Enter whole 1 kg bottles"),
+  bottles: z
+    .number()
+    .int("Whole bottles only")
+    .positive("Enter how many bottles")
+    .max(1000, "At most 1,000 bottles at a time"),
+  /** Size of each; the domain also caps the total at 1,000 litres. */
+  bottleMl: z
+    .number()
+    .int("Use whole ml")
+    .positive("Enter the size of each bottle")
+    .max(1_000_000, "At most 1,000 litres at a time"),
   supplierName: z.string().max(200).optional(),
   supplierReference: z.string().max(120).optional(),
   totalCost: z
@@ -244,6 +292,36 @@ export const receiveOilSchema = z.object({
   receivedDate: z.iso.date().optional().or(z.literal("")),
   note: z.string().max(1000).optional(),
 });
+
+const oilMlSchema = z
+  .number()
+  .int("Use whole ml")
+  .min(0, "Cannot be below zero")
+  .max(1_000_000_000, "That is too much");
+
+const correctOilFields = {
+  idempotencyKey: z.string().uuid(),
+  productId: z.string().uuid("Select a perfume"),
+  note: z.string().max(500).optional(),
+};
+
+/** A count says what is there now; a spill or a test says what is gone. */
+export const correctOilSchema = z.discriminatedUnion("kind", [
+  z.object({
+    ...correctOilFields,
+    kind: z.literal("count"),
+    amountMl: oilMlSchema,
+    /** The amount on screen while counting. */
+    recordedMl: oilMlSchema,
+  }),
+  z.object({
+    ...correctOilFields,
+    kind: z.enum(["spill", "test"]),
+    amountMl: oilMlSchema.positive("Enter how much oil is gone"),
+  }),
+]);
+
+export type CorrectOilFormInput = z.infer<typeof correctOilSchema>;
 
 export const saleLineInputSchema = z.object({
   variantId: z.string().uuid(),
@@ -262,6 +340,8 @@ export const completeSaleSchema = z
     addressLine: z.string().max(300).optional(),
     city: z.string().max(100).optional(),
     customerNotes: z.string().max(5000).optional(),
+    /** True only after the person saw who has this number already. */
+    allowSharedPhone: z.boolean().optional(),
     notes: z.string().max(5000).optional(),
     lines: z.array(saleLineInputSchema).min(1, "Add at least one product"),
     paymentAmount: z.number().min(0).optional(),
@@ -356,7 +436,7 @@ export const updateSupplySchema = z.object({
 
 export const receiveSupplySchema = z.object({
   idempotencyKey: z.string().uuid(),
-  supplyId: z.string().uuid("Select a supply"),
+  supplyId: z.string().uuid("Choose an item"),
   quantity: z.number().int("Whole numbers only").positive("Quantity must be positive"),
   supplierName: z.string().max(200).optional(),
   /** Major INR (rupees) */
@@ -368,15 +448,9 @@ export const receiveSupplySchema = z.object({
   note: z.string().max(1000).optional(),
 });
 
-export const adjustSupplySchema = z.object({
-  idempotencyKey: z.string().uuid(),
-  supplyId: z.string().uuid("Select a supply"),
-  quantityDelta: z
-    .number()
-    .int("Must be a whole number")
-    .refine((n) => n !== 0, "Change cannot be zero"),
-  note: z.string().trim().min(1, "Say why the count changed").max(1000),
-});
+export const adjustSupplySchema = z
+  .object({ ...countCorrectionFields, supplyId: z.string().uuid("Pick an item") })
+  .refine(countChanged, countUnchangedIssue);
 
 export const createSeriesProductSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(200),
@@ -390,9 +464,9 @@ export const createSeriesProductSchema = z.object({
         sizeMl: z.number().int().positive(),
         sku: z
           .string()
-          .min(1, "SKU is required")
+          .min(1, "Enter an item code")
           .max(64)
-          .regex(/^[A-Za-z0-9._-]+$/, "SKU: letters, numbers, . _ - only"),
+          .regex(/^[A-Za-z0-9._-]+$/, "Use letters, numbers, dots, dashes and underscores only"),
         /** Major INR (rupees) */
         retail: z.number().min(0, "Price cannot be negative"),
         cost: z.number().min(0, "Cost cannot be negative"),

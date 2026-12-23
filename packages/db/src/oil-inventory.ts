@@ -2,10 +2,12 @@ import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { DomainError } from "./domain-errors";
 import {
   availableOilMl,
+  ML_PER_KG_OIL_BOTTLE,
   oilMlForBottles,
   receiveOilMl,
   remainingOilAfterDelta,
 } from "./oil-math";
+import { recordOpsAuditInTransaction, type AuditActor } from "./ops-audit-log";
 import { oilLots, oilMovements, products } from "./schema";
 import {
   isUniqueViolation,
@@ -17,7 +19,9 @@ export type OilMovementType = "receive" | "sale" | "adjust";
 
 export type ReceiveOilLotInput = {
   productId: string;
+  /** Equal containers of `containerMl` each, 1 kg (1000 ml) unless given. */
   kgBottles: number;
+  containerMl?: number;
   supplierName?: string | null;
   supplierReference?: string | null;
   totalCostCents?: number | null;
@@ -32,7 +36,6 @@ export type ReceiveOilLotResult = {
   productId: string;
   receivedQuantityMl: number;
   remainingQuantityMl: number;
-  kgBottles: number;
   idempotent: boolean;
 };
 
@@ -62,7 +65,7 @@ export type ConsumeOilResult = {
 
 export class OilInventoryError extends DomainError {
   constructor(
-    code: "INVALID_INPUT" | "NOT_FOUND" | "INVALID_STATE" | "INSUFFICIENT_OIL" | "CONFLICT" | "IDEMPOTENCY_CONFLICT",
+    code: "INVALID_INPUT" | "NOT_FOUND" | "INVALID_STATE" | "INSUFFICIENT_OIL" | "STALE_WRITE" | "CONFLICT" | "IDEMPOTENCY_CONFLICT",
     message: string,
     options?: ErrorOptions,
   ) {
@@ -95,6 +98,16 @@ export async function receiveOilLotInTransaction(
   tx: DbTransaction,
   input: ReceiveOilLotInput,
 ): Promise<ReceiveOilLotResult> {
+  let receivedQuantityMl: number;
+  try {
+    receivedQuantityMl = receiveOilMl(input.kgBottles, input.containerMl);
+  } catch (error) {
+    throw new OilInventoryError(
+      "INVALID_INPUT",
+      error instanceof Error ? error.message : "Invalid oil receive",
+    );
+  }
+
   if (input.idempotencyKey) {
     const [existing] = await tx
       .select({
@@ -107,7 +120,6 @@ export async function receiveOilLotInTransaction(
       .where(eq(oilMovements.idempotencyKey, input.idempotencyKey))
       .limit(1);
     if (existing) {
-      const receivedQuantityMl = receiveOilMl(input.kgBottles);
       const [existingLot] = await tx
         .select({
           supplierName: oilLots.supplierName,
@@ -139,7 +151,6 @@ export async function receiveOilLotInTransaction(
         productId: existing.productId,
         receivedQuantityMl,
         remainingQuantityMl: existing.quantityAfterMl,
-        kgBottles: input.kgBottles,
         idempotent: true,
       };
     }
@@ -150,23 +161,15 @@ export async function receiveOilLotInTransaction(
     throw new OilInventoryError("INVALID_STATE", "Product not found or inactive");
   }
 
-  let receivedQuantityMl: number;
-  try {
-    receivedQuantityMl = receiveOilMl(input.kgBottles);
-  } catch (error) {
-    throw new OilInventoryError(
-      "INVALID_INPUT",
-      error instanceof Error ? error.message : "Invalid oil receive",
-    );
-  }
-
   const [lot] = await tx
     .insert(oilLots)
     .values({
       productId: input.productId,
       receivedQuantityMl,
       remainingQuantityMl: receivedQuantityMl,
-      kgBottles: input.kgBottles,
+      // The column needs a whole number above zero, so a part bottle rounds up.
+      // Nothing reads it back: 1 kg bottles are always ml / 1000.
+      kgBottles: Math.ceil(receivedQuantityMl / ML_PER_KG_OIL_BOTTLE),
       supplierName: emptyToNull(input.supplierName),
       supplierReference: emptyToNull(input.supplierReference),
       totalCostCents: input.totalCostCents ?? null,
@@ -185,7 +188,7 @@ export async function receiveOilLotInTransaction(
     type: "receive",
     quantityDeltaMl: receivedQuantityMl,
     quantityAfterMl: receivedQuantityMl,
-    note: input.note?.trim() || `Receive ${input.kgBottles} kg oil`,
+    note: input.note?.trim() || `Added ${receivedQuantityMl} ml`,
     idempotencyKey: input.idempotencyKey ?? null,
     createdBy: input.userId ?? null,
   });
@@ -195,7 +198,6 @@ export async function receiveOilLotInTransaction(
     productId: input.productId,
     receivedQuantityMl,
     remainingQuantityMl: receivedQuantityMl,
-    kgBottles: input.kgBottles,
     idempotent: false,
   };
 }
@@ -405,4 +407,244 @@ export function oilDemandForVariant(input: {
       error instanceof Error ? error.message : "Invalid oil demand",
     );
   }
+}
+
+/** Why oil on the shelf no longer matches the record. */
+export type OilCorrectionKind = "count" | "spill" | "test";
+
+export type CorrectOilInput = AuditActor & {
+  productId: string;
+  kind: OilCorrectionKind;
+  /** `count`: what is there now. `spill` and `test`: what was taken away. */
+  amountMl: number;
+  /** The amount the person was looking at; a count needs it. */
+  recordedMl?: number;
+  note?: string | null;
+  /** One per opened form; identifies the whole correction. */
+  idempotencyKey: string;
+};
+
+export type CorrectOilResult = {
+  /** Signed change over every purchase it touched. */
+  deltaMl: number;
+  remainingMl: number;
+  idempotent: boolean;
+};
+
+const wholeMl = new Intl.NumberFormat("en-IN");
+const ml = (value: number) => `${wholeMl.format(value)} ml`;
+
+function correctionNote(input: CorrectOilInput): string {
+  const reason = {
+    count: `Counted ${ml(input.amountMl)}, record said ${ml(input.recordedMl ?? 0)}`,
+    spill: `Spilled or wasted ${ml(input.amountMl)}`,
+    test: `Used ${ml(input.amountMl)} for testing`,
+  }[input.kind];
+  const note = emptyToNull(input.note);
+  return note ? `${reason}. ${note}` : reason;
+}
+
+function assertCorrection(input: CorrectOilInput): void {
+  const isCount = input.kind === "count";
+  if (!Number.isInteger(input.amountMl) || input.amountMl < (isCount ? 0 : 1)) {
+    throw new OilInventoryError("INVALID_INPUT", "Enter the oil in whole ml");
+  }
+  if (isCount && !Number.isInteger(input.recordedMl)) {
+    throw new OilInventoryError(
+      "INVALID_INPUT",
+      "Send the amount shown when the oil was counted",
+    );
+  }
+  if (!input.idempotencyKey.trim()) {
+    throw new OilInventoryError("INVALID_INPUT", "Idempotency key is required");
+  }
+}
+
+type CorrectableLot = {
+  id: string;
+  receivedQuantityMl: number;
+  remainingQuantityMl: number;
+  reservedQuantityMl: number;
+  version: number;
+};
+
+/** The signed change a correction asks for, refused when the shelf cannot take it. */
+function correctionDelta(
+  input: CorrectOilInput,
+  lots: readonly CorrectableLot[],
+): number {
+  const sum = (pick: (lot: CorrectableLot) => number) =>
+    lots.reduce((total, lot) => total + pick(lot), 0);
+  const remainingMl = sum((lot) => lot.remainingQuantityMl);
+  const heldMl = sum((lot) => lot.reservedQuantityMl);
+  const receivedMl = sum((lot) => lot.receivedQuantityMl);
+
+  if (input.kind === "count" && input.recordedMl !== remainingMl) {
+    throw new OilInventoryError(
+      "STALE_WRITE",
+      `The oil changed while you were counting: it is now ${ml(remainingMl)}. Check the shelf and enter the count again.`,
+    );
+  }
+  const deltaMl =
+    input.kind === "count" ? input.amountMl - remainingMl : -input.amountMl;
+  if (deltaMl === 0) {
+    throw new OilInventoryError(
+      "INVALID_INPUT",
+      `The record already says ${ml(remainingMl)}. Nothing to change.`,
+    );
+  }
+  if (remainingMl + deltaMl < heldMl) {
+    throw new OilInventoryError(
+      "INSUFFICIENT_OIL",
+      heldMl > 0
+        ? `${ml(heldMl)} is held for website checkouts, so at most ${ml(remainingMl - heldMl)} can be taken off now`
+        : `Only ${ml(remainingMl)} is left, so ${ml(input.amountMl)} cannot be taken off`,
+    );
+  }
+  if (remainingMl + deltaMl > receivedMl) {
+    throw new OilInventoryError(
+      "INVALID_STATE",
+      `Only ${ml(receivedMl)} was ever added for this perfume. Add the extra ${ml(remainingMl + deltaMl - receivedMl)} as new oil.`,
+    );
+  }
+  return deltaMl;
+}
+
+/**
+ * Spreads a change over lots given oldest first. Oil leaves the oldest lot
+ * first, as sales do; oil found again goes back to the newest lot that has
+ * room, because that is the one sales reached last.
+ */
+function spreadCorrection(
+  lots: readonly CorrectableLot[],
+  deltaMl: number,
+): Array<{ lot: CorrectableLot; deltaMl: number }> {
+  const changes: Array<{ lot: CorrectableLot; deltaMl: number }> = [];
+  let need = Math.abs(deltaMl);
+  for (const lot of deltaMl < 0 ? lots : [...lots].reverse()) {
+    if (need === 0) break;
+    const room =
+      deltaMl < 0
+        ? availableOilMl(lot.remainingQuantityMl, lot.reservedQuantityMl)
+        : lot.receivedQuantityMl - lot.remainingQuantityMl;
+    const part = Math.min(room, need);
+    if (part === 0) continue;
+    changes.push({ lot, deltaMl: deltaMl < 0 ? -part : part });
+    need -= part;
+  }
+  return changes;
+}
+
+/**
+ * Corrects a perfume's oil by hand. One movement per lot it touches, all
+ * sharing `ref_id` = the request key, which is also how a retry is recognised.
+ * Locks the product, then its lots oldest first, like every other oil writer.
+ */
+export async function correctOilInTransaction(
+  tx: DbTransaction,
+  input: CorrectOilInput,
+): Promise<CorrectOilResult> {
+  assertCorrection(input);
+  const refType = `oil_${input.kind}`;
+  const note = correctionNote(input);
+  await lockProduct(tx, input.productId);
+
+  // Checked before the recorded amount: after a success that no longer
+  // matches, and a retry must still get its answer.
+  const existing = await tx
+    .select({
+      productId: oilMovements.productId,
+      refType: oilMovements.refType,
+      note: oilMovements.note,
+      quantityDeltaMl: oilMovements.quantityDeltaMl,
+    })
+    .from(oilMovements)
+    .where(
+      and(
+        inArray(oilMovements.refType, ["oil_count", "oil_spill", "oil_test"]),
+        eq(oilMovements.refId, input.idempotencyKey),
+      ),
+    );
+
+  const lots = await tx
+    .select({
+      id: oilLots.id,
+      receivedQuantityMl: oilLots.receivedQuantityMl,
+      remainingQuantityMl: oilLots.remainingQuantityMl,
+      reservedQuantityMl: oilLots.reservedQuantityMl,
+      version: oilLots.version,
+    })
+    .from(oilLots)
+    .where(eq(oilLots.productId, input.productId))
+    .orderBy(asc(oilLots.createdAt), asc(oilLots.id))
+    .for("update");
+  const remainingMl = lots.reduce((total, lot) => total + lot.remainingQuantityMl, 0);
+
+  if (existing.length > 0) {
+    // The note spells out the kind and every amount sent, so it tells two
+    // different requests apart even when they change the oil equally.
+    const isSame = existing.every(
+      (row) =>
+        row.productId === input.productId &&
+        row.refType === refType &&
+        row.note === note,
+    );
+    if (!isSame) {
+      throw new OilInventoryError(
+        "IDEMPOTENCY_CONFLICT",
+        "This form was already saved with different values. Close it and start again.",
+      );
+    }
+    return {
+      deltaMl: existing.reduce((total, row) => total + row.quantityDeltaMl, 0),
+      remainingMl,
+      idempotent: true,
+    };
+  }
+
+  const deltaMl = correctionDelta(input, lots);
+  const changes = spreadCorrection(lots, deltaMl);
+  for (const change of changes) {
+    const afterMl = remainingOilAfterDelta(
+      change.lot.remainingQuantityMl,
+      change.deltaMl,
+    );
+    await tx.insert(oilMovements).values({
+      lotId: change.lot.id,
+      productId: input.productId,
+      type: "adjust",
+      quantityDeltaMl: change.deltaMl,
+      quantityAfterMl: afterMl,
+      refType,
+      refId: input.idempotencyKey,
+      note,
+      idempotencyKey: `oil-correct:${input.idempotencyKey}:${change.lot.id}`,
+      createdBy: input.actorUserId,
+    });
+    await tx
+      .update(oilLots)
+      .set({
+        remainingQuantityMl: afterMl,
+        version: change.lot.version + 1,
+        updatedAt: new Date(),
+      })
+      .where(eq(oilLots.id, change.lot.id));
+  }
+  await recordOpsAuditInTransaction(tx, {
+    actorUserId: input.actorUserId,
+    action: "stock.oil.corrected",
+    targetType: "product",
+    targetId: input.productId,
+    metadata: {
+      reason: input.kind,
+      from_ml: remainingMl,
+      to_ml: remainingMl + deltaMl,
+      purchases_changed: changes.length,
+    },
+  });
+  return { deltaMl, remainingMl: remainingMl + deltaMl, idempotent: false };
+}
+
+export async function correctOil(input: CorrectOilInput): Promise<CorrectOilResult> {
+  return runDomainTransaction((tx) => correctOilInTransaction(tx, input));
 }

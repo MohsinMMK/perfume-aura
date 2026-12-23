@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { requireDisposableTestDatabaseUrl } from "../../../packages/db/src/test-database-guard";
+import { nextOrderStep, ORDER_STAGES, orderPaymentWord } from "./commerce-fulfilment";
 
 const testDatabaseUrl = requireDisposableTestDatabaseUrl(process.env.TEST_DATABASE_URL);
 process.env.DATABASE_URL = testDatabaseUrl;
@@ -440,7 +441,7 @@ describe("Ops order handling", { concurrency: false }, () => {
       .from(api.commerceOrders)
       .where(api.and(api.eq(api.commerceOrders.orderNumber, orderNumber), listModule.isRefundDue))).length === 1;
 
-    it("lists one until its refund is on the way, then keeps the order cancelled", async () => {
+    it("lists one until Cashfree has its refund, then keeps the order cancelled", async () => {
       const seeded = await seedOrder();
       assert.equal(await isListed(seeded.orderNumber), false, "a live paid order owes nothing");
       await api.db.update(api.commerceOrders).set({ status: "cancelled", cancelledAt: new Date() })
@@ -449,7 +450,30 @@ describe("Ops order handling", { concurrency: false }, () => {
       assert.ok(await listModule.readRefundsDueCount() >= 1);
       respond = async (call) => accept(call);
       const { refundId } = await refundModule.prepareRefund(refundInput(seeded.orderId, seeded.total), ownerId);
+      assert.equal(await isListed(seeded.orderNumber), true, "a saved refund Cashfree never got is still owed");
+      const row = async (canManagePayments = true) => (await listModule.readCommerceOrders({
+        page: 1, canManagePayments, search: seeded.orderNumber,
+      })).items[0];
+      const saved = await row();
+      assert.ok(saved?.paymentState);
+      assert.equal(orderPaymentWord({ ...saved, paymentState: saved.paymentState }).label, "Refund to send");
+      assert.deepEqual(nextOrderStep(saved), { kind: "order", task: "refund", label: "Send refund" });
+      const due = await listModule.readCommerceOrders({ page: 1, canManagePayments: true, payment: "refund_due", search: seeded.orderNumber });
+      assert.deepEqual(due.items.map((item) => item.orderNumber), [seeded.orderNumber]);
+      const staffRow = await row(false);
+      assert.deepEqual(
+        [staffRow?.paymentState, staffRow?.totalAmountMinor, staffRow?.isRefundDue, staffRow?.isRefundOnItsWay],
+        [null, null, null, null],
+      );
+      assert.ok(staffRow);
+      assert.equal(nextOrderStep(staffRow), null, "staff are not told that money is owed");
+
+      assert.equal(await refundModule.sendRefund(refundId), "accepted");
       assert.equal(await isListed(seeded.orderNumber), false);
+      const sent = await row();
+      assert.ok(sent?.paymentState);
+      assert.equal(orderPaymentWord({ ...sent, paymentState: sent.paymentState }).label, "Refund on its way");
+      assert.equal(nextOrderStep(sent), null);
       await api.db.update(api.commerceRefunds).set({ status: "failed" }).where(api.eq(api.commerceRefunds.id, refundId));
       assert.equal(await isListed(seeded.orderNumber), true, "a failed refund is owed again");
       assert.equal((await orderRow(seeded.orderId)).status, "cancelled");
@@ -707,7 +731,7 @@ describe("Ops order handling", { concurrency: false }, () => {
       const shipped = await seedOrder({ status: "shipped", shipment: "shipped" });
       await assert.rejects(
         returnsModule.receiveReturnedParcel({ orderId: shipped.orderId, sellable: {} }, staffId),
-        isRefusal(/returning to origin/),
+        isRefusal(/coming back to the shop/),
       );
     });
 
@@ -769,6 +793,112 @@ describe("Ops order handling", { concurrency: false }, () => {
       const before = await listModule.readOrdersToPackCount();
       await seedOrder();
       assert.equal(await listModule.readOrdersToPackCount(), before + 1);
+    });
+
+    it("counts for every tile exactly the orders its link lists", async () => {
+      const failed = await seedOrder({ status: "shipped", shipment: "shipped" });
+      await api.db.update(api.shipments).set({ status: "delivery_failed", deliveryFailureReason: "Nobody at home", lastDeliveryFailureAt: new Date() })
+        .where(api.eq(api.shipments.orderId, failed.orderId));
+      const back = await seedOrder({ status: "returned", shipment: "rto" });
+      for (const stage of ORDER_STAGES) {
+        const { total } = await listModule.readCommerceOrders({ page: 1, canManagePayments: false, stage });
+        assert.equal(await listModule.readOrderStageCount(stage), total, stage);
+      }
+      const due = await listModule.readCommerceOrders({ page: 1, canManagePayments: true, payment: "refund_due" });
+      assert.equal(await listModule.readRefundsDueCount(), due.total);
+      const hasProblem = async (search: string) =>
+        (await listModule.readCommerceOrders({ page: 1, canManagePayments: false, stage: "delivery_problem", search })).total;
+      assert.deepEqual([await hasProblem(failed.orderNumber), await hasProblem(back.orderNumber)], [1, 1]);
+      await api.db.insert(api.commerceOrderEvents).values({
+        orderId: back.orderId, eventType: "parcel_received_back", idempotencyKey: `test:${back.orderId}`,
+      });
+      assert.equal(await hasProblem(back.orderNumber), 0, "a parcel that is back is no longer a problem");
+    });
+
+    it("searches number, name, phone and email inside a tab, reading % and _ as typed", async () => {
+      const seeded = await seedOrder();
+      const name = `Asha 5%_${seeded.orderNumber.slice(-8)}`;
+      const digits = String(6_000_000_000 + Math.floor(Math.random() * 3_000_000_000));
+      await api.db.update(api.commerceOrders).set({
+        shippingAddressSnapshot: { recipientName: name, city: "Hyderabad", phone: `+91 ${digits.slice(0, 5)} ${digits.slice(5)}` },
+      }).where(api.eq(api.commerceOrders.id, seeded.orderId));
+      const find = async (search: string, stage?: "to_pack" | "delivered", canManagePayments = false) =>
+        (await listModule.readCommerceOrders({ page: 1, canManagePayments, search, stage })).items.map((row) => row.orderNumber);
+      const { guestEmail } = await orderRow(seeded.orderId);
+      assert.ok(guestEmail);
+      const phones = [digits, `+91${digits}`, `0${digits}`];
+      for (const term of [seeded.orderNumber.toLowerCase(), name, guestEmail]) {
+        assert.deepEqual(await find(term), [seeded.orderNumber], term);
+        assert.deepEqual(await find(term, "to_pack"), [seeded.orderNumber]);
+        assert.deepEqual(await find(term, "delivered"), []);
+      }
+      // The phone is stored with spaces; it is found with none.
+      const spaced = `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+      assert.deepEqual(await find(spaced), [seeded.orderNumber]);
+      for (const term of phones) assert.deepEqual(await find(term), [seeded.orderNumber], term);
+      assert.deepEqual(await find(name.replace("5%_", "5xx")), []);
+      assert.deepEqual(await find(name.replace("5%_", "%")), [], "% is not a wildcard");
+      const [row] = (await listModule.readCommerceOrders({ page: 1, canManagePayments: false, search: name })).items;
+      assert.deepEqual([row?.customerName, row?.city, row?.paymentState, row?.totalAmountMinor], [name, "Hyderabad", null, null]);
+    });
+  });
+
+  describe("order page", () => {
+    it("adds up what the order was made from, with the cost only for those who may see it", async () => {
+      const seeded = await seedOrder({ quantities: [3] });
+      const { db } = api;
+      const [variantId] = seeded.variantIds;
+      assert.ok(variantId);
+      const [variant] = await db.select({ productId: api.productVariants.productId }).from(api.productVariants)
+        .where(api.eq(api.productVariants.id, variantId));
+      const [location] = await db.select({ id: api.locations.id }).from(api.locations).limit(1);
+      assert.ok(variant && location);
+      const { productId } = variant;
+      const ref = { refType: "commerce_order", refId: seeded.orderId };
+      // One bottle was on the shelf; two were made, from two oil bottles.
+      await db.insert(api.stockMovements).values([
+        { variantId, locationId: location.id, type: "receive", quantityDelta: 2, quantityAfter: 5, refType: "fill", refId: seeded.orderId },
+        { variantId, locationId: location.id, type: "sale", quantityDelta: -3, quantityAfter: 2, unitCostCents: 3_000, costBasis: "snapshot", ...ref },
+      ]);
+      const lots = await db.insert(api.oilLots).values([1, 2].map((index) => ({
+        productId, receivedQuantityMl: 1_000, remainingQuantityMl: 1_000, kgBottles: 1, supplierReference: `Lot ${index}`, totalCostCents: 100_000,
+      }))).returning({ id: api.oilLots.id });
+      await db.insert(api.oilMovements).values(lots.map((lot, index) => ({
+        lotId: lot.id, productId, type: "sale" as const, quantityDeltaMl: index === 0 ? -5 : -15, quantityAfterMl: 900, ...ref,
+      })));
+      const [box] = await db.insert(api.supplyItems).values({ kind: "box", name: `Box ${randomUUID()}`, sizeMl: 50, quantityOnHand: 10 })
+        .returning({ id: api.supplyItems.id, name: api.supplyItems.name });
+      const [base] = await db.insert(api.supplyItems).values({ kind: "base", name: `Base ${randomUUID()}`, status: "archived", quantityOnHand: 1_000 })
+        .returning({ id: api.supplyItems.id });
+      assert.ok(box && base);
+      await db.insert(api.supplyMovements).values([
+        { supplyId: box.id, type: "sale", quantityDelta: -2, quantityAfter: 8, ...ref },
+        { supplyId: base.id, type: "sale", quantityDelta: -80, quantityAfter: 920, ...ref },
+      ]);
+      const read = (canViewCost: boolean) => detailModule.readCommerceOrderDetail(seeded.orderNumber, { canManagePayments: false, canViewCost });
+      const made = (await read(true))?.materials;
+      assert.deepEqual(made?.oil.map((row) => row.ml), [20]);
+      assert.equal(made?.baseMl, 80);
+      assert.deepEqual(made?.packaging, [{ name: box.name, kind: "box", quantity: 2 }]);
+      assert.deepEqual(made?.bottles.map(({ fromShelf, madeForOrder }) => [fromShelf, madeForOrder]), [[1, 2]]);
+      assert.equal(made?.costMinor, 9_000);
+      assert.equal((await read(false))?.materials?.costMinor, null);
+    });
+
+    it("tells staff nothing about money, whatever happened to it", async () => {
+      const seeded = await seedOrder();
+      const { refundId } = await refundModule.prepareRefund(refundInput(seeded.orderId, 4_321), ownerId);
+      await refundModule.sendRefund(refundId);
+      const manager = await detailModule.readCommerceOrderDetail(seeded.orderNumber, { canManagePayments: true });
+      assert.match(JSON.stringify([manager?.history, manager?.emails]), /refund/i, "the manager sees it");
+      const staff = await detailModule.readCommerceOrderDetail(seeded.orderNumber, { canManagePayments: false });
+      assert.ok(staff);
+      assert.deepEqual([staff.payment, staff.isRefundDue, staff.isRefundOnItsWay], [null, null, null]);
+      assert.ok(staff.items.every((item) => item.unitPriceAmountMinor === null && item.lineTotalAmountMinor === null));
+      assert.doesNotMatch(JSON.stringify([staff.history, staff.emails, staff.events]), /refund|payment|43\.21|\b4321\b|₹/i);
+      // Nothing else on the page's data carries an amount either, whatever its name.
+      const amounts = JSON.stringify(staff).match(/"[A-Za-z]*(?:AmountMinor|costMinor)":(?!null)[^,}]+/g);
+      assert.equal(amounts, null);
     });
   });
 });

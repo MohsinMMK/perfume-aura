@@ -109,8 +109,21 @@ export {
 
 export {
   getFinanceSnapshot,
+  getReturnedBottles,
+  getStockValue,
   type FinanceSnapshot,
+  type ReturnedBottles,
+  type StockValue,
 } from "./finance-workflows";
+
+export {
+  getBottlesByChannel,
+  getSalesByChannel,
+  type BottlesByChannel,
+  type ChannelSales,
+  type SalesByChannel,
+  type SalesPeriod,
+} from "./sales-channels";
 
 export {
   availableQuantity,
@@ -125,6 +138,9 @@ export {
 export {
   OIL_CONCENTRATION_PERCENT,
   ML_PER_KG_OIL_BOTTLE,
+  MAX_OIL_RECEIPT_ML,
+  bottlesFromOil,
+  oilDaysLeft,
   oilMlForBottles,
   receiveOilMl,
   remainingOilAfterDelta,
@@ -136,6 +152,11 @@ export {
   receiveOilLotInTransaction,
   consumeOilInTransaction,
   oilDemandForVariant,
+  correctOil,
+  correctOilInTransaction,
+  type CorrectOilInput,
+  type CorrectOilResult,
+  type OilCorrectionKind,
   OilInventoryError,
   type ReceiveOilLotInput,
   type ReceiveOilLotResult,
@@ -176,6 +197,14 @@ export {
   type MakeBottlesInput,
   type MakeBottlesResult,
 } from "./production";
+
+export {
+  createCustomer,
+  CustomerPhoneTakenError,
+  findCustomersByPhone,
+  type CustomerPhoneMatch,
+  type NewCustomerInput,
+} from "./customer-workflows";
 
 export {
   completeOpsSale,

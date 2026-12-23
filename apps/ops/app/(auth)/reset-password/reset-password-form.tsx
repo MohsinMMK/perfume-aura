@@ -85,7 +85,7 @@ function ResetPasswordFormInner() {
       <VStack gap={5}>
         <div role="status">
           <Text as="p" color="secondary">
-            Your password has been reset. Existing sessions were revoked.
+            Your password has been reset. You are signed out everywhere. Sign in again.
           </Text>
         </div>
         <Button label="Sign in" href="/login" variant="primary" width="100%" />

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import { requireDisposableTestDatabaseUrl } from "./test-database-guard";
@@ -196,7 +196,7 @@ describe("completeOpsSale integration", () => {
   it("sells a finished bottle without touching oil, base or packaging", async () => {
     const baseBefore = await supplyOnHand(baseId);
     const result = await completeOpsSale({
-      customer: { name: "Walk-in Asha", phone: "9876543210" },
+      customer: { name: "Walk-in Asha", phone: `97${randomInt(10_000_000, 99_999_999)}` },
       lines: [{ variantId: variant100Id, quantity: 1 }],
       idempotencyKey: randomUUID(),
       now: new Date("2094-03-01T12:00:00.000Z"),
@@ -279,6 +279,74 @@ describe("completeOpsSale integration", () => {
     assert.equal(replay.invoiceId, first.invoiceId);
     assert.equal(await supplyOnHand(bottle100Id), 7);
     assert.equal(await oilRemaining(productId), 850);
+  });
+
+  describe("a new customer whose phone number is saved already", () => {
+    const phone = `96${randomInt(10_000_000, 99_999_999)}`;
+    let gifts: string;
+    let first: Awaited<ReturnType<typeof completeOpsSale>>;
+
+    const customersWithPhone = () =>
+      db.select().from(schema.customers).where(eq(schema.customers.phone, phone));
+    const sell = (name: string, more: { key?: string; allowSharedPhone?: boolean } = {}) =>
+      completeOpsSale({
+        customer: { name, phone, allowSharedPhone: more.allowSharedPhone },
+        lines: [{ variantId: gifts, quantity: 1 }],
+        idempotencyKey: more.key ?? randomUUID(),
+        now: new Date("2094-03-04T12:00:00.000Z"),
+      });
+    const asksAbout = (id: string) => (error: unknown) =>
+      error instanceof DomainError &&
+      "matches" in error &&
+      (error.matches as { id: string }[]).some((match) => match.id === id);
+
+    before(async () => {
+      gifts = await addVariant({ productId, sizeMl: 12, quantityOnHand: 10 });
+    });
+
+    it("saves nothing until someone chooses, then sells on the same key", async () => {
+      const key = randomUUID();
+      first = await sell("Sana");
+      await assert.rejects(sell("Sana again", { key }), asksAbout(first.customerId));
+      assert.equal(await onHand(gifts), 9);
+      assert.equal((await customersWithPhone()).length, 1);
+
+      const sold = await completeOpsSale({
+        customer: { customerId: first.customerId },
+        lines: [{ variantId: gifts, quantity: 1 }],
+        idempotencyKey: key,
+      });
+      assert.equal(sold.idempotent, false);
+      assert.equal(sold.customerId, first.customerId);
+      assert.equal(await onHand(gifts), 8);
+    });
+
+    it("saves a separate customer when told to, and replays that sale", async () => {
+      const key = randomUUID();
+      const separate = await sell("Sana's brother", { key, allowSharedPhone: true });
+      assert.notEqual(separate.customerId, first.customerId);
+      assert.equal((await customersWithPhone()).length, 2);
+      // A retry meets the customer its own first try saved: it must not ask.
+      const retry = await sell("Sana's brother", { key });
+      assert.equal(retry.idempotent, true);
+      assert.equal(retry.invoiceId, separate.invoiceId);
+      assert.equal(await onHand(gifts), 7);
+    });
+
+    it("saves one sale when the same new sale is sent twice at once", async () => {
+      const key = randomUUID();
+      const newPhone = `95${randomInt(10_000_000, 99_999_999)}`;
+      const send = () =>
+        completeOpsSale({
+          customer: { name: "Double press", phone: newPhone },
+          lines: [{ variantId: gifts, quantity: 1 }],
+          idempotencyKey: key,
+        });
+      const [one, two] = await Promise.all([send(), send()]);
+      assert.equal(one.invoiceId, two.invoiceId);
+      assert.deepEqual([one.idempotent, two.idempotent].sort(), [false, true]);
+      assert.equal(await onHand(gifts), 6);
+    });
   });
 
   it("refuses the whole sale when packaging runs short", async () => {

@@ -22,13 +22,14 @@ import {
 } from "@perfume-aura/db";
 import { z } from "zod";
 import { safeAuditMetadata } from "./ops-audit";
+import { pageOffset } from "./pagination";
 
 const SERVICEABILITY_TARGET = "shipping_postal_code";
 const UPSERT_CHUNK = 500;
 export const SERVICEABILITY_LIST_LIMIT = 50;
 
 export const STALE_SERVICEABILITY_MESSAGE =
-  "This PIN-code record changed after the page loaded. Reload and try again.";
+  "This PIN code changed after the page loaded. Reload and try again.";
 
 /** A refusal staff can act on; its message is safe to show in the form. */
 export class ServiceabilityUpdateError extends Error {
@@ -97,7 +98,7 @@ export async function applyServiceabilityUpdate(
     maxDays: input.deliveryMaxBusinessDays,
   });
   if (!checked.ok) {
-    throw new ServiceabilityUpdateError("Delivery serviceability was not saved.", fieldErrorsFor(checked.errors));
+    throw new ServiceabilityUpdateError("The PIN code was not saved.", fieldErrorsFor(checked.errors));
   }
   const pin = checked.row;
   await db.transaction(async (transaction) => {
@@ -227,8 +228,8 @@ export type ServiceabilitySummary = Readonly<{
   deliverable: number;
 }>;
 
-/** Counts and up to 50 rows, optionally those whose PIN starts with a prefix. */
-export async function readServiceabilityPage(pinPrefix: string | undefined) {
+/** Counts and one page of rows, optionally those whose PIN starts with a prefix. */
+export async function readServiceabilityPage(pinPrefix: string | undefined, page = 1) {
   const prefix = pinPrefix && /^[0-9]{1,6}$/.test(pinPrefix) ? pinPrefix : undefined;
   const [summary] = await db.select({
     total: count(),
@@ -239,11 +240,15 @@ export async function readServiceabilityPage(pinPrefix: string | undefined) {
   const rows = await db.select().from(shippingServiceability)
     .where(filter)
     .orderBy(shippingServiceability.postalCode)
-    .limit(SERVICEABILITY_LIST_LIMIT);
+    .limit(SERVICEABILITY_LIST_LIMIT)
+    .offset(pageOffset(page, SERVICEABILITY_LIST_LIMIT));
+  const total = Number(matching?.total ?? 0);
   return {
     summary: { total: Number(summary?.total ?? 0), deliverable: Number(summary?.deliverable ?? 0) },
     prefix: prefix ?? null,
-    matching: Number(matching?.total ?? 0),
+    matching: total,
+    page,
+    totalPages: Math.max(1, Math.ceil(total / SERVICEABILITY_LIST_LIMIT)),
     rows,
   };
 }

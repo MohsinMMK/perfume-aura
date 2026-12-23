@@ -1,160 +1,166 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { VStack } from "@astryxdesign/core/VStack";
-import { recordPaymentAction } from "@/lib/payments";
+import { FormDialog, useFormDialog } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
+import { formatInr } from "@/lib/money";
+import { recordPaymentAction } from "@/lib/payments";
+import { PAYMENT_METHOD_WORDS } from "@/lib/status-words";
 
-export function RecordPaymentForm({
+type PaymentMethod = keyof typeof PAYMENT_METHOD_WORDS;
+type PaymentRequest = { idempotencyKey: string; startedAt: string };
+
+function newRequest(): PaymentRequest {
+  return { idempotencyKey: crypto.randomUUID(), startedAt: new Date().toISOString() };
+}
+
+/**
+ * The save key lives out here, not in the form: closing the dialog after a lost
+ * answer and trying again must not record the same payment twice.
+ */
+export function RecordPayment({
   invoiceId,
-  balanceRupees,
+  balanceCents,
+  isPrimary,
 }: {
   invoiceId: string;
-  balanceRupees: number;
+  balanceCents: number;
+  isPrimary: boolean;
+}) {
+  const [request, setRequest] = useState<PaymentRequest | null>(null);
+  return (
+    <FormDialog
+      label="Record payment"
+      title="Record payment"
+      subtitle={`${formatInr(balanceCents)} left to pay`}
+      variant={isPrimary ? "primary" : "secondary"}
+    >
+      <RecordPaymentForm
+        invoiceId={invoiceId}
+        balanceCents={balanceCents}
+        request={request}
+        onRequestChange={setRequest}
+      />
+    </FormDialog>
+  );
+}
+
+function RecordPaymentForm({
+  invoiceId,
+  balanceCents,
+  request,
+  onRequestChange,
+}: {
+  invoiceId: string;
+  balanceCents: number;
+  request: PaymentRequest | null;
+  onRequestChange: (request: PaymentRequest | null) => void;
 }) {
   const router = useRouter();
   const showToast = useToast();
-  const [method, setMethod] = useState("cash");
+  const dialog = useFormDialog();
+  const [method, setMethod] = useState<PaymentMethod>("cash");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const requestRef = useRef<{
-    idempotencyKey: string;
-    paidAt: string;
-  } | null>(null);
-
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     setPending(true);
+    dialog?.setBusy(true);
     setError(null);
     setFieldErrors({});
     const fd = new FormData(e.currentTarget);
-    requestRef.current ??= {
-      idempotencyKey: crypto.randomUUID(),
-      paidAt: String(fd.get("paidAt") ?? "") || new Date().toISOString(),
-    };
+    const current = request ?? newRequest();
+    onRequestChange(current);
     let result: Awaited<ReturnType<typeof recordPaymentAction>>;
     try {
       result = await recordPaymentAction({
         invoiceId,
-        idempotencyKey: requestRef.current.idempotencyKey,
+        idempotencyKey: current.idempotencyKey,
         amount: Number(fd.get("amount")),
-        method: String(fd.get("method") ?? "cash") as
-          | "cash"
-          | "bank_transfer"
-          | "card"
-          | "other",
-        paidAt: requestRef.current.paidAt,
+        method,
+        paidAt: String(fd.get("paidAt") ?? "") || current.startedAt,
         reference: String(fd.get("reference") ?? "").trim() || undefined,
         note: String(fd.get("note") ?? "").trim() || undefined,
       });
     } catch {
-      const message = "The payment could not be recorded";
-      setError(message);
-      showToast({ body: message, type: "error" });
+      setError("We could not tell if the payment was saved. Press Save payment again; it will not be saved twice.");
       setPending(false);
+      dialog?.setBusy(false);
       return;
     }
     setPending(false);
+    dialog?.setBusy(false);
     if (!result.ok) {
       setError(result.error);
       setFieldErrors(result.fieldErrors ?? {});
-      showToast({ body: result.error, type: "error" });
       return;
     }
-    requestRef.current = null;
+    onRequestChange(null);
     showToast({
       body: result.data?.fullyPaid
-        ? "Payment recorded — invoice fully paid"
-        : "Partial payment recorded",
+        ? "Payment saved. The invoice is paid in full."
+        : "Payment saved. Some is still left to pay.",
     });
+    dialog?.close();
     router.refresh();
   }
-
-  const defaultAmount =
-    balanceRupees > 0 ? String(Number(balanceRupees.toFixed(2))) : "";
 
   const methodError = fieldErrors.method?.[0];
 
   return (
-    <Card>
-      <form onSubmit={onSubmit}>
-        <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={2}>Record payment</Heading>
-            <Text color="secondary">
-              Manual cash / bank / card. Does not change stock. Balance:{" "}
-              <span className="font-medium tabular-nums text-primary">
-                ₹{balanceRupees.toFixed(2)}
-              </span>
-            </Text>
-          </VStack>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label="Amount (INR)"
-              name="amount"
-              type="number"
-              step="0.01"
-              min={0.01}
-              required
-              defaultValue={defaultAmount}
-              error={fieldErrors.amount?.[0]}
-            />
-            <Selector
-              label="Method"
-              htmlName="method"
-              width="100%"
-              value={method}
-              onChange={setMethod}
-              options={[
-                { value: "cash", label: "Cash" },
-                { value: "bank_transfer", label: "Bank transfer" },
-                { value: "card", label: "Card" },
-                { value: "other", label: "Other" },
-              ]}
-              status={methodError ? { type: "error", message: methodError } : undefined}
-            />
-            <FormField
-              label="Paid at"
-              name="paidAt"
-              type="datetime-local"
-              error={fieldErrors.paidAt?.[0]}
-            />
-            <FormField
-              label="Reference"
-              name="reference"
-              placeholder="Bank ref / cheque #"
-              error={fieldErrors.reference?.[0]}
-            />
-          </div>
-          <TextAreaField
-            label="Note"
-            name="note"
-            rows={2}
-            error={fieldErrors.note?.[0]}
+    <form onSubmit={onSubmit}>
+      <VStack gap={4}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            label="Amount in rupees"
+            name="amount"
+            type="number"
+            step="0.01"
+            min={0.01}
+            required
+            defaultValue={balanceCents / 100}
+            error={fieldErrors.amount?.[0]}
           />
-          {error ? <Banner status="error" title={error} role="alert" /> : null}
-          <HStack gap={2}>
-            <Button
-              type="submit"
-              label="Record payment"
-              variant="primary"
-              isLoading={pending}
-              isDisabled={balanceRupees <= 0}
-            />
-          </HStack>
-        </VStack>
-      </form>
-    </Card>
+          <Selector
+            label="Paid by"
+            width="100%"
+            value={method}
+            onChange={(value) => setMethod(value as PaymentMethod)}
+            options={Object.entries(PAYMENT_METHOD_WORDS).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+            status={methodError ? { type: "error", message: methodError } : undefined}
+          />
+          <FormField
+            label="Paid on"
+            name="paidAt"
+            type="datetime-local"
+            hint="Leave empty for now."
+            error={fieldErrors.paidAt?.[0]}
+          />
+          <FormField
+            label="Reference"
+            name="reference"
+            hint="UPI, bank or cheque number."
+            error={fieldErrors.reference?.[0]}
+          />
+        </div>
+        <TextAreaField label="Note" name="note" rows={2} error={fieldErrors.note?.[0]} />
+        {error ? <Banner status="error" title={error} role="alert" /> : null}
+        <HStack justify="end" gap={2}>
+          <Button type="submit" label="Save payment" variant="primary" isLoading={pending} />
+        </HStack>
+      </VStack>
+    </form>
   );
 }

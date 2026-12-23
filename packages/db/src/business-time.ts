@@ -257,6 +257,7 @@ export function parseBusinessDateTime(
   return new Date(utcTimestamp(parts) - offsetMilliseconds);
 }
 
+/** The last `days` calendar days, today included: 1 is today since midnight. */
 export function businessPeriodBounds(
   days: number,
   now = new Date(),
@@ -269,7 +270,7 @@ export function businessPeriodBounds(
   const zone = validateBusinessTimeZone(timeZone);
   const current = partsAt(now, zone);
   const startCalendar = new Date(
-    Date.UTC(current.year, current.month - 1, current.day - days),
+    Date.UTC(current.year, current.month - 1, current.day - days + 1),
   );
   const from = zonedDateTimeToInstant(
     {

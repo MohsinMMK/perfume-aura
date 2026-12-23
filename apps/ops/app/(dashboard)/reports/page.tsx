@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { List, ListItem } from "@astryxdesign/core/List";
 import {
   Table,
   TableBody,
@@ -11,36 +12,26 @@ import {
   TableRow,
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
+import { SectionCard } from "@/components/astryx/section-card";
+import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { PageHeader } from "@/components/page-header";
-import { formatBusinessDate } from "@/lib/business-date";
+import { PeriodTabs } from "@/components/reports/period-tabs";
+import { SalesByChannelCard } from "@/components/reports/sales-by-channel";
 import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr, formatQty } from "@/lib/money";
-import { getOperationsReport } from "@/lib/reports";
+import { parseReportPeriod } from "@/lib/report-period";
+import { getOperationsReport, type OperationsReport } from "@/lib/reports";
 import { requireCapability } from "@/lib/session";
+import { PAYMENT_METHOD_WORDS } from "@/lib/status-words";
+import { formatKgBottles, formatVolume } from "@/lib/volume";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Reports" };
 
-/** A report table inside a card with its own heading strip. */
-function TableSection({
-  title,
-  description,
-  children,
-}: Readonly<{ title: string; description: ReactNode; children: ReactNode }>) {
-  return (
-    <Card padding={0} className="overflow-hidden">
-      <div className="border-b border-border px-6 py-4">
-        <VStack gap={1}>
-          <Heading level={2}>{title}</Heading>
-          <Text as="p" color="secondary">{description}</Text>
-        </VStack>
-      </div>
-      {children}
-    </Card>
-  );
-}
+const NUMBER = "text-right tabular-nums";
+const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
 export default async function ReportsPage({
   searchParams,
@@ -48,182 +39,256 @@ export default async function ReportsPage({
   searchParams: Promise<{ days?: string }>;
 }) {
   await requireCapability("finance.view", { redirectToLogin: true });
-  const requestedDays = Number((await searchParams).days ?? 30);
-  const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
-  const result = await safeDbQuery(() => getOperationsReport(days));
-  const report = result.data;
+  const days = parseReportPeriod((await searchParams).days);
+  const { data: report, error } = await safeDbQuery(() => getOperationsReport(days));
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <VStack gap={1}>
-        <Text as="p" type="supporting" weight="medium" className="uppercase tracking-[0.16em]">
-          Management view
-        </Text>
-        <PageHeader
-          title="Operations report"
-          description="Sales, customers, collections, and perfume-oil coverage in one daily control surface."
-          actions={[7, 30, 90].map((period) => (
-            <Button
-              key={period}
-              label={`${period}d`}
-              href={period === 30 ? "/reports" : `/reports?days=${period}`}
-              variant={period === days ? "primary" : "secondary"}
-              size="sm"
-            />
-          ))}
-        />
-      </VStack>
-
-      {result.error || !report ? (
-        <DbUnavailableState message={result.error ?? "No report data"} />
+      <PageHeader title="Reports" />
+      <PeriodTabs pathname="/reports" days={days} range={report ?? undefined} />
+      {error || !report ? (
+        <DbUnavailableState message={error ?? undefined} />
       ) : (
         <>
-          <Text as="p" type="supporting">
-            {formatBusinessDate(report.from)} → {formatBusinessDate(report.to)}
-          </Text>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              ["Sales", formatInr(report.salesCents), `${formatQty(report.invoiceCount)} invoices`],
-              ["Collected", formatInr(report.collectedCents), "Recorded payments"],
-              ["Bottles sold", formatQty(report.bottlesSold), "Fulfilled stock movements"],
-              ["Returns received", formatQty(report.bottlesReturned), "Finished bottles restored to stock"],
-              ["Oil used", `${formatQty(report.oilUsedMl)} ml`, "Oil used by sales, per series share"],
-              ["New customers", formatQty(report.newCustomers), `Created in ${days} days`],
-              ["Collection gap", formatInr(Math.max(0, report.salesCents - report.collectedCents)), "Sales less receipts in period"],
-            ].map(([label, value, hint]) => (
-              <Card key={label} className="h-full">
-                <VStack gap={2}>
-                  <VStack gap={1}>
-                    <Heading level={3} accessibilityLevel={2} color="secondary">{label}</Heading>
-                    <Text as="p" size="2xl" weight="semibold" hasTabularNumbers>{value}</Text>
-                  </VStack>
-                  <Text as="p" type="supporting">{hint}</Text>
-                </VStack>
-              </Card>
-            ))}
+          <StatGrid>
+            <StatTile
+              label="Sales"
+              value={formatInr(report.sales.total.salesCents)}
+              hint="Shop and website, before refunds"
+            />
+            <StatTile
+              label="Bottles sold"
+              value={formatQty(report.sales.total.bottles)}
+              hint={returnedHint(report)}
+            />
+            <StatTile
+              label="Oil used"
+              value={formatVolume(report.oilUsedMl)}
+              hint={formatKgBottles(report.oilUsedMl)}
+              href="/stock/oil"
+            />
+            <StatTile
+              label="Still to collect"
+              value={formatInr(report.unpaid.amountCents)}
+              hint={`${formatQty(report.unpaid.count)} unpaid ${report.unpaid.count === 1 ? "invoice" : "invoices"} today`}
+              href="/invoices/ar"
+            />
+          </StatGrid>
+          <SalesByChannelCard sales={report.sales} />
+          <div className="grid items-start gap-6 xl:grid-cols-2">
+            <TopPerfumes rows={report.topPerfumes} />
+            <CustomerPayments report={report} />
           </div>
+          <OilRunningOut rows={report.oilRunningOut} />
+        </>
+      )}
+    </VStack>
+  );
+}
 
-          <div className="grid gap-6 xl:grid-cols-2">
-            <TableSection
-              title="Top products"
-              description="Ranked by gross fulfilled bottles; returns are tracked separately above."
-            >
-              <Table hasHover>
-                <TableHeader><TableRow isHeaderRow><TableHeaderCell>Product</TableHeaderCell><TableHeaderCell className="text-right">Qty</TableHeaderCell></TableRow></TableHeader>
-                <TableBody>
-                  {report.topProducts.length === 0 ? (
-                    <TableRow><TableCell colSpan={2} className="text-center text-secondary">No fulfilled bottles in this period.</TableCell></TableRow>
-                  ) : report.topProducts.map((product) => (
-                    <TableRow key={`${product.productName}-${product.sizeMl}`}>
-                      <TableCell>
-                        <VStack gap={0.5}>
-                          <Text>{product.productName}</Text>
-                          <Text type="supporting">{product.sizeMl} ml</Text>
-                        </VStack>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">{formatQty(product.quantity)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableSection>
+function returnedHint({ returned }: OperationsReport): string {
+  const parts = [
+    returned.byCustomers.bottles > 0
+      ? `${formatQty(returned.byCustomers.bottles)} returned by customers`
+      : null,
+    returned.cancelled.bottles > 0
+      ? `${formatQty(returned.cancelled.bottles)} cancelled before sending`
+      : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(", ") : "None came back";
+}
 
-            <TableSection title="Payment mix" description="Recorded collection by payment method.">
-              <Table hasHover>
-                <TableHeader><TableRow isHeaderRow><TableHeaderCell>Method</TableHeaderCell><TableHeaderCell className="text-right">Payments</TableHeaderCell><TableHeaderCell className="text-right">Amount</TableHeaderCell></TableRow></TableHeader>
-                <TableBody>
-                  {report.paymentMethods.length === 0 ? (
-                    <TableRow><TableCell colSpan={3} className="text-center text-secondary">No payments in this period.</TableCell></TableRow>
-                  ) : report.paymentMethods.map((payment) => (
-                    <TableRow key={payment.method}>
-                      <TableCell className="capitalize">{payment.method.replace("_", " ")}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatQty(payment.count)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatInr(payment.amountCents)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableSection>
-          </div>
-
-          <TableSection
-            title="Oil coverage"
-            description={
-              <>
-                Estimated days remaining uses oil available after active storefront
-                holds and the selected period’s average consumption; “No usage”
-                means there is not enough history to forecast.
-              </>
-            }
-          >
-            <Table hasHover>
+function TopPerfumes({ rows }: { rows: OperationsReport["topPerfumes"] }) {
+  return (
+    <SectionCard title="Top 10 perfumes by bottles sold">
+      {rows.length === 0 ? (
+        <Empty
+          title="No bottles sold in this period"
+          description="Pick a longer period, or record a sale."
+          action={<Button label="New sale" href="/sales/new" variant="secondary" />}
+        />
+      ) : (
+        <>
+          <div className="hidden md:block">
+            <Table>
               <TableHeader>
                 <TableRow isHeaderRow>
                   <TableHeaderCell>Perfume</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Available</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Held</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Used</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Coverage</TableHeaderCell>
+                  <TableHeaderCell className={NUMBER}>Shop</TableHeaderCell>
+                  <TableHeaderCell className={NUMBER}>Website</TableHeaderCell>
+                  <TableHeaderCell className={NUMBER}>Total</TableHeaderCell>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {report.oilCoverage.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center text-secondary">
-                      No oil receipts or usage yet.
+                {rows.map((row) => (
+                  <TableRow key={row.variantId}>
+                    <TableCell>
+                      <Link href={`/products/${row.productId}`} className={LINK}>
+                        {row.productName}
+                      </Link>{" "}
+                      <Text color="secondary">{row.sizeMl} ml</Text>
                     </TableCell>
-                  </TableRow>
-                ) : report.oilCoverage.map((oil) => (
-                  <TableRow key={oil.productId}>
-                    <TableCell className="font-medium">{oil.productName}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatQty(oil.availableMl)} ml
+                    <TableCell className={NUMBER}>
+                      {formatQty(row.quantity - row.websiteQuantity)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatQty(oil.reservedMl)} ml
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatQty(oil.usedMl)} ml
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Token
-                        size="sm"
-                        color={
-                          oil.estimatedDaysLeft !== null &&
-                          oil.estimatedDaysLeft <= 14
-                            ? "red"
-                            : "gray"
-                        }
-                        label={
-                          oil.estimatedDaysLeft === null
-                            ? "No usage"
-                            : `${oil.estimatedDaysLeft} ${oil.estimatedDaysLeft === 1 ? "day" : "days"}`
-                        }
-                      />
+                    <TableCell className={NUMBER}>{formatQty(row.websiteQuantity)}</TableCell>
+                    <TableCell className={NUMBER}>
+                      <Text weight="semibold" hasTabularNumbers>{formatQty(row.quantity)}</Text>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </TableSection>
-
-          <Card>
-            <VStack gap={4}>
-              <VStack gap={1}>
-                <Heading level={2}>Daily controls</Heading>
-                <Text as="p" color="secondary">Finish these checks before closing the day.</Text>
-              </VStack>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {["All local sales invoiced", "Payments match cash / UPI", "Low stock reviewed", "Oil receipts have supplier references"].map((item) => (
-                  <div key={item} className="rounded-lg border border-border p-3">
-                    <Text as="p">{item}</Text>
-                  </div>
-                ))}
-              </div>
-            </VStack>
-          </Card>
+          </div>
+          <div className="md:hidden">
+            <List hasDividers>
+              {rows.map((row) => (
+                <ListItem
+                  key={row.variantId}
+                  href={`/products/${row.productId}`}
+                  label={`${row.productName}, ${row.sizeMl} ml`}
+                  description={`Shop ${formatQty(row.quantity - row.websiteQuantity)}, website ${formatQty(row.websiteQuantity)}`}
+                  endContent={
+                    <Text weight="semibold" hasTabularNumbers>{formatQty(row.quantity)}</Text>
+                  }
+                />
+              ))}
+            </List>
+          </div>
         </>
       )}
-    </VStack>
+    </SectionCard>
+  );
+}
+
+/** Money that came in. A website order is paid online before it counts as a sale. */
+function CustomerPayments({ report }: { report: OperationsReport }) {
+  const { website } = report.sales;
+  const rows = [
+    ...report.shopPayments.map((row) => ({
+      name: PAYMENT_METHOD_WORDS[row.method],
+      count: row.count,
+      amountCents: row.amountCents,
+    })),
+    {
+      name: "Website online payment",
+      count: website.orders,
+      amountCents: website.salesCents + website.deliveryCents,
+    },
+  ].filter((row) => row.count > 0);
+  return (
+    <SectionCard title="How customers paid">
+      {rows.length === 0 ? (
+        <Empty
+          title="No payments in this period"
+          description="Pick a longer period, or see who still has to pay."
+          action={<Button label="Unpaid invoices" href="/invoices/ar" variant="secondary" />}
+        />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow isHeaderRow>
+              <TableHeaderCell>Paid by</TableHeaderCell>
+              <TableHeaderCell className={NUMBER}>Payments</TableHeaderCell>
+              <TableHeaderCell className={NUMBER}>Received</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.name}>
+                <TableCell>{row.name}</TableCell>
+                <TableCell className={NUMBER}>{formatQty(row.count)}</TableCell>
+                <TableCell className={NUMBER}>
+                  <Text weight="semibold" hasTabularNumbers>{formatInr(row.amountCents)}</Text>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </SectionCard>
+  );
+}
+
+function lastsAbout({ freeMl, daysLeft }: OperationsReport["oilRunningOut"][number]): string {
+  if (freeMl <= 0) return "None left";
+  if (!daysLeft) return "Under a day";
+  return `${formatQty(daysLeft)} ${daysLeft === 1 ? "day" : "days"}`;
+}
+
+function OilRunningOut({ rows }: { rows: OperationsReport["oilRunningOut"] }) {
+  return (
+    <SectionCard
+      title="Oil that runs out first"
+      description="At the speed it was used in this period."
+      actions={<Button label="See all oil" href="/stock/oil" variant="secondary" />}
+    >
+      {rows.length === 0 ? (
+        <Empty
+          title="No oil used in this period"
+          description="Pick a longer period to see how long the oil lasts."
+        />
+      ) : (
+        <>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow isHeaderRow>
+                  <TableHeaderCell>Perfume</TableHeaderCell>
+                  <TableHeaderCell className={NUMBER}>Free</TableHeaderCell>
+                  <TableHeaderCell className={NUMBER}>Used</TableHeaderCell>
+                  <TableHeaderCell className={NUMBER}>Lasts about</TableHeaderCell>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.productId}>
+                    <TableCell>
+                      <Link href={`/products/${row.productId}`} className={LINK}>
+                        {row.productName}
+                      </Link>
+                    </TableCell>
+                    <TableCell className={NUMBER}>{formatVolume(row.freeMl)}</TableCell>
+                    <TableCell className={NUMBER}>{formatVolume(row.usedMl)}</TableCell>
+                    <TableCell className={NUMBER}>
+                      <Text weight="semibold" hasTabularNumbers>
+                        {lastsAbout(row)}
+                      </Text>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="md:hidden">
+            <List hasDividers>
+              {rows.map((row) => (
+                <ListItem
+                  key={row.productId}
+                  href={`/products/${row.productId}`}
+                  label={row.productName}
+                  description={`${formatVolume(row.freeMl)} free, ${formatVolume(row.usedMl)} used`}
+                  endContent={
+                    <Text weight="semibold" hasTabularNumbers>{lastsAbout(row)}</Text>
+                  }
+                />
+              ))}
+            </List>
+          </div>
+        </>
+      )}
+    </SectionCard>
+  );
+}
+
+function Empty({
+  title,
+  description,
+  action,
+}: Readonly<{ title: string; description: string; action?: ReactNode }>) {
+  return (
+    <div className="p-6">
+      <EmptyState headingLevel={3} title={title} description={description} actions={action} />
+    </div>
   );
 }

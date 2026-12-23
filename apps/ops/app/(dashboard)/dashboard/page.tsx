@@ -1,293 +1,204 @@
+import type { ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
-import { getDashboardStats } from "@/lib/stock";
-import { getOpenArTotalCents } from "@/lib/invoices";
-import { getCashCollectedThisMonthCents } from "@/lib/payments";
-import { listMaterialAlerts } from "@/lib/production";
-import { countOrdersToPack } from "@/lib/commerce";
-import { safeDbQuery } from "@/lib/db-safe";
-import { formatInr, formatQty } from "@/lib/money";
-import { DbUnavailableState } from "@/components/db-empty-state";
+import { SectionCard } from "@/components/astryx/section-card";
+import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
 import { PageHeader } from "@/components/page-header";
-import { hasOpsCapability } from "@/lib/ops-access";
+import { ReloadButton } from "@/components/reload-button";
+import { countDeliveryProblems, countOrdersToPack, countRefundsDue } from "@/lib/commerce";
+import { safeDbQuery } from "@/lib/db-safe";
+import { countPastDueInvoices, getHomeToday } from "@/lib/home";
+import { formatInr, formatQty } from "@/lib/money";
+import { getOilOverview } from "@/lib/oil";
+import { hasOpsCapability, type OpsCapability } from "@/lib/ops-access";
 import { requireCapability } from "@/lib/session";
+import { getBottleTotals, getLowStockCount } from "@/lib/stock";
+import { formatKgBottles, formatVolume } from "@/lib/volume";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Home" };
 
-export default async function DashboardPage() {
-  const session = await requireCapability("dashboard.view", {
-    redirectToLogin: true,
-  });
-  const canViewCost = hasOpsCapability(session.user.role, "stock.view-cost");
-  const canViewFinance = hasOpsCapability(session.user.role, "finance.view");
-  const canRecordPayments = hasOpsCapability(
-    session.user.role,
-    "payments.record",
-  );
-  const canManageCommercialCatalog = hasOpsCapability(
-    session.user.role,
-    "catalog.manage-commercials",
-  );
-  const canCreateCustomers = hasOpsCapability(
-    session.user.role,
-    "customers.create",
-  );
-  const canDraftInvoices = hasOpsCapability(session.user.role, "invoices.draft");
-  const canReceiveStock = hasOpsCapability(session.user.role, "stock.receive");
-  const canCompleteSale = hasOpsCapability(session.user.role, "sales.complete");
-  const canViewStock = hasOpsCapability(session.user.role, "stock.view");
+const NOT_ALLOWED = { data: null, error: null };
 
-  const canViewOrders = hasOpsCapability(session.user.role, "commerce.view");
+export default async function HomePage() {
+  const session = await requireCapability("dashboard.view", { redirectToLogin: true });
+  const can = (capability: OpsCapability) => hasOpsCapability(session.user.role, capability);
+  function read<T>(capability: OpsCapability, load: () => Promise<T>) {
+    return can(capability) ? safeDbQuery(load) : NOT_ALLOWED;
+  }
 
-  const [result, arResult, cashResult, alertsResult, ordersResult] = await Promise.all([
-    safeDbQuery(() => getDashboardStats()),
-    canViewFinance
-      ? safeDbQuery(() => getOpenArTotalCents())
-      : Promise.resolve({ data: null, error: null }),
-    canRecordPayments
-      ? safeDbQuery(() => getCashCollectedThisMonthCents())
-      : Promise.resolve({ data: null, error: null }),
-    canViewStock
-      ? safeDbQuery(() => listMaterialAlerts())
-      : Promise.resolve({ data: null, error: null }),
-    canViewOrders
-      ? safeDbQuery(() => countOrdersToPack())
-      : Promise.resolve({ data: null, error: null }),
+  const [toPack, problems, refunds, toBuy, pastDue, today, oil, bottles] = await Promise.all([
+    read("commerce.view", countOrdersToPack),
+    read("commerce.view", countDeliveryProblems),
+    read("commerce.refunds.manage", countRefundsDue),
+    read("stock.view", getLowStockCount),
+    read("finance.view", countPastDueInvoices),
+    read("dashboard.view", getHomeToday),
+    read("stock.view", getOilOverview),
+    read("stock.view", getBottleTotals),
   ]);
+  const hasFailedRead = [toPack, problems, refunds, toBuy, pastDue, today, oil, bottles]
+    .some((result) => result.error !== null);
 
-  const stats = result.data;
-  const error = result.error ?? arResult.error ?? cashResult.error;
-  const openAr = arResult.data ?? 0;
-  const cashMtd = cashResult.data ?? 0;
-  const ordersToPack = ordersResult.data ?? 0;
-  const lowMaterials = alertsResult.data
-    ? [
-        ...alertsResult.data.oil.map((row) => `${row.productName} oil`),
-        ...alertsResult.data.supplies.map((row) => row.name),
-      ]
-    : [];
-
-  const metrics = [
+  const jobs: Job[] = [
     {
-      label: "Products",
-      value: stats ? formatQty(stats.productCount) : "—",
-      hint: "Active catalog products",
-      href: "/products",
-      badge: error ? "Offline" : "Live",
-      warn: false,
+      count: toPack.data,
+      one: "online order to pack",
+      many: "online orders to pack",
+      href: "/commerce/orders?stage=to_pack",
     },
     {
-      label: "On hand",
-      value: stats ? formatQty(stats.totalUnits) : "—",
-      hint: "Total units across active SKUs",
-      href: "/stock",
-      badge: error ? "Offline" : "Live",
-      warn: false,
+      count: problems.data,
+      one: "parcel with a delivery problem",
+      many: "parcels with a delivery problem",
+      href: "/commerce/orders?stage=delivery_problem",
     },
     {
-      label: "Low stock",
-      value: stats ? formatQty(stats.lowStockCount) : "—",
-      hint: "At or below reorder level",
+      count: refunds.data,
+      one: "refund not sent back yet",
+      many: "refunds not sent back yet",
+      href: "/commerce/orders?payment=refund_due",
+    },
+    {
+      count: toBuy.data,
+      one: "thing to buy",
+      many: "things to buy",
       href: "/stock/low",
-      badge:
-        stats && stats.lowStockCount > 0
-          ? "Attention"
-          : error
-            ? "Offline"
-            : "OK",
-      warn: Boolean(stats && stats.lowStockCount > 0),
     },
-    ...(canViewCost
-      ? [
-          {
-            label: "Inventory cost",
-            value:
-              stats?.inventoryCostCents === null
-                ? "—"
-                : formatInr(stats?.inventoryCostCents ?? 0),
-            hint: "Sum of qty × cost (INR)",
-            href: "/products",
-            badge: error ? "Offline" : "Live",
-            warn: false,
-          },
-        ]
-      : []),
-    ...(canViewFinance
-      ? [
-          {
-            label: "Open AR",
-            value: formatInr(openAr),
-            hint: "Issued unpaid invoices",
-            href: "/invoices/ar",
-            badge: openAr > 0 ? "AR" : error ? "Offline" : "Clear",
-            warn: openAr > 0,
-          },
-        ]
-      : []),
-    ...(canRecordPayments
-      ? [
-          {
-            label: "Cash MTD",
-            value: formatInr(cashMtd),
-            hint: "Payments received this month",
-            href: "/payments",
-            badge: error ? "Offline" : "Live",
-            warn: false,
-          },
-        ]
-      : []),
-  ] as const;
-
-  const quickActions = [
-    ...(canCompleteSale
-      ? [{ label: "Record local sale", hint: "Customer, invoice, payment and stock in one go", href: "/sales/new", isPrimary: true }]
-      : []),
-    ...(canManageCommercialCatalog
-      ? [{ label: "New product", hint: "Add a perfume and its first size", href: "/products/new", isPrimary: false }]
-      : []),
-    ...(canReceiveStock
-      ? [
-          { label: "Receive oil", hint: "Book 1 kg / 1 L oil bottles in", href: "/stock/oil", isPrimary: false },
-          { label: "Receive supplies", hint: "Bottles, boxes and base mixture", href: "/stock/supplies", isPrimary: false },
-        ]
-      : []),
-    ...(canCreateCustomers
-      ? [{ label: "New customer", hint: "Save contact and billing details", href: "/customers/new", isPrimary: false }]
-      : []),
-    ...(canDraftInvoices
-      ? [{ label: "New invoice", hint: "Draft a bill before issuing it", href: "/invoices/new", isPrimary: false }]
-      : []),
-    ...(canRecordPayments
-      ? [{ label: "Payments", hint: "Record money received", href: "/payments", isPrimary: false }]
-      : []),
-    ...(canViewFinance
-      ? [{ label: "Operations report", hint: "Sales, stock and cash totals", href: "/reports", isPrimary: false }]
-      : []),
-    { label: "Low stock", hint: "What to buy and what to restock", href: "/stock/low", isPrimary: false },
+    {
+      count: pastDue.data,
+      one: "unpaid invoice from before today",
+      many: "unpaid invoices from before today",
+      href: "/invoices/ar",
+    },
   ];
+  const canCheckEveryJob = [toPack, problems, refunds, toBuy, pastDue]
+    .every((result) => result.error === null);
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <PageHeader
-        title="Dashboard"
-        description="Inventory and sales overview for Perfume Aura ops."
-      />
-
-      {error ? <DbUnavailableState message={error} /> : null}
-
-      {ordersToPack > 0 ? (
+      <PageHeader title="Home" />
+      {hasFailedRead ? (
         <Banner
-          status="info"
-          title={`${ordersToPack} online ${ordersToPack === 1 ? "order" : "orders"} to pack`}
-          description="Paid storefront orders that nobody has packed yet."
-          endContent={<Button label="See orders" href="/commerce/orders?stage=to_pack" variant="secondary" size="sm" />}
+          status="warning"
+          title="Some numbers did not load"
+          description="They show as —. The rest of the page is right."
+          endContent={<ReloadButton />}
         />
       ) : null}
 
-      {lowMaterials.length > 0 ? (
-        <Banner
-          status="warning"
-          title={`Buy soon: ${lowMaterials.length} material${lowMaterials.length === 1 ? " is" : "s are"} at the reorder level`}
-          description={`${lowMaterials.slice(0, 4).join(", ")}${lowMaterials.length > 4 ? ` and ${lowMaterials.length - 4} more` : ""}.`}
-        >
-          <Button label="See what to buy" href="/stock/low" variant="secondary" size="sm" />
-        </Banner>
+      <ToDoNow jobs={jobs} canCheckEveryJob={canCheckEveryJob} />
+
+      <Region title="Today">
+        <StatTile
+          label="Bottles sold"
+          value={today.data ? formatQty(today.data.bottles.total) : "—"}
+          hint={
+            today.data
+              ? `Shop ${formatQty(today.data.bottles.shop)}, website ${formatQty(today.data.bottles.website)}`
+              : undefined
+          }
+          href={can("finance.view") ? "/reports?days=7" : undefined}
+        />
+        {can("finance.view") ? (
+          <StatTile
+            label="Sales"
+            value={today.data?.sales ? formatInr(today.data.sales.totalCents) : "—"}
+            hint={
+              today.data?.sales
+                ? `Shop ${formatInr(today.data.sales.shopCents)}, website ${formatInr(today.data.sales.websiteCents)}`
+                : undefined
+            }
+            href="/reports?days=7"
+          />
+        ) : null}
+      </Region>
+
+      {can("stock.view") ? (
+        <Region title="Stock">
+          <StatTile
+            label="Oil left"
+            value={oil.data ? formatVolume(oil.data.leftMl) : "—"}
+            hint={oil.data ? formatKgBottles(oil.data.leftMl) : undefined}
+            href="/stock/oil"
+          />
+          <StatTile
+            label="Ready bottles"
+            value={bottles.data ? formatQty(bottles.data.onHand) : "—"}
+            hint={
+              bottles.data && bottles.data.held > 0
+                ? `${formatQty(bottles.data.held)} held for website checkouts`
+                : undefined
+            }
+            href="/stock"
+          />
+          <StatTile
+            label="Things to buy"
+            value={toBuy.data === null ? "—" : formatQty(toBuy.data)}
+            href="/stock/low"
+          />
+        </Region>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        {metrics.map((m) => (
-          <ClickableCard
-            key={m.label}
-            label={`${m.label}: ${m.value}`}
-            href={m.href}
-            height="100%"
-          >
-            <VStack gap={3}>
-                <HStack justify="between" align="start" gap={2}>
-                  <VStack gap={1}>
-                    <Heading level={3} accessibilityLevel={2} color="secondary">
-                      {m.label}
-                    </Heading>
-                    <Text as="p" size="2xl" weight="semibold" hasTabularNumbers>
-                      {m.value}
-                    </Text>
-                  </VStack>
-                  <Token
-                    size="sm"
-                    label={m.badge}
-                    color={m.warn ? "red" : m.badge === "Offline" ? "gray" : "green"}
-                  />
-                </HStack>
-                <Text as="p" type="supporting">{m.hint}</Text>
-            </VStack>
-          </ClickableCard>
+      <HStack gap={3} wrap="wrap">
+        {can("sales.complete") ? (
+          <Button label="New sale" href="/sales/new" variant="primary" />
+        ) : null}
+        {can("stock.receive") ? (
+          <>
+            <Button label="Add oil" href="/stock/oil" variant="secondary" />
+            <Button label="Add packaging" href="/stock/supplies" variant="secondary" />
+          </>
+        ) : null}
+      </HStack>
+    </VStack>
+  );
+}
+
+/** `count` is null when the viewer may not see it or it did not load. */
+type Job = { count: number | null; one: string; many: string; href: string };
+
+function ToDoNow({
+  jobs,
+  canCheckEveryJob,
+}: Readonly<{ jobs: Job[]; canCheckEveryJob: boolean }>) {
+  const waiting = jobs.filter((job) => job.count !== null && job.count > 0);
+  if (waiting.length === 0) {
+    return (
+      <SectionCard title="To do now" padded>
+        <Text as="p" color="secondary">
+          {canCheckEveryJob
+            ? "Nothing is waiting. You are up to date."
+            : "Could not check everything. Try again in a minute."}
+        </Text>
+      </SectionCard>
+    );
+  }
+  return (
+    <SectionCard title="To do now">
+      <List hasDividers density="spacious">
+        {waiting.map((job) => (
+          <ListItem
+            key={job.href}
+            href={job.href}
+            label={`${formatQty(job.count ?? 0)} ${job.count === 1 ? job.one : job.many}`}
+          />
         ))}
-      </div>
+      </List>
+    </SectionCard>
+  );
+}
 
-      <Card>
-        <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={2}>Quick actions</Heading>
-            <Text as="p" color="secondary">
-              Common inventory and sales tasks.
-            </Text>
-          </VStack>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {quickActions.map((action) => (
-              <ClickableCard
-                key={action.href}
-                label={action.label}
-                href={action.href}
-                variant={action.isPrimary ? "blue" : "default"}
-                height="100%"
-              >
-                <VStack gap={1}>
-                  <Text as="p" weight="semibold">{action.label}</Text>
-                  <Text as="p" type="supporting">{action.hint}</Text>
-                </VStack>
-              </ClickableCard>
-            ))}
-          </div>
-        </VStack>
-      </Card>
-
-      {stats && stats.productCount === 0 ? (
-        <Card variant="muted">
-          <VStack gap={4}>
-            <VStack gap={1}>
-              <Heading level={2}>Set up operations in order</Heading>
-              <Text as="p" color="secondary">
-                The system is ready, but sales stay blocked until the catalog and opening stock are entered.
-              </Text>
-            </VStack>
-            <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                ["Add products", "Create each perfume and bottle size."],
-                ["Receive stock", "Enter finished bottles on hand."],
-                ["Receive oil", "Add each 1 kg oil purchase lot."],
-                ["Record sales", "Customer, invoice, payment, stock, and oil update together."],
-              ].map(([title, description], index) => (
-                <li key={title}>
-                  <Card height="100%">
-                    <VStack gap={2} align="start">
-                      <Token size="sm" label={`Step ${index + 1}`} color="default" />
-                      <Text as="p" weight="medium">{title}</Text>
-                      <Text as="p" type="supporting">{description}</Text>
-                    </VStack>
-                  </Card>
-                </li>
-              ))}
-            </ol>
-          </VStack>
-        </Card>
-      ) : null}
+function Region({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+  return (
+    <VStack gap={3}>
+      <Heading level={2}>{title}</Heading>
+      <StatGrid>{children}</StatGrid>
     </VStack>
   );
 }

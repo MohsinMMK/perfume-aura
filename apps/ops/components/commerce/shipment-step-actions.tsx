@@ -20,18 +20,19 @@ import {
   SHIPMENT_STEP_LABELS,
   type ShipmentStepStatus,
 } from "@/lib/commerce-fulfilment";
+import { statusWord } from "@/lib/status-words";
 import type { ShipmentFormValue } from "./shipment-update-form";
 
 type StepField = "courier" | "trackingNumber" | "trackingUrl" | "deliveryFailureReason";
 
 const STEP_DESCRIPTIONS: Readonly<Record<ShipmentStepStatus, string>> = {
-  packed: "The parcel is packed and waiting to be booked with a courier.",
-  booked: "Already booked with a courier, or handed to our own rider.",
-  shipped: "The courier or rider has picked the parcel up. Payment must be confirmed.",
-  out_for_delivery: "The courier reports the parcel is out for delivery today.",
-  delivery_failed: "The courier could not deliver. The order stays shipped and can go out again.",
-  delivered: "The customer has the parcel. This starts the 7-day return window.",
-  rto: "The parcel is returning to us (RTO).",
+  packed: "The parcel is packed and waiting for a courier.",
+  booked: "A courier is booked, or our own rider will take it.",
+  shipped: "The courier or rider has the parcel.",
+  out_for_delivery: "The parcel is out for delivery today.",
+  delivery_failed: "The parcel could not be delivered. It can go out again.",
+  delivered: "The customer has the parcel. They can ask for a return for 7 days.",
+  rto: "The parcel is on its way back to the shop.",
 };
 
 /** Which fields each step asks for; the rest keep their saved values. */
@@ -61,7 +62,17 @@ function stepFieldErrors(result: ActionResult): Partial<Record<StepField | "stat
  * form, with the status preset and the rendered `updated_at`, so a stale page
  * is refused.
  */
-export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentFormValue }>) {
+export function ShipmentStepActions({
+  shipment,
+  steps = nextShipmentSteps(shipment.shipmentStatus),
+  isMainAction = false,
+}: Readonly<{
+  shipment: ShipmentFormValue;
+  /** Which legal steps to offer; all of them by default. */
+  steps?: readonly ShipmentStepStatus[];
+  /** The page's one main button; every other place shows quieter ones. */
+  isMainAction?: boolean;
+}>) {
   const router = useRouter();
   const showToast = useToast();
   const formId = useId();
@@ -69,7 +80,6 @@ export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentF
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<StepField | "status", string>>>({});
-  const steps = nextShipmentSteps(shipment.shipmentStatus);
 
   function onOpenChange(nextOpen: boolean) {
     if (pending) return;
@@ -93,11 +103,11 @@ export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentF
         setFieldErrors(stepFieldErrors(result));
         return;
       }
-      showToast({ body: `${shipment.orderNumber}: ${SHIPMENT_STEP_LABELS[step].toLowerCase()} saved` });
+      showToast({ body: `${shipment.orderNumber}: ${statusWord("shipment", step).label.toLowerCase()}` });
       setStep(null);
       router.refresh();
     } catch {
-      setError("The shipment was not updated. Reload the page and try again.");
+      setError("The page lost contact before the result came back. Reload the page to see what was saved.");
     } finally {
       setPending(false);
     }
@@ -107,15 +117,15 @@ export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentF
   const fields = step ? STEP_FIELDS[step] : [];
 
   return (
-    <VStack gap={2}>
-      <Text as="p" weight="medium">Next step</Text>
+    <>
       <HStack gap={2} wrap="wrap">
         {steps.map((next) => (
           <Button
             key={next}
             type="button"
             label={SHIPMENT_STEP_LABELS[next]}
-            variant={next === "delivery_failed" || next === "rto" ? "secondary" : "primary"}
+            aria-label={`${SHIPMENT_STEP_LABELS[next]}, order ${shipment.orderNumber}`}
+            variant={isMainAction ? "primary" : "secondary"}
             className="min-h-11"
             onClick={() => setStep(next)}
           />
@@ -150,8 +160,7 @@ export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentF
                       name="courier"
                       required={!shipment.courier}
                       defaultValue={shipment.courier ?? ""}
-                      placeholder={`Shiprocket partner, or ${OWN_RIDER_COURIER}`}
-                      hint={`The Shiprocket partner's name, or "${OWN_RIDER_COURIER}" for our own delivery. Blank keeps the saved courier.`}
+                      hint={`The courier's name, or "${OWN_RIDER_COURIER}" for our own delivery. Leave blank to keep the saved one.`}
                       error={fieldErrors.courier}
                       inputClassName="min-h-11"
                     />
@@ -159,10 +168,10 @@ export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentF
                   {fields.includes("trackingNumber") ? (
                     <FormField
                       id={`${formId}-tracking`}
-                      label="Tracking number (AWB)"
+                      label="Tracking number"
                       name="trackingNumber"
                       defaultValue={shipment.trackingNumber ?? ""}
-                      hint={`Required for a courier once shipped; ${OWN_RIDER_COURIER} has none. Blank keeps the saved AWB.`}
+                      hint={`A courier parcel needs one once it leaves; ${OWN_RIDER_COURIER} has none. Leave blank to keep the saved one.`}
                       error={fieldErrors.trackingNumber}
                       inputClassName="min-h-11"
                     />
@@ -175,7 +184,7 @@ export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentF
                       type="url"
                       defaultValue={shipment.trackingUrl ?? ""}
                       placeholder="https://"
-                      hint="The courier's https tracking page for this AWB. Customers see it. Blank keeps the saved link while the AWB is unchanged."
+                      hint="The courier's page for this parcel. Customers see it. Leave blank to keep the saved one."
                       error={fieldErrors.trackingUrl}
                       inputClassName="min-h-11"
                     />
@@ -192,7 +201,7 @@ export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentF
                     />
                   ) : null}
                   {fields.length === 0 ? (
-                    <Text as="p" type="supporting">Courier, AWB and tracking link stay as saved.</Text>
+                    <Text as="p" type="supporting">The saved courier and tracking number stay as they are.</Text>
                   ) : null}
                   {error ? <Banner status="error" title={error} /> : null}
                 </VStack>
@@ -222,6 +231,6 @@ export function ShipmentStepActions({ shipment }: Readonly<{ shipment: ShipmentF
           }
         />
       </Dialog>
-    </VStack>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -8,50 +9,134 @@ import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Step, Stepper } from "@astryxdesign/core/Stepper";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-} from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { PhoneMatch, type PhoneMatchOption } from "@/components/customers/phone-match";
 import { FormField, TextAreaField } from "@/components/form-field";
+import { InvoiceShareActions } from "@/components/invoices/invoice-share-actions";
+import { listCustomersWithPhone } from "@/lib/customers";
+import { createInvoiceWhatsAppUrl } from "@/lib/invoice-sharing";
 import { formatInr, formatQty } from "@/lib/money";
 import { completeSaleAction } from "@/lib/sales";
 import type { SaleCatalogItem } from "@/lib/sales";
+import { saleAvailability } from "@/lib/sale-words";
+import { PAYMENT_METHOD_WORDS } from "@/lib/status-words";
 
-type CustomerOption = { id: string; name: string };
+type CustomerOption = { id: string; name: string; phone: string | null };
 
 type DraftLine = {
   variantId: string;
   quantity: number;
 };
 
-const steps = ["Customer", "Products", "Check", "Confirm"] as const;
+type SavedSale = {
+  invoiceId: string;
+  invoiceNumber: string;
+  customerName: string;
+  totalCents: number;
+  amountPaidCents: number;
+  alreadySaved: boolean;
+  whatsappUrl: string | null;
+};
 
-export function SaleWizard({
-  customers,
-  catalog,
-  canRecordPayment,
-}: {
+type SaleWizardProps = {
   customers: CustomerOption[];
   catalog: SaleCatalogItem[];
   canRecordPayment: boolean;
-}) {
+  /** Chosen already when the sale starts from a customer's page. */
+  initialCustomerId?: string;
+};
+
+const steps = ["Customer", "Perfumes", "Check and save"] as const;
+
+/** Each sale gets a fresh form, so its save keys are never used twice. */
+export function SaleWizard(props: SaleWizardProps) {
+  const [saleNumber, setSaleNumber] = useState(1);
+  return (
+    <SaleForm
+      key={saleNumber}
+      {...props}
+      initialCustomerId={saleNumber === 1 ? props.initialCustomerId : undefined}
+      onNewSale={() => setSaleNumber((current) => current + 1)}
+    />
+  );
+}
+
+/** What was sold, and the three things people do next. */
+function SaleSaved({ sale, onNewSale }: { sale: SavedSale; onNewSale: () => void }) {
+  const left = sale.totalCents - sale.amountPaidCents;
+  return (
+    <Card>
+      <VStack gap={5}>
+        <Banner
+          status={sale.alreadySaved ? "warning" : "success"}
+          role="status"
+          title={
+            sale.alreadySaved
+              ? "This sale was already saved, so it was not saved again"
+              : "Sale saved"
+          }
+          description={
+            sale.alreadySaved
+              ? "Open the invoice and check that the bottles on it are right."
+              : "The bottles are handed over and taken off your stock."
+          }
+        />
+        <VStack gap={1}>
+          <Text color="secondary">
+            {sale.invoiceNumber} · {sale.customerName}
+          </Text>
+          <Text size="2xl" weight="semibold" hasTabularNumbers>
+            {formatInr(sale.totalCents)}
+          </Text>
+          <Text color="secondary" hasTabularNumbers>
+            {left > 0 ? `${formatInr(left)} left to pay` : "Paid in full"}
+          </Text>
+        </VStack>
+        <HStack gap={2} wrap="wrap">
+          <Button type="button" label="New sale" variant="primary" onClick={onNewSale} />
+          <Button
+            label="Open invoice"
+            href={`/invoices/${sale.invoiceId}`}
+            variant="secondary"
+          />
+        </HStack>
+        <InvoiceShareActions invoiceId={sale.invoiceId} whatsappUrl={sale.whatsappUrl} />
+      </VStack>
+    </Card>
+  );
+}
+
+function SaleForm({
+  customers: savedCustomers,
+  catalog,
+  canRecordPayment,
+  initialCustomerId,
+  onNewSale,
+}: SaleWizardProps & { onNewSale: () => void }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [saved, setSaved] = useState<SavedSale | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  // Someone saved after this page opened, found by phone number.
+  const [foundCustomer, setFoundCustomer] = useState<CustomerOption | null>(null);
+  const customers =
+    foundCustomer && !savedCustomers.some((option) => option.id === foundCustomer.id)
+      ? [...savedCustomers, foundCustomer]
+      : savedCustomers;
+  const [phoneMatches, setPhoneMatches] = useState<PhoneMatchOption[]>([]);
+  const [allowSharedPhone, setAllowSharedPhone] = useState(false);
   const [customerMode, setCustomerMode] = useState<"existing" | "new">(
     customers.length > 0 ? "existing" : "new",
   );
-  const [customerId, setCustomerId] = useState(customers[0]?.id ?? "");
+  const [customerId, setCustomerId] = useState(
+    customers.some((option) => option.id === initialCustomerId) ? (initialCustomerId ?? "") : "",
+  );
   const [newCustomer, setNewCustomer] = useState({
     name: "",
     email: "",
@@ -61,10 +146,7 @@ export function SaleWizard({
     notes: "",
   });
   const [lines, setLines] = useState<DraftLine[]>([]);
-  const [selectedVariantId, setSelectedVariantId] = useState(
-    catalog[0]?.variantId ?? "",
-  );
-  const [selectedQuantity, setSelectedQuantity] = useState(1);
+  const [productId, setProductId] = useState("");
   const [recordPayment, setRecordPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<
     "cash" | "bank_transfer" | "card" | "other"
@@ -74,10 +156,14 @@ export function SaleWizard({
   const idempotencyKeyRef = useRef(crypto.randomUUID());
   const paymentKeyRef = useRef(crypto.randomUUID());
 
-  const catalogById = useMemo(
-    () => new Map(catalog.map((item) => [item.variantId, item])),
-    [catalog],
-  );
+  const { catalogById, productOptions } = useMemo(() => {
+    const names = new Map(catalog.map((item) => [item.productId, item.productName]));
+    return {
+      catalogById: new Map(catalog.map((item) => [item.variantId, item])),
+      productOptions: [...names].map(([value, label]) => ({ value, label })),
+    };
+  }, [catalog]);
+  const sizes = catalog.filter((item) => item.productId === productId);
 
   const preview = useMemo(() => {
     const resolved = lines.flatMap((line) => {
@@ -86,81 +172,85 @@ export function SaleWizard({
       // Finished bottles go first; the server makes the rest from the recipe.
       const fromStock = Math.min(line.quantity, Math.max(0, item.finishedAvailable));
       const toMake = line.quantity - fromStock;
-      const oilMl =
-        toMake > 0 && item.concentrationPercent !== null
-          ? Math.ceil((item.sizeMl * toMake * item.concentrationPercent) / 100)
-          : 0;
+      const { quantity: available } = saleAvailability(item);
       return [
         {
           ...item,
           quantity: line.quantity,
-          fromStock,
           toMake,
-          oilMl,
-          baseMl: toMake > 0 && item.concentrationPercent !== null
-            ? item.sizeMl * toMake - oilMl
-            : 0,
-          shortBy: Math.max(0, toMake - item.canMake),
+          oilMl:
+            toMake > 0 && item.concentrationPercent !== null
+              ? Math.ceil((item.sizeMl * toMake * item.concentrationPercent) / 100)
+              : 0,
+          available,
         },
       ];
     });
-    const oil = [
-      ...resolved
-        .filter((line) => line.oilMl > 0)
-        .reduce((byProduct, line) => {
-          const current = byProduct.get(line.productId);
-          byProduct.set(line.productId, {
-            productName: line.productName,
-            oilMl: (current?.oilMl ?? 0) + line.oilMl,
-            availableOilMl: line.availableOilMl,
-            reservedOilMl: line.reservedOilMl,
-          });
-          return byProduct;
-        }, new Map<string, {
-          productName: string;
-          oilMl: number;
-          availableOilMl: number;
-          reservedOilMl: number;
-        }>())
-        .values(),
-    ];
+    // Sizes of one perfume share its oil, so two lines that fit alone may not fit together.
+    const oil = new Map<string, { productName: string; neededMl: number; freeMl: number }>();
+    for (const line of resolved) {
+      oil.set(line.productId, {
+        productName: line.productName,
+        neededMl: (oil.get(line.productId)?.neededMl ?? 0) + line.oilMl,
+        freeMl: line.availableOilMl,
+      });
+    }
     return {
       lines: resolved,
-      oil,
-      baseMl: resolved.reduce((total, line) => total + line.baseMl, 0),
+      oilShort: [...oil.values()].filter((row) => row.neededMl > Math.max(0, row.freeMl)),
+      oilMl: resolved.reduce((total, line) => total + line.oilMl, 0),
       madeBottles: resolved.reduce((total, line) => total + line.toMake, 0),
-      short: resolved.filter((line) => line.shortBy > 0),
+      bottles: resolved.reduce((total, line) => total + line.quantity, 0),
       totalCents: resolved.reduce(
         (total, line) => total + line.retailCents * line.quantity,
         0,
       ),
     };
   }, [catalogById, lines]);
+  const isShort =
+    preview.oilShort.length > 0 ||
+    preview.lines.some((line) => line.quantity > line.available);
 
-  const selectedItem = catalogById.get(selectedVariantId);
-
-  function addLine() {
-    const item = catalogById.get(selectedVariantId);
-    if (!item || selectedQuantity < 1) return;
-    setLines((current) => {
-      const existing = current.find((line) => line.variantId === selectedVariantId);
-      if (existing) {
-        return current.map((line) =>
-          line.variantId === selectedVariantId
-            ? { ...line, quantity: line.quantity + selectedQuantity }
-            : line,
-        );
-      }
-      return [...current, { variantId: selectedVariantId, quantity: selectedQuantity }];
-    });
+  function setQuantity(variantId: string, quantity: number) {
+    setLines((current) =>
+      current.some((line) => line.variantId === variantId)
+        ? current.map((line) =>
+            line.variantId === variantId ? { ...line, quantity } : line,
+          )
+        : [...current, { variantId, quantity }],
+    );
   }
 
   function removeLine(variantId: string) {
     setLines((current) => current.filter((line) => line.variantId !== variantId));
   }
 
-  async function onConfirm(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const customer = customers.find((option) => option.id === customerId);
+  const customerName =
+    customerMode === "existing" ? (customer?.name ?? "") : newCustomer.name.trim();
+  const customerPhone =
+    customerMode === "existing" ? (customer?.phone ?? "") : newCustomer.phone;
+
+  /** Asks about a known number now, not after the whole sale is typed. */
+  async function leaveCustomerStep() {
+    if (pending) return;
+    if (customerMode === "new" && newCustomer.phone.trim() && !allowSharedPhone) {
+      setPending(true);
+      try {
+        const matches = await listCustomersWithPhone(newCustomer.phone);
+        setPhoneMatches(matches);
+        if (matches.length > 0) return;
+      } catch {
+        // Saving the sale checks the number again.
+      } finally {
+        setPending(false);
+      }
+    }
+    setStep(1);
+  }
+
+  async function saveSale() {
+    if (pending) return;
     setPending(true);
     setError(null);
     setFieldErrors({});
@@ -174,6 +264,7 @@ export function SaleWizard({
         addressLine: newCustomer.addressLine,
         city: newCustomer.city,
         customerNotes: newCustomer.notes,
+        allowSharedPhone,
         lines: preview.lines.map((line) => ({
           variantId: line.variantId,
           quantity: line.quantity,
@@ -187,15 +278,43 @@ export function SaleWizard({
         paidAt: new Date().toISOString(),
       });
       if (!result.ok) {
+        if (result.phoneMatches) {
+          setPhoneMatches(result.phoneMatches);
+          setStep(0);
+          setPending(false);
+          return;
+        }
         setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
+        if (["customerId", "name", "email", "phone", "city", "addressLine", "customerNotes"].some(
+          (field) => result.fieldErrors?.[field],
+        )) {
+          setStep(0);
+        }
         setPending(false);
         return;
       }
-      router.push(`/invoices/${result.data!.invoiceId}`);
+      const sale = result.data!;
+      setSaved({
+        ...sale,
+        customerName,
+        whatsappUrl: sale.alreadySaved
+          ? null
+          : createInvoiceWhatsAppUrl({
+              invoiceNumber: sale.invoiceNumber,
+              customerName,
+              customerPhone,
+              total: formatInr(sale.totalCents),
+              balance: formatInr(sale.totalCents - sale.amountPaidCents),
+              items: preview.lines.map(
+                (line) => `${line.productName} · ${line.sizeMl} ml × ${formatQty(line.quantity)}`,
+              ),
+            }),
+      });
+      // The next sale starts from the stock this one left.
       router.refresh();
     } catch {
-      setError("The sale could not be saved");
+      setError("We could not tell if the sale was saved. Press Save sale again; it will not be saved twice.");
       setPending(false);
     }
   }
@@ -204,12 +323,14 @@ export function SaleWizard({
     step === 0
       ? customerMode === "existing"
         ? Boolean(customerId)
-        : newCustomer.name.trim().length > 0
+        : newCustomer.name.trim().length > 0 && phoneMatches.length === 0
       : step === 1
-        ? lines.length > 0 && preview.short.length === 0
+        ? preview.lines.length > 0 && !isShort
         : true;
 
   const customerIdError = fieldErrors.customerId?.[0];
+
+  if (saved) return <SaleSaved sale={saved} onNewSale={onNewSale} />;
 
   return (
     <Card>
@@ -217,8 +338,7 @@ export function SaleWizard({
         <VStack gap={2}>
           <Heading level={1}>New sale</Heading>
           <Text color="secondary">
-            Step {step + 1} of {steps.length}: {steps[step]}. Finished bottles go
-            first; the rest are made from oil, base and packaging when you confirm.
+            Ready bottles are used first. The rest are made when you save.
           </Text>
           <Stepper
             label="Sale steps"
@@ -229,7 +349,7 @@ export function SaleWizard({
               if (index < step) setStep(index);
             }}
             horizontalOptions={{
-              minimumStepWidth: 96,
+              minimumStepWidth: 140,
               collapsedVariant: "withLabel",
             }}
           >
@@ -242,7 +362,7 @@ export function SaleWizard({
         {step === 0 ? (
           <VStack gap={4}>
             <Selector
-              label="Customer"
+              label="Who is buying?"
               width="100%"
               value={customerMode}
               onChange={(value) =>
@@ -251,7 +371,7 @@ export function SaleWizard({
               options={[
                 {
                   value: "existing",
-                  label: "Existing customer",
+                  label: "Saved customer",
                   disabled: customers.length === 0,
                 },
                 { value: "new", label: "New customer" },
@@ -259,13 +379,17 @@ export function SaleWizard({
             />
             {customerMode === "existing" ? (
               <Selector
-                label="Name"
+                label="Customer"
                 width="100%"
+                hasSearch
+                searchPlaceholder="Name or phone"
+                placeholder="Choose a customer"
+                presentation="adaptive"
                 value={customerId}
                 onChange={setCustomerId}
-                options={customers.map((customer) => ({
-                  value: customer.id,
-                  label: customer.name,
+                options={customers.map((option) => ({
+                  value: option.id,
+                  label: option.phone ? `${option.name} · ${option.phone}` : option.name,
                 }))}
                 status={
                   customerIdError
@@ -303,9 +427,11 @@ export function SaleWizard({
                   name="phone"
                   autoComplete="tel"
                   value={newCustomer.phone}
-                  onChange={(value) =>
-                    setNewCustomer((current) => ({ ...current, phone: value }))
-                  }
+                  onChange={(value) => {
+                    setNewCustomer((current) => ({ ...current, phone: value }));
+                    setPhoneMatches([]);
+                    setAllowSharedPhone(false);
+                  }}
                   error={fieldErrors.phone?.[0]}
                   inputClassName="min-h-11"
                 />
@@ -343,182 +469,195 @@ export function SaleWizard({
                 />
               </div>
             )}
+            {customerMode === "new" && phoneMatches.length > 0 ? (
+              <PhoneMatch
+                matches={phoneMatches}
+                onUse={(match) => {
+                  setFoundCustomer(match);
+                  setCustomerId(match.id);
+                  setCustomerMode("existing");
+                  setPhoneMatches([]);
+                  setStep(1);
+                }}
+                onSeparate={() => {
+                  setAllowSharedPhone(true);
+                  setPhoneMatches([]);
+                  setStep(1);
+                }}
+              />
+            ) : null}
           </VStack>
         ) : null}
 
         {step === 1 ? (
-          <VStack gap={4}>
-            <div className="grid gap-4 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
+          <VStack gap={5}>
+            <VStack gap={3}>
               <Selector
-                label="Product"
+                label="Perfume"
                 width="100%"
-                value={selectedVariantId}
-                onChange={setSelectedVariantId}
-                options={catalog.map((item) => ({
-                  value: item.variantId,
-                  label: `${item.productName} · ${item.sizeMl} ml · ${item.finishedAvailable} in stock · can make ${item.canMake}`,
-                }))}
+                hasSearch
+                searchPlaceholder="Perfume name"
+                placeholder="Choose a perfume"
+                presentation="adaptive"
+                value={productId}
+                onChange={setProductId}
+                options={productOptions}
+                emptyText="No perfumes with a size to sell"
               />
-              <FormField
-                label="Qty"
-                name="quantity"
-                type="number"
-                min={1}
-                step={1}
-                value={selectedQuantity}
-                onChange={(value) => {
-                  const qty = Number(value);
-                  if (Number.isInteger(qty) && qty > 0) setSelectedQuantity(qty);
-                }}
-              />
-              <Button
-                type="button"
-                label="Add"
-                variant="secondary"
-                onClick={() => {
-                  addLine();
-                }}
-              />
-            </div>
-            {selectedItem ? (
-              <Text type="supporting" color="secondary">
-                {selectedItem.seriesName ?? "No series"} · {formatQty(selectedItem.finishedAvailable)} finished
-                {selectedItem.oilMlPerBottle !== null && selectedItem.baseMlPerBottle !== null
-                  ? ` · one bottle uses ${formatQty(selectedItem.oilMlPerBottle)} ml oil and ${formatQty(selectedItem.baseMlPerBottle)} ml base`
-                  : ""}
-                {selectedItem.blocker
-                  ? ` · can't make more: ${selectedItem.blocker}`
-                  : ` · can make ${formatQty(selectedItem.canMake)} more${selectedItem.limitedBy ? ` (${selectedItem.limitedBy} runs out first)` : ""}`}
-              </Text>
-            ) : null}
-            {lines.length === 0 ? (
-              <Text color="secondary">Add the bottles this person is buying.</Text>
+              {sizes.length > 0 ? (
+                <List hasDividers header="Sizes">
+                  {sizes.map((item) => {
+                    const { quantity, words, fix } = saleAvailability(item);
+                    const inSale =
+                      lines.find((line) => line.variantId === item.variantId)?.quantity ?? 0;
+                    return (
+                      <ListItem
+                        key={item.variantId}
+                        label={
+                          <Text weight="semibold" hasTabularNumbers>
+                            {item.sizeMl} ml ·{" "}
+                            {item.retailCents > 0 ? formatInr(item.retailCents) : "No price set"}
+                          </Text>
+                        }
+                        description={
+                          <Text color="secondary">
+                            {words}
+                            {fix ? (
+                              <>
+                                {". "}
+                                {/* A new tab keeps the sale that is being typed. */}
+                                <Link
+                                  href={fix.href}
+                                  target="_blank"
+                                  className="text-primary underline underline-offset-4"
+                                >
+                                  {fix.label}
+                                </Link>
+                              </>
+                            ) : null}
+                          </Text>
+                        }
+                        endContent={
+                          quantity > 0 ? (
+                            <Button
+                              type="button"
+                              label={inSale > 0 ? "Add one more" : "Add"}
+                              aria-label={`Add ${item.productName} ${item.sizeMl} ml`}
+                              variant="secondary"
+                              className="min-h-11"
+                              isDisabled={inSale >= quantity}
+                              onClick={() => setQuantity(item.variantId, inSale + 1)}
+                            />
+                          ) : undefined
+                        }
+                      />
+                    );
+                  })}
+                </List>
+              ) : null}
+            </VStack>
+            {preview.lines.length === 0 ? (
+              <Text color="secondary">Choose a perfume, then add a size to the sale.</Text>
             ) : (
-              <Card padding={0} className="overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow isHeaderRow>
-                      <TableHeaderCell>Item</TableHeaderCell>
-                      <TableHeaderCell className="text-right">Qty</TableHeaderCell>
-                      <TableHeaderCell className="text-right">From stock</TableHeaderCell>
-                      <TableHeaderCell className="text-right">Made now</TableHeaderCell>
-                      <TableHeaderCell className="text-right">Oil</TableHeaderCell>
-                      <TableHeaderCell className="text-right">
-                        <span className="sr-only">Actions</span>
-                      </TableHeaderCell>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {preview.lines.map((line) => (
-                      <TableRow key={line.variantId}>
-                        <TableCell>
-                          {line.productName} · {line.sizeMl} ml
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatQty(line.quantity)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatQty(line.fromStock)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatQty(line.toMake)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatQty(line.oilMl)} ml
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            label="Remove"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => removeLine(line.variantId)}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Card>
+              <List hasDividers header="In this sale">
+                {preview.lines.map((line) => (
+                  <ListItem
+                    key={line.variantId}
+                    align="start"
+                    label={
+                      <Text weight="semibold">
+                        {line.productName} · {line.sizeMl} ml
+                      </Text>
+                    }
+                    description={
+                      <VStack gap={2}>
+                        <Text color="secondary" hasTabularNumbers>
+                          {formatInr(line.retailCents)} each
+                        </Text>
+                        <FormField
+                          label="Quantity"
+                          name="quantity"
+                          id={`quantity-${line.variantId}`}
+                          type="number"
+                          required
+                          min={1}
+                          step={1}
+                          className="max-w-40"
+                          inputClassName="min-h-11"
+                          value={line.quantity}
+                          onChange={(value) => {
+                            const quantity = Number(value);
+                            if (Number.isInteger(quantity) && quantity > 0) {
+                              setQuantity(line.variantId, quantity);
+                            }
+                          }}
+                          error={
+                            line.quantity > line.available
+                              ? `Only ${formatQty(line.available)} can be sold`
+                              : undefined
+                          }
+                        />
+                      </VStack>
+                    }
+                    endContent={
+                      <VStack gap={2} align="end">
+                        <Text weight="semibold" hasTabularNumbers>
+                          {formatInr(line.retailCents * line.quantity)}
+                        </Text>
+                        <Button
+                          type="button"
+                          label="Remove"
+                          aria-label={`Remove ${line.productName} ${line.sizeMl} ml`}
+                          variant="ghost"
+                          className="min-h-11"
+                          onClick={() => removeLine(line.variantId)}
+                        />
+                      </VStack>
+                    }
+                  />
+                ))}
+              </List>
             )}
-            {preview.short.length > 0 ? (
+            {preview.oilShort.map((row) => (
               <Banner
+                key={row.productName}
                 status="warning"
-                title="Not enough to make these bottles"
-                description={preview.short
-                  .map((line) =>
-                    line.blocker
-                      ? `${line.productName} ${line.sizeMl} ml: ${line.blocker}`
-                      : `${line.productName} ${line.sizeMl} ml: ${formatQty(line.fromStock + line.canMake)} available, ${line.limitedBy ?? "materials"} runs out first`,
-                  )
-                  .join(". ")}
+                title={`Not enough ${row.productName} oil for all these bottles`}
+                description={`They need ${formatQty(row.neededMl)} ml and ${formatQty(Math.max(0, row.freeMl))} ml is free. Lower a quantity or add oil.`}
               />
-            ) : null}
+            ))}
           </VStack>
         ) : null}
 
-        {step === 2 || step === 3 ? (
+        {step === 2 ? (
           <VStack gap={4}>
-            <Card padding={0} className="overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow isHeaderRow>
-                    <TableHeaderCell>Item</TableHeaderCell>
-                    <TableHeaderCell className="text-right">Qty</TableHeaderCell>
-                    <TableHeaderCell className="text-right">Oil used</TableHeaderCell>
-                    <TableHeaderCell className="text-right">Price</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {preview.lines.map((line) => (
-                    <TableRow key={line.variantId}>
-                      <TableCell>
-                        {line.productName} · {line.sizeMl} ml
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatQty(line.quantity)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatQty(line.oilMl)} ml
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatInr(line.retailCents * line.quantity)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
-            <ul className="flex flex-col gap-1 text-sm text-secondary">
-              {preview.oil.map((row) => (
-                <li key={row.productName}>
-                  {row.productName}: {formatQty(row.oilMl)} ml oil goes into new
-                  bottles. {formatQty(Math.max(0, row.availableOilMl - row.oilMl))} ml
-                  remains available
-                  {row.reservedOilMl > 0
-                    ? ` (${formatQty(row.reservedOilMl)} ml held for storefront checkouts)`
-                    : ""}.
-                </li>
+            <List hasDividers header={`For ${customerName}`}>
+              {preview.lines.map((line) => (
+                <ListItem
+                  key={line.variantId}
+                  label={`${line.productName} · ${line.sizeMl} ml`}
+                  description={
+                    <Text color="secondary" hasTabularNumbers>
+                      {formatQty(line.quantity)} × {formatInr(line.retailCents)}
+                    </Text>
+                  }
+                  endContent={
+                    <Text hasTabularNumbers>
+                      {formatInr(line.retailCents * line.quantity)}
+                    </Text>
+                  }
+                />
               ))}
-              {preview.madeBottles > 0 ? (
-                <li>
-                  {formatQty(preview.madeBottles)}{" "}
-                  {preview.madeBottles === 1 ? "bottle is" : "bottles are"} made now,
-                  using {formatQty(preview.baseMl)} ml base in total, plus one empty
-                  bottle (and box, where the size has one) for each.
-                </li>
-              ) : (
-                <li>Every bottle comes from finished stock.</li>
-              )}
-            </ul>
-            <Text weight="semibold" hasTabularNumbers>
-              Total {formatInr(preview.totalCents)}
+            </List>
+            <Text color="secondary">
+              {preview.madeBottles > 0
+                ? `${formatQty(preview.madeBottles)} of ${formatQty(preview.bottles)} ${preview.bottles === 1 ? "bottle" : "bottles"} will be made now, using ${formatQty(preview.oilMl)} ml of oil.`
+                : "Every bottle is ready."}
             </Text>
-            {step === 3 && canRecordPayment ? (
-              <Card variant="muted">
+            {canRecordPayment ? (
                 <VStack gap={4}>
                   <CheckboxInput
-                    label="Record full payment now"
+                    label={`Customer paid ${formatInr(preview.totalCents)} now`}
                     value={recordPayment}
                     onChange={setRecordPayment}
                   />
@@ -538,12 +677,9 @@ export function SaleWizard({
                             setPaymentMethod(value);
                           }
                         }}
-                        options={[
-                          { value: "cash", label: "Cash" },
-                          { value: "bank_transfer", label: "Bank transfer / UPI" },
-                          { value: "card", label: "Card" },
-                          { value: "other", label: "Other" },
-                        ]}
+                        options={Object.entries(PAYMENT_METHOD_WORDS).map(
+                          ([value, label]) => ({ value, label }),
+                        )}
                       />
                       <FormField
                         label="Reference"
@@ -566,46 +702,65 @@ export function SaleWizard({
                     </div>
                   ) : null}
                 </VStack>
-              </Card>
             ) : null}
           </VStack>
         ) : null}
         {error ? <Banner status="error" title={error} role="alert" /> : null}
 
-        <HStack gap={2} wrap="wrap">
-          {step > 0 ? (
-            <Button
-              type="button"
-              label="Back"
-              variant="secondary"
-              onClick={() => {
-                setError(null);
-                setStep((current) => current - 1);
-              }}
-            />
-          ) : null}
-          {step < 3 ? (
-            <Button
-              type="button"
-              label="Continue"
-              variant="primary"
-              isDisabled={!canNext}
-              onClick={() => {
-                setError(null);
-                setStep((current) => current + 1);
-              }}
-            />
-          ) : (
-            <form onSubmit={onConfirm}>
+        <HStack
+          gap={4}
+          justify="between"
+          align="center"
+          wrap="wrap"
+          className="sticky bottom-0 z-10 border-t border-border bg-[var(--color-background-card)] py-3"
+        >
+          <VStack gap={0} aria-live="polite">
+            <Text color="secondary">
+              {formatQty(preview.bottles)} {preview.bottles === 1 ? "bottle" : "bottles"}
+            </Text>
+            <Text size="xl" weight="semibold" hasTabularNumbers>
+              {formatInr(preview.totalCents)}
+            </Text>
+          </VStack>
+          <HStack gap={2}>
+            {step > 0 ? (
               <Button
-                type="submit"
-                label="Confirm sale"
-                variant="primary"
-                isLoading={pending}
-                isDisabled={preview.lines.length === 0}
+                type="button"
+                label="Back"
+                variant="secondary"
+                className="min-h-11"
+                onClick={() => {
+                  setError(null);
+                  setStep((current) => current - 1);
+                }}
               />
-            </form>
-          )}
+            ) : null}
+            {step < 2 ? (
+              <Button
+                type="button"
+                label="Next"
+                variant="primary"
+                className="min-h-11"
+                isLoading={pending}
+                isDisabled={!canNext}
+                onClick={() => {
+                  setError(null);
+                  if (step === 0) void leaveCustomerStep();
+                  else setStep(2);
+                }}
+              />
+            ) : (
+              <Button
+                type="button"
+                label="Save sale"
+                variant="primary"
+                className="min-h-11"
+                isLoading={pending}
+                isDisabled={preview.lines.length === 0 || isShort}
+                onClick={saveSale}
+              />
+            )}
+          </HStack>
         </HStack>
       </VStack>
     </Card>

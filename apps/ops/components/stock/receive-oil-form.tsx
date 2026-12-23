@@ -1,170 +1,200 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
-import { receiveOilAction } from "@/lib/oil";
+import { useToast } from "@astryxdesign/core/Toast";
+import { ML_PER_KG_OIL_BOTTLE } from "@perfume-aura/db/oil-math";
+import { useFormDialog } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
+import {
+  OilAmountField,
+  OilPerfumePicker,
+  TypedNumber,
+  type OilFormPerfume,
+} from "@/components/stock/oil-fields";
+import { receiveOilAction } from "@/lib/oil";
+import { formatExactVolume, parseVolume, type VolumeUnit } from "@/lib/volume";
 
 type Props = {
-  products: { id: string; name: string }[];
+  perfumes: readonly OilFormPerfume[];
+  /** Already chosen, from a row or a link. */
+  perfumeId?: string;
   canViewCost: boolean;
 };
 
-export function ReceiveOilForm({ products, canViewCost }: Props) {
+const OTHER_SIZE = "other";
+
+export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props) {
   const router = useRouter();
+  const showToast = useToast();
+  const dialog = useFormDialog();
+  const formId = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const [productId, setProductId] = useState("");
+  const [productId, setProductId] = useState(perfumeId);
+  const [bottles, setBottles] = useState("1");
+  const [size, setSize] = useState(String(ML_PER_KG_OIL_BOTTLE));
+  const [amount, setAmount] = useState("");
+  const [unit, setUnit] = useState<VolumeUnit>("ml");
   const idempotencyKeyRef = useRef<string | null>(null);
+
+  const bottleMl = size === OTHER_SIZE ? parseVolume(amount, unit) : Number(size);
+  const bottleCount = /^\d+$/.test(bottles.trim()) ? Number(bottles) : 0;
+  const totalMl = bottleCount * (bottleMl ?? 0);
+  const perfume = perfumes.find((row) => row.id === productId);
+  const fieldError = (name: string) => fieldErrors[name]?.[0];
+
+  function fail(message: string, fields: Record<string, string[]> = {}) {
+    setError(message);
+    setFieldErrors(fields);
+    setPending(false);
+    dialog?.setBusy(false);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // React clears currentTarget once the handler yields, so keep the form.
-    const formElement = event.currentTarget;
+    const form = new FormData(event.currentTarget);
+    if (!productId) return fail("Pick a perfume", { productId: ["Pick a perfume"] });
+    if (!bottleMl) {
+      return fail("Check the bottle size", { bottleMl: ["Enter a number, such as 750"] });
+    }
     setPending(true);
+    dialog?.setBusy(true);
     setError(null);
-    setSuccess(null);
     setFieldErrors({});
-    const form = new FormData(formElement);
+    const text = (name: string) => String(form.get(name) ?? "").trim();
     idempotencyKeyRef.current ??= crypto.randomUUID();
+    const payload = {
+      idempotencyKey: idempotencyKeyRef.current,
+      productId,
+      bottles: bottleCount,
+      bottleMl,
+      supplierName: text("supplierName"),
+      supplierReference: text("supplierReference"),
+      totalCost: text("totalCost") === "" ? undefined : Number(text("totalCost")),
+      receivedDate: text("receivedDate"),
+      note: text("note"),
+    };
     try {
-      const result = await receiveOilAction({
-        idempotencyKey: idempotencyKeyRef.current,
-        productId: String(form.get("productId") ?? ""),
-        kgBottles: Number(form.get("kgBottles")),
-        supplierName: String(form.get("supplierName") ?? "").trim(),
-        supplierReference: String(form.get("supplierReference") ?? "").trim(),
-        totalCost:
-          String(form.get("totalCost") ?? "").trim() === ""
-            ? undefined
-            : Number(form.get("totalCost")),
-        receivedDate: String(form.get("receivedDate") ?? "").trim(),
-        note: String(form.get("note") ?? "").trim(),
-      });
+      const result = await receiveOilAction(payload);
       if (!result.ok) {
-        setError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
-        setPending(false);
+        fail(result.error, result.fieldErrors);
         return;
       }
       idempotencyKeyRef.current = null;
-      setSuccess(
-        `Received. This lot now holds ${result.data?.remainingQuantityMl ?? 0} ml oil.`,
-      );
-      formElement.reset();
-      setProductId("");
+      showToast({
+        body: `Added ${formatExactVolume(result.data?.receivedMl ?? totalMl)} of ${perfume?.name ?? "oil"}`,
+      });
+      setPending(false);
+      dialog?.close();
       router.refresh();
     } catch {
-      setError("The oil receive could not be saved");
+      fail("We could not tell if the oil was saved. Press Add oil again; it will not be added twice.");
     }
-    setPending(false);
   }
 
   return (
     <form onSubmit={onSubmit}>
-      <Card>
-        <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={2}>Receive oil</Heading>
-            <Text color="secondary">
-              One original bottle is stored as 1000 ml. Sales later take oil
-              from the oldest lot first.
-            </Text>
-          </VStack>
-          <VStack gap={4}>
-            <Selector
-              label="Perfume oil"
-              htmlName="productId"
-              options={products.map((product) => ({
-                value: product.id,
-                label: product.name,
-              }))}
-              value={productId}
-              onChange={setProductId}
-              placeholder="Select perfume…"
-              hasSearch
-              isRequired
-              width="100%"
-              status={
-                fieldErrors.productId?.[0]
-                  ? { type: "error", message: fieldErrors.productId[0] }
-                  : undefined
-              }
-              controlClassName="min-h-11"
-            />
+      <FormLayout>
+        {perfumeId && perfumes.length === 1 ? null : (
+          <OilPerfumePicker
+            perfumes={perfumes}
+            value={productId}
+            onChange={setProductId}
+            error={fieldError("productId")}
+          />
+        )}
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <TypedNumber
+            id={`${formId}-bottles`}
+            label="How many bottles"
+            value={bottles}
+            onChange={setBottles}
+            isWhole
+            error={fieldError("bottles")}
+          />
+          <Selector
+            label="Size of each"
+            options={[
+              { value: String(ML_PER_KG_OIL_BOTTLE), label: "1 kg (1 litre)" },
+              { value: "500", label: "500 ml" },
+              { value: OTHER_SIZE, label: "Another size" },
+            ]}
+            value={size}
+            onChange={setSize}
+            width="100%"
+          />
+        </div>
+        {size === OTHER_SIZE ? (
+          <OilAmountField
+            id={`${formId}-amount`}
+            label="Oil in each bottle"
+            value={amount}
+            onChange={setAmount}
+            unit={unit}
+            onUnitChange={setUnit}
+            error={fieldError("bottleMl")}
+          />
+        ) : null}
+        <Text as="p" weight="medium" aria-live="polite">
+          {totalMl > 0 ? `Adds ${formatExactVolume(totalMl)}` : "Enter the amount"}
+        </Text>
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <FormField
+            id={`${formId}-supplier`}
+            label="Supplier"
+            name="supplierName"
+            error={fieldError("supplierName")}
+          />
+          <FormField
+            id={`${formId}-bill`}
+            label="Bill number"
+            name="supplierReference"
+            error={fieldError("supplierReference")}
+          />
+          <FormField
+            id={`${formId}-date`}
+            label="Bought on"
+            name="receivedDate"
+            type="date"
+            error={fieldError("receivedDate")}
+          />
+          {canViewCost ? (
             <FormField
-              label="1 kg / 1 L bottles received"
-              name="kgBottles"
+              id={`${formId}-cost`}
+              label="Total cost (₹)"
+              name="totalCost"
               type="number"
-              min={1}
-              step={1}
-              required
-              error={fieldErrors.kgBottles?.[0]}
+              min={0}
+              step="0.01"
+              error={fieldError("totalCost")}
             />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                label="Supplier"
-                name="supplierName"
-                placeholder="Supplier or seller"
-                error={fieldErrors.supplierName?.[0]}
-              />
-              <FormField
-                label="Purchase reference"
-                name="supplierReference"
-                placeholder="Bill, batch, or PO number"
-                error={fieldErrors.supplierReference?.[0]}
-              />
-              {canViewCost ? (
-                <FormField
-                  label="Total purchase cost (INR)"
-                  name="totalCost"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  error={fieldErrors.totalCost?.[0]}
-                />
-              ) : null}
-              <FormField
-                label="Received date"
-                name="receivedDate"
-                type="date"
-                error={fieldErrors.receivedDate?.[0]}
-              />
-            </div>
-            <TextAreaField
-              label="Internal note"
-              name="note"
-              id="receive-oil-note"
-              error={fieldErrors.note?.[0]}
-            />
-            {error ? <Banner status="error" title={error} /> : null}
-            {success ? (
-              <div role="status">
-                <Text color="secondary">{success}</Text>
-              </div>
-            ) : null}
-          </VStack>
-          <div>
-            <Button
-              type="submit"
-              variant="primary"
-              label="Receive oil"
-              isLoading={pending}
-              isDisabled={products.length === 0}
-              className="min-h-11"
-            />
-          </div>
-        </VStack>
-      </Card>
+          ) : null}
+        </div>
+        <TextAreaField
+          id={`${formId}-note`}
+          label="Note"
+          name="note"
+          rows={2}
+          error={fieldError("note")}
+        />
+        {error ? <Banner status="error" title={error} /> : null}
+        <HStack justify="end">
+          <Button
+            type="submit"
+            variant="primary"
+            label="Add oil"
+            isLoading={pending}
+          />
+        </HStack>
+      </FormLayout>
     </form>
   );
 }

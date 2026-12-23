@@ -47,7 +47,7 @@ export type UpdateVariantPriceInput = AuditActor & {
   variantId: string;
   expectedVersion: number;
   retailCents: number;
-  /** "Active for sale": whether the website may sell this size. */
+  /** "For sale on the website": whether the website may sell this size. */
   active: boolean;
 };
 
@@ -91,7 +91,7 @@ export function mapProductConstraint(error: unknown): never {
 
   const constraint = postgresConstraint(error);
   if (constraint === "product_variants_sku_unique") {
-    throw new DomainError("SKU_CONFLICT", "SKU already exists", {
+    throw new DomainError("SKU_CONFLICT", "Another size already uses this item code. Type a different one.", {
       cause: error,
     });
   }

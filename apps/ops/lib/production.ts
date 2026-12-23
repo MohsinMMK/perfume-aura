@@ -2,7 +2,6 @@
 
 import {
   adjustSupply,
-  and,
   asc,
   assignProductSeries,
   count,
@@ -10,18 +9,14 @@ import {
   createSeriesProduct,
   createSupplyItem,
   db,
-  desc,
   DomainError,
   eq,
   loadVariantCapacity,
-  oilLots,
   products,
   productSeries,
   receiveSupply,
   seriesSizes,
-  sql,
   supplyItems,
-  supplyMovements,
   updateProductSeries,
   updateSupplyItem,
   upsertSeriesSize,
@@ -45,47 +40,30 @@ import {
   type ActionResult,
   zodFieldErrors,
 } from "@/lib/action-result";
+import { moveSeriesCollection } from "@/lib/commerce-catalog";
 import { rupeesToPaise } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
-import {
-  normalizePageSize,
-  pageOffset,
-  paginatedResult,
-  parsePage,
-  type PaginatedResult,
-} from "@/lib/pagination";
+import type { PaginatedResult } from "@/lib/pagination";
 import { requireCapability } from "@/lib/session";
 import { shortId, slugify } from "@/lib/slug";
+import { revalidateStockPages } from "@/lib/stock-revalidation";
+import {
+  readMaterialAlerts,
+  readSupplies,
+  readSupplyHistory,
+  readSupplyUsage,
+  type MaterialAlerts,
+  type SupplyHistoryRow,
+  type SupplyRow,
+} from "@/lib/supplies";
 
-export type SupplyKind = "bottle" | "box" | "base";
-
-export type SupplyRow = {
-  id: string;
-  kind: SupplyKind;
-  name: string;
-  sizeMl: number | null;
-  quantityOnHand: number;
-  /** Part of quantityOnHand held for open website checkouts. */
-  reservedQuantity: number;
-  reorderLevel: number;
-  status: "active" | "archived";
-  version: number;
-  isLow: boolean;
-};
-
-export type SupplyMovementRow = {
-  id: string;
-  supplyName: string;
-  kind: SupplyKind;
-  type: "receive" | "sale" | "adjust";
-  quantityDelta: number;
-  quantityAfter: number;
-  totalCostCents: number | null;
-  supplierName: string | null;
-  refType: string | null;
-  note: string | null;
-  createdAt: Date;
-};
+export type {
+  MaterialAlerts,
+  OilAlertRow,
+  SupplyHistoryRow,
+  SupplyKind,
+  SupplyRow,
+} from "@/lib/supplies";
 
 export type SeriesSizeRow = {
   id: string;
@@ -95,6 +73,8 @@ export type SeriesSizeRow = {
   bottleName: string | null;
   boxSupplyId: string | null;
   boxName: string | null;
+  /** An archived box stops this size being made until another is chosen. */
+  isBoxArchived: boolean;
   isActive: boolean;
 };
 
@@ -109,60 +89,10 @@ export type SeriesRow = {
   sizes: SeriesSizeRow[];
 };
 
-export type OilAlertRow = {
-  productId: string;
-  productName: string;
-  seriesName: string;
-  availableMl: number;
-  reorderLevelMl: number;
-};
-
-export type MaterialAlerts = {
-  supplies: SupplyRow[];
-  oil: OilAlertRow[];
-  /** Active perfumes that never had oil bought for them. */
-  oilNeverBought: number;
-};
-
-/** A supply needs buying once its unreserved count falls to its reorder level. */
-function isLowSupply(row: {
-  quantityOnHand: number;
-  reservedQuantity: number;
-  reorderLevel: number;
-  status: "active" | "archived";
-}): boolean {
-  return row.status === "active"
-    && row.quantityOnHand - row.reservedQuantity <= row.reorderLevel;
-}
-
-function supplyRow(row: typeof supplyItems.$inferSelect): SupplyRow {
-  return {
-    id: row.id,
-    kind: row.kind,
-    name: row.name,
-    sizeMl: row.sizeMl,
-    quantityOnHand: row.quantityOnHand,
-    reservedQuantity: row.reservedQuantity,
-    reorderLevel: row.reorderLevel,
-    status: row.status,
-    version: row.version,
-    isLow: isLowSupply(row),
-  };
-}
-
+/** Series, recipe or packaging links changed: what can be made changes with them. */
 function revalidateProduction(extra: readonly string[] = []): void {
-  for (const path of [
-    "/series",
-    "/stock/supplies",
-    "/stock/low",
-    "/stock/oil",
-    "/sales/new",
-    "/dashboard",
-    "/products",
-    ...extra,
-  ]) {
-    revalidatePath(path);
-  }
+  revalidateStockPages();
+  for (const path of ["/series", ...extra]) revalidatePath(path);
 }
 
 function emptyToNull(value: string | undefined | null): string | null {
@@ -180,51 +110,23 @@ function domainFailure(context: string, error: unknown) {
 
 export async function listSupplies(): Promise<SupplyRow[]> {
   await requireCapability("stock.view");
-  const rows = await db
-    .select()
-    .from(supplyItems)
-    .orderBy(
-      asc(supplyItems.status),
-      asc(supplyItems.kind),
-      asc(supplyItems.sizeMl),
-      asc(supplyItems.name),
-    );
-  return rows.map(supplyRow);
+  return readSupplies();
 }
 
-export async function listSupplyMovements(opts?: {
+/** Pieces, or ml of base, used by sales in the last 30 days, by item id. */
+export async function listSupplyUsage(): Promise<Record<string, number>> {
+  await requireCapability("stock.view");
+  return readSupplyUsage();
+}
+
+export async function listSupplyHistory(opts?: {
   page?: number;
-  pageSize?: number;
-}): Promise<PaginatedResult<SupplyMovementRow>> {
+}): Promise<PaginatedResult<SupplyHistoryRow>> {
   const session = await requireCapability("stock.view");
-  const canViewCost = hasOpsCapability(session.user.role, "stock.view-cost");
-  const page = parsePage(opts?.page);
-  const pageSize = normalizePageSize(opts?.pageSize);
-  const [rows, totals] = await Promise.all([
-    db
-      .select({
-        id: supplyMovements.id,
-        supplyName: supplyItems.name,
-        kind: supplyItems.kind,
-        type: supplyMovements.type,
-        quantityDelta: supplyMovements.quantityDelta,
-        quantityAfter: supplyMovements.quantityAfter,
-        totalCostCents: canViewCost
-          ? supplyMovements.totalCostCents
-          : sql<number | null>`null::int`,
-        supplierName: supplyMovements.supplierName,
-        refType: supplyMovements.refType,
-        note: supplyMovements.note,
-        createdAt: supplyMovements.createdAt,
-      })
-      .from(supplyMovements)
-      .innerJoin(supplyItems, eq(supplyItems.id, supplyMovements.supplyId))
-      .orderBy(desc(supplyMovements.createdAt), desc(supplyMovements.id))
-      .limit(pageSize)
-      .offset(pageOffset(page, pageSize)),
-    db.select({ total: count(supplyMovements.id) }).from(supplyMovements),
-  ]);
-  return paginatedResult(rows, Number(totals[0]?.total ?? 0), page, pageSize);
+  return readSupplyHistory({
+    page: opts?.page,
+    canViewCost: hasOpsCapability(session.user.role, "stock.view-cost"),
+  });
 }
 
 export async function listSeries(): Promise<SeriesRow[]> {
@@ -236,7 +138,7 @@ export async function listSeries(): Promise<SeriesRow[]> {
       .orderBy(asc(productSeries.status), asc(productSeries.position), asc(productSeries.name)),
     db.select().from(seriesSizes).orderBy(asc(seriesSizes.sizeMl)),
     db
-      .select({ id: supplyItems.id, name: supplyItems.name })
+      .select({ id: supplyItems.id, name: supplyItems.name, status: supplyItems.status })
       .from(supplyItems),
     db
       .select({ seriesId: products.seriesId, total: count(products.id) })
@@ -244,7 +146,8 @@ export async function listSeries(): Promise<SeriesRow[]> {
       .where(eq(products.status, "active"))
       .groupBy(products.seriesId),
   ]);
-  const supplyNames = new Map(supplies.map((supply) => [supply.id, supply.name]));
+  const supplyById = new Map(supplies.map((supply) => [supply.id, supply]));
+  const linkedItem = (id: string | null) => (id ? supplyById.get(id) : undefined);
   const countBySeries = new Map(
     productCounts.map((row) => [row.seriesId, Number(row.total)]),
   );
@@ -258,18 +161,23 @@ export async function listSeries(): Promise<SeriesRow[]> {
     productCount: countBySeries.get(series.id) ?? 0,
     sizes: sizeRows
       .filter((size) => size.seriesId === series.id)
-      .map((size) => ({
-        id: size.id,
-        sizeMl: size.sizeMl,
-        defaultRetailCents: size.defaultRetailCents,
-        bottleSupplyId: size.bottleSupplyId,
-        bottleName: size.bottleSupplyId
-          ? (supplyNames.get(size.bottleSupplyId) ?? null)
-          : null,
-        boxSupplyId: size.boxSupplyId,
-        boxName: size.boxSupplyId ? (supplyNames.get(size.boxSupplyId) ?? null) : null,
-        isActive: size.isActive,
-      })),
+      .map((size) => {
+        const bottle = linkedItem(size.bottleSupplyId);
+        const box = linkedItem(size.boxSupplyId);
+        // An archived bottle cannot be used, so the size needs a new link.
+        const hasBottle = bottle?.status === "active";
+        return {
+          id: size.id,
+          sizeMl: size.sizeMl,
+          defaultRetailCents: size.defaultRetailCents,
+          bottleSupplyId: hasBottle ? bottle.id : null,
+          bottleName: hasBottle ? bottle.name : null,
+          boxSupplyId: size.boxSupplyId,
+          boxName: box?.name ?? null,
+          isBoxArchived: box?.status === "archived",
+          isActive: size.isActive,
+        };
+      }),
   }));
 }
 
@@ -280,46 +188,7 @@ export async function listSeries(): Promise<SeriesRow[]> {
  */
 export async function listMaterialAlerts(): Promise<MaterialAlerts> {
   await requireCapability("stock.view");
-  const [supplies, oil] = await Promise.all([
-    db
-      .select()
-      .from(supplyItems)
-      .where(
-        and(
-          eq(supplyItems.status, "active"),
-          sql`${supplyItems.quantityOnHand} - ${supplyItems.reservedQuantity} <= ${supplyItems.reorderLevel}`,
-        ),
-      )
-      .orderBy(asc(supplyItems.kind), asc(supplyItems.sizeMl), asc(supplyItems.name)),
-    db
-      .select({
-        productId: products.id,
-        productName: products.name,
-        seriesName: productSeries.name,
-        reorderLevelMl: productSeries.oilReorderLevelMl,
-        availableMl: sql<number>`coalesce(sum(${oilLots.remainingQuantityMl} - ${oilLots.reservedQuantityMl}), 0)::int`,
-        purchases: sql<number>`count(${oilLots.id})::int`,
-      })
-      .from(products)
-      .innerJoin(productSeries, eq(productSeries.id, products.seriesId))
-      .leftJoin(oilLots, eq(oilLots.productId, products.id))
-      .where(and(eq(products.status, "active"), eq(productSeries.status, "active")))
-      .groupBy(products.id, productSeries.id)
-      .orderBy(asc(products.name)),
-  ]);
-  return {
-    supplies: supplies.map(supplyRow),
-    oil: oil
-      .filter((row) => row.purchases > 0 && row.availableMl <= row.reorderLevelMl)
-      .map(({ productId, productName, seriesName, reorderLevelMl, availableMl }) => ({
-        productId,
-        productName,
-        seriesName,
-        reorderLevelMl,
-        availableMl,
-      })),
-    oilNeverBought: oil.filter((row) => row.purchases === 0).length,
-  };
+  return readMaterialAlerts();
 }
 
 /** Active series with their active sizes, for creating a product. */
@@ -418,7 +287,7 @@ export async function createSeriesAction(
     return actionOk(created);
   } catch (error) {
     if (error instanceof DomainError && error.code === "SLUG_CONFLICT") {
-      return actionError(error.message, { slug: ["This slug is already used"] });
+      return actionError(error.message, { slug: ["Another series already has this name"] });
     }
     return domainFailure("createSeries", error);
   }
@@ -511,7 +380,7 @@ export async function createSeriesProductAction(
         reorderLevel: 0,
       })),
     });
-    revalidateProduction([`/products/${created.productId}`, "/commerce/catalog"]);
+    revalidateProduction(["/commerce/catalog"]);
     return actionOk({ productId: created.productId });
   } catch (error) {
     if (error instanceof DomainError && error.code === "SKU_CONFLICT") {
@@ -532,11 +401,13 @@ export async function assignProductSeriesAction(raw: unknown): Promise<ActionRes
     return actionError("Please fix the form errors", zodFieldErrors(parsed.error));
   }
   try {
-    await assignProductSeries({
-      productId: parsed.data.productId,
-      seriesId: parsed.data.seriesId || null,
-    });
-    revalidateProduction([`/products/${parsed.data.productId}`]);
+    const { productId } = parsed.data;
+    // The website's series page follows in the same transaction, or not at all.
+    await assignProductSeries(
+      { productId, seriesId: parsed.data.seriesId || null },
+      (transaction) => moveSeriesCollection(transaction, productId),
+    );
+    revalidateProduction(["/commerce/catalog", `/commerce/catalog/${productId}`]);
     return actionOk();
   } catch (error) {
     return domainFailure("assignProductSeries", error);
@@ -623,7 +494,7 @@ export async function receiveSupplyAction(
       userId: session.user.id,
       idempotencyKey: data.idempotencyKey,
     });
-    revalidateProduction(["/reports"]);
+    revalidateStockPages();
     return actionOk({ quantityAfter: result.quantityAfter });
   } catch (error) {
     return domainFailure("receiveSupply", error);
@@ -647,12 +518,13 @@ export async function adjustSupplyAction(
   try {
     const result = await adjustSupply({
       supplyId: data.supplyId,
-      quantityDelta: data.quantityDelta,
+      quantityDelta: data.countedQuantity - data.recordedQuantity,
+      expectedOnHand: data.recordedQuantity,
       note: data.note,
       userId: session.user.id,
       idempotencyKey: data.idempotencyKey,
     });
-    revalidateProduction();
+    revalidateStockPages();
     return actionOk({ quantityAfter: result.quantityAfter });
   } catch (error) {
     return domainFailure("adjustSupply", error);

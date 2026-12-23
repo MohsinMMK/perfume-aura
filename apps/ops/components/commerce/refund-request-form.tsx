@@ -2,24 +2,30 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
+import { useFormDialog } from "@/components/astryx/form-dialog";
 import { FormField } from "@/components/form-field";
 import { requestRefundAction } from "@/lib/commerce";
 import { formatInr } from "@/lib/money";
 
 export function RefundRequestForm({
   orderId,
-  requestKey,
+  requestKey: renderedRequestKey,
   refundableAmountMinor,
 }: Readonly<{
   orderId: string;
   /** Made by the server for each render, so one form sends one refund. */
   requestKey: string;
-  /** What is left to refund; the orders list does not load it. */
-  refundableAmountMinor?: number;
+  refundableAmountMinor: number;
 }>) {
+  // A refresh behind the open form must not turn a second press into a second refund.
+  const [requestKey] = useState(renderedRequestKey);
+  const dialog = useFormDialog();
   const router = useRouter();
   const showToast = useToast();
   const [pending, setPending] = useState(false);
@@ -29,15 +35,15 @@ export function RefundRequestForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const form = event.currentTarget;
     setPending(true);
+    dialog?.setBusy(true);
     setMessage(null);
     setFieldErrors({});
     try {
-      const result = await requestRefundAction(new FormData(form));
+      const result = await requestRefundAction(new FormData(event.currentTarget));
       if (result.ok) {
-        form.reset();
-        showToast({ body: "Refund requested; Cashfree is processing it" });
+        showToast({ body: "Refund asked for. Cashfree is sending it." });
+        dialog?.close();
         router.refresh();
         return;
       }
@@ -50,26 +56,23 @@ export function RefundRequestForm({
       setMessage("The page lost contact before the result came back. Refresh to see whether the refund was sent.");
     } finally {
       setPending(false);
+      dialog?.setBusy(false);
     }
   }
 
   const amountError = fieldErrors.amount?.[0];
   const reasonError = fieldErrors.reason?.[0];
   return (
-    <details className="mt-2">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-primary underline underline-offset-4">Refund</summary>
-      <form onSubmit={submit} className="mt-3 grid min-w-[18rem] gap-3 rounded-md border border-border bg-surface p-3">
-        <input type="hidden" name="orderId" value={orderId} />
-        <input type="hidden" name="requestKey" value={requestKey} />
-        {refundableAmountMinor === undefined ? null : (
-          <Text as="p" type="supporting">Up to {formatInr(refundableAmountMinor)} can be refunded.</Text>
-        )}
+    <form onSubmit={submit}>
+      <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="requestKey" value={requestKey} />
+      <FormLayout>
+        <Text as="p">Up to {formatInr(refundableAmountMinor)} can be refunded.</Text>
         <FormField
           id={`refund-amount-${orderId}`}
-          label="Amount (INR)"
+          label="Amount in rupees"
           name="amount"
-          placeholder="499.00"
-          hint="In rupees, like 499 or 499.50."
+          hint="Like 499 or 499.50."
           required
           inputClassName="min-h-11"
           {...(amountError ? { error: amountError } : {})}
@@ -83,9 +86,11 @@ export function RefundRequestForm({
           inputClassName="min-h-11"
           {...(reasonError ? { error: reasonError } : {})}
         />
-        <Button type="submit" variant="primary" className="min-h-11" label={pending ? "Requesting…" : "Request refund"} isLoading={pending} />
-        {message ? <Text as="p" type="supporting" role="status">{message}</Text> : null}
-      </form>
-    </details>
+        {message ? <Banner status="error" title={message} /> : null}
+        <HStack justify="end">
+          <Button type="submit" variant="primary" className="min-h-11" label="Send refund" isLoading={pending} />
+        </HStack>
+      </FormLayout>
+    </form>
   );
 }

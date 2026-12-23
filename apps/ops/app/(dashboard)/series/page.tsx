@@ -1,8 +1,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
 import {
   Table,
   TableBody,
@@ -12,17 +11,27 @@ import {
   TableRow,
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
+import { recipeForBottles } from "@perfume-aura/db";
+import { SectionCard } from "@/components/astryx/section-card";
+import { StatusText } from "@/components/astryx/status-text";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { PageHeader } from "@/components/page-header";
 import { SeriesDialog } from "@/components/series/series-dialog";
 import { SeriesSizeDialog } from "@/components/series/series-size-dialog";
+import type { SupplyOption } from "@/components/supplies/supply-options";
 import { safeDbQuery } from "@/lib/db-safe";
-import { formatInr, formatQty } from "@/lib/money";
+import { formatInr } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
-import { listSeries, listSupplies } from "@/lib/production";
+import {
+  listSeries,
+  listSupplies,
+  type SeriesRow,
+  type SeriesSizeRow,
+} from "@/lib/production";
 import { requireCapability } from "@/lib/session";
+import type { StatusWord } from "@/lib/status-words";
+import { formatVolume } from "@/lib/volume";
 
 export const dynamic = "force-dynamic";
 
@@ -30,149 +39,182 @@ export default async function SeriesPage() {
   const session = await requireCapability("catalog.view", { redirectToLogin: true });
   const canManage = hasOpsCapability(session.user.role, "catalog.manage-commercials");
   const canViewStock = hasOpsCapability(session.user.role, "stock.view");
+  const loaded = await safeDbQuery(() =>
+    Promise.all([listSeries(), canManage && canViewStock ? listSupplies() : []]),
+  );
 
-  const [seriesResult, suppliesResult] = await Promise.all([
-    safeDbQuery(() => listSeries()),
-    canManage && canViewStock
-      ? safeDbQuery(() => listSupplies())
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  const dbError = seriesResult.error ?? suppliesResult.error;
-  const series = seriesResult.data ?? [];
-  const packaging = (suppliesResult.data ?? [])
+  const packaging = (loaded.data?.[1] ?? [])
     .filter((supply) => supply.status === "active" && supply.kind !== "base")
     .map(({ id, kind, name, sizeMl }) => ({ id, kind, name, sizeMl }));
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
-        title="Series"
-        description="Each series sets the oil share, the sizes it is sold in, their default prices and the bottle and box each size uses."
+        title="Series and sizes"
+        description="What goes into each bottle, and what it is packed in."
         actions={
-          <HStack gap={2} wrap="wrap">
+          <>
             {canViewStock ? (
-              <Button label="Supplies" href="/stock/supplies" variant="secondary" />
+              <Button label="Packaging and base" href="/stock/supplies" variant="secondary" />
             ) : null}
             {canManage ? <SeriesDialog /> : null}
-          </HStack>
+          </>
         }
       />
-
-      {dbError ? (
-        <DbUnavailableState message={dbError} />
-      ) : series.length === 0 ? (
-        <Card padding={0} className="overflow-hidden">
+      {loaded.error || !loaded.data ? (
+        <DbUnavailableState message={loaded.error ?? undefined} />
+      ) : loaded.data[0].length === 0 ? (
+        <Card variant="muted">
           <EmptyState
             title="No series yet"
-            description="Add Signature and Inspired, then the sizes each one is sold in."
+            description={
+              canManage
+                ? "Press New series, such as Signature, then add the sizes you sell."
+                : "The owner adds series and their sizes."
+            }
           />
         </Card>
       ) : (
-        series.map((item) => (
-          <Card key={item.id} padding={0} className="overflow-hidden">
-            <HStack
-              gap={4}
-              padding={4}
-              justify="between"
-              align="center"
-              wrap="wrap"
-              className="border-b border-border"
-            >
-              <VStack gap={1}>
-                <HStack gap={2} align="center" wrap="wrap">
-                  <Heading level={2}>{item.name}</Heading>
-                  {item.status === "archived" ? (
-                    <Token size="sm" label="Archived" color="gray" />
-                  ) : null}
-                </HStack>
-                <Text color="secondary">
-                  {item.oilConcentrationPercent}% oil, {100 - item.oilConcentrationPercent}% base
-                  {" · "}oil low at {formatQty(item.oilReorderLevelMl)} ml
-                  {" · "}
-                  {item.productCount === 1 ? "1 perfume" : `${item.productCount} perfumes`}
-                </Text>
-              </VStack>
-              {canManage ? (
-                <HStack gap={2} wrap="wrap">
-                  <SeriesSizeDialog
-                    seriesId={item.id}
-                    seriesName={item.name}
-                    supplies={packaging}
-                  />
-                  <SeriesDialog series={item} />
-                </HStack>
-              ) : null}
-            </HStack>
-            {item.sizes.length === 0 ? (
-              <EmptyState
-                title="No sizes yet"
-                description="Add the sizes this series is sold in, such as 10, 30, 50 and 100 ml."
-              />
-            ) : (
-              <Table hasHover textOverflow="truncate">
-                <TableHeader>
-                  <TableRow isHeaderRow>
-                    <TableHeaderCell className="w-24 min-w-24 text-right">Size</TableHeaderCell>
-                    <TableHeaderCell className="w-28 min-w-28 text-right">Oil / base</TableHeaderCell>
-                    <TableHeaderCell className="w-32 min-w-32 text-right">Default price</TableHeaderCell>
-                    <TableHeaderCell className="min-w-32">Bottle</TableHeaderCell>
-                    <TableHeaderCell className="min-w-32">Box</TableHeaderCell>
-                    <TableHeaderCell className="w-24 min-w-24">Sold</TableHeaderCell>
-                    {canManage ? (
-                      <TableHeaderCell className="w-20 min-w-20 text-right">
-                        <span className="sr-only">Actions</span>
-                      </TableHeaderCell>
-                    ) : null}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {item.sizes.map((size) => {
-                    const oilMl = Math.ceil((size.sizeMl * item.oilConcentrationPercent) / 100);
-                    return (
-                      <TableRow key={size.id}>
-                        <TableCell className="text-right font-medium tabular-nums">
-                          {size.sizeMl} ml
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {oilMl} / {size.sizeMl - oilMl} ml
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatInr(size.defaultRetailCents)}
-                        </TableCell>
-                        <TableCell>
-                          {size.bottleName ?? (
-                            <Text color="secondary">Not tracked</Text>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {size.boxName ?? <Text color="secondary">None</Text>}
-                        </TableCell>
-                        <TableCell>
-                          {size.isActive ? (
-                            <Token size="sm" label="Yes" color="green" />
-                          ) : (
-                            <Token size="sm" label="Hidden" color="gray" />
-                          )}
-                        </TableCell>
-                        {canManage ? (
-                          <TableCell className="text-right">
-                            <SeriesSizeDialog
-                              seriesId={item.id}
-                              seriesName={item.name}
-                              size={size}
-                              supplies={packaging}
-                            />
-                          </TableCell>
-                        ) : null}
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            )}
-          </Card>
+        loaded.data[0].map((series) => (
+          <SeriesCard
+            key={series.id}
+            series={series}
+            packaging={packaging}
+            canManage={canManage}
+          />
         ))
       )}
     </VStack>
   );
+}
+
+function SeriesCard({
+  series,
+  packaging,
+  canManage,
+}: {
+  series: SeriesRow;
+  packaging: SupplyOption[];
+  canManage: boolean;
+}) {
+  const percent = series.oilConcentrationPercent;
+  const perfumes = series.productCount === 1 ? "1 perfume" : `${series.productCount} perfumes`;
+  const editor = (size: SeriesSizeRow) =>
+    canManage ? (
+      <SeriesSizeDialog
+        seriesId={series.id}
+        seriesName={series.name}
+        size={size}
+        supplies={packaging}
+      />
+    ) : null;
+  return (
+    <SectionCard
+      title={series.status === "archived" ? `${series.name} (archived)` : series.name}
+      description={`${percent}% oil, ${100 - percent}% base · ${perfumes} · reorder oil at ${formatVolume(series.oilReorderLevelMl)}`}
+      actions={
+        canManage ? (
+          <>
+            <SeriesSizeDialog
+              seriesId={series.id}
+              seriesName={series.name}
+              supplies={packaging}
+            />
+            <SeriesDialog series={series} />
+          </>
+        ) : undefined
+      }
+    >
+      {series.sizes.length === 0 ? (
+        <EmptyState
+          headingLevel={3}
+          title="No sizes yet"
+          description="Add the sizes you sell, such as 30, 50 and 100 ml."
+        />
+      ) : (
+        <>
+          <div className="hidden md:block">
+            <Table hasHover>
+              <TableHeader>
+                <TableRow isHeaderRow>
+                  <TableHeaderCell className="w-24 text-right">Size</TableHeaderCell>
+                  <TableHeaderCell className="w-56">In each bottle</TableHeaderCell>
+                  <TableHeaderCell className="min-w-36">Bottle</TableHeaderCell>
+                  <TableHeaderCell className="min-w-36">Box</TableHeaderCell>
+                  <TableHeaderCell className="w-40 text-right">Price for new</TableHeaderCell>
+                  <TableHeaderCell className="w-44">Status</TableHeaderCell>
+                  {canManage ? (
+                    <TableHeaderCell className="w-32 text-right">
+                      <span className="sr-only">Actions</span>
+                    </TableHeaderCell>
+                  ) : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {series.sizes.map((size) => (
+                  <TableRow key={size.id}>
+                    <TableCell className="text-right tabular-nums">
+                      <Text weight="medium">{size.sizeMl} ml</Text>
+                    </TableCell>
+                    <TableCell className="tabular-nums">{recipeWords(size, percent)}</TableCell>
+                    <TableCell>{size.bottleName ?? "None"}</TableCell>
+                    <TableCell>{size.boxName ?? "None"}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatInr(size.defaultRetailCents)}
+                    </TableCell>
+                    <TableCell>
+                      <StatusText status={sizeStatus(size)} />
+                    </TableCell>
+                    {canManage ? (
+                      <TableCell className="text-right">{editor(size)}</TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="md:hidden">
+            <List hasDividers>
+              {series.sizes.map((size) => (
+                <ListItem
+                  key={size.id}
+                  align="start"
+                  label={
+                    <Text weight="medium">
+                      {size.sizeMl} ml · {formatInr(size.defaultRetailCents)}
+                    </Text>
+                  }
+                  endContent={editor(size)}
+                  description={
+                    <VStack gap={1}>
+                      <Text size="sm" color="secondary">
+                        {recipeWords(size, percent)}
+                      </Text>
+                      <Text size="sm" color="secondary">
+                        {size.bottleName ?? "No bottle"} · {size.boxName ?? "No box"}
+                      </Text>
+                      <StatusText status={sizeStatus(size)} />
+                    </VStack>
+                  }
+                />
+              ))}
+            </List>
+          </div>
+        </>
+      )}
+    </SectionCard>
+  );
+}
+
+function recipeWords({ sizeMl }: SeriesSizeRow, percent: number): string {
+  const { oilMl, baseMl } = recipeForBottles(sizeMl, 1, percent);
+  return `${oilMl} ml oil, ${baseMl} ml base`;
+}
+
+/** A size without a bottle cannot be made, so that is said first. */
+function sizeStatus(size: SeriesSizeRow): StatusWord {
+  if (!size.isActive) return { label: "Not sold", tone: "neutral" };
+  if (size.bottleSupplyId === null) return { label: "No bottle linked", tone: "warning" };
+  if (size.isBoxArchived) return { label: "Box is archived", tone: "warning" };
+  return { label: "Ready to use", tone: "success" };
 }

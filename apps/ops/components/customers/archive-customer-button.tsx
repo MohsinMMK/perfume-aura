@@ -20,7 +20,7 @@ export function ArchiveCustomerButton({ customerId }: { customerId: string }) {
       result = await archiveCustomerAction({ customerId });
     } catch {
       showToast({
-        body: "The customer could not be archived",
+        body: "We could not tell if that was saved. Check the customer before trying again.",
         type: "error",
       });
       setPending(false);
@@ -42,7 +42,7 @@ export function ArchiveCustomerButton({ customerId }: { customerId: string }) {
     <>
       <Button
         label="Archive"
-        variant="secondary"
+        variant="ghost"
         onClick={() => setOpen(true)}
       />
       <AlertDialog
@@ -52,9 +52,9 @@ export function ArchiveCustomerButton({ customerId }: { customerId: string }) {
           setOpen(nextOpen);
         }}
         title="Archive customer?"
-        description="The customer will be hidden from new invoice selectors. Existing invoices and payment history remain available."
+        description="They no longer show when you make a sale. Their invoices and payments stay."
         cancelLabel="Cancel"
-        actionLabel={pending ? "Archiving…" : "Archive customer"}
+        actionLabel="Archive customer"
         actionVariant="destructive"
         isActionLoading={pending}
         onAction={onArchive}

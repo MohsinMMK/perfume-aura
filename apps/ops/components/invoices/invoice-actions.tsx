@@ -1,31 +1,45 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
 import { useToast } from "@astryxdesign/core/Toast";
 import {
   fulfillInvoiceAction,
   issueInvoiceAction,
-  markInvoicePaidAction,
   removeInvoiceLineAction,
   voidInvoiceAction,
 } from "@/lib/invoices";
 
-type ActionResponse = Promise<{ ok: boolean; error?: string }>;
-
-type InvoiceActionConfig = {
+type ConfirmButtonProps = {
   label: string;
-  pendingLabel: string;
+  accessibleLabel?: string;
+  variant: "primary" | "secondary" | "ghost";
+  size?: "sm" | "md";
   title: string;
   description: string;
-  variant: "primary" | "secondary" | "destructive";
-  run: () => ActionResponse;
+  actionLabel: string;
+  cancelLabel?: string;
+  isDestructive?: boolean;
+  doneMessage: string;
+  run: () => Promise<{ ok: boolean; error?: string }>;
 };
 
-function InvoiceActionDialog({ action }: { action: InvoiceActionConfig }) {
+/** A button that says what will happen before it happens. */
+function ConfirmButton({
+  label,
+  accessibleLabel,
+  variant,
+  size,
+  title,
+  description,
+  actionLabel,
+  cancelLabel,
+  isDestructive = false,
+  doneMessage,
+  run,
+}: ConfirmButtonProps) {
   const router = useRouter();
   const showToast = useToast();
   const [open, setOpen] = useState(false);
@@ -34,24 +48,20 @@ function InvoiceActionDialog({ action }: { action: InvoiceActionConfig }) {
   async function execute() {
     if (pending) return;
     setPending(true);
-    let result: Awaited<ReturnType<typeof action.run>>;
     try {
-      result = await action.run();
+      const result = await run();
+      if (result.ok) {
+        showToast({ body: doneMessage });
+        setOpen(false);
+      } else {
+        showToast({ body: result.error ?? "That did not work", type: "error" });
+      }
     } catch {
       showToast({
-        body: "The invoice action could not be completed",
+        body: "We could not tell if that was saved. Check this invoice before trying again.",
         type: "error",
       });
-      setPending(false);
-      return;
     }
-    if (!result.ok) {
-      showToast({ body: result.error ?? "Action failed", type: "error" });
-      setPending(false);
-      return;
-    }
-    showToast({ body: `${action.label} completed` });
-    setOpen(false);
     setPending(false);
     router.refresh();
   }
@@ -59,20 +69,23 @@ function InvoiceActionDialog({ action }: { action: InvoiceActionConfig }) {
   return (
     <>
       <Button
-        label={action.label}
-        variant={action.variant}
+        type="button"
+        label={label}
+        aria-label={accessibleLabel}
+        variant={variant}
+        size={size}
         onClick={() => setOpen(true)}
       />
       <AlertDialog
         isOpen={open}
-        onOpenChange={(nextOpen) => {
-          if (pending) return;
-          setOpen(nextOpen);
+        onOpenChange={(next) => {
+          if (!pending) setOpen(next);
         }}
-        title={action.title}
-        description={action.description}
-        actionLabel={pending ? action.pendingLabel : action.label}
-        actionVariant={action.variant}
+        title={title}
+        description={description}
+        actionLabel={actionLabel}
+        cancelLabel={cancelLabel}
+        actionVariant={isDestructive ? "destructive" : "primary"}
         isActionLoading={pending}
         onAction={execute}
       />
@@ -80,155 +93,80 @@ function InvoiceActionDialog({ action }: { action: InvoiceActionConfig }) {
   );
 }
 
-export function InvoiceStatusActions({
-  canFulfill,
-  canIssue,
-  canRecordPayment,
-  canVoid,
-  invoiceId,
-  status,
-}: {
-  canFulfill: boolean;
-  canIssue: boolean;
-  canRecordPayment: boolean;
-  canVoid: boolean;
-  invoiceId: string;
-  status: string;
-}) {
-  const markPaidRequest = useRef<{
-    idempotencyKey: string;
-    paidAt: string;
-  } | null>(null);
-
-  const issue: InvoiceActionConfig = {
-    label: "Issue",
-    pendingLabel: "Issuing…",
-    title: "Issue invoice?",
-    description:
-      "Issuing assigns the invoice number and locks its current lines.",
-    variant: "primary",
-    run: () => issueInvoiceAction({ invoiceId }),
-  };
-  const markPaid: InvoiceActionConfig = {
-    label: "Mark paid",
-    pendingLabel: "Recording…",
-    title: "Record full cash payment?",
-    description:
-      "This records the full remaining balance as a cash payment. It does not move stock.",
-    variant: "primary",
-    run: () => {
-      markPaidRequest.current ??= {
-        idempotencyKey: crypto.randomUUID(),
-        paidAt: new Date().toISOString(),
-      };
-      return markInvoicePaidAction({
-        invoiceId,
-        ...markPaidRequest.current,
-      });
-    },
-  };
-  const fulfill: InvoiceActionConfig = {
-    label: "Fulfill stock",
-    pendingLabel: "Fulfilling…",
-    title: "Fulfill remaining SKU lines?",
-    description:
-      "This decrements inventory for each remaining SKU quantity. The ledger records the cost snapshot.",
-    variant: "secondary",
-    run: () => fulfillInvoiceAction({ invoiceId }),
-  };
-  const voidAction: InvoiceActionConfig = {
-    label: "Void",
-    pendingLabel: "Voiding…",
-    title: "Void invoice?",
-    description:
-      "The invoice will remain in history, but no further payments or fulfillment can be recorded.",
-    variant: "destructive",
-    run: () => voidInvoiceAction({ invoiceId }),
-  };
-
+export function IssueInvoiceButton({ invoiceId }: { invoiceId: string }) {
   return (
-    <HStack gap={2} wrap="wrap">
-      {status === "draft" && canIssue ? (
-        <InvoiceActionDialog action={issue} />
-      ) : null}
-      {status === "issued" ? (
-        <>
-          {canRecordPayment ? <InvoiceActionDialog action={markPaid} /> : null}
-          {canFulfill ? <InvoiceActionDialog action={fulfill} /> : null}
-          {canVoid ? <InvoiceActionDialog action={voidAction} /> : null}
-        </>
-      ) : null}
-      {status === "paid" && canFulfill ? (
-        <InvoiceActionDialog action={fulfill} />
-      ) : null}
-      <Button
-        label="Print / PDF"
-        href={`/invoices/${invoiceId}/print`}
-        target="_blank"
-        variant="secondary"
-      />
-    </HStack>
+    <ConfirmButton
+      label="Issue invoice"
+      variant="primary"
+      title="Issue this invoice?"
+      description="It gets its number, and its items can no longer be changed."
+      actionLabel="Issue invoice"
+      doneMessage="Invoice issued"
+      run={() => issueInvoiceAction({ invoiceId })}
+    />
+  );
+}
+
+export function HandOverButton({
+  invoiceId,
+  bottles,
+  isPrimary,
+}: {
+  invoiceId: string;
+  bottles: number;
+  isPrimary: boolean;
+}) {
+  const count = `${bottles} ${bottles === 1 ? "bottle" : "bottles"}`;
+  return (
+    <ConfirmButton
+      label="Hand over bottles"
+      variant={isPrimary ? "primary" : "secondary"}
+      title={`Hand over ${count}?`}
+      description={`${count} will be taken off your stock. Any that are not ready are made now from oil, base and packaging.`}
+      actionLabel="Hand over"
+      doneMessage="Bottles handed over"
+      run={() => fulfillInvoiceAction({ invoiceId })}
+    />
+  );
+}
+
+export function CancelInvoiceButton({ invoiceId }: { invoiceId: string }) {
+  return (
+    <ConfirmButton
+      label="Cancel invoice"
+      variant="ghost"
+      title="Cancel this invoice?"
+      description="It stays in your list as cancelled, and can never be paid, handed over or opened again."
+      actionLabel="Cancel invoice"
+      cancelLabel="Keep it"
+      isDestructive
+      doneMessage="Invoice cancelled"
+      run={() => voidInvoiceAction({ invoiceId })}
+    />
   );
 }
 
 export function RemoveLineButton({
   invoiceId,
   lineId,
+  description,
 }: {
   invoiceId: string;
   lineId: string;
+  description: string;
 }) {
-  const router = useRouter();
-  const showToast = useToast();
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-
-  async function removeLine() {
-    if (pending) return;
-    setPending(true);
-    let result: Awaited<ReturnType<typeof removeInvoiceLineAction>>;
-    try {
-      result = await removeInvoiceLineAction({ invoiceId, lineId });
-    } catch {
-      showToast({
-        body: "The invoice line could not be removed",
-        type: "error",
-      });
-      setPending(false);
-      return;
-    }
-    if (!result.ok) {
-      showToast({ body: result.error, type: "error" });
-      setPending(false);
-      return;
-    }
-    showToast({ body: "Invoice line removed" });
-    setOpen(false);
-    setPending(false);
-    router.refresh();
-  }
-
   return (
-    <>
-      <Button
-        label="Remove"
-        size="sm"
-        variant="ghost"
-        onClick={() => setOpen(true)}
-      />
-      <AlertDialog
-        isOpen={open}
-        onOpenChange={(nextOpen) => {
-          if (pending) return;
-          setOpen(nextOpen);
-        }}
-        title="Remove invoice line?"
-        description="The draft total will be recalculated. This cannot be undone after the line is removed."
-        actionLabel={pending ? "Removing…" : "Remove line"}
-        actionVariant="destructive"
-        isActionLoading={pending}
-        onAction={removeLine}
-      />
-    </>
+    <ConfirmButton
+      label="Remove"
+      accessibleLabel={`Remove ${description}`}
+      size="sm"
+      variant="ghost"
+      title="Remove this item?"
+      description={`${description} comes off the draft and the total goes down.`}
+      actionLabel="Remove item"
+      isDestructive
+      doneMessage="Item removed"
+      run={() => removeInvoiceLineAction({ invoiceId, lineId })}
+    />
   );
 }

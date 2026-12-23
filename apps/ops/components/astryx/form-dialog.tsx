@@ -18,6 +18,66 @@ export function useFormDialog(): FormDialogControls | null {
   return useContext(FormDialogContext);
 }
 
+type FormDialogWindowProps = {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  subtitle?: string;
+  width?: number;
+  children: ReactNode;
+};
+
+/**
+ * The dialog without a button, for a row menu that opens it. The form is
+ * mounted only while open, and calls `close()` after it saves.
+ */
+export function FormDialogWindow({
+  isOpen,
+  onOpenChange,
+  title,
+  subtitle,
+  width = 560,
+  children,
+}: FormDialogWindowProps) {
+  const [isBusy, setBusy] = useState(false);
+  const controls = useMemo<FormDialogControls>(
+    () => ({
+      close: () => {
+        setBusy(false);
+        onOpenChange(false);
+      },
+      setBusy,
+    }),
+    [onOpenChange],
+  );
+  const requestOpenChange = (next: boolean) => {
+    if (!isBusy) onOpenChange(next);
+  };
+
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onOpenChange={requestOpenChange}
+      purpose="form"
+      width={width}
+      maxHeight="calc(100dvh - 2rem)"
+    >
+      <Layout
+        header={
+          <DialogHeader title={title} subtitle={subtitle} onOpenChange={requestOpenChange} />
+        }
+        content={
+          <LayoutContent isScrollable>
+            <FormDialogContext value={controls}>
+              {isOpen ? children : null}
+            </FormDialogContext>
+          </LayoutContent>
+        }
+      />
+    </Dialog>
+  );
+}
+
 type FormDialogProps = {
   /** The button's words, such as "Add oil". */
   label: string;
@@ -28,13 +88,12 @@ type FormDialogProps = {
   variant?: "primary" | "secondary" | "ghost";
   size?: "sm" | "md";
   width?: number;
+  /** Opens on arrival, for a link that leads straight to this form. */
+  defaultOpen?: boolean;
   children: ReactNode;
 };
 
-/**
- * A button that opens a form in a dialog, so pages lead with their numbers.
- * The form is mounted only while open, and calls `close()` after it saves.
- */
+/** A button that opens a form in a dialog, so pages lead with their numbers. */
 export function FormDialog({
   label,
   accessibleLabel,
@@ -42,24 +101,11 @@ export function FormDialog({
   subtitle,
   variant = "secondary",
   size,
-  width = 560,
+  width,
+  defaultOpen = false,
   children,
 }: FormDialogProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isBusy, setBusy] = useState(false);
-  const controls = useMemo<FormDialogControls>(
-    () => ({
-      close: () => {
-        setBusy(false);
-        setIsOpen(false);
-      },
-      setBusy,
-    }),
-    [],
-  );
-  const onOpenChange = (next: boolean) => {
-    if (!isBusy) setIsOpen(next);
-  };
+  const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
     <>
@@ -71,26 +117,15 @@ export function FormDialog({
         size={size}
         onClick={() => setIsOpen(true)}
       />
-      <Dialog
+      <FormDialogWindow
         isOpen={isOpen}
-        onOpenChange={onOpenChange}
-        purpose="form"
+        onOpenChange={setIsOpen}
+        title={title}
+        subtitle={subtitle}
         width={width}
-        maxHeight="calc(100dvh - 2rem)"
       >
-        <Layout
-          header={
-            <DialogHeader title={title} subtitle={subtitle} onOpenChange={onOpenChange} />
-          }
-          content={
-            <LayoutContent isScrollable>
-              <FormDialogContext value={controls}>
-                {isOpen ? children : null}
-              </FormDialogContext>
-            </LayoutContent>
-          }
-        />
-      </Dialog>
+        {children}
+      </FormDialogWindow>
     </>
   );
 }

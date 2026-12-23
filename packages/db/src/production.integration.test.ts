@@ -78,6 +78,20 @@ describe("series and supplies integration", () => {
       hasCode("INSUFFICIENT_SUPPLIES"),
     );
 
+    const countKey = randomUUID();
+    const count = (counted: number, seen: number, idempotencyKey: string = randomUUID()) =>
+      production.adjustSupply({
+        supplyId,
+        quantityDelta: counted - seen,
+        expectedOnHand: seen,
+        note: "Shelf count",
+        idempotencyKey,
+      });
+    await assert.rejects(() => count(19, 24), hasCode("STALE_WRITE"));
+    assert.equal((await count(19, 21, countKey)).quantityAfter, 19);
+    assert.equal((await count(19, 21, countKey)).idempotent, true);
+    await assert.rejects(() => count(18, 20, countKey), hasCode("IDEMPOTENCY_CONFLICT"));
+
     await assert.rejects(() =>
       db.execute(
         sql`UPDATE supply_movements SET quantity_delta = 1 WHERE supply_id = ${supplyId}`,
@@ -184,6 +198,33 @@ describe("series and supplies integration", () => {
         }),
       hasCode("INVALID_INPUT"),
     );
+  });
+
+  it("runs the follow-up of a series move in the same transaction", async () => {
+    const suffix = randomUUID();
+    const { seriesId } = await production.createProductSeries({
+      name: `Move ${suffix}`,
+      slug: `move-${suffix}`,
+      oilConcentrationPercent: 40,
+      oilReorderLevelMl: 0,
+    });
+    const [product] = await db
+      .insert(schema.products)
+      .values({ name: `Mover ${suffix}`, slug: `mover-${suffix}` })
+      .returning({ id: schema.products.id });
+    assert.ok(product);
+    const seriesOf = async () =>
+      (await db.select().from(schema.products).where(eq(schema.products.id, product.id)))[0]
+        ?.seriesId;
+    await assert.rejects(
+      production.assignProductSeries({ productId: product.id, seriesId }, async () => {
+        throw new Error("follow-up failed");
+      }),
+      /follow-up failed/,
+    );
+    assert.equal(await seriesOf(), null, "a failed follow-up undoes the move");
+    await production.assignProductSeries({ productId: product.id, seriesId });
+    assert.equal(await seriesOf(), seriesId);
   });
 
   it("counts bottles the shelf can still make and names what blocks the rest", async () => {

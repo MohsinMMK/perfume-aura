@@ -105,11 +105,30 @@ describe("business time", () => {
   it("builds day and month boundaries in business time", () => {
     const now = new Date("2026-07-24T00:30:00.000Z");
     const period = businessPeriodBounds(1, now, "Asia/Karachi");
-    assert.equal(period.from.toISOString(), "2026-07-22T19:00:00.000Z");
+    assert.equal(period.from.toISOString(), "2026-07-23T19:00:00.000Z");
     assert.equal(period.to.toISOString(), now.toISOString());
 
     const month = businessMonthBounds(now, "Asia/Karachi");
     assert.equal(month.from.toISOString(), "2026-06-30T19:00:00.000Z");
     assert.equal(month.to.toISOString(), "2026-07-31T19:00:00.000Z");
+  });
+
+  it("counts exactly the asked calendar days, today included, at both sides of midnight", () => {
+    const lastMoment = new Date("2026-07-24T18:59:59.999Z");
+    const midnight = new Date("2026-07-24T19:00:00.000Z");
+    for (const [days, now, from] of [
+      [1, lastMoment, "2026-07-23T19:00:00.000Z"],
+      [1, midnight, "2026-07-24T19:00:00.000Z"],
+      [7, lastMoment, "2026-07-17T19:00:00.000Z"],
+      [7, midnight, "2026-07-18T19:00:00.000Z"],
+      // Across a month end.
+      [30, midnight, "2026-06-25T19:00:00.000Z"],
+    ] as const) {
+      assert.equal(
+        businessPeriodBounds(days, now, "Asia/Karachi").from.toISOString(),
+        from,
+        `${days} days at ${now.toISOString()}`,
+      );
+    }
   });
 });

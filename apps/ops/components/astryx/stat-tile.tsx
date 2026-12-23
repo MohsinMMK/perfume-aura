@@ -44,7 +44,7 @@ export function StatTile({ label, value, hint, href }: StatTileProps) {
 
 export function StatGrid({ children }: { children: ReactNode }) {
   return (
-    <Grid columns={{ minWidth: 200, max: 4 }} gap={4}>
+    <Grid columns={{ minWidth: 140, max: 4 }} gap={4}>
       {children}
     </Grid>
   );

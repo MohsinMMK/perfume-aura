@@ -329,6 +329,76 @@ describe("applyMovement integration", () => {
     assert.equal(movementsForKey[0]?.createdBy, input.userId);
   });
 
+  it("corrects a count only while it is still the count the person saw", async () => {
+    const reset = (quantityOnHand: number, qtyReserved: number) =>
+      db
+        .update(productVariants)
+        .set({ quantityOnHand, qtyReserved })
+        .where(eq(productVariants.id, variantId));
+    const correct = (counted: number, seen: number, idempotencyKey: string = randomUUID()) =>
+      applyMovement({
+        variantId,
+        type: "adjust",
+        quantityDelta: counted - seen,
+        expectedOnHand: seen,
+        note: "Shelf count",
+        idempotencyKey,
+      });
+    const refusedWith = (code: string, text: RegExp) => (error: unknown) =>
+      error instanceof InventoryError && error.code === code && text.test(error.message);
+    try {
+      await reset(10, 3);
+      await assert.rejects(() => correct(8, 9), refusedWith("STALE_WRITE", /It is now 10/));
+
+      const key = randomUUID();
+      assert.equal((await correct(8, 10, key)).quantityAfter, 8);
+      const replay = await correct(8, 10, key);
+      assert.equal(replay.idempotent, true, "a retry is answered before the staleness check");
+      assert.equal(replay.quantityAfter, 8);
+      await assert.rejects(
+        () => correct(7, 9, key),
+        (error: unknown) =>
+          error instanceof InventoryError && error.code === "IDEMPOTENCY_CONFLICT",
+        "the same difference from another count is another request",
+      );
+
+      await assert.rejects(
+        () => correct(2, 8),
+        refusedWith("INSUFFICIENT_STOCK", /3 are held for open website checkouts/),
+      );
+      assert.equal((await correct(3, 8)).quantityAfter, 3, "down to the held bottles is allowed");
+    } finally {
+      await reset(0, 0);
+    }
+  });
+
+  it("records damaged bottles, never the held ones", async () => {
+    const reset = (quantityOnHand: number, qtyReserved: number) =>
+      db
+        .update(productVariants)
+        .set({ quantityOnHand, qtyReserved })
+        .where(eq(productVariants.id, variantId));
+    try {
+      await reset(5, 2);
+      const damaged = await applyMovement({
+        variantId,
+        type: "damage",
+        quantity: 3,
+        idempotencyKey: randomUUID(),
+      });
+      assert.deepEqual([damaged.quantityDelta, damaged.quantityAfter], [-3, 2]);
+      await assert.rejects(
+        () => applyMovement({ variantId, type: "damage", quantity: 1, idempotencyKey: randomUUID() }),
+        (error: unknown) =>
+          error instanceof InventoryError &&
+          error.code === "INSUFFICIENT_STOCK" &&
+          /2 are held/.test(error.message),
+      );
+    } finally {
+      await reset(0, 0);
+    }
+  });
+
   it("replays exact receive and adjust retries after archive while rejecting conflicting reuse", async () => {
     await db
       .update(products)
@@ -613,7 +683,7 @@ describe("applyMovement integration", () => {
         (error: unknown) =>
           error instanceof InventoryError &&
           error.code === "INVALID_STATE" &&
-          error.message.includes("active product and variant"),
+          /perfume or size is archived/.test(error.message),
         attempt.label,
       );
       const afterMovements = await db

@@ -35,6 +35,12 @@ export type ApplyMovementInput = {
    * Note is required for adjust.
    */
   quantityDelta?: number;
+  /**
+   * The on-hand count the person saw before a manual change. The change is
+   * refused when the count has moved since, so a correction worked out from an
+   * old number never lands on a new one.
+   */
+  expectedOnHand?: number;
   note?: string;
   userId?: string;
   idempotencyKey?: string;
@@ -59,6 +65,7 @@ type InventoryErrorCode =
   | "NOT_FOUND"
   | "INSUFFICIENT_STOCK"
   | "CONFLICT"
+  | "STALE_WRITE"
   | "IDEMPOTENCY_CONFLICT";
 
 export class InventoryError extends DomainError {
@@ -95,6 +102,8 @@ function existingMovementMatches(
     existing.locationId === locationId &&
     existing.type === input.type &&
     existing.quantityDelta === delta &&
+    (input.expectedOnHand === undefined ||
+      existing.quantityAfter === input.expectedOnHand + delta) &&
     existing.refType === optionalValue(input.refType) &&
     existing.refId === optionalValue(input.refId) &&
     existing.note === optionalValue(input.note) &&
@@ -106,10 +115,10 @@ function existingMovementMatches(
  * Transaction-composable inventory mutation.
  *
  * Fulfillment may enter with multiple sorted variant locks and deliberately
- * permits an already-issued line to complete after archival. Manual receive or
- * adjust instead discovers the aggregate, locks product then variant, replays
- * an exact idempotent result when present, and otherwise requires both rows to
- * remain active before the ledger/cache mutation.
+ * permits an already-issued line to complete after archival. Manual receive,
+ * adjust or damage instead discovers the aggregate, locks product then variant,
+ * replays an exact idempotent result when present, and otherwise requires both
+ * rows to remain active before the ledger/cache mutation.
  */
 export async function applyMovementInTransaction(
   tx: DbTransaction,
@@ -117,7 +126,9 @@ export async function applyMovementInTransaction(
 ): Promise<ApplyMovementResult> {
   const delta = resolveDelta(input);
   const requiresActiveCatalog =
-    input.type === "receive" || input.type === "adjust";
+    input.type === "receive" ||
+    input.type === "adjust" ||
+    input.type === "damage";
 
   let locationId = input.locationId;
   if (!locationId) {
@@ -233,15 +244,34 @@ export async function applyMovementInTransaction(
     (lockedProductStatus !== "active" || variant.status !== "active")
   ) {
     throw new InventoryError(
-      "Manual stock changes require an active product and variant",
+      "This perfume or size is archived. Reactivate it first.",
       "INVALID_STATE",
+    );
+  }
+
+  if (
+    input.expectedOnHand !== undefined &&
+    variant.quantityOnHand !== input.expectedOnHand
+  ) {
+    throw new InventoryError(
+      `The count changed while this was open. It is now ${variant.quantityOnHand}. Check the shelf and try again.`,
+      "STALE_WRITE",
     );
   }
 
   const quantityAfter = variant.quantityOnHand + delta;
   if (quantityAfter < 0) {
     throw new InventoryError(
-      `Insufficient stock: on hand ${variant.quantityOnHand}, requested ${Math.abs(delta)}`,
+      `Only ${variant.quantityOnHand} on hand, so ${Math.abs(delta)} cannot be taken away`,
+      "INSUFFICIENT_STOCK",
+    );
+  }
+  if (
+    (input.type === "adjust" || input.type === "damage") &&
+    quantityAfter < variant.qtyReserved
+  ) {
+    throw new InventoryError(
+      `${variant.qtyReserved} are held for open website checkouts, so the count cannot go below that`,
       "INSUFFICIENT_STOCK",
     );
   }
@@ -253,7 +283,7 @@ export async function applyMovementInTransaction(
     );
     if (Math.abs(delta) > available) {
       throw new InventoryError(
-        `Insufficient available stock: available ${available}, requested ${Math.abs(delta)}`,
+        `Only ${available} free to sell, so ${Math.abs(delta)} cannot be sold`,
         "INSUFFICIENT_STOCK",
       );
     }

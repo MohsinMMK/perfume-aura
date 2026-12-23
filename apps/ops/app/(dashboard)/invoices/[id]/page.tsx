@@ -1,59 +1,49 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Card } from "@astryxdesign/core/Card";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHeader,
   TableHeaderCell,
   TableRow,
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
+import { Button } from "@astryxdesign/core/Button";
 import { VStack } from "@astryxdesign/core/VStack";
-import { getInvoice } from "@/lib/invoices";
-import { listActiveVariantsForSelect } from "@/lib/products";
-import { listPayments } from "@/lib/payments";
-import { safeDbQuery } from "@/lib/db-safe";
-import { formatInr, formatQty } from "@/lib/money";
-import { AddInvoiceLineForm } from "@/components/invoices/add-line-form";
+import { SectionCard } from "@/components/astryx/section-card";
+import { StatusText } from "@/components/astryx/status-text";
+import { DbUnavailableState } from "@/components/db-empty-state";
+import { AddInvoiceItem } from "@/components/invoices/add-line-form";
 import {
-  InvoiceStatusActions,
+  CancelInvoiceButton,
+  HandOverButton,
+  IssueInvoiceButton,
   RemoveLineButton,
 } from "@/components/invoices/invoice-actions";
-import { RecordPaymentForm } from "@/components/invoices/record-payment-form";
-import { DbUnavailableState } from "@/components/db-empty-state";
-import { formatBusinessDateTime } from "@/lib/business-date";
-import { hasOpsCapability } from "@/lib/ops-access";
-import { requireCapability } from "@/lib/session";
-import {
-  canonicalPage,
-  paginationHref,
-  parsePage,
-} from "@/lib/pagination";
-import { PaginationNav } from "@/components/pagination-nav";
 import { InvoiceShareActions } from "@/components/invoices/invoice-share-actions";
+import { ReceiveReturn } from "@/components/invoices/receive-return-form";
+import { RecordPayment } from "@/components/invoices/record-payment-form";
+import { PageHeader } from "@/components/page-header";
+import { PaginationNav } from "@/components/pagination-nav";
+import { formatBusinessDate } from "@/lib/business-date";
+import { safeDbQuery } from "@/lib/db-safe";
+import { invoiceProgress } from "@/lib/invoice-next-step";
 import { createInvoiceWhatsAppUrl } from "@/lib/invoice-sharing";
-import { ReceiveReturnForm } from "@/components/invoices/receive-return-form";
-import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
+import { getInvoice } from "@/lib/invoices";
+import { formatInr, formatQty } from "@/lib/money";
+import { hasOpsCapability } from "@/lib/ops-access";
+import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
+import { listPayments } from "@/lib/payments";
+import { listActiveVariantsForSelect } from "@/lib/products";
+import { requireCapability } from "@/lib/session";
+import { PAYMENT_METHOD_WORDS, statusWord } from "@/lib/status-words";
 
 export const dynamic = "force-dynamic";
-
-function statusColor(status: string): "gray" | "blue" | "green" | "red" {
-  switch (status) {
-    case "issued":
-      return "blue";
-    case "paid":
-      return "green";
-    case "void":
-      return "red";
-    default:
-      return "gray";
-  }
-}
 
 export default async function InvoiceDetailPage({
   params,
@@ -132,226 +122,322 @@ export default async function InvoiceDetailPage({
         })
       : null;
 
-  const showLineActions = inv.status === "draft" && canDraft;
+  const isDraft = inv.status === "draft";
+  const isOpen = inv.status === "issued" || inv.status === "paid";
+  const canEditItems = isDraft && canDraft;
+  const progress = invoiceProgress(inv, { takePayment: canRecordPayment });
+  const returnable = inv.lines
+    .filter((line) => line.variantId && line.quantityFulfilled - line.quantityReturned > 0)
+    .map((line) => ({
+      id: line.id,
+      description: line.description,
+      quantityReturnable: line.quantityFulfilled - line.quantityReturned,
+    }));
+  const hasReturns = inv.lines.some((line) => line.quantityReturned > 0);
   const totals = [
-    { label: "Subtotal", cents: inv.subtotalCents },
+    ...(inv.taxCents > 0
+      ? [
+          { label: "Before tax", cents: inv.subtotalCents },
+          { label: "Tax", cents: inv.taxCents },
+        ]
+      : []),
     { label: "Total", cents: inv.totalCents },
-    { label: "Balance", cents: inv.balanceCents },
+    ...(isOpen
+      ? [
+          { label: "Paid", cents: inv.amountPaidCents },
+          { label: "Left to pay", cents: inv.balanceCents },
+        ]
+      : []),
   ];
+  const addItem = (
+    <AddInvoiceItem
+      invoiceId={inv.id}
+      variants={variants}
+      isPrimary={progress.next === "add_item"}
+    />
+  );
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <VStack gap={2}>
-        <PageBreadcrumbs
-          items={[
-            { label: "Invoices", href: "/invoices" },
-            { label: inv.number ?? "Draft invoice" },
-          ]}
-        />
-        <HStack justify="between" align="start" gap={4} wrap="wrap">
-          <VStack gap={1}>
-            <Heading level={1}>{inv.number ?? "Draft invoice"}</Heading>
-            <Text as="p" color="secondary">
-              {inv.customerName}
-              {inv.customerPhone ? ` · ${inv.customerPhone}` : ""}
-            </Text>
-            <HStack gap={2}>
-              <Token
-                size="sm"
-                label={inv.status}
-                color={statusColor(inv.status)}
+      <PageHeader
+        title={inv.number ?? "Draft invoice"}
+        status={<StatusText status={statusWord("invoice", inv.status)} />}
+        description={progress.words}
+        breadcrumbs={[
+          { label: "Invoices", href: "/invoices" },
+          { label: inv.number ?? "Draft invoice" },
+        ]}
+        actions={
+          <>
+            {inv.status === "issued" && progress.canCancel && canVoid ? (
+              <CancelInvoiceButton invoiceId={inv.id} />
+            ) : null}
+            {isOpen && canReceiveReturns && returnable.length > 0 ? (
+              <ReceiveReturn invoiceId={inv.id} lines={returnable} />
+            ) : null}
+            {isOpen && canFulfill && progress.toHandOver > 0 ? (
+              <HandOverButton
+                invoiceId={inv.id}
+                bottles={progress.toHandOver}
+                isPrimary={progress.next === "hand_over"}
               />
-            </HStack>
-          </VStack>
-          <InvoiceStatusActions
-            canFulfill={canFulfill}
-            canIssue={canIssue}
-            canRecordPayment={canRecordPayment}
-            canVoid={canVoid}
-            invoiceId={inv.id}
-            status={inv.status}
-          />
-        </HStack>
-      </VStack>
+            ) : null}
+            {inv.status === "issued" && canRecordPayment && inv.balanceCents > 0 ? (
+              <RecordPayment
+                invoiceId={inv.id}
+                balanceCents={inv.balanceCents}
+                isPrimary={progress.next === "take_payment"}
+              />
+            ) : null}
+            {isDraft ? (
+              <Button
+                label="Print draft"
+                href={`/invoices/${inv.id}/print`}
+                target="_blank"
+                variant="ghost"
+              />
+            ) : null}
+            {isDraft && canIssue && inv.lines.length > 0 ? (
+              <IssueInvoiceButton invoiceId={inv.id} />
+            ) : null}
+          </>
+        }
+      />
 
-      {inv.status !== "draft" ? (
-        <Card>
-          <VStack gap={3}>
-            <VStack gap={1}>
-              <Heading level={2}>Share invoice</Heading>
-              <Text as="p" color="secondary">
-                Save the print view as a PDF, then open the prepared customer message and attach the PDF in WhatsApp.
-              </Text>
-            </VStack>
-            <InvoiceShareActions invoiceId={inv.id} whatsappUrl={whatsappUrl} />
-          </VStack>
-        </Card>
-      ) : null}
-
-      <Grid columns={{ minWidth: 180, max: 3 }} gap={4}>
-        {totals.map((total) => (
-          <Card key={total.label}>
-            <VStack gap={1}>
-              <Text type="supporting">{total.label}</Text>
-              <Text size="xl" weight="semibold" hasTabularNumbers>
-                {formatInr(total.cents)}
-              </Text>
-            </VStack>
-          </Card>
-        ))}
-      </Grid>
-
-      <Card padding={0} className="overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow isHeaderRow>
-              <TableHeaderCell>Description</TableHeaderCell>
-              <TableHeaderCell className="text-right">Qty</TableHeaderCell>
-              <TableHeaderCell className="text-right">Unit</TableHeaderCell>
-              <TableHeaderCell className="text-right">Line</TableHeaderCell>
-              <TableHeaderCell className="text-right">Fulfilled</TableHeaderCell>
-              <TableHeaderCell className="text-right">Returned</TableHeaderCell>
-              {showLineActions ? (
-                <TableHeaderCell>
-                  <span className="sr-only">Actions</span>
-                </TableHeaderCell>
-              ) : null}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {inv.lines.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={showLineActions ? 7 : 6}
-                  className="text-center"
-                >
-                  <Text color="secondary">No lines yet.</Text>
-                </TableCell>
-              </TableRow>
-            ) : (
-              inv.lines.map((line) => (
-                <TableRow key={line.id}>
-                  <TableCell>{line.description}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatQty(line.quantity)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatInr(line.unitPriceCents)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatInr(line.lineTotalCents)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatQty(line.quantityFulfilled)}
-                    {line.variantId ? "" : " · no SKU"}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatQty(line.quantityReturned)}
-                  </TableCell>
-                  {showLineActions ? (
-                    <TableCell className="text-right">
-                      <RemoveLineButton
-                        invoiceId={inv.id}
-                        lineId={line.id}
-                      />
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </Card>
-
-      {showLineActions ? (
-        <AddInvoiceLineForm invoiceId={inv.id} variants={variants} />
-      ) : null}
-
-      {inv.status === "issued" && canRecordPayment ? (
-        <RecordPaymentForm
-          key={inv.balanceCents}
-          invoiceId={inv.id}
-          balanceRupees={inv.balanceCents / 100}
-        />
-      ) : null}
-
-      {(inv.status === "issued" || inv.status === "paid") && canReceiveReturns ? (
-        <ReceiveReturnForm
-          invoiceId={inv.id}
-          lines={inv.lines
-            .filter(
-              (line) =>
-                line.variantId &&
-                line.quantityFulfilled - line.quantityReturned > 0,
-            )
-            .map((line) => ({
-              id: line.id,
-              description: line.description,
-              quantityReturnable:
-                line.quantityFulfilled - line.quantityReturned,
-            }))}
-        />
-      ) : null}
-
-      {canRecordPayment && paymentRows.length > 0 ? (
-        <Card padding={0} className="overflow-hidden">
-          <div className="border-b border-border px-4 py-3">
-            <Heading level={2}>
-              Payment history · {paymentsResult.data?.total ?? paymentRows.length}
-            </Heading>
-          </div>
-          <Table hasHover>
-            <TableHeader>
-              <TableRow isHeaderRow>
-                <TableHeaderCell>Number</TableHeaderCell>
-                <TableHeaderCell>Method</TableHeaderCell>
-                <TableHeaderCell>When</TableHeaderCell>
-                <TableHeaderCell className="text-right">Amount</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paymentRows.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="font-medium">
-                    {p.number ?? p.id.slice(0, 8)}
-                  </TableCell>
-                  <TableCell>
-                    <Token size="sm" label={p.method} color="gray" />
-                  </TableCell>
-                  <TableCell>
-                    <Text type="supporting">
-                      {formatBusinessDateTime(p.paidAt)}
-                    </Text>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatInr(p.amountCents)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {paymentsResult.data ? (
-            <PaginationNav
-              pathname={`/invoices/${id}`}
-              page={paymentsResult.data.page}
-              totalPages={paymentsResult.data.totalPages}
-              total={paymentsResult.data.total}
-              search={preservedSearch}
-              pageParam="paymentsPage"
-            />
+      <SectionCard title="Details" padded>
+        <MetadataList columns="multi">
+          <MetadataListItem label="Customer">
+            <Link
+              href={`/customers/${inv.customerId}`}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {inv.customerName}
+            </Link>
+          </MetadataListItem>
+          {inv.customerPhone ? (
+            <MetadataListItem label="Phone">{inv.customerPhone}</MetadataListItem>
           ) : null}
-        </Card>
+          <MetadataListItem label={inv.issueDate ? "Issued" : "Started"}>
+            {formatBusinessDate(inv.issueDate ?? inv.createdAt)}
+          </MetadataListItem>
+          {inv.dueDate ? (
+            <MetadataListItem label="Due">{formatBusinessDate(inv.dueDate)}</MetadataListItem>
+          ) : null}
+          {isOpen && progress.bottles > 0 ? (
+            <MetadataListItem label="Handed over">
+              {`${formatQty(progress.handedOver)} of ${formatQty(progress.bottles)} ${progress.bottles === 1 ? "bottle" : "bottles"}`}
+            </MetadataListItem>
+          ) : null}
+          {inv.notes ? (
+            <MetadataListItem label="Note">
+              <span className="whitespace-pre-wrap">{inv.notes}</span>
+            </MetadataListItem>
+          ) : null}
+        </MetadataList>
+      </SectionCard>
+
+      <SectionCard title="Items" actions={canEditItems ? addItem : undefined}>
+        {inv.lines.length === 0 ? (
+          <EmptyState
+            title="No items yet"
+            description="Add the bottles this customer is buying."
+          />
+        ) : (
+          <>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow isHeaderRow>
+                    <TableHeaderCell>Item</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Quantity</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Price each</TableHeaderCell>
+                    {isOpen ? (
+                      <TableHeaderCell className="text-right">Handed over</TableHeaderCell>
+                    ) : null}
+                    {hasReturns ? (
+                      <TableHeaderCell className="text-right">Came back</TableHeaderCell>
+                    ) : null}
+                    <TableHeaderCell className="text-right">Amount</TableHeaderCell>
+                    {canEditItems ? (
+                      <TableHeaderCell>
+                        <span className="sr-only">Remove</span>
+                      </TableHeaderCell>
+                    ) : null}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {inv.lines.map((line) => (
+                    <TableRow key={line.id}>
+                      <TableCell>{line.description}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatQty(line.quantity)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatInr(line.unitPriceCents)}
+                      </TableCell>
+                      {isOpen ? (
+                        <TableCell className="text-right tabular-nums">
+                          {line.variantId ? formatQty(line.quantityFulfilled) : "—"}
+                        </TableCell>
+                      ) : null}
+                      {hasReturns ? (
+                        <TableCell className="text-right tabular-nums">
+                          {formatQty(line.quantityReturned)}
+                        </TableCell>
+                      ) : null}
+                      <TableCell className="text-right tabular-nums">
+                        {formatInr(line.lineTotalCents)}
+                      </TableCell>
+                      {canEditItems ? (
+                        <TableCell className="text-right">
+                          <RemoveLineButton
+                            invoiceId={inv.id}
+                            lineId={line.id}
+                            description={line.description}
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  ))}
+                </TableBody>
+                <TableFooter>
+                  {totals.map((total) => (
+                    <TableRow key={total.label}>
+                      <TableCell
+                        colSpan={3 + (isOpen ? 1 : 0) + (hasReturns ? 1 : 0)}
+                        className="text-right"
+                      >
+                        {total.label}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatInr(total.cents)}
+                      </TableCell>
+                      {canEditItems ? <TableCell /> : null}
+                    </TableRow>
+                  ))}
+                </TableFooter>
+              </Table>
+            </div>
+            <VStack gap={0} className="md:hidden">
+              <List hasDividers>
+                {inv.lines.map((line) => (
+                  <ListItem
+                    key={line.id}
+                    align="start"
+                    label={<Text>{line.description}</Text>}
+                    description={
+                      <Text size="sm" color="secondary" hasTabularNumbers>
+                        {formatQty(line.quantity)} × {formatInr(line.unitPriceCents)}
+                        {isOpen && line.variantId
+                          ? ` · ${formatQty(line.quantityFulfilled)} handed over`
+                          : ""}
+                        {line.quantityReturned > 0
+                          ? ` · ${formatQty(line.quantityReturned)} came back`
+                          : ""}
+                      </Text>
+                    }
+                    endContent={
+                      <VStack gap={1} align="end">
+                        <Text hasTabularNumbers>{formatInr(line.lineTotalCents)}</Text>
+                        {canEditItems ? (
+                          <RemoveLineButton
+                            invoiceId={inv.id}
+                            lineId={line.id}
+                            description={line.description}
+                          />
+                        ) : null}
+                      </VStack>
+                    }
+                  />
+                ))}
+              </List>
+              <dl className="grid grid-cols-[1fr_auto] gap-2 border-t border-border p-4">
+                {totals.map((total) => (
+                  <div key={total.label} className="contents">
+                    <dt className="text-secondary">{total.label}</dt>
+                    <dd className="text-right font-medium tabular-nums">
+                      {formatInr(total.cents)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </VStack>
+          </>
+        )}
+      </SectionCard>
+
+      {isOpen ? (
+        <SectionCard
+          title="Send to customer"
+          description={
+            whatsappUrl
+              ? "Save the PDF first, then attach it to the WhatsApp message."
+              : "Add a phone number to this customer to send it on WhatsApp."
+          }
+          padded
+        >
+          <InvoiceShareActions invoiceId={inv.id} whatsappUrl={whatsappUrl} />
+        </SectionCard>
       ) : null}
 
-      {inv.notes ? (
-        <Card>
-          <VStack gap={2}>
-            <Heading level={2}>Notes</Heading>
-            <Text as="p" color="secondary" className="whitespace-pre-wrap">
-              {inv.notes}
-            </Text>
-          </VStack>
-        </Card>
+      {paymentsResult.error ? <DbUnavailableState message={paymentsResult.error} /> : null}
+      {paymentRows.length > 0 && paymentsResult.data ? (
+        <SectionCard title="Payments">
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow isHeaderRow>
+                  <TableHeaderCell>Date</TableHeaderCell>
+                  <TableHeaderCell>Paid by</TableHeaderCell>
+                  <TableHeaderCell>Note</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Amount</TableHeaderCell>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paymentRows.map((payment) => (
+                  <TableRow key={payment.id}>
+                    <TableCell>{formatBusinessDate(payment.paidAt)}</TableCell>
+                    <TableCell>{PAYMENT_METHOD_WORDS[payment.method]}</TableCell>
+                    <TableCell>
+                      <Text color="secondary">
+                        {[payment.reference, payment.note].filter(Boolean).join(" · ") || "—"}
+                      </Text>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatInr(payment.amountCents)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <List hasDividers className="md:hidden">
+            {paymentRows.map((payment) => (
+              <ListItem
+                key={payment.id}
+                label={PAYMENT_METHOD_WORDS[payment.method]}
+                description={
+                  <Text size="sm" color="secondary">
+                    {[formatBusinessDate(payment.paidAt), payment.reference, payment.note]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                }
+                endContent={
+                  <Text hasTabularNumbers>{formatInr(payment.amountCents)}</Text>
+                }
+              />
+            ))}
+          </List>
+          <PaginationNav
+            pathname={`/invoices/${id}`}
+            page={paymentsResult.data.page}
+            totalPages={paymentsResult.data.totalPages}
+            total={paymentsResult.data.total}
+            search={preservedSearch}
+            pageParam="paymentsPage"
+          />
+        </SectionCard>
       ) : null}
     </VStack>
   );

@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  and,
   businessMonthBounds,
   count,
   customers,
@@ -12,6 +13,7 @@ import {
   parseBusinessDateTime,
   payments,
   recordPayment,
+  type PaymentMethod,
   sql,
 } from "@perfume-aura/db";
 import { recordPaymentSchema } from "@perfume-aura/validators";
@@ -53,20 +55,25 @@ function revalidatePaymentPaths(invoiceId: string) {
   revalidatePath("/invoices/ar");
   revalidatePath("/dashboard");
   revalidatePath("/finance");
+  revalidatePath("/reports");
+  revalidatePath("/customers");
+  revalidatePath("/(dashboard)/customers/[id]", "page");
   revalidatePath(`/invoices/${invoiceId}`);
   revalidatePath(`/invoices/${invoiceId}/print`);
 }
 
 export async function listPayments(opts?: {
   invoiceId?: string;
+  method?: PaymentMethod;
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedResult<PaymentListItem>> {
   await requireCapability("payments.record");
 
-  const where = opts?.invoiceId
-    ? eq(payments.invoiceId, opts.invoiceId)
-    : undefined;
+  const where = and(
+    opts?.invoiceId ? eq(payments.invoiceId, opts.invoiceId) : undefined,
+    opts?.method ? eq(payments.method, opts.method) : undefined,
+  );
   const page = parsePage(opts?.page);
   const pageSize = normalizePageSize(opts?.pageSize);
   const [rows, totalRows] = await Promise.all([
@@ -110,7 +117,7 @@ async function getCashCollectedCents(
   from: Date,
   to: Date,
 ): Promise<number> {
-  await requireCapability("payments.record");
+  await requireCapability("finance.view");
   const [row] = await db
     .select({
       total: sql<number>`coalesce(sum(${payments.amountCents}), 0)::bigint`,

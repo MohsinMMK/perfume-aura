@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { Step, Stepper } from "@astryxdesign/core/Stepper";
 import {
   Table,
   TableBody,
@@ -14,24 +18,47 @@ import {
   TableRow,
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
+import { FormDialog } from "@/components/astryx/form-dialog";
+import { SectionCard } from "@/components/astryx/section-card";
+import { StatusText } from "@/components/astryx/status-text";
 import { CancelOrderButton, ReceiveParcelButton, ResendRefundButton } from "@/components/commerce/order-actions";
 import { RefundRequestForm } from "@/components/commerce/refund-request-form";
 import { ShiprocketBooking } from "@/components/commerce/shiprocket-booking";
 import { ShipmentStepActions } from "@/components/commerce/shipment-step-actions";
 import { ShipmentUpdateForm, type ShipmentFormValue } from "@/components/commerce/shipment-update-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
-import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
+import { PageHeader } from "@/components/page-header";
 import { formatBusinessDateTime } from "@/lib/business-date";
 import { getCommerceOrderDetail, type CommerceOrderDetail } from "@/lib/commerce";
-import { canCancelOrder, humanizeCode, type ShippingAddressView } from "@/lib/commerce-fulfilment";
+import {
+  canCancelOrder,
+  nextOrderStep,
+  nextShipmentSteps,
+  orderPaymentWord,
+  orderStatusWord,
+  type OrderNextStep,
+  type ShippingAddressView,
+} from "@/lib/commerce-fulfilment";
 import { CANCEL_REASON_MAX_LENGTH } from "@/lib/commerce-order-cancel";
+import { ORDER_EMAIL_WORDS } from "@/lib/commerce-order-history";
+import { orderSteps } from "@/lib/commerce-order-steps";
 import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr } from "@/lib/money";
+import { hasOpsCapability } from "@/lib/ops-access";
 import { requireCapability } from "@/lib/session";
+import { statusWord } from "@/lib/status-words";
+import { formatVolume } from "@/lib/volume";
 
 export const dynamic = "force-dynamic";
+
+type Params = Readonly<{ params: Promise<{ orderNumber: string }> }>;
+
+export async function generateMetadata({ params }: Params) {
+  return { title: (await params).orderNumber };
+}
+
+const countOf = (quantity: number, one: string, many: string) => `${quantity} ${quantity === 1 ? one : many}`;
 
 function addressLines(address: ShippingAddressView): string[] {
   const cityLine = [address.city, address.state].filter(Boolean).join(", ");
@@ -40,34 +67,11 @@ function addressLines(address: ShippingAddressView): string[] {
     address.addressLine2,
     address.landmark ? `Landmark: ${address.landmark}` : null,
     [cityLine, address.postalCode].filter(Boolean).join(" ") || null,
-    address.country,
   ].filter((line): line is string => Boolean(line));
 }
 
-function DetailRow({ label, value }: Readonly<{ label: string; value: string }>) {
-  return (
-    <HStack justify="between" gap={4} wrap="wrap">
-      <Text type="supporting">{label}</Text>
-      <Text hasTabularNumbers>{value}</Text>
-    </HStack>
-  );
-}
-
-function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
-  const { order, shipment } = detail;
-  const milestones = shipment
-    ? [
-      { label: "Created", at: shipment.createdAt },
-      { label: "Packed", at: shipment.packedAt },
-      { label: "Shipped", at: shipment.shippedAt },
-      { label: "Out for delivery", at: shipment.outForDeliveryAt },
-      { label: "Last failed attempt", at: shipment.lastDeliveryFailureAt },
-      { label: "Delivered", at: shipment.deliveredAt },
-      { label: "Returned to origin", at: shipment.rtoAt },
-      { label: "Last updated", at: shipment.updatedAt },
-    ].filter((milestone): milestone is { label: string; at: Date } => milestone.at !== null)
-    : [];
-  const formValue: ShipmentFormValue = {
+function shipmentFormValue({ order, shipment }: CommerceOrderDetail): ShipmentFormValue {
+  return {
     orderId: order.id,
     orderNumber: order.orderNumber,
     shipmentStatus: shipment?.status ?? null,
@@ -76,346 +80,470 @@ function ShipmentCard({ detail }: Readonly<{ detail: CommerceOrderDetail }>) {
     trackingUrl: shipment?.trackingUrl ?? null,
     updatedAt: shipment?.updatedAt.toISOString() ?? null,
   };
+}
+
+/** Why nothing is left to do, in one sentence. */
+function closedMessage({ order, canSend }: CommerceOrderDetail): string {
+  if (order.status === "pending") return "The customer has not paid yet. Do not pack this order. It closes by itself if it is not paid in time.";
+  if (order.status === "cancelled") return "This order is cancelled. Do not send anything.";
+  if (order.status === "delivered") return "The customer has the parcel. Nothing is left to do.";
+  if (order.status === "returned") return "The parcel is back at the shop. Nothing is left to do.";
+  return canSend ? "Nothing is left to do." : "Do not send this order.";
+}
+
+/** The page's one main action. Everything else sits in its own section below. */
+function NextAction({
+  detail,
+  next,
+  canShip,
+}: Readonly<{ detail: CommerceOrderDetail; next: OrderNextStep | null; canShip: boolean }>) {
+  if (next?.kind === "order" && next.task === "refund") {
+    return (
+      <HStack gap={4} align="center" wrap="wrap">
+        <Text as="p">
+          {detail.payment?.hasUnconfirmedLatePayment
+            ? "The customer may have paid after this order closed. Check it in Cashfree."
+            : "The customer's money still needs to go back."}
+        </Text>
+        <Button label={detail.payment?.hasUnconfirmedLatePayment ? "Go to payment" : "Go to refund"} href="#payment" variant="primary" className="min-h-11" />
+      </HStack>
+    );
+  }
+  if (!next || !canShip) return <Text as="p" color="secondary">{closedMessage(detail)}</Text>;
+  const shipment = shipmentFormValue(detail);
+  if (next.kind === "shipment") return <ShipmentStepActions shipment={shipment} steps={[next.step]} isMainAction />;
+  if (next.task === "receive") {
+    return (
+      <HStack gap={4} align="center" wrap="wrap">
+        <Text as="p">The parcel is coming back. When it arrives, count the bottles you can sell again.</Text>
+        <ReceiveParcelButton
+          orderId={detail.order.id}
+          orderNumber={detail.order.orderNumber}
+          items={detail.items.map((item) => ({ ...item, orderItemId: item.id }))}
+        />
+      </HStack>
+    );
+  }
+  if (next.task === "problem") {
+    return (
+      <VStack gap={3}>
+        <Text as="p">
+          The parcel could not be delivered{detail.shipment?.deliveryFailureReason ? `: ${detail.shipment.deliveryFailureReason}` : "."}
+        </Text>
+        <Text as="p" color="secondary">Call the customer, then choose what happens next.</Text>
+        <ShipmentStepActions shipment={shipment} />
+      </VStack>
+    );
+  }
+  return detail.booking ? (
+    <HStack gap={4} align="center" wrap="wrap">
+      <Text as="p">The parcel is packed. Book a courier to collect it.</Text>
+      <Button label="Book courier" href="#delivery" variant="primary" className="min-h-11" />
+    </HStack>
+  ) : (
+    <ShipmentStepActions shipment={shipment} steps={["booked"]} isMainAction />
+  );
+}
+
+function ItemsSection({ detail, canOpenPerfume, canOpenInvoice }: Readonly<{
+  detail: CommerceOrderDetail;
+  canOpenPerfume: boolean;
+  canOpenInvoice: boolean;
+}>) {
+  const { items, invoice } = detail;
+  const hasPrices = detail.payment !== null;
+  const name = (item: CommerceOrderDetail["items"][number]) => (canOpenPerfume && item.productId ? (
+    <Link href={`/products/${item.productId}`} className="inline-flex min-h-11 items-center">{item.productName}</Link>
+  ) : (
+    <Text weight="medium">{item.productName}</Text>
+  ));
+  return (
+    <SectionCard
+      title="Items"
+      actions={invoice && canOpenInvoice ? (
+        <Link href={`/invoices/${invoice.id}`} className="inline-flex min-h-11 items-center">
+          {invoice.number ? `Invoice ${invoice.number}` : "Open invoice"}
+        </Link>
+      ) : null}
+    >
+      <div className="hidden md:block">
+        <Table>
+          <TableHeader>
+            <TableRow isHeaderRow>
+              <TableHeaderCell>Perfume</TableHeaderCell>
+              <TableHeaderCell className="text-right">Size</TableHeaderCell>
+              <TableHeaderCell className="text-right">Bottles</TableHeaderCell>
+              {hasPrices ? <TableHeaderCell className="text-right">Price each</TableHeaderCell> : null}
+              {hasPrices ? <TableHeaderCell className="text-right">Total</TableHeaderCell> : null}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => (
+              <TableRow key={item.id}>
+                <TableCell>{name(item)}</TableCell>
+                <TableCell className="text-right tabular-nums">{item.sizeMl} ml</TableCell>
+                <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
+                {item.unitPriceAmountMinor === null ? null : <TableCell className="text-right tabular-nums">{formatInr(item.unitPriceAmountMinor)}</TableCell>}
+                {item.lineTotalAmountMinor === null ? null : <TableCell className="text-right tabular-nums">{formatInr(item.lineTotalAmountMinor)}</TableCell>}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="md:hidden">
+        <List hasDividers>
+          {items.map((item) => (
+            <ListItem
+              key={item.id}
+              label={name(item)}
+              description={`${item.sizeMl} ml · ${countOf(item.quantity, "bottle", "bottles")}`}
+              endContent={item.lineTotalAmountMinor === null ? null : <Text hasTabularNumbers>{formatInr(item.lineTotalAmountMinor)}</Text>}
+            />
+          ))}
+        </List>
+      </div>
+    </SectionCard>
+  );
+}
+
+function DeliverySection({ detail, next, canShip }: Readonly<{
+  detail: CommerceOrderDetail;
+  next: OrderNextStep | null;
+  canShip: boolean;
+}>) {
+  const { order, shipment } = detail;
+  const formValue = shipmentFormValue(detail);
+  const canChange = canShip && (detail.canSend || (shipment !== null && !["pending", "cancelled"].includes(order.status)));
+  const shownAbove = next?.kind === "shipment"
+    ? [next.step]
+    : shipment?.status === "delivery_failed" ? nextShipmentSteps("delivery_failed") : detail.booking ? [] : ["booked"];
+  const otherSteps = canChange
+    ? nextShipmentSteps(shipment?.status ?? null).filter((step) => !(shownAbove as readonly string[]).includes(step))
+    : [];
   const isBeforeDispatch = canCancelOrder(order.status, shipment?.status ?? null);
   return (
-    <Card>
-      <VStack gap={3}>
-        <HStack justify="between" align="center" gap={2} wrap="wrap">
-          <Heading level={2}>Shipment</Heading>
-          <Token size="sm" label={shipment ? humanizeCode(shipment.status) : "Not created"} color="gray" />
-        </HStack>
-        {shipment ? (
-          <VStack gap={1}>
-            <DetailRow label="Courier" value={shipment.courier ?? "Not entered"} />
-            <DetailRow label="Tracking number (AWB)" value={shipment.trackingNumber ?? "Not entered"} />
-            <HStack justify="between" gap={4} wrap="wrap">
-              <Text type="supporting">Tracking link</Text>
+    <div id="delivery" className="scroll-mt-24">
+      <SectionCard
+        title="Delivery"
+        padded
+        actions={canChange && shipment ? (
+          <FormDialog
+            label="Correct details"
+            title={`Correct the parcel · ${order.orderNumber}`}
+            {...(isBeforeDispatch ? { subtitle: "Choose Cancelled to undo the packing. The order stays open and can be packed again." } : {})}
+          >
+            <ShipmentUpdateForm shipment={formValue} />
+          </FormDialog>
+        ) : null}
+      >
+        <VStack gap={4}>
+          {shipment ? (
+            <MetadataList>
+              <MetadataListItem label="Parcel"><StatusText status={statusWord("shipment", shipment.status)} /></MetadataListItem>
+              <MetadataListItem label="Courier">{shipment.courier ?? "Not chosen yet"}</MetadataListItem>
+              <MetadataListItem label="Tracking number">{shipment.trackingNumber ?? "None yet"}</MetadataListItem>
               {shipment.trackingUrl ? (
-                <Link href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all">
-                  {new URL(shipment.trackingUrl).hostname}
-                </Link>
-              ) : (
-                <Text>Not entered</Text>
-              )}
-            </HStack>
-            {shipment.status === "delivery_failed" && shipment.deliveryFailureReason ? (
-              <DetailRow label="Why delivery failed" value={shipment.deliveryFailureReason} />
-            ) : null}
-            {milestones.map((milestone) => (
-              <DetailRow key={milestone.label} label={milestone.label} value={formatBusinessDateTime(milestone.at)} />
-            ))}
-          </VStack>
-        ) : (
-          <Text as="p" color="secondary">No shipment has been recorded for this order yet.</Text>
-        )}
-        {detail.awaitsParcel ? (
-          <VStack gap={2} align="start">
-            <Text as="p">The parcel is on its way back. Record it when it arrives, so good bottles return to stock.</Text>
-            <ReceiveParcelButton
+                <MetadataListItem label="Tracking page">
+                  <Link href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all">
+                    {new URL(shipment.trackingUrl).hostname}
+                  </Link>
+                </MetadataListItem>
+              ) : null}
+              {shipment.status === "delivery_failed" && shipment.deliveryFailureReason ? (
+                <MetadataListItem label="Why it failed">{shipment.deliveryFailureReason}</MetadataListItem>
+              ) : null}
+            </MetadataList>
+          ) : (
+            <Text as="p" color="secondary">Nothing is packed yet.</Text>
+          )}
+          {canChange && detail.booking && shipment ? (
+            <ShiprocketBooking
+              key={shipment.updatedAt.toISOString()}
               orderId={order.id}
               orderNumber={order.orderNumber}
-              items={detail.items.map((item) => ({ ...item, orderItemId: item.id }))}
+              status={shipment.status}
+              updatedAt={shipment.updatedAt.toISOString()}
+              booking={detail.booking}
             />
-          </VStack>
+          ) : null}
+          {otherSteps.length > 0 ? (
+            <VStack gap={2}>
+              <Text as="p" weight="medium">Something else happened?</Text>
+              <ShipmentStepActions shipment={formValue} steps={otherSteps} />
+            </VStack>
+          ) : null}
+        </VStack>
+      </SectionCard>
+    </div>
+  );
+}
+
+function MaterialsSection({ materials, isCostVisible }: Readonly<{
+  materials: CommerceOrderDetail["materials"];
+  isCostVisible: boolean;
+}>) {
+  const shelf = materials?.bottles.filter((bottle) => bottle.fromShelf > 0) ?? [];
+  return (
+    <SectionCard title="Made from" padded>
+      {materials ? (
+        <MetadataList>
+          {materials.oil.map((oil) => (
+            <MetadataListItem key={oil.productId} label={`${oil.productName} oil`}>{formatVolume(oil.ml)}</MetadataListItem>
+          ))}
+          {materials.baseMl > 0 ? <MetadataListItem label="Base">{formatVolume(materials.baseMl)}</MetadataListItem> : null}
+          {materials.packaging.map((item) => (
+            <MetadataListItem key={`${item.kind}-${item.name}`} label={item.name}>
+              {item.kind === "box" ? countOf(item.quantity, "box", "boxes") : countOf(item.quantity, "empty bottle", "empty bottles")}
+            </MetadataListItem>
+          ))}
+          {shelf.map((bottle) => (
+            <MetadataListItem key={bottle.variantId} label={`${bottle.productName} ${bottle.sizeMl} ml`}>
+              {countOf(bottle.fromShelf, "ready bottle", "ready bottles")}
+            </MetadataListItem>
+          ))}
+          {materials.returnedToStock > 0 ? (
+            <MetadataListItem label="Put back in stock">{countOf(materials.returnedToStock, "bottle", "bottles")}</MetadataListItem>
+          ) : null}
+          {isCostVisible ? (
+            <MetadataListItem label="Cost of the bottles">
+              {materials.costMinor === null ? "Not known" : formatInr(materials.costMinor)}
+            </MetadataListItem>
+          ) : null}
+        </MetadataList>
+      ) : (
+        <Text as="p" color="secondary">Nothing has left your stock for this order.</Text>
+      )}
+    </SectionCard>
+  );
+}
+
+function PaymentSection({ orderId, payment, refund }: Readonly<{
+  orderId: string;
+  refund: Pick<CommerceOrderDetail, "isRefundDue" | "isRefundOnItsWay">;
+  payment: NonNullable<CommerceOrderDetail["payment"]>;
+}>) {
+  const canRefund = payment.refundableAmountMinor > 0
+    && (payment.paymentState === "paid" || payment.paymentState === "partially_refunded");
+  return (
+    <div id="payment" className="scroll-mt-24">
+      <SectionCard
+        title="Payment and refunds"
+        padded
+        actions={canRefund ? (
+          <FormDialog label="Refund" title="Refund the customer" subtitle="The money goes back through Cashfree.">
+            <RefundRequestForm
+              orderId={orderId}
+              requestKey={randomUUID()}
+              refundableAmountMinor={payment.refundableAmountMinor}
+            />
+          </FormDialog>
         ) : null}
-        {order.status === "cancelled" ? (
-          <Text as="p" color="secondary">This order is cancelled, so its shipment is closed.</Text>
-        ) : (
-          <>
-            {detail.booking && shipment ? (
-              <ShiprocketBooking
-                key={shipment.updatedAt.toISOString()}
-                orderId={order.id}
-                orderNumber={order.orderNumber}
-                status={shipment.status}
-                updatedAt={shipment.updatedAt.toISOString()}
-                booking={detail.booking}
-              />
-            ) : null}
-            <ShipmentStepActions shipment={formValue} />
-            <Heading level={3}>{isBeforeDispatch ? "Correct or cancel the shipment" : "Correct the shipment"}</Heading>
-            {isBeforeDispatch ? (
-              <Text as="p" type="supporting">
-                Cancelling a shipment only undoes the packing or booking. The order stays open and can be packed again.
-              </Text>
-            ) : null}
-            <ShipmentUpdateForm isCollapsible={false} shipment={formValue} />
-          </>
-        )}
-      </VStack>
-    </Card>
+      >
+        <VStack gap={4}>
+          {payment.hasUnconfirmedLatePayment ? (
+            <Banner
+              status="warning"
+              title="Check this payment in Cashfree"
+              description="Cashfree shows a payment made after this order closed, but does not call the order paid. Cashfree may be returning the money itself. If it is not, refund it from the Cashfree dashboard."
+            />
+          ) : null}
+          <MetadataList>
+            <MetadataListItem label="Payment">
+              {payment.paymentState ? <StatusText status={orderPaymentWord({ ...refund, paymentState: payment.paymentState })} /> : "Not known"}
+            </MetadataListItem>
+            <MetadataListItem label="Items">{formatInr(payment.subtotalAmountMinor)}</MetadataListItem>
+            <MetadataListItem label="Delivery charge">{formatInr(payment.shippingAmountMinor)}</MetadataListItem>
+            {payment.taxAmountMinor > 0 ? <MetadataListItem label="Tax">{formatInr(payment.taxAmountMinor)}</MetadataListItem> : null}
+            {payment.discountAmountMinor > 0 ? <MetadataListItem label="Discount">−{formatInr(payment.discountAmountMinor)}</MetadataListItem> : null}
+            <MetadataListItem label="Total"><Text weight="semibold" hasTabularNumbers>{formatInr(payment.totalAmountMinor)}</Text></MetadataListItem>
+          </MetadataList>
+          {payment.refunds.length > 0 ? (
+            <List hasDividers edge="flush" header={<Heading level={3}>Refunds</Heading>}>
+              {payment.refunds.map((refund) => (
+                <ListItem
+                  key={refund.id}
+                  align="start"
+                  label={(
+                    <HStack gap={3} wrap="wrap">
+                      <Text weight="medium" hasTabularNumbers>{formatInr(refund.amountMinor)}</Text>
+                      {refund.canResend
+                        ? <StatusText label="Not confirmed by Cashfree" tone="warning" />
+                        : <StatusText status={statusWord("refund", refund.status as "requested")} />}
+                    </HStack>
+                  )}
+                  description={(
+                    <VStack gap={0.5}>
+                      <Text type="supporting">{refund.reason}</Text>
+                      <Text type="supporting">
+                        {formatBusinessDateTime(refund.processedAt ?? refund.createdAt)}
+                        {refund.arn ? ` · Bank reference ${refund.arn}` : ""}
+                      </Text>
+                    </VStack>
+                  )}
+                  endContent={refund.canResend ? <ResendRefundButton refundId={refund.id} /> : null}
+                />
+              ))}
+            </List>
+          ) : null}
+        </VStack>
+      </SectionCard>
+    </div>
   );
 }
 
 export default async function CommerceOrderDetailPage({
   params,
-}: Readonly<{ params: Promise<{ orderNumber: string }> }>) {
-  await requireCapability("commerce.view", { redirectToLogin: true });
+}: Params) {
+  const session = await requireCapability("commerce.view", { redirectToLogin: true });
+  const { role } = session.user;
   const { orderNumber } = await params;
   const result = await safeDbQuery(() => getCommerceOrderDetail(orderNumber));
   if (result.error) return <DbUnavailableState message={result.error} />;
   if (!result.data) notFound();
   const detail = result.data;
-  const { order, payment, items, events, shipmentHistory } = detail;
+  const { order, payment, items } = detail;
   const address = order.shippingAddress;
+  const canShip = hasOpsCapability(role, "commerce.shipments.update");
+  const progress = {
+    status: order.status,
+    shipmentStatus: detail.shipment?.status ?? null,
+    canSend: detail.canSend,
+    awaitsParcel: detail.awaitsParcel,
+  };
+  const next = nextOrderStep({ ...progress, isRefundDue: detail.isRefundDue });
+  const stepper = orderSteps({ ...progress, paymentState: payment?.paymentState ?? null });
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
-      <VStack gap={2}>
-        <PageBreadcrumbs
-          items={[
-            { label: "Orders & delivery", href: "/commerce/orders" },
-            { label: order.orderNumber },
-          ]}
-        />
-        <HStack justify="between" align="start" gap={4} wrap="wrap">
-          <VStack gap={1}>
-            <Heading level={1}>{order.orderNumber}</Heading>
-            <Text as="p" color="secondary">
-              Placed {formatBusinessDateTime(order.placedAt)}
-              {order.cancelledAt ? ` · Cancelled ${formatBusinessDateTime(order.cancelledAt)}` : ""}
-            </Text>
-          </VStack>
-          <HStack align="center" gap={3} wrap="wrap">
-            <Token size="sm" label={humanizeCode(order.status)} color="gray" />
-            {payment && detail.canCancel ? (
-              <CancelOrderButton
-                orderId={order.id}
-                orderNumber={order.orderNumber}
-                shipmentUpdatedAt={detail.shipment?.updatedAt.toISOString() ?? null}
-                bottles={items.reduce((total, item) => total + item.quantity, 0)}
-                refundAmountMinor={payment.refundableAmountMinor}
-                reasonMaxLength={CANCEL_REASON_MAX_LENGTH}
-              />
-            ) : null}
-          </HStack>
-        </HStack>
-      </VStack>
+      <PageHeader
+        breadcrumbs={[{ label: "Online orders", href: "/commerce/orders" }, { label: order.orderNumber }]}
+        title={order.orderNumber}
+        status={<StatusText status={orderStatusWord(progress)} />}
+        description={[
+          [address.recipientName, address.city].filter(Boolean).join(", "),
+          `Ordered ${formatBusinessDateTime(order.placedAt)}`,
+        ].filter(Boolean).join(" · ")}
+        actions={payment && detail.canCancel ? (
+          <CancelOrderButton
+            orderId={order.id}
+            orderNumber={order.orderNumber}
+            shipmentUpdatedAt={detail.shipment?.updatedAt.toISOString() ?? null}
+            bottles={items.reduce((total, item) => total + item.quantity, 0)}
+            refundAmountMinor={payment.refundableAmountMinor}
+            reasonMaxLength={CANCEL_REASON_MAX_LENGTH}
+          />
+        ) : null}
+      />
 
       {payment?.refunds.some((refund) => refund.canResend) ? (
         <Banner
           status="warning"
           title="Cashfree has not confirmed a refund on this order"
-          description="The customer may not have been paid back yet. Use Send again in the Payment section below; it cannot refund twice."
+          description="The customer may not have been paid back yet. Press Send again under Payment and refunds. It cannot refund twice."
         />
       ) : null}
-
       {payment && order.status === "cancelled" && payment.refundableAmountMinor > 0 ? (
         <Banner
           status="warning"
           title={`${formatInr(payment.refundableAmountMinor)} of this cancelled order is not refunded`}
-          description="An earlier refund failed or was never requested. Send it from the Payment section below."
+          description="An earlier refund failed or was never sent."
         />
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <ShipmentCard detail={detail} />
-        <Card>
-          <VStack gap={3}>
-            <Heading level={2}>Deliver to</Heading>
-            <VStack gap={1}>
-              <Text weight="medium">{address.recipientName ?? "Recipient not recorded"}</Text>
-              {addressLines(address).map((line) => (
-                <Text key={line} as="p">{line}</Text>
-              ))}
-              {address.phone ? <Text as="p">Phone {address.phone}</Text> : null}
-              {address.alternatePhone ? <Text as="p">Alternate phone {address.alternatePhone}</Text> : null}
-              <Text as="p" type="supporting">
-                {order.guestEmail ?? "Account customer"}
-                {order.isAccountOrder ? " · signed-in account" : " · guest checkout"}
-              </Text>
-            </VStack>
-            <Text as="p" type="supporting">
-              This is the address saved with the order; later changes to the customer&apos;s address book do not alter it.
-            </Text>
+      <Card>
+        <VStack gap={5}>
+          {stepper ? (
+            <Stepper
+              label="Order progress"
+              activeStep={stepper.active}
+              horizontalOptions={{ minimumStepWidth: 112, collapsedVariant: "withLabel" }}
+            >
+              {stepper.steps.map((step, index) => <Step key={step.label} step={index} {...step} />)}
+            </Stepper>
+          ) : null}
+          <NextAction detail={detail} next={next} canShip={canShip} />
+        </VStack>
+      </Card>
+
+      <ItemsSection
+        detail={detail}
+        canOpenPerfume={hasOpsCapability(role, "catalog.view")}
+        canOpenInvoice={hasOpsCapability(role, "invoices.view")}
+      />
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <DeliverySection detail={detail} next={next} canShip={canShip} />
+        <SectionCard title="Deliver to" padded>
+          <VStack gap={1}>
+            <Text weight="medium">{address.recipientName ?? "No name given"}</Text>
+            {addressLines(address).map((line) => <Text key={line} as="p">{line}</Text>)}
+            {[address.phone, address.alternatePhone].filter((phone) => phone !== null).map((phone) => (
+              <Link key={phone} href={`tel:${phone}`} className="inline-flex min-h-11 items-center">{phone}</Link>
+            ))}
+            {order.guestEmail ? <Text as="p" color="secondary">{order.guestEmail}</Text> : null}
+            {order.isAccountOrder ? <Text as="p" color="secondary">Ordered with a website account</Text> : null}
           </VStack>
-        </Card>
+        </SectionCard>
+        <MaterialsSection materials={detail.materials} isCostVisible={hasOpsCapability(role, "stock.view-cost")} />
+        {payment ? <PaymentSection orderId={order.id} payment={payment} refund={detail} /> : null}
       </div>
 
-      <Card padding={0} className="overflow-hidden">
-        <VStack gap={0}>
-          <Heading level={2} className="p-4">Items</Heading>
-          <Table>
-            <TableHeader>
-              <TableRow isHeaderRow>
-                <TableHeaderCell>Product</TableHeaderCell>
-                <TableHeaderCell>SKU</TableHeaderCell>
-                <TableHeaderCell className="text-right">Quantity</TableHeaderCell>
-                <TableHeaderCell className="text-right">Fulfilled</TableHeaderCell>
-                {payment ? <TableHeaderCell className="text-right">Unit price</TableHeaderCell> : null}
-                {payment ? <TableHeaderCell className="text-right">Line total</TableHeaderCell> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <VStack gap={0.5}>
-                      <Text weight="medium">{item.productName}</Text>
-                      <Text type="supporting">{item.sizeMl} ml</Text>
-                    </VStack>
-                  </TableCell>
-                  <TableCell>{item.sku}</TableCell>
-                  <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
-                  <TableCell className="text-right tabular-nums">{item.fulfilledQuantity}</TableCell>
-                  {payment ? <TableCell className="text-right tabular-nums">{item.unitPriceAmountMinor === null ? "—" : formatInr(item.unitPriceAmountMinor)}</TableCell> : null}
-                  {payment ? <TableCell className="text-right tabular-nums">{item.lineTotalAmountMinor === null ? "—" : formatInr(item.lineTotalAmountMinor)}</TableCell> : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </VStack>
-      </Card>
-
-      {payment ? (
-        <Card>
-          <VStack gap={3}>
-            <HStack justify="between" align="center" gap={2} wrap="wrap">
-              <Heading level={2}>Payment</Heading>
-              <Token size="sm" label={humanizeCode(payment.paymentState)} color="gray" />
-            </HStack>
-            {payment.hasUnconfirmedLatePayment ? (
-              <Banner
-                status="warning"
-                title="Check this payment in Cashfree"
-                description="Cashfree shows a payment made after this order closed, but does not call the order paid. Cashfree may be returning the money itself. If it is not, refund it from the Cashfree dashboard."
-              />
-            ) : null}
-            <VStack gap={1}>
-              <DetailRow label="Subtotal" value={formatInr(payment.subtotalAmountMinor)} />
-              <DetailRow label="Shipping" value={formatInr(payment.shippingAmountMinor)} />
-              <DetailRow label="Tax" value={formatInr(payment.taxAmountMinor)} />
-              <DetailRow label="Discount" value={formatInr(payment.discountAmountMinor)} />
-              <DetailRow label="Total" value={formatInr(payment.totalAmountMinor)} />
-            </VStack>
-            {payment.refunds.length > 0 ? (
-              <VStack gap={2}>
-                <Heading level={3}>Refunds</Heading>
-                <Table>
-                  <TableHeader>
-                    <TableRow isHeaderRow>
-                      <TableHeaderCell>Requested</TableHeaderCell>
-                      <TableHeaderCell>Reason</TableHeaderCell>
-                      <TableHeaderCell>Status</TableHeaderCell>
-                      <TableHeaderCell className="text-right">Amount</TableHeaderCell>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {payment.refunds.map((refund) => (
-                      <TableRow key={refund.id}>
-                        <TableCell className="tabular-nums">{formatBusinessDateTime(refund.createdAt)}</TableCell>
-                        <TableCell>{refund.reason}</TableCell>
-                        <TableCell>
-                          <VStack gap={1} align="start">
-                            <Text>{refund.canResend ? "Not confirmed by Cashfree" : humanizeCode(refund.status)}</Text>
-                            {refund.processedAt ? <Text type="supporting">{formatBusinessDateTime(refund.processedAt)}</Text> : null}
-                            {refund.arn ? <Text type="supporting">Bank reference {refund.arn}</Text> : null}
-                            {refund.canResend ? <ResendRefundButton refundId={refund.id} /> : null}
-                          </VStack>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{formatInr(refund.amountMinor)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </VStack>
-            ) : null}
-            {payment.refundableAmountMinor > 0
-              && (payment.paymentState === "paid" || payment.paymentState === "partially_refunded") ? (
-                <RefundRequestForm
-                  orderId={order.id}
-                  requestKey={randomUUID()}
-                  refundableAmountMinor={payment.refundableAmountMinor}
-                />
-              ) : null}
-          </VStack>
-        </Card>
-      ) : null}
-
       {detail.returns.length > 0 ? (
-        <Card>
-          <VStack gap={3}>
-            <Heading level={2}>Returns</Heading>
+        <SectionCard
+          title="Returns"
+          actions={hasOpsCapability(role, "commerce.support.manage") ? (
+            <Link href="/commerce/support?tab=returns" className="inline-flex min-h-11 items-center">Open returns</Link>
+          ) : null}
+        >
+          <List hasDividers>
             {detail.returns.map((item) => (
-              <DetailRow
+              <ListItem
                 key={item.id}
-                label={`${formatBusinessDateTime(item.requestedAt)} · ${item.bottles} ${item.bottles === 1 ? "bottle" : "bottles"} · ${item.reason}`}
-                value={humanizeCode(item.status)}
+                label={`${countOf(item.bottles, "bottle", "bottles")}: ${item.reason}`}
+                description={formatBusinessDateTime(item.requestedAt)}
+                endContent={<StatusText status={statusWord("customerReturn", item.status as "requested")} />}
               />
             ))}
-            <Link href="/commerce/support" className="inline-flex min-h-11 items-center">Handle returns in Support</Link>
-          </VStack>
-        </Card>
+          </List>
+        </SectionCard>
       ) : null}
 
-      <Card padding={0} className="overflow-hidden">
-        <VStack gap={0}>
-          <Heading level={2} className="p-4">Order history</Heading>
-          {events.length === 0 ? (
-            <Text as="p" color="secondary" className="px-4 pb-4">No order events are recorded yet.</Text>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow isHeaderRow>
-                  <TableHeaderCell>When</TableHeaderCell>
-                  <TableHeaderCell>Event</TableHeaderCell>
-                  <TableHeaderCell>Order status</TableHeaderCell>
-                  <TableHeaderCell>By</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {events.map((event) => (
-                  <TableRow key={event.id}>
-                    <TableCell className="tabular-nums">{formatBusinessDateTime(event.createdAt)}</TableCell>
-                    <TableCell>{humanizeCode(event.eventType)}</TableCell>
-                    <TableCell>
-                      {event.fromStatus || event.toStatus
-                        ? `${humanizeCode(event.fromStatus)} → ${humanizeCode(event.toStatus)}`
-                        : "—"}
-                    </TableCell>
-                    <TableCell>{event.actorName ?? "Customer or system"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </VStack>
-      </Card>
+      {detail.emails.length > 0 ? (
+        <SectionCard title="Emails to the customer">
+          <List hasDividers>
+            {detail.emails.map((email) => (
+              <ListItem
+                key={email.id}
+                label={ORDER_EMAIL_WORDS[email.kind] ?? "Order update"}
+                description={formatBusinessDateTime(email.at)}
+                endContent={<StatusText status={statusWord("email", email.status)} />}
+              />
+            ))}
+          </List>
+        </SectionCard>
+      ) : null}
 
-      <Card padding={0} className="overflow-hidden">
-        <VStack gap={0}>
-          <Heading level={2} className="p-4">Shipment history</Heading>
-          {shipmentHistory.length === 0 ? (
-            <Text as="p" color="secondary" className="px-4 pb-4">No shipment changes are recorded yet.</Text>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow isHeaderRow>
-                  <TableHeaderCell>When</TableHeaderCell>
-                  <TableHeaderCell>Status</TableHeaderCell>
-                  <TableHeaderCell>Courier · AWB</TableHeaderCell>
-                  <TableHeaderCell>By</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shipmentHistory.map((event) => (
-                  <TableRow key={event.id}>
-                    <TableCell className="tabular-nums">{formatBusinessDateTime(event.occurredAt)}</TableCell>
-                    <TableCell>
-                      {event.fromStatus && event.fromStatus !== event.toStatus
-                        ? `${humanizeCode(event.fromStatus)} → ${humanizeCode(event.toStatus)}`
-                        : humanizeCode(event.toStatus)}
-                      {event.carrierStatusText ? <Text as="p" type="supporting">Courier says: {event.carrierStatusText}</Text> : null}
-                    </TableCell>
-                    <TableCell>{[event.courier, event.trackingNumber].filter(Boolean).join(" · ") || "—"}</TableCell>
-                    <TableCell>{event.actorName ?? (event.source === "manual" ? "Staff" : "Courier update")}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </VStack>
-      </Card>
+      <SectionCard title="History" padded={detail.history.length === 0}>
+        {detail.history.length === 0 ? (
+          <Text as="p" color="secondary">Nothing has happened yet.</Text>
+        ) : (
+          <List hasDividers>
+            {detail.history.map((line) => (
+              <ListItem
+                key={line.id}
+                align="start"
+                label={line.text}
+                description={(
+                  <VStack gap={0.5}>
+                    {line.detail ? <Text type="supporting">{line.detail}</Text> : null}
+                    <Text type="supporting">{formatBusinessDateTime(line.at)} · {line.by}</Text>
+                  </VStack>
+                )}
+              />
+            ))}
+          </List>
+        )}
+      </SectionCard>
     </VStack>
   );
 }

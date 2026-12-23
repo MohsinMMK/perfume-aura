@@ -330,11 +330,15 @@ export async function createSeriesProduct(
   }
 }
 
-/** Moves a product into a series, or out of every series with null. */
-export async function assignProductSeries(input: {
-  productId: string;
-  seriesId: string | null;
-}): Promise<void> {
+/**
+ * Moves a product into a series, or out of every series with null.
+ * `afterMove` runs in the same transaction, so what follows a series, such as
+ * its website collection, never disagrees with it.
+ */
+export async function assignProductSeries(
+  input: { productId: string; seriesId: string | null },
+  afterMove?: (tx: DbTransaction) => Promise<void>,
+): Promise<void> {
   await runDomainTransaction(async (tx) => {
     if (input.seriesId) {
       const [series] = await tx
@@ -352,6 +356,7 @@ export async function assignProductSeries(input: {
       .where(eq(products.id, input.productId))
       .returning({ id: products.id });
     if (!updated) throw new DomainError("NOT_FOUND", "Product not found");
+    await afterMove?.(tx);
   });
 }
 
@@ -470,6 +475,8 @@ async function recordSupplyMovement(input: {
   supplyId: string;
   type: "receive" | "adjust";
   quantityDelta: number;
+  /** The count the person saw; the change is refused once it has moved. */
+  expectedOnHand?: number;
   totalCostCents?: number | null;
   supplierName?: string | null;
   note?: string | null;
@@ -497,7 +504,9 @@ async function recordSupplyMovement(input: {
       if (
         existing.supplyId !== input.supplyId ||
         existing.type !== input.type ||
-        existing.quantityDelta !== input.quantityDelta
+        existing.quantityDelta !== input.quantityDelta ||
+        (input.expectedOnHand !== undefined &&
+          existing.quantityAfter !== input.expectedOnHand + input.quantityDelta)
       ) {
         throw new DomainError(
           "IDEMPOTENCY_CONFLICT",
@@ -512,7 +521,16 @@ async function recordSupplyMovement(input: {
     }
 
     if (supply.status !== "active") {
-      throw new DomainError("INVALID_STATE", "Reactivate this supply first");
+      throw new DomainError("INVALID_STATE", "Reactivate this item first");
+    }
+    if (
+      input.expectedOnHand !== undefined &&
+      supply.quantityOnHand !== input.expectedOnHand
+    ) {
+      throw new DomainError(
+        "STALE_WRITE",
+        `The count changed while this was open. It is now ${supply.quantityOnHand}. Check the shelf and try again.`,
+      );
     }
     const quantityAfter = supply.quantityOnHand + input.quantityDelta;
     if (quantityAfter < 0) {
@@ -577,6 +595,7 @@ export async function receiveSupply(input: {
 export async function adjustSupply(input: {
   supplyId: string;
   quantityDelta: number;
+  expectedOnHand?: number;
   note: string;
   userId?: string | null;
   idempotencyKey: string;

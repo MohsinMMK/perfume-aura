@@ -14,7 +14,7 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const TOKEN_LIFETIME_MS = 9 * 24 * 60 * 60 * 1000;
 const MINIMUM_WEBHOOK_TOKEN_LENGTH = 32;
 
-export const SHIPROCKET_UNAVAILABLE_MESSAGE = "Shiprocket is not connected yet. Book in the Shiprocket panel and enter the courier and AWB here.";
+export const SHIPROCKET_UNAVAILABLE_MESSAGE = "Shiprocket is not connected yet. Book in the Shiprocket panel and enter the courier and tracking number here.";
 
 export type ShiprocketConfig = Readonly<{ email: string; password: string; webhookToken: string }>;
 
@@ -313,7 +313,7 @@ export async function assignAwb(shipmentId: string, courierId: string): Promise<
   }).safeParse(answer);
   const reason = refused.success ? providerReason({ message: refused.data.response?.data?.awb_assign_error ?? refused.data.message }) : "";
   throw new ShiprocketError(
-    reason ? `Shiprocket gave no AWB: ${reason}` : "Shiprocket gave no AWB. Check the wallet balance and the order in the Shiprocket panel.",
+    reason ? `Shiprocket gave no tracking number: ${reason}` : "Shiprocket gave no tracking number. Check the wallet balance and the order in the Shiprocket panel.",
     false,
   );
 }

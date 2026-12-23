@@ -257,7 +257,7 @@ describe("one price per size", { concurrency: false }, () => {
     // A year no other suite uses, so document numbers never collide.
     const now = new Date("2088-05-01T12:00:00.000Z");
     const sell = () => api.completeOpsSale({
-      customer: { name: "Price customer", phone: "9876543211" },
+      customer: { name: "Price customer" },
       lines: [{ variantId: size.variantId, quantity: 1 }],
       idempotencyKey: randomUUID(),
       now,

@@ -1,21 +1,25 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
+import { useToast } from "@astryxdesign/core/Toast";
+import { VStack } from "@astryxdesign/core/VStack";
+import { useFormDialog } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
 import type { ActionResult } from "@/lib/action-result";
 import { clearShipmentTrackingAction, updateShipmentAction } from "@/lib/commerce";
 import {
   canClearShipmentTracking,
   DELIVERY_FAILURE_REASON_MAX_LENGTH,
-  humanizeCode,
   OWN_RIDER_COURIER,
   staffShipmentStatusOptions,
   type ShipmentStatus,
 } from "@/lib/commerce-fulfilment";
+import { statusWord } from "@/lib/status-words";
 
 export type ShipmentFormValue = {
   orderId: string;
@@ -23,8 +27,8 @@ export type ShipmentFormValue = {
   shipmentStatus: ShipmentStatus | null;
   courier: string | null;
   trackingNumber: string | null;
-  /** The courier's https tracking page; the orders list does not load it. */
-  trackingUrl?: string | null;
+  /** The courier's https tracking page. */
+  trackingUrl: string | null;
   /** The saved shipment's `updated_at` (ISO 8601); null before one exists. */
   updatedAt: string | null;
 };
@@ -43,14 +47,10 @@ function firstFieldErrors(result: ActionResult): FieldErrors {
   return errors;
 }
 
-export function ShipmentUpdateForm({
-  shipment,
-  isCollapsible = true,
-}: Readonly<{
-  shipment: ShipmentFormValue;
-  /** The orders list collapses the form; the order page shows it open. */
-  isCollapsible?: boolean;
-}>) {
+/** Corrects a parcel's saved details or undoes its packing. Sits in a `FormDialog`. */
+export function ShipmentUpdateForm({ shipment }: Readonly<{ shipment: ShipmentFormValue }>) {
+  const dialog = useFormDialog();
+  const showToast = useToast();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -77,17 +77,23 @@ export function ShipmentUpdateForm({
   async function updateShipment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
+    dialog?.setBusy(true);
     setMessage(null);
     setFieldErrors({});
     try {
       const result = await updateShipmentAction(new FormData(event.currentTarget));
       setFieldErrors(firstFieldErrors(result));
-      setMessage(result.ok ? "Shipment saved" : result.error);
-      if (result.ok) setSavedRevision((revision) => revision + 1);
+      setMessage(result.ok ? null : result.error);
+      if (result.ok) {
+        setSavedRevision((revision) => revision + 1);
+        showToast({ body: "Parcel details saved" });
+        dialog?.close();
+      }
     } catch {
-      setMessage("Shipment update failed. Reload the page and try again.");
+      setMessage("The page lost contact before the result came back. Reload the page to see what was saved.");
     } finally {
       setPending(false);
+      dialog?.setBusy(false);
     }
   }
 
@@ -101,27 +107,28 @@ export function ShipmentUpdateForm({
     try {
       const result = await clearShipmentTrackingAction(formData);
       setFieldErrors(firstFieldErrors(result));
-      setMessage(result.ok ? "Courier and tracking number cleared" : result.error);
+      setMessage(result.ok ? null : result.error);
+      if (result.ok) showToast({ body: "Courier and tracking number removed" });
     } catch {
-      setMessage("Courier and tracking number were not cleared. Reload the page and try again.");
+      setMessage("The page lost contact before the result came back. Reload the page to see what was saved.");
     } finally {
       setClearPending(false);
       setClearOpen(false);
     }
   }
 
-  const form = (
-    <div className="grid min-w-[18rem] gap-4 rounded-md border border-border bg-surface p-3">
+  return (
+    <VStack gap={4}>
       <form onSubmit={updateShipment} className="grid gap-3">
         <input type="hidden" name="orderId" value={shipment.orderId} />
         <input type="hidden" name="expectedUpdatedAt" value={shipment.updatedAt ?? ""} />
         <Selector
           id={`status-${shipment.orderId}`}
-          label="Shipment status"
+          label="Parcel"
           htmlName="status"
           value={status}
           onChange={(next) => setStatus(next as ShipmentStatus)}
-          options={staffShipmentStatusOptions(savedStatus).map((value) => ({ value, label: humanizeCode(value) }))}
+          options={staffShipmentStatusOptions(savedStatus).map((value) => ({ value, label: statusWord("shipment", value).label }))}
           status={fieldErrors.status ? { type: "error", message: fieldErrors.status } : undefined}
           width="100%"
           controlClassName="min-h-11"
@@ -133,32 +140,30 @@ export function ShipmentUpdateForm({
           name="courier"
           defaultValue={shipment.courier ?? ""}
           error={fieldErrors.courier}
-          hint={`A Shiprocket partner's name, or "${OWN_RIDER_COURIER}". Leaving this blank keeps the saved courier.`}
+          hint={`The courier's name, or "${OWN_RIDER_COURIER}". Leave blank to keep the saved one.`}
           inputClassName="min-h-11"
         />
         <FormField
           key={`tracking-${fieldsKey}`}
           id={`tracking-${shipment.orderId}`}
-          label="Tracking number (AWB)"
+          label="Tracking number"
           name="trackingNumber"
           defaultValue={shipment.trackingNumber ?? ""}
           error={fieldErrors.trackingNumber}
-          hint={`Not needed for ${OWN_RIDER_COURIER}. Leaving this blank keeps the saved tracking number.`}
+          hint={`Not needed for ${OWN_RIDER_COURIER}. Leave blank to keep the saved one.`}
           inputClassName="min-h-11"
         />
-        {shipment.trackingUrl !== undefined ? (
-          <FormField
-            key={`tracking-url-${fieldsKey}`}
-            id={`tracking-url-${shipment.orderId}`}
-            label="Tracking link"
-            name="trackingUrl"
-            defaultValue={shipment.trackingUrl ?? ""}
-            placeholder="https://"
-            error={fieldErrors.trackingUrl}
-            hint="The courier's https tracking page. Leaving this blank keeps the saved link while the AWB is unchanged."
-            inputClassName="min-h-11"
-          />
-        ) : null}
+        <FormField
+          key={`tracking-url-${fieldsKey}`}
+          id={`tracking-url-${shipment.orderId}`}
+          label="Tracking link"
+          name="trackingUrl"
+          defaultValue={shipment.trackingUrl ?? ""}
+          placeholder="https://"
+          error={fieldErrors.trackingUrl}
+          hint="The courier's page for this parcel. Leave blank to keep the saved one."
+          inputClassName="min-h-11"
+        />
         {status === "delivery_failed" ? (
           <TextAreaField
             key={`reason-${fieldsKey}`}
@@ -170,54 +175,33 @@ export function ShipmentUpdateForm({
             hint={`Up to ${DELIVERY_FAILURE_REASON_MAX_LENGTH} characters. Staff only: customers do not see it.`}
           />
         ) : null}
-        <Button
-          type="submit"
-          size="sm"
-          variant="primary"
-          label={pending ? "Saving…" : "Save shipment"}
-          className="min-h-11"
-          isLoading={pending}
-        />
+        <HStack justify="end">
+          <Button type="submit" variant="primary" label="Save parcel" className="min-h-11" isLoading={pending} />
+        </HStack>
       </form>
       {canClear ? (
         <Button
-          size="sm"
           variant="secondary"
-          label="Clear courier and AWB"
+          label="Remove courier and tracking"
           className="min-h-11"
           onClick={() => setClearOpen(true)}
         />
       ) : null}
-      <Text as="p" type="supporting" role="status">
-        {message}
-      </Text>
+      {message ? <Banner status="error" title={message} /> : null}
       <AlertDialog
         isOpen={isClearOpen}
         onOpenChange={(nextOpen) => {
           if (clearPending) return;
           setClearOpen(nextOpen);
         }}
-        title={`Clear courier and AWB for ${shipment.orderNumber}?`}
-        description={`This removes ${[shipment.courier, shipment.trackingNumber, shipment.trackingUrl ? "the tracking link" : null].filter(Boolean).join(" · ")} from the shipment. The change is recorded in the audit trail.`}
+        title={`Remove the courier from ${shipment.orderNumber}?`}
+        description={`This removes ${[shipment.courier, shipment.trackingNumber, shipment.trackingUrl ? "the tracking link" : null].filter(Boolean).join(" · ")} from this parcel.`}
         cancelLabel="Keep them"
-        actionLabel={clearPending ? "Clearing…" : "Clear courier and AWB"}
+        actionLabel="Remove"
         actionVariant="destructive"
         isActionLoading={clearPending}
         onAction={clearTracking}
       />
-    </div>
-  );
-
-  return isCollapsible ? <CollapsedShipmentForm>{form}</CollapsedShipmentForm> : form;
-}
-
-function CollapsedShipmentForm({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <details className="mt-2">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-primary underline underline-offset-4">
-        Update
-      </summary>
-      <div className="mt-3">{children}</div>
-    </details>
+    </VStack>
   );
 }

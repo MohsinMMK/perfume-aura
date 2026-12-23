@@ -1,18 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
   createCustomerAction,
   updateCustomerAction,
 } from "@/lib/customers";
+import { PhoneMatch, type PhoneMatchOption } from "@/components/customers/phone-match";
+import type { NewCustomerResult } from "@/lib/customer-reads";
+import { FormDialog, useFormDialog } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
 
 type Props = {
@@ -28,15 +28,42 @@ type Props = {
   };
 };
 
+export function EditCustomer({
+  customerId,
+  defaults,
+}: {
+  customerId: string;
+  defaults: NonNullable<Props["defaults"]>;
+}) {
+  return (
+    <FormDialog label="Edit details" title="Edit customer">
+      <CustomerForm mode="edit" customerId={customerId} defaults={defaults} />
+    </FormDialog>
+  );
+}
+
 export function CustomerForm({ mode, customerId, defaults }: Props) {
   const router = useRouter();
+  const dialog = useFormDialog();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const [phoneMatches, setPhoneMatches] = useState<PhoneMatchOption[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const allowSharedPhone = useRef(false);
+
+  /** Saves what the form says now, checked by the browser like any submit. */
+  function saveSeparately() {
+    allowSharedPhone.current = true;
+    formRef.current?.requestSubmit();
+    allowSharedPhone.current = false;
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (pending) return;
     setPending(true);
+    dialog?.setBusy(true);
     setError(null);
     setFieldErrors({});
     const fd = new FormData(e.currentTarget);
@@ -50,17 +77,22 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
     };
 
     try {
-      const result =
+      const result: NewCustomerResult<{ customerId: string } | undefined> =
         mode === "create"
-          ? await createCustomerAction(payload)
+          ? await createCustomerAction({
+              ...payload,
+              allowSharedPhone: allowSharedPhone.current,
+            })
           : await updateCustomerAction({
               ...payload,
               customerId: customerId!,
             });
       if (!result.ok) {
-        setError(result.error);
+        if (result.phoneMatches) setPhoneMatches(result.phoneMatches);
+        else setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
         setPending(false);
+        dialog?.setBusy(false);
         return;
       }
       const id =
@@ -68,11 +100,13 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
           ? (result as { ok: true; data?: { customerId: string } }).data
               ?.customerId
           : customerId;
-      router.push(id ? `/customers/${id}` : "/customers");
+      dialog?.close();
+      if (mode === "create") router.push(id ? `/customers/${id}` : "/customers");
       router.refresh();
     } catch {
-      setError("Something went wrong");
+      setError("We could not tell if that was saved. Check the customer list before trying again.");
       setPending(false);
+      dialog?.setBusy(false);
     }
   }
 
@@ -80,15 +114,8 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
   const d = defaults;
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto w-full max-w-2xl">
-      <Card>
+    <form ref={formRef} onSubmit={onSubmit}>
         <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={mode === "create" ? 1 : 2}>
-              {mode === "create" ? "New customer" : "Edit customer"}
-            </Heading>
-            <Text color="secondary">B2B or walk-in contact for invoices.</Text>
-          </VStack>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               label="Name"
@@ -109,6 +136,7 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
               label="Phone"
               name="phone"
               defaultValue={d?.phone}
+              onChange={() => setPhoneMatches([])}
               error={fe("phone")}
             />
             <FormField
@@ -132,17 +160,24 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
               className="sm:col-span-2"
             />
           </div>
-          {error ? <Banner status="error" title={error} /> : null}
-          <HStack gap={2}>
+          {phoneMatches.length > 0 ? (
+            <PhoneMatch
+              matches={phoneMatches}
+              onUse={(customer) => router.push(`/customers/${customer.id}`)}
+              onSeparate={saveSeparately}
+              isPending={pending}
+            />
+          ) : null}
+          {error ? <Banner status="error" title={error} role="alert" /> : null}
+          <HStack justify="end" gap={2}>
             <Button
               type="submit"
               variant="primary"
-              label={mode === "create" ? "Create" : "Save"}
+              label={mode === "create" ? "Add customer" : "Save"}
               isLoading={pending}
             />
           </HStack>
         </VStack>
-      </Card>
     </form>
   );
 }

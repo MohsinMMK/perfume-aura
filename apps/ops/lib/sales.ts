@@ -3,6 +3,7 @@
 import {
   and,
   completeOpsSale,
+  CustomerPhoneTakenError,
   db,
   DomainError,
   eq,
@@ -17,10 +18,12 @@ import {
   type CompleteSaleInput,
 } from "@perfume-aura/validators";
 import { revalidatePath } from "next/cache";
-import { actionError, actionOk, zodFieldErrors, type ActionResult } from "@/lib/action-result";
+import { actionError, actionOk, zodFieldErrors } from "@/lib/action-result";
+import type { NewCustomerResult } from "@/lib/customer-reads";
 import { rupeesToPaise } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { requireCapability } from "@/lib/session";
+import { revalidateStockPages } from "@/lib/stock-revalidation";
 
 export type SaleCatalogItem = {
   variantId: string;
@@ -112,10 +115,13 @@ export async function listSaleCatalog(): Promise<SaleCatalogItem[]> {
 export async function completeSaleAction(
   raw: unknown,
 ): Promise<
-  ActionResult<{
+  NewCustomerResult<{
     invoiceId: string;
     invoiceNumber: string;
-    oilConsumedMl: number;
+    totalCents: number;
+    amountPaidCents: number;
+    /** An earlier try with the same key had already gone through. */
+    alreadySaved: boolean;
   }>
 > {
   let session;
@@ -146,6 +152,7 @@ export async function completeSaleAction(
             addressLine: data.addressLine,
             city: data.city,
             notes: data.customerNotes,
+            allowSharedPhone: data.allowSharedPhone,
           },
       lines: data.lines.map((line) => ({
         variantId: line.variantId,
@@ -168,25 +175,27 @@ export async function completeSaleAction(
       createdBy: session.user.id,
       idempotencyKey: data.idempotencyKey,
     });
-    revalidatePath("/sales/new");
     revalidatePath("/invoices");
+    revalidatePath("/invoices/ar");
     revalidatePath(`/invoices/${result.invoiceId}`);
     revalidatePath("/customers");
     revalidatePath(`/customers/${result.customerId}`);
-    revalidatePath("/stock");
-    revalidatePath("/stock/oil");
-    revalidatePath("/stock/supplies");
-    revalidatePath("/stock/low");
-    revalidatePath("/dashboard");
+    revalidatePath("/payments");
     revalidatePath("/reports");
+    revalidateStockPages();
     return actionOk({
       invoiceId: result.invoiceId,
       invoiceNumber: result.invoiceNumber,
-      oilConsumedMl: result.oilConsumedMl,
+      totalCents: result.totalCents,
+      amountPaidCents: result.amountPaidCents,
+      alreadySaved: result.idempotent,
     });
   } catch (error) {
+    if (error instanceof CustomerPhoneTakenError) {
+      return { ok: false, error: error.message, phoneMatches: error.matches };
+    }
     if (error instanceof DomainError) return actionError(error.message);
     console.error("[completeSale]", error);
-    return actionError("Could not complete the sale");
+    return actionError("Could not save the sale. Press Save sale again; it will not be saved twice.");
   }
 }

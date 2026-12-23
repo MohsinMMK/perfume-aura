@@ -5,10 +5,12 @@ import {
   CustomerSupportIcon,
   DashboardSquare01Icon,
   DeliveryTruck01Icon,
+  DiscountTag01Icon,
   DropletIcon,
   File01Icon,
   Invoice01Icon,
   Layers01Icon,
+  LockPasswordIcon,
   MoneyBag01Icon,
   Package01Icon,
   PackageOpenIcon,
@@ -35,6 +37,8 @@ export type NavItem = {
   label: string;
   icon: IconType;
   capability: OpsCapability;
+  /** Other and older words people type for this page in ⌘K. */
+  keywords: readonly string[];
 };
 
 export type NavSection = {
@@ -50,11 +54,11 @@ const sections: readonly NavSection[] = [
     title: "Sell",
     icon: hugeIcon(ShoppingBag02Icon),
     items: [
-      { href: "/dashboard", label: "Home", icon: hugeIcon(DashboardSquare01Icon), capability: "dashboard.view" },
-      { href: "/sales/new", label: "New sale", icon: hugeIcon(ShoppingBag02Icon), capability: "sales.complete" },
-      { href: "/commerce/orders", label: "Online orders", icon: hugeIcon(DeliveryTruck01Icon), capability: "commerce.view" },
-      { href: "/invoices", label: "Invoices", icon: hugeIcon(File01Icon), capability: "invoices.view" },
-      { href: "/customers", label: "Customers", icon: hugeIcon(UserGroupIcon), capability: "customers.view" },
+      { href: "/dashboard", label: "Home", icon: hugeIcon(DashboardSquare01Icon), capability: "dashboard.view", keywords: ["dashboard", "start"] },
+      { href: "/sales/new", label: "New sale", icon: hugeIcon(ShoppingBag02Icon), capability: "sales.complete", keywords: ["sell", "counter", "bill", "till", "pos"] },
+      { href: "/commerce/orders", label: "Online orders", icon: hugeIcon(DeliveryTruck01Icon), capability: "commerce.view", keywords: ["storefront orders", "website orders", "shipments", "courier", "delivery", "refunds", "to pack"] },
+      { href: "/invoices", label: "Invoices", icon: hugeIcon(File01Icon), capability: "invoices.view", keywords: ["bills", "drafts", "receipts"] },
+      { href: "/customers", label: "Customers", icon: hugeIcon(UserGroupIcon), capability: "customers.view", keywords: ["people", "contacts", "clients", "buyers"] },
     ],
   },
   {
@@ -62,12 +66,12 @@ const sections: readonly NavSection[] = [
     title: "Stock",
     icon: hugeIcon(WarehouseIcon),
     items: [
-      { href: "/products", label: "Perfumes", icon: hugeIcon(PerfumeIcon), capability: "catalog.view" },
-      { href: "/stock", label: "Bottles", icon: hugeIcon(Package01Icon), capability: "stock.view" },
-      { href: "/stock/oil", label: "Oil", icon: hugeIcon(DropletIcon), capability: "stock.view" },
-      { href: "/stock/supplies", label: "Packaging and base", icon: hugeIcon(PackageOpenIcon), capability: "stock.view" },
-      { href: "/stock/low", label: "What to buy", icon: hugeIcon(Alert02Icon), capability: "stock.view" },
-      { href: "/series", label: "Series and sizes", icon: hugeIcon(Layers01Icon), capability: "catalog.view" },
+      { href: "/products", label: "Perfumes", icon: hugeIcon(PerfumeIcon), capability: "catalog.view", keywords: ["products", "product", "catalog", "catalogue", "prices", "fragrances"] },
+      { href: "/stock", label: "Bottles", icon: hugeIcon(Package01Icon), capability: "stock.view", keywords: ["stock", "inventory", "finished stock", "returns", "sku"] },
+      { href: "/stock/oil", label: "Oil", icon: hugeIcon(DropletIcon), capability: "stock.view", keywords: ["oil lots", "perfume oil", "concentrate"] },
+      { href: "/stock/supplies", label: "Packaging and base", icon: hugeIcon(PackageOpenIcon), capability: "stock.view", keywords: ["supplies", "boxes", "empty bottles", "base mixture"] },
+      { href: "/stock/low", label: "What to buy", icon: hugeIcon(Alert02Icon), capability: "stock.view", keywords: ["low stock", "reorder", "shortage", "buy"] },
+      { href: "/series", label: "Series and sizes", icon: hugeIcon(Layers01Icon), capability: "catalog.view", keywords: ["collections", "recipe", "oil share", "sizes"] },
     ],
   },
   {
@@ -75,11 +79,11 @@ const sections: readonly NavSection[] = [
     title: "Website",
     icon: hugeIcon(Store01Icon),
     items: [
-      { href: "/commerce", label: "Website overview", icon: hugeIcon(Store01Icon), capability: "commerce.view" },
-      { href: "/commerce/catalog", label: "Website perfumes", icon: hugeIcon(PerfumeIcon), capability: "catalog.manage-commercials" },
-      { href: "/commerce/support", label: "Messages and returns", icon: hugeIcon(CustomerSupportIcon), capability: "commerce.support.manage" },
-      { href: "/commerce/reviews", label: "Reviews", icon: hugeIcon(StarIcon), capability: "commerce.reviews.moderate" },
-      { href: "/commerce/settings", label: "Website settings", icon: hugeIcon(Settings02Icon), capability: "commerce.release-gates.manage" },
+      { href: "/commerce", label: "Website overview", icon: hugeIcon(Store01Icon), capability: "commerce.view", keywords: ["storefront", "commerce", "shop"] },
+      { href: "/commerce/catalog", label: "Website perfumes", icon: hugeIcon(PerfumeIcon), capability: "catalog.manage-commercials", keywords: ["storefront catalog", "publish", "publication", "photos", "listings"] },
+      { href: "/commerce/support", label: "Messages and returns", icon: hugeIcon(CustomerSupportIcon), capability: "commerce.support.manage", keywords: ["support", "contact", "returns", "help"] },
+      { href: "/commerce/reviews", label: "Reviews", icon: hugeIcon(StarIcon), capability: "commerce.reviews.moderate", keywords: ["ratings", "moderation", "stars"] },
+      { href: "/commerce/settings", label: "Website settings", icon: hugeIcon(Settings02Icon), capability: "commerce.release-gates.manage", keywords: ["release gates", "storefront settings", "switches", "launch"] },
     ],
   },
   {
@@ -87,13 +91,29 @@ const sections: readonly NavSection[] = [
     title: "Money",
     icon: hugeIcon(MoneyBag01Icon),
     items: [
-      { href: "/payments", label: "Payments received", icon: hugeIcon(MoneyBag01Icon), capability: "payments.record" },
-      { href: "/invoices/ar", label: "Unpaid invoices", icon: hugeIcon(Invoice01Icon), capability: "finance.view" },
-      { href: "/reports", label: "Reports", icon: hugeIcon(Analytics01Icon), capability: "finance.view" },
-      { href: "/finance", label: "Profit and stock value", icon: hugeIcon(ChartHistogramIcon), capability: "finance.view" },
+      { href: "/payments", label: "Payments received", icon: hugeIcon(MoneyBag01Icon), capability: "payments.record", keywords: ["cash", "upi", "receipts", "money received"] },
+      { href: "/invoices/ar", label: "Unpaid invoices", icon: hugeIcon(Invoice01Icon), capability: "finance.view", keywords: ["ar", "accounts receivable", "owed", "debt", "late", "overdue", "credit"] },
+      { href: "/reports", label: "Reports", icon: hugeIcon(Analytics01Icon), capability: "finance.view", keywords: ["analytics", "sales report", "best sellers"] },
+      { href: "/finance", label: "Profit and stock value", icon: hugeIcon(ChartHistogramIcon), capability: "finance.view", keywords: ["finance", "margin", "revenue", "inventory value"] },
     ],
   },
 ];
+
+/** Pages with no menu item, found through ⌘K only. */
+export type SearchOnlyPage = Omit<NavItem, "capability">;
+
+const searchOnlyPages: readonly NavItem[] = [
+  { href: "/invoices/new", label: "New draft invoice", icon: hugeIcon(File01Icon), capability: "invoices.draft", keywords: ["create invoice", "quote", "bill"] },
+  { href: "/customers/new", label: "New customer", icon: hugeIcon(UserGroupIcon), capability: "customers.create", keywords: ["add customer", "create customer"] },
+  { href: "/products/new", label: "New perfume", icon: hugeIcon(PerfumeIcon), capability: "catalog.manage-commercials", keywords: ["add perfume", "create product"] },
+  { href: "/commerce/promotions", label: "Promotions and bundles", icon: hugeIcon(DiscountTag01Icon), capability: "commerce.promotions.manage", keywords: ["discounts", "coupons", "offers"] },
+  { href: "/settings/security", label: "Security", icon: hugeIcon(LockPasswordIcon), capability: "security.self", keywords: ["password", "two-factor", "2fa", "authenticator", "settings"] },
+  { href: "/settings/staff", label: "Staff access", icon: hugeIcon(UserGroupIcon), capability: "security.staff.manage", keywords: ["team", "users", "invite", "employees", "settings"] },
+];
+
+export function searchOnlyPagesForRole(role: OpsRole): SearchOnlyPage[] {
+  return searchOnlyPages.filter((page) => hasOpsCapability(role, page.capability));
+}
 
 /** Sections and destinations this role may open; empty sections are dropped. */
 export function navSectionsForRole(role: OpsRole): NavSection[] {

@@ -4,147 +4,111 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
-import { adjustStockAction } from "@/lib/stock";
+import { useToast } from "@astryxdesign/core/Toast";
+import { useFormDialog } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
-
-type VariantOption = {
-  id: string;
-  label: string;
-};
+import { formatQty } from "@/lib/money";
+import { formNumber } from "@/lib/price-change";
+import { adjustStockAction } from "@/lib/stock";
 
 type Props = {
-  variants: VariantOption[];
-  defaultVariantId?: string;
+  variantId: string;
+  /** On hand as this page last read it; the save is refused if it changed. */
+  recordedQuantity: number;
+  heldQuantity: number;
 };
 
-export function AdjustStockForm({ variants, defaultVariantId }: Props) {
+/** Sets the count of one size to what is really on the shelf. */
+export function AdjustStockForm({ variantId, recordedQuantity, heldQuantity }: Props) {
   const router = useRouter();
+  const showToast = useToast();
+  const dialog = useFormDialog();
   const fieldId = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const [variantId, setVariantId] = useState(defaultVariantId ?? "");
   const idempotencyKeyRef = useRef<string | null>(null);
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setPending(true);
-    setError(null);
-    setSuccess(null);
-    setFieldErrors({});
+  function setSaving(saving: boolean) {
+    setPending(saving);
+    dialog?.setBusy(saving);
+  }
 
-    const fd = new FormData(e.currentTarget);
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setSaving(true);
+    setError(null);
+    setFieldErrors({});
+    const form = new FormData(event.currentTarget);
     idempotencyKeyRef.current ??= crypto.randomUUID();
     const payload = {
       idempotencyKey: idempotencyKeyRef.current,
-      variantId: String(fd.get("variantId") ?? ""),
-      quantityDelta: Number(fd.get("quantityDelta")),
-      note: String(fd.get("note") ?? "").trim(),
+      variantId,
+      countedQuantity: formNumber(form.get("countedQuantity")),
+      recordedQuantity,
+      note: String(form.get("note") ?? "").trim(),
     };
-
     try {
       const result = await adjustStockAction(payload);
       if (!result.ok) {
         setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
-        setPending(false);
+        setSaving(false);
+        // The count may have moved on: show the new one behind the message.
+        router.refresh();
         return;
       }
       idempotencyKeyRef.current = null;
-      setSuccess(`Adjusted. On hand now: ${result.data?.quantityAfter}`);
-      (e.target as HTMLFormElement).reset();
-      setVariantId(defaultVariantId ?? "");
-      setPending(false);
+      showToast({ body: `Corrected. ${formatQty(result.data?.quantityAfter ?? 0)} on hand now.` });
+      setSaving(false);
+      dialog?.close();
       router.refresh();
     } catch {
-      setError("Adjust failed");
-      setPending(false);
+      setError("We could not tell if this was saved. Try again: it will not be counted twice.");
+      setSaving(false);
     }
   }
 
-  const fe = (key: string) => fieldErrors[key]?.[0];
-
-  if (variants.length === 0) {
-    return null;
-  }
+  const held =
+    heldQuantity > 0 ? ` ${formatQty(heldQuantity)} held for website checkouts; count those too.` : "";
 
   return (
-    <Card>
-      <form onSubmit={onSubmit}>
-        <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={2}>Adjust stock</Heading>
-            <Text color="secondary">
-              Signed delta (+ add / − remove). A note is required for the ledger.
-            </Text>
-          </VStack>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Selector
-              label="Variant"
-              htmlName="variantId"
-              options={variants.map((v) => ({ value: v.id, label: v.label }))}
-              value={variantId}
-              onChange={setVariantId}
-              placeholder="Select SKU…"
-              hasSearch
-              isRequired
-              width="100%"
-              status={
-                fe("variantId")
-                  ? { type: "error", message: fe("variantId") }
-                  : undefined
-              }
-              containerClassName="sm:col-span-2"
-            />
-            <FormField
-              label="Delta"
-              name="quantityDelta"
-              id={`${fieldId}-quantityDelta`}
-              type="number"
-              required
-              step={1}
-              placeholder="+2 or -1"
-              hint="Non-zero whole number"
-              error={fe("quantityDelta")}
-            />
-            <TextAreaField
-              label="Note"
-              name="note"
-              id={`${fieldId}-note`}
-              required
-              placeholder="Reason for adjustment…"
-              error={fe("note")}
-              rows={2}
-              className="sm:col-span-2"
-            />
-            {error ? (
-              <div className="sm:col-span-2">
-                <Banner status="error" title={error} />
-              </div>
-            ) : null}
-            {success ? (
-              <div className="sm:col-span-2" role="status">
-                <Text color="secondary">{success}</Text>
-              </div>
-            ) : null}
-          </div>
-          <HStack justify="end">
-            <Button
-              type="submit"
-              variant="secondary"
-              label={pending ? "Saving…" : "Apply adjustment"}
-              isLoading={pending}
-            />
-          </HStack>
-        </VStack>
-      </form>
-    </Card>
+    <form onSubmit={onSubmit}>
+      <FormLayout>
+        <FormField
+          label="Bottles there now"
+          name="countedQuantity"
+          id={`${fieldId}-countedQuantity`}
+          type="number"
+          required
+          min={0}
+          step={1}
+          hint={`Ops says ${formatQty(recordedQuantity)}.${held}`}
+          error={fieldErrors.countedQuantity?.[0]}
+          inputClassName="min-h-11"
+        />
+        <TextAreaField
+          label="Why it changed"
+          name="note"
+          id={`${fieldId}-note`}
+          required
+          rows={2}
+          error={fieldErrors.note?.[0]}
+        />
+        {error ? <Banner status="error" title={error} /> : null}
+        <HStack justify="end">
+          <Button
+            type="submit"
+            variant="primary"
+            label="Save count"
+            isLoading={pending}
+            className="min-h-11"
+          />
+        </HStack>
+      </FormLayout>
+    </form>
   );
 }

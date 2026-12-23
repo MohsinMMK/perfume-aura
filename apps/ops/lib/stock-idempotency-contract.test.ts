@@ -6,9 +6,13 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import {
   adjustStockSchema,
+  damageStockSchema,
   receiveStockSchema,
 } from "@perfume-aura/validators";
-import { revalidateCommittedStockMutation } from "./stock-revalidation";
+import {
+  revalidateCommittedStockMutation,
+  revalidateStockPages,
+} from "./stock-revalidation";
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
 
@@ -73,7 +77,8 @@ describe("manual stock idempotency contract", () => {
     };
     const adjustment = {
       variantId: randomUUID(),
-      quantityDelta: -1,
+      countedQuantity: 9,
+      recordedQuantity: 10,
       note: "Cycle count",
     };
 
@@ -107,6 +112,29 @@ describe("manual stock idempotency contract", () => {
       }).success,
       true,
     );
+    const damage = { variantId: randomUUID(), quantity: 1 };
+    assert.equal(damageStockSchema.safeParse(damage).success, false);
+    assert.equal(
+      damageStockSchema.safeParse({ ...damage, idempotencyKey: randomUUID() }).success,
+      true,
+    );
+  });
+
+  it("accepts a new count, never a difference or an unchanged count", () => {
+    const correction = {
+      idempotencyKey: randomUUID(),
+      variantId: randomUUID(),
+      countedQuantity: 0,
+      recordedQuantity: 3,
+      note: "Counted the shelf",
+    };
+    const accepts = (change: object) =>
+      adjustStockSchema.safeParse({ ...correction, ...change }).success;
+    assert.equal(accepts({}), true);
+    assert.equal(accepts({ countedQuantity: 3 }), false);
+    assert.equal(accepts({ countedQuantity: -1 }), false);
+    assert.equal(accepts({ recordedQuantity: undefined }), false);
+    assert.equal(accepts({ note: " " }), false);
   });
 
   it("retains one client UUID through non-success and ambiguous retries", async () => {
@@ -128,6 +156,11 @@ describe("manual stock idempotency contract", () => {
       "AdjustStockForm",
     );
     assertStableClientKey(
+      await sourceFile("../components/stock/damage-stock-form.tsx"),
+      "await damageStockAction(payload)",
+      "DamageStockForm",
+    );
+    assertStableClientKey(
       await sourceFile("../components/supplies/receive-supply-form.tsx"),
       "await receiveSupplyAction(payload)",
       "ReceiveSupplyForm",
@@ -137,12 +170,22 @@ describe("manual stock idempotency contract", () => {
       "await adjustSupplyAction(payload)",
       "AdjustSupplyForm",
     );
+    assertStableClientKey(
+      await sourceFile("../components/stock/receive-oil-form.tsx"),
+      "await receiveOilAction(payload)",
+      "ReceiveOilForm",
+    );
+    assertStableClientKey(
+      await sourceFile("../components/stock/oil-correct-form.tsx"),
+      "await correctOilAction(payload)",
+      "OilCorrectForm",
+    );
   });
 
   it("passes the UUID to the domain call and keeps cache work outside the mutation catch", async () => {
     const stockSource = await sourceFile("stock.ts");
 
-    for (const actionName of ["receiveStockAction", "adjustStockAction"]) {
+    for (const actionName of ["receiveStockAction", "adjustStockAction", "damageStockAction"]) {
       const body = exportedFunction(stockSource, actionName);
       const transaction = body.indexOf("result = await applyMovement({");
       const idempotencyKey = body.indexOf("idempotencyKey,", transaction);
@@ -201,17 +244,44 @@ describe("manual stock idempotency contract", () => {
     assert.deepEqual(attempted, [
       "/stock",
       "/stock/oil",
+      "/stock/supplies",
       "/stock/low",
       "/sales/new",
       "/dashboard",
       "/products",
+      "/reports",
       "/finance",
       `/products/${productId}`,
+      "/(dashboard)",
     ]);
     assert.deepEqual(
       failures.map(({ path }) => path),
       ["/stock", `/products/${productId}`],
     );
     assert.ok(failures.every(({ error }) => error instanceof Error));
+  });
+
+  it("refreshes every page that shows stock without needing a product", (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const attempted: string[] = [];
+    assert.doesNotThrow(() =>
+      revalidateStockPages((path, type) => {
+        attempted.push(type ? `${path} ${type}` : path);
+        throw new Error("cache unavailable");
+      }),
+    );
+    assert.deepEqual(attempted, [
+      "/stock",
+      "/stock/oil",
+      "/stock/supplies",
+      "/stock/low",
+      "/sales/new",
+      "/dashboard",
+      "/products",
+      "/reports",
+      "/finance",
+      "/(dashboard)/products/[id] page",
+      "/(dashboard) layout",
+    ]);
   });
 });

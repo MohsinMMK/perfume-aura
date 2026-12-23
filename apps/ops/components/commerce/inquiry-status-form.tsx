@@ -1,66 +1,51 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
+import { VStack } from "@astryxdesign/core/VStack";
+import { useDialogForm } from "@/components/commerce/use-dialog-form";
 import { updateInquiryStatusAction } from "@/lib/commerce";
+import { statusWord } from "@/lib/status-words";
 
 type InquiryStatus = "new" | "in_progress" | "resolved" | "archived";
+
+/** What the server allows next; an archived message stays archived. */
+const nextStatuses: Readonly<Record<InquiryStatus, readonly InquiryStatus[]>> = {
+  new: ["new", "in_progress", "resolved", "archived"],
+  in_progress: ["new", "in_progress", "resolved", "archived"],
+  resolved: ["in_progress", "resolved", "archived"],
+  archived: ["archived"],
+};
 
 export function InquiryStatusForm({
   inquiryId,
   status,
   updatedAt,
-}: Readonly<{
-  inquiryId: string;
-  status: InquiryStatus;
-  updatedAt: string;
-}>) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+}: Readonly<{ inquiryId: string; status: InquiryStatus; updatedAt: string }>) {
   const [nextStatus, setNextStatus] = useState<string>(status);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setError(null);
-    try {
-      const result = await updateInquiryStatusAction(new FormData(event.currentTarget));
-      if (!result.ok) setError(result.error);
-    } catch {
-      setError("Inquiry status could not be updated. Reload and try again.");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  const options = [
-    ...(status !== "archived"
-      ? [
-          { value: "new", label: "New" },
-          { value: "in_progress", label: "In progress" },
-          { value: "resolved", label: "Resolved" },
-        ]
-      : []),
-    { value: "archived", label: "Archived" },
-  ];
+  const form = useDialogForm({ action: updateInquiryStatusAction, successMessage: "Message updated." });
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+    <form onSubmit={form.onSubmit}>
       <input type="hidden" name="inquiryId" value={inquiryId} />
       <input type="hidden" name="expectedUpdatedAt" value={updatedAt} />
-      <Selector
-        label="Inquiry status"
-        isLabelHidden
-        htmlName="status"
-        value={nextStatus}
-        onChange={(next) => setNextStatus(next)}
-        options={options}
-        width="100%"
-      />
-      <Button type="submit" size="sm" variant="secondary" label={pending ? "Saving…" : "Update"} isLoading={pending} />
-      {error ? <div className="sm:col-span-2"><Banner status="error" title={error} role="alert" /></div> : null}
+      <VStack gap={3}>
+        <Selector
+          label="Status"
+          htmlName="status"
+          value={nextStatus}
+          onChange={(next) => setNextStatus(next)}
+          options={nextStatuses[status].map((value) => ({ value, label: statusWord("message", value).label }))}
+          width="100%"
+        />
+        {form.error ? <Banner status="error" title={form.error} role="alert" /> : null}
+        <HStack justify="end">
+          <Button type="submit" variant="primary" label="Save status" isLoading={form.pending} />
+        </HStack>
+      </VStack>
     </form>
   );
 }

@@ -6,15 +6,19 @@ import { safeDbQuery } from "@/lib/db-safe";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { listSaleCatalog } from "@/lib/sales";
 import { requireCapability } from "@/lib/session";
-import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewSalePage() {
+export default async function NewSalePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ customerId?: string }>;
+}) {
   const session = await requireCapability("sales.complete", {
     redirectToLogin: true,
   });
 
+  const { customerId } = await searchParams;
   const [customersResult, catalogResult] = await Promise.all([
     safeDbQuery(() => listActiveCustomersForSelect()),
     safeDbQuery(() => listSaleCatalog()),
@@ -29,12 +33,10 @@ export default async function NewSalePage() {
   }
 
   return (
-    <VStack gap={4} className="mx-auto w-full max-w-6xl">
-      <PageBreadcrumbs
-        items={[{ label: "Invoices", href: "/invoices" }, { label: "New sale" }]}
-      />
+    <VStack gap={4} className="mx-auto w-full max-w-3xl">
       <SaleWizard
         customers={customersResult.data ?? []}
+        initialCustomerId={customerId}
         catalog={catalogResult.data ?? []}
         canRecordPayment={hasOpsCapability(session.user.role, "payments.record")}
       />

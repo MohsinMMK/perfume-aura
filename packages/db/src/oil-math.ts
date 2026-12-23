@@ -40,9 +40,59 @@ export function oilMlForBottles(
   return Math.ceil(numerator / 100);
 }
 
-/** Received oil millilitres for a whole number of 1 kg bottles. */
-export function receiveOilMl(kgBottles: number): number {
-  return assertPositiveInt(kgBottles, "kgBottles") * ML_PER_KG_OIL_BOTTLE;
+/** The most oil one purchase may add: 1,000 litres, far below what int4 holds. */
+export const MAX_OIL_RECEIPT_ML = 1_000_000;
+
+/** Received oil millilitres for a number of equal containers. */
+export function receiveOilMl(
+  containers: number,
+  containerMl: number = ML_PER_KG_OIL_BOTTLE,
+): number {
+  const total =
+    assertPositiveInt(containers, "containers") *
+    assertPositiveInt(containerMl, "containerMl");
+  if (total > MAX_OIL_RECEIPT_ML) {
+    throw new InventoryMathError(
+      "Add at most 1,000 litres at a time",
+      "INVALID_INPUT",
+    );
+  }
+  return total;
+}
+
+/**
+ * How many bottles of one size this much oil fills, ignoring base and
+ * packaging. Exact inverse of `oilMlForBottles`, which rounds oil up:
+ * ceil(size·n·p / 100) ≤ oil is the same as size·n·p ≤ 100·oil.
+ */
+export function bottlesFromOil(
+  oilMl: number,
+  sizeMl: number,
+  concentrationPercent: number,
+): number {
+  if (!Number.isInteger(oilMl) || oilMl < 0) {
+    throw new InventoryMathError(
+      "oilMl must be a non-negative integer",
+      "INVALID_INPUT",
+    );
+  }
+  const perHundred =
+    assertPositiveInt(sizeMl, "sizeMl") *
+    assertPositiveInt(concentrationPercent, "concentrationPercent");
+  return Math.floor((100 * oilMl) / perHundred);
+}
+
+/**
+ * Days until this much oil runs out at the pace of a recent period. Null when
+ * none was used, because there is no pace to go by.
+ */
+export function oilDaysLeft(
+  oilMl: number,
+  usedMl: number,
+  periodDays: number,
+): number | null {
+  if (usedMl <= 0) return null;
+  return Math.floor((Math.max(0, oilMl) * periodDays) / usedMl);
 }
 
 export function remainingOilAfterDelta(

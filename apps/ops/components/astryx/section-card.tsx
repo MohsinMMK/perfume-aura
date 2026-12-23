@@ -15,6 +15,10 @@ type SectionCardProps = {
   children: ReactNode;
 };
 
+/** Lines table and list text up with the heading above it. */
+const EDGE_TO_EDGE =
+  "[&_tr>:first-child]:ps-4 [&_tr>:last-child]:pe-4 [&_li>*]:px-1";
+
 /** One region of a page: a heading row, then a table, list or facts. */
 export function SectionCard({
   title,
@@ -47,7 +51,7 @@ export function SectionCard({
           </HStack>
         ) : null}
       </HStack>
-      {padded ? <div className="p-4">{children}</div> : children}
+      <div className={padded ? "p-4" : EDGE_TO_EDGE}>{children}</div>
     </Card>
   );
 }

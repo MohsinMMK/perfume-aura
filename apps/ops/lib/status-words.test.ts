@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   invoiceStatusEnum,
+  notificationOutboxStatusEnum,
   orderPaymentStateEnum,
   orderStatusEnum,
   paymentMethodEnum,
@@ -17,6 +18,7 @@ import { PAYMENT_METHOD_WORDS, statusWord, type StatusKind } from "./status-word
 
 const codes: Partial<Record<StatusKind, readonly string[]>> = {
   invoice: invoiceStatusEnum.enumValues,
+  email: notificationOutboxStatusEnum.enumValues,
   order: orderStatusEnum.enumValues,
   orderPayment: orderPaymentStateEnum.enumValues,
   shipment: shipmentStatusEnum.enumValues,

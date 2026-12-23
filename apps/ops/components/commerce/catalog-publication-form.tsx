@@ -1,17 +1,21 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { Heading } from "@astryxdesign/core/Heading";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { SectionCard } from "@/components/astryx/section-card";
+import { ApprovalCheckbox } from "@/components/commerce/catalog-commercial-controls";
+import { useDialogForm } from "@/components/commerce/use-dialog-form";
 import { FormField, TextAreaField } from "@/components/form-field";
 import { updateCatalogPublicationAction } from "@/lib/commerce";
+import { statusWord } from "@/lib/status-words";
+
+const STATUSES = ["draft", "blocked", "approved", "published", "withdrawn"] as const;
 
 export type CatalogPublicationInitial = Readonly<{
   audience: string;
@@ -40,115 +44,123 @@ export type CatalogPublicationInitial = Readonly<{
   seoTitle: string;
   shortDescription: string;
   sillage: string;
-  status: "draft" | "blocked" | "approved" | "published" | "withdrawn";
+  status: (typeof STATUSES)[number];
   topNotes: readonly string[];
   usageInstructions: string;
 }>;
 
+/**
+ * Everything the website says about one perfume, and whether it may show it.
+ * One form with one save, because approvals belong to the exact text they were
+ * given for.
+ */
 export function CatalogPublicationForm({ initial }: Readonly<{ initial: CatalogPublicationInitial }>) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const { pending, error, fieldError, onSubmit } = useDialogForm({
+    action: updateCatalogPublicationAction,
+    successMessage: "Website details saved.",
+  });
   const [status, setStatus] = useState<string>(initial.status);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const result = await updateCatalogPublicationAction(new FormData(event.currentTarget));
-      if (!result.ok) {
-        const firstFieldError = result.fieldErrors
-          ? Object.values(result.fieldErrors).flat()[0]
-          : undefined;
-        setError(firstFieldError ?? result.error);
-        return;
-      }
-      setMessage("Catalog review saved and recorded in the operations audit trail.");
-    } catch {
-      setError("Catalog review could not be saved. Reload and try again.");
-    } finally {
-      setPending(false);
-    }
-  }
+  const text = (name: keyof CatalogPublicationInitial & string, label: string, options: Readonly<{ required?: boolean; hint?: string }> = {}) => (
+    <FormField label={label} name={name} defaultValue={String(initial[name] ?? "")} error={fieldError(name)} {...options} />
+  );
+  const notes = (name: "topNotes" | "heartNotes" | "baseNotes", label: string) => (
+    <FormField label={label} name={name} defaultValue={initial[name].join(", ")} hint="Put a comma between notes." error={fieldError(name)} />
+  );
+  const longText = (name: keyof CatalogPublicationInitial & string, label: string, rows: number, required = false) => (
+    <TextAreaField label={label} name={name} defaultValue={String(initial[name] ?? "")} rows={rows} required={required} error={fieldError(name)} />
+  );
 
   return (
     <form onSubmit={onSubmit}>
       <input type="hidden" name="productId" value={initial.productId} />
       <input type="hidden" name="expectedUpdatedAt" value={initial.expectedUpdatedAt} />
       <VStack gap={6}>
-        <Card>
-          <VStack gap={5}>
-            <Heading level={2}>Customer-facing identity and copy</Heading>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <FormField label="Public name" name="publicName" defaultValue={initial.publicName} required />
-              <FormField label="Public slug" name="publicSlug" defaultValue={initial.publicSlug} required />
-              <FormField label="Scent family" name="scentFamily" defaultValue={initial.scentFamily} />
-              <FormField label="Audience" name="audience" defaultValue={initial.audience} />
-              <FormField label="Season" name="season" defaultValue={initial.season} />
-              <FormField label="Concentration" name="concentration" defaultValue={initial.concentration} />
-              <FormField label="Intensity" name="intensity" defaultValue={initial.intensity} />
-              <FormField label="Sillage" name="sillage" defaultValue={initial.sillage} />
-              <FormField label="Top notes (comma separated)" name="topNotes" defaultValue={initial.topNotes.join(", ")} />
-              <FormField label="Heart notes (comma separated)" name="heartNotes" defaultValue={initial.heartNotes.join(", ")} />
-              <FormField label="Base notes (comma separated)" name="baseNotes" defaultValue={initial.baseNotes.join(", ")} />
-              <FormField label="Occasion" name="occasion" defaultValue={initial.occasion} />
-              <TextAreaField className="sm:col-span-2" label="Short description" name="shortDescription" defaultValue={initial.shortDescription} required rows={3} />
-              <TextAreaField className="sm:col-span-2" label="Long description" name="longDescription" defaultValue={initial.longDescription} required rows={6} />
-              <TextAreaField className="sm:col-span-2" label="Longevity guidance" name="longevityGuidance" defaultValue={initial.longevityGuidance} rows={3} />
-              <TextAreaField className="sm:col-span-2" label="Ingredients" name="ingredients" defaultValue={initial.ingredients} rows={3} />
-              <TextAreaField className="sm:col-span-2" label="Usage instructions" name="usageInstructions" defaultValue={initial.usageInstructions} rows={3} />
-              <FormField label="SEO title" name="seoTitle" defaultValue={initial.seoTitle} required hint="Up to 70 characters." />
-              <FormField label="SEO description" name="seoDescription" defaultValue={initial.seoDescription} required hint="Up to 170 characters." />
-            </div>
-          </VStack>
-        </Card>
+        <SectionCard title="Name and address" padded>
+          <Grid columns={{ minWidth: 260 }} gap={4}>
+            {text("publicName", "Name on the website", { required: true })}
+            {text("publicSlug", "Web address", { required: true, hint: "Small letters, numbers and dashes, such as azure-tides." })}
+          </Grid>
+        </SectionCard>
 
-        <Card>
-          <VStack gap={5}>
-            <Heading level={2}>Evidence and publication state</Heading>
-            <div className="grid gap-5 sm:grid-cols-2">
-              {([
-                ["legalApproved", "Legal approval", "legalApprovalReference", initial.legalApproved, initial.legalApprovalReference],
-                ["contentApproved", "Content approval", "contentApprovalReference", initial.contentApproved, initial.contentApprovalReference],
-                ["mediaApproved", "Media approval", "mediaApprovalReference", initial.mediaApproved, initial.mediaApprovalReference],
-              ] as const).map(([name, label, referenceName, checked, reference]) => (
-                <fieldset key={name} className="grid gap-3 rounded-md border border-border p-4 sm:col-span-2 sm:grid-cols-[13rem_1fr] sm:items-center">
-                  <ApprovalCheckbox name={name} label={label} defaultChecked={checked} />
-                  <FormField label="Evidence reference" name={referenceName} defaultValue={reference} placeholder="Approved document or decision reference" />
-                </fieldset>
-              ))}
+        <SectionCard title="Scent" padded>
+          <Grid columns={{ minWidth: 260 }} gap={4}>
+            {notes("topNotes", "Top notes")}
+            {notes("heartNotes", "Heart notes")}
+            {notes("baseNotes", "Base notes")}
+            {text("scentFamily", "Scent family")}
+            {text("concentration", "Concentration")}
+            {text("intensity", "Intensity")}
+            {text("sillage", "Sillage", { hint: "How far the scent carries." })}
+            {text("audience", "Audience")}
+            {text("season", "Season")}
+            {text("occasion", "Occasion")}
+          </Grid>
+        </SectionCard>
+
+        <SectionCard title="Descriptions" padded>
+          <FormLayout>
+            {longText("shortDescription", "Short description", 3, true)}
+            {longText("longDescription", "Long description", 6, true)}
+            {longText("longevityGuidance", "How long it lasts", 3)}
+            {longText("usageInstructions", "How to use", 3)}
+            {longText("ingredients", "Ingredients", 3)}
+          </FormLayout>
+        </SectionCard>
+
+        <SectionCard title="In Google results" padded>
+          <FormLayout>
+            {text("seoTitle", "Search title", { required: true, hint: "5 to 70 letters." })}
+            {text("seoDescription", "Search description", { required: true, hint: "20 to 170 letters." })}
+          </FormLayout>
+        </SectionCard>
+
+        <SectionCard
+          title="Approve and publish"
+          description="If you change any text above, untick the first two approvals and save it as “Not on website”. Then read it once more, approve it and publish."
+          padded
+        >
+          <FormLayout>
+            {([
+              ["legalApproved", "Name and legal wording approved", "legalApprovalReference"],
+              ["contentApproved", "Website text approved", "contentApprovalReference"],
+              ["mediaApproved", "Photos approved", "mediaApprovalReference"],
+            ] as const).map(([name, label, referenceName]) => (
+              <Grid key={name} columns={{ minWidth: 260 }} gap={4} align="end">
+                <ApprovalCheckbox name={name} label={label} defaultChecked={initial[name]} />
+                <FormField
+                  label={`${label}: by whom, or where that is written`}
+                  name={referenceName}
+                  defaultValue={initial[referenceName]}
+                  error={fieldError(referenceName)}
+                />
+              </Grid>
+            ))}
+            <Grid columns={{ minWidth: 260 }} gap={4}>
               <Selector
-                label="Publication status"
+                label="Website status"
                 htmlName="status"
                 value={status}
                 onChange={(next) => setStatus(next)}
-                options={[
-                  { value: "draft", label: "Draft" },
-                  { value: "blocked", label: "Blocked" },
-                  { value: "approved", label: "Approved" },
-                  { value: "published", label: "Published" },
-                  { value: "withdrawn", label: "Withdrawn" },
-                ]}
+                options={STATUSES.map((value) => ({ value, label: statusWord("publication", value).label }))}
+                width="100%"
               />
-              <FormField label="Featured rank" name="featuredRank" type="number" min={0} defaultValue={initial.featuredRank ?? ""} />
-              <Text as="p" color="secondary" className="sm:col-span-2">Approval and publication fail closed until every active size has a price and is active for sale, and approved product media exists. Changed customer-facing copy must first be saved as Draft with legal and content approvals cleared.</Text>
-              {error ? <div className="sm:col-span-2"><Banner status="error" title={error} role="alert" /></div> : null}
-              {message ? <div className="sm:col-span-2"><Banner status="success" title={message} role="status" /></div> : null}
-            </div>
-            <HStack justify="end" gap={2}>
-              <Button type="submit" variant="primary" label={pending ? "Saving…" : "Save catalog review"} isLoading={pending} />
+              <FormField
+                label="Place among featured perfumes"
+                name="featuredRank"
+                type="number"
+                min={0}
+                defaultValue={initial.featuredRank ?? ""}
+                hint="Leave empty if it is not featured."
+                error={fieldError("featuredRank")}
+              />
+            </Grid>
+            {error ? <Banner status="error" title={error} role="alert" /> : null}
+            <HStack justify="end">
+              <Button type="submit" variant="primary" className="min-h-11" label="Save website details" isLoading={pending} />
             </HStack>
-          </VStack>
-        </Card>
+          </FormLayout>
+        </SectionCard>
       </VStack>
     </form>
   );
-}
-
-/** Controlled Astryx checkbox that still posts "on" under `name`, like the native one it replaces. */
-function ApprovalCheckbox({ name, label, defaultChecked }: Readonly<{ name: string; label: string; defaultChecked: boolean }>) {
-  const [checked, setChecked] = useState(defaultChecked);
-  return <div className="flex min-h-11 items-center"><CheckboxInput label={label} htmlName={name} value={checked} onChange={(next) => setChecked(next)} /></div>;
 }

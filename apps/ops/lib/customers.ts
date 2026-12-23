@@ -1,24 +1,19 @@
 "use server";
 
 import {
-  and,
-  count,
+  createCustomer,
+  CustomerPhoneTakenError,
   customers,
   db,
-  desc,
   eq,
-  ilike,
-  invoiceLines,
-  invoices,
-  or,
-  payments,
-  sql,
+  findCustomersByPhone,
+  type CustomerPhoneMatch,
 } from "@perfume-aura/db";
 import {
   archiveCustomerSchema,
-  customerFormSchema,
+  createCustomerSchema,
+  customerPhoneSchema,
   updateCustomerSchema,
-  type CustomerFormInput,
 } from "@perfume-aura/validators";
 import { revalidatePath } from "next/cache";
 import { requireCapability } from "@/lib/session";
@@ -29,48 +24,22 @@ import {
   zodFieldErrors,
 } from "@/lib/action-result";
 import {
-  normalizePageSize,
-  pageOffset,
-  paginatedResult,
-  parsePage,
-  type PaginatedResult,
-} from "@/lib/pagination";
-
-export type CustomerListItem = {
-  id: string;
-  name: string;
-  email: string | null;
-  phone: string | null;
-  city: string | null;
-  status: "active" | "archived";
-  createdAt: Date;
-};
+  readCustomerOverview,
+  readCustomers,
+  readPossibleWebsiteOrders,
+  type CustomerListItem,
+  type CustomerListRow,
+  type CustomerOverview,
+  type NewCustomerResult,
+  type PossibleWebsiteOrder,
+} from "@/lib/customer-reads";
+import { hasOpsCapability } from "@/lib/ops-access";
+import type { PaginatedResult } from "@/lib/pagination";
 
 export type CustomerDetail = CustomerListItem & {
   addressLine: string | null;
   notes: string | null;
   updatedAt: Date;
-};
-
-export type CustomerOverview = {
-  invoiceCount: number;
-  lifetimeValueCents: number;
-  amountPaidCents: number;
-  openBalanceCents: number;
-  lastPurchaseAt: Date | null;
-  invoices: Array<{
-    id: string;
-    number: string | null;
-    status: "draft" | "issued" | "paid" | "void";
-    totalCents: number;
-    balanceCents: number;
-    createdAt: Date;
-  }>;
-  favoriteProducts: Array<{
-    description: string;
-    quantity: number;
-    spentCents: number;
-  }>;
 };
 
 function emptyToNull(value: string | undefined | null): string | null {
@@ -80,69 +49,15 @@ function emptyToNull(value: string | undefined | null): string | null {
 }
 
 export async function listCustomers(opts?: {
-  q?: string;
+  search?: string;
   status?: "active" | "archived" | "all";
   page?: number;
-  pageSize?: number;
-}): Promise<PaginatedResult<CustomerListItem>> {
-  await requireCapability("customers.view");
-
-  const q = opts?.q?.trim() ?? "";
-  const status = opts?.status ?? "active";
-  const page = parsePage(opts?.page);
-  const pageSize = normalizePageSize(opts?.pageSize);
-  const conditions = [];
-
-  if (status !== "all") {
-    conditions.push(eq(customers.status, status));
-  }
-  if (q.length > 0) {
-    const pattern = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
-    conditions.push(
-      or(
-        ilike(customers.name, pattern),
-        ilike(customers.email, pattern),
-        ilike(customers.phone, pattern),
-        ilike(customers.city, pattern),
-      ),
-    );
-  }
-
-  const where =
-    conditions.length === 0
-      ? undefined
-      : conditions.length === 1
-        ? conditions[0]
-        : and(...conditions);
-
-  const [rows, totalRows] = await Promise.all([
-    db
-      .select({
-        id: customers.id,
-        name: customers.name,
-        email: customers.email,
-        phone: customers.phone,
-        city: customers.city,
-        status: customers.status,
-        createdAt: customers.createdAt,
-      })
-      .from(customers)
-      .where(where)
-      .orderBy(desc(customers.createdAt), desc(customers.id))
-      .limit(pageSize)
-      .offset(pageOffset(page, pageSize)),
-    db
-      .select({ total: count(customers.id) })
-      .from(customers)
-      .where(where),
-  ]);
-
-  return paginatedResult(
-    rows,
-    Number(totalRows[0]?.total ?? 0),
-    page,
-    pageSize,
-  );
+}): Promise<PaginatedResult<CustomerListRow>> {
+  const session = await requireCapability("customers.view");
+  return readCustomers({
+    ...opts,
+    canSeeMoney: hasOpsCapability(session.user.role, "finance.view"),
+  });
 }
 
 export async function getCustomer(
@@ -172,129 +87,66 @@ export async function getCustomer(
 export async function getCustomerOverview(
   customerId: string,
 ): Promise<CustomerOverview> {
+  const session = await requireCapability("customers.view");
+  return readCustomerOverview(customerId, {
+    canSeeMoney: hasOpsCapability(session.user.role, "finance.view"),
+  });
+}
+
+/** Website orders with this customer's email or phone; never merged. */
+export async function listPossibleWebsiteOrders(
+  customerId: string,
+): Promise<PossibleWebsiteOrder[]> {
   await requireCapability("customers.view");
-
-  const [summaryRows, invoiceRows, productRows, paymentRows] = await Promise.all([
-    db
-      .select({
-        invoiceCount: sql<number>`count(*) filter (where ${invoices.status} in ('issued', 'paid'))::int`,
-        lifetimeValueCents: sql<number>`coalesce(sum(${invoices.totalCents}) filter (where ${invoices.status} in ('issued', 'paid')), 0)::bigint`,
-        openBalanceCents: sql<number>`coalesce(sum(${invoices.totalCents} - ${invoices.amountPaidCents}) filter (where ${invoices.status} = 'issued'), 0)::bigint`,
-        lastPurchaseAt: sql<string | null>`max(${invoices.issuedAt}) filter (where ${invoices.status} in ('issued', 'paid'))`,
-      })
-      .from(invoices)
-      .where(eq(invoices.customerId, customerId)),
-    db
-      .select({
-        id: invoices.id,
-        number: invoices.number,
-        status: invoices.status,
-        totalCents: invoices.totalCents,
-        amountPaidCents: invoices.amountPaidCents,
-        createdAt: invoices.createdAt,
-      })
-      .from(invoices)
-      .where(eq(invoices.customerId, customerId))
-      .orderBy(desc(invoices.createdAt), desc(invoices.id))
-      .limit(8),
-    db
-      .select({
-        description: invoiceLines.description,
-        quantity: sql<number>`coalesce(sum(${invoiceLines.quantity}), 0)::int`,
-        spentCents: sql<number>`coalesce(sum(${invoiceLines.lineTotalCents}), 0)::bigint`,
-      })
-      .from(invoiceLines)
-      .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
-      .where(
-        sql`${invoices.customerId} = ${customerId} and ${invoices.status} in ('issued', 'paid')`,
-      )
-      .groupBy(invoiceLines.description)
-      .orderBy(desc(sql`sum(${invoiceLines.quantity})`), invoiceLines.description)
-      .limit(5),
-    db
-      .select({
-        amountPaidCents: sql<number>`coalesce(sum(${payments.amountCents}), 0)::bigint`,
-      })
-      .from(payments)
-      .where(eq(payments.customerId, customerId)),
-  ]);
-
-  const summary = summaryRows[0];
-  const lastPurchaseAt = summary?.lastPurchaseAt
-    ? new Date(summary.lastPurchaseAt)
-    : null;
-  return {
-    invoiceCount: Number(summary?.invoiceCount ?? 0),
-    lifetimeValueCents: Number(summary?.lifetimeValueCents ?? 0),
-    amountPaidCents: Number(paymentRows[0]?.amountPaidCents ?? 0),
-    openBalanceCents: Number(summary?.openBalanceCents ?? 0),
-    lastPurchaseAt:
-      lastPurchaseAt && !Number.isNaN(lastPurchaseAt.getTime())
-        ? lastPurchaseAt
-        : null,
-    invoices: invoiceRows.map((invoice) => ({
-      id: invoice.id,
-      number: invoice.number,
-      status: invoice.status,
-      totalCents: invoice.totalCents,
-      balanceCents: Math.max(0, invoice.totalCents - invoice.amountPaidCents),
-      createdAt: invoice.createdAt,
-    })),
-    favoriteProducts: productRows.map((product) => ({
-      description: product.description,
-      quantity: Number(product.quantity),
-      spentCents: Number(product.spentCents),
-    })),
-  };
+  await requireCapability("commerce.view");
+  return readPossibleWebsiteOrders(customerId);
 }
 
 export async function listActiveCustomersForSelect(): Promise<
-  { id: string; name: string }[]
+  { id: string; name: string; phone: string | null }[]
 > {
   await requireCapability("customers.view");
   return db
-    .select({ id: customers.id, name: customers.name })
+    .select({ id: customers.id, name: customers.name, phone: customers.phone })
     .from(customers)
     .where(eq(customers.status, "active"))
-    .orderBy(customers.name);
+    .orderBy(customers.name, customers.id);
+}
+
+/** Who has this number already; saving checks again on its own. */
+export async function listCustomersWithPhone(
+  raw: unknown,
+): Promise<CustomerPhoneMatch[]> {
+  await requireCapability("customers.view");
+  const phone = customerPhoneSchema.safeParse(raw);
+  return phone.success ? findCustomersByPhone(phone.data) : [];
 }
 
 export async function createCustomerAction(
   raw: unknown,
-): Promise<ActionResult<{ customerId: string }>> {
+): Promise<NewCustomerResult<{ customerId: string }>> {
   try {
     await requireCapability("customers.create");
   } catch {
     return actionError("You must be signed in");
   }
 
-  const parsed = customerFormSchema.safeParse(raw);
+  const parsed = createCustomerSchema.safeParse(raw);
   if (!parsed.success) {
     return actionError("Please fix the form errors", zodFieldErrors(parsed.error));
   }
-  const data: CustomerFormInput = parsed.data;
 
   try {
-    const [row] = await db
-      .insert(customers)
-      .values({
-        name: data.name.trim(),
-        email: emptyToNull(data.email),
-        phone: emptyToNull(data.phone),
-        addressLine: emptyToNull(data.addressLine),
-        city: emptyToNull(data.city),
-        notes: emptyToNull(data.notes),
-        status: "active",
-      })
-      .returning({ id: customers.id });
-
-    if (!row) return actionError("Failed to create customer");
+    const customerId = await createCustomer(parsed.data);
     revalidatePath("/customers");
     revalidatePath("/invoices");
-    return actionOk({ customerId: row.id });
-  } catch (err) {
-    console.error("[createCustomer]", err);
-    return actionError("Could not create customer");
+    return actionOk({ customerId });
+  } catch (error) {
+    if (error instanceof CustomerPhoneTakenError) {
+      return { ok: false, error: error.message, phoneMatches: error.matches };
+    }
+    console.error("[createCustomer]", error);
+    return actionError("Could not save the customer. Try again.");
   }
 }
 
