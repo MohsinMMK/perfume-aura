@@ -115,14 +115,11 @@ Owner decisions that block code:
   open with "No tax collected" (`0025` is live), but Ops still needs the
   approval ticked with the CA's reference. Do not tick it without the CA's
   answer, and do not choose "included in listed prices" to get past it.
-- **One price in Ops and on the website** (COM-ADR-037): built, and off. The
-  114 perfumes are in live Ops with today's prices (2026-12-23, nothing
-  published). One step is left and needs the owner's approval: switch the
-  website to Ops prices
-  ([Operations](docs/OPERATIONS.md#launch-perfumes-and-prices-in-ops)). Until
-  then, a price changed in Ops does not change the website. The loaded SKUs are
-  provisional, and cost, oil, base, bottle and box counts are 0: the owners
-  supply the real ones and link a bottle and box to each series size.
+- **Real stock details in Ops.** The website shows Ops prices (COM-ADR-037,
+  live since 2026-12-23), so a price the owner saves in Ops changes the website.
+  The loaded SKUs are provisional, and cost, oil, base, bottle and box counts
+  are 0: the owners supply the real ones and link a bottle and box to each
+  series size.
 - **Ready bottles added by hand** take no oil, bottle or box off. Right for
   bottles that arrive filled, wrong for bottles filled in the shop. The owners
   decide which one they do.

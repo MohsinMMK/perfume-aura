@@ -7,7 +7,7 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `eb71cba69d314542534d643e1e2fd9304ae3f038` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `1d9f594779bf9756bd7cfa03cd1c0957568b7bbc` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `eb71cba69d314542534d643e1e2fd9304ae3f038` |
@@ -68,12 +68,12 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops and the storefront run `eb71cba6`. Ops: screens rebuilt around oil,
+- Ops runs `eb71cba6`, the storefront `1d9f5947`. Ops: screens rebuilt around oil,
   bottles, packaging and base, what to buy, online orders and money; sales by
   channel; stock never recorded twice after a lost answer; business days in
   India time (`BUSINESS_TIMEZONE=Asia/Kolkata` in the runtime env). Live oil,
   base, bottle and box counts are still 0. One price per bottle, confirmed
-  and saved by the owner (the website still shows its own file prices), the
+  and saved by the owner, which the website shows, the
   approved no-GST tax setting, the orders-to-pack count and alert, order filters, cancelling a paid order, refunds, returns with restocking, shipment
   steps, the Telangana PIN import, customer order tracking, and materials held
   by open checkouts shown in Packaging and base and kept out of sales. Cancelling and
@@ -120,15 +120,16 @@ All remain false: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
 `STOREFRONT_INQUIRIES_ENABLED`, `STOREFRONT_POLICIES_PUBLISHED`,
 `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`,
-`STOREFRONT_INQUIRY_EMAIL_ENABLED`, `STOREFRONT_OPS_PRICES`,
+`STOREFRONT_INQUIRY_EMAIL_ENABLED`,
 `OPS_TWO_FACTOR_REQUIRED`, and
 `OPS_STAFF_INVITES_ENABLED`.
 Database checkout must also remain disabled.
 
 Production Compose explicitly keeps `STOREFRONT_PREVIEW_CATALOG=false` along
 with the other storefront release locks; discovery catalog acceptance passes.
-The Compose file on the VPS predates `STOREFRONT_OPS_PRICES`: that switch is off
-because it is unset, so do not add it to the env file.
+The Compose file on the VPS matches the repository and sets
+`STOREFRONT_OPS_PRICES` to `"true"`: the website shows Ops prices. It is not a
+release lock. All 322 prices matched before and after the switch.
 
 Visitors see 114 discovery products (79 Inspired, 15 Unknown, 20 Signature),
 322 owner-priced variants. WhatsApp is the order/contact path. This is not
