@@ -28,6 +28,8 @@ type MailEnvironment = AuthEnvironment & {
 export type PasswordResetMail = {
   to: string;
   resetUrl: string;
+  /** A new staff member choosing a first password, not someone who forgot one. */
+  isInvite?: boolean;
 };
 
 type MailTransport = {
@@ -104,6 +106,21 @@ function validatedResetUrl(
   return url;
 }
 
+/** Fixed text only: these go into the HTML unescaped. */
+const resetWords = {
+  subject: "Reset your Perfume Aura Ops password",
+  reason: "A password reset was requested for your Perfume Aura Ops account.",
+  action: "Reset your password",
+  unexpected: "If you did not request this, you can ignore this email.",
+};
+const inviteWords = {
+  subject: "You are invited to Perfume Aura Ops",
+  reason: "The owner of Perfume Aura has given you an account in the shop's app.",
+  action: "Choose your password",
+  unexpected:
+    "If it has expired, ask the owner to send a new one. If you do not know Perfume Aura, you can ignore this email.",
+};
+
 export function buildPasswordResetMessage(
   mail: PasswordResetMail,
   from: string,
@@ -114,24 +131,25 @@ export function buildPasswordResetMessage(
     RESET_PASSWORD_TOKEN_EXPIRES_IN_SECONDS / 60,
   );
   const escapedResetUrl = escapeHtml(resetUrl);
+  const words = mail.isInvite ? inviteWords : resetWords;
 
   return {
     from,
     to: mail.to,
-    subject: "Reset your Perfume Aura Ops password",
+    subject: words.subject,
     text: [
-      "A password reset was requested for your Perfume Aura Ops account.",
+      words.reason,
       "",
-      `Reset your password: ${resetUrl}`,
+      `${words.action}: ${resetUrl}`,
       "",
       `This link expires in ${expiryMinutes} minutes and can be used once.`,
-      "If you did not request this, you can ignore this email.",
+      words.unexpected,
     ].join("\n"),
     html: [
-      "<p>A password reset was requested for your Perfume Aura Ops account.</p>",
-      `<p><a href="${escapedResetUrl}">Reset your password</a></p>`,
+      `<p>${words.reason}</p>`,
+      `<p><a href="${escapedResetUrl}">${words.action}</a></p>`,
       `<p>This link expires in ${expiryMinutes} minutes and can be used once.</p>`,
-      "<p>If you did not request this, you can ignore this email.</p>",
+      `<p>${words.unexpected}</p>`,
     ].join(""),
   };
 }

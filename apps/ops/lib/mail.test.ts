@@ -76,6 +76,23 @@ describe("password-reset email boundary", () => {
     assert.doesNotMatch(String(message.html), /<script/i);
   });
 
+  it("invites new staff instead of telling them they asked for a reset", () => {
+    const message = buildPasswordResetMessage(
+      {
+        to: "staff@example.com",
+        resetUrl: "https://app.perfumeaura.com/reset-password?token=abc",
+        isInvite: true,
+      },
+      sslEnvironment.SMTP_FROM,
+      sslEnvironment,
+    );
+    const words = `${message.subject} ${message.text} ${message.html}`;
+    assert.match(String(message.subject), /invited/);
+    assert.match(words, /Choose your password/);
+    assert.match(words, /reset-password\?token=abc/);
+    assert.doesNotMatch(words, /reset was requested|Reset your/);
+  });
+
   it("rejects reset URLs outside the explicit auth origins", () => {
     assert.throws(
       () =>

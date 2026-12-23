@@ -842,6 +842,43 @@ describe(
       );
     });
 
+    it("tells the owner when a staff invite could not be emailed", async () => {
+      const { deliverStaffInvite } = await import("./staff-invite-delivery");
+      const email = `${testPrefix}-invite@example.com`;
+      await ensureOwnerAccount({ email, password: "Invite test password 123" });
+      const sent: Array<{ to: string; isInvite?: boolean }> = [];
+      let isMailWorking = false;
+      const mailAuth = createAuth({
+        deliverPasswordResetEmail: async (mail) => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          if (!isMailWorking) throw new Error("mail server refused");
+          sent.push(mail);
+        },
+      });
+      const invite = (to: string) =>
+        deliverStaffInvite(() =>
+          mailAuth.api.requestPasswordReset({
+            body: { email: to, redirectTo: `${baseUrl}/reset-password` },
+          }),
+        );
+
+      await assert.rejects(invite(email), /mail server refused/);
+      isMailWorking = true;
+      await invite(email);
+      assert.deepEqual(sent.map(({ to, isInvite }) => ({ to, isInvite })), [{ to: email, isInvite: true }]);
+      await assert.rejects(invite(`${testPrefix}-nobody@example.com`), /No invite email/);
+
+      // The public form still hides a failure, so it never says who has an account.
+      isMailWorking = false;
+      const response = await mailAuth.handler(
+        postRequest("/request-password-reset", {
+          email,
+          redirectTo: `${baseUrl}/reset-password`,
+        }),
+      );
+      assert.equal(response.status, 200);
+    });
+
     it("persists the stricter sign-in rate limit in rate_limit", async () => {
       await api.db.delete(api.rateLimit);
       const statuses: number[] = [];

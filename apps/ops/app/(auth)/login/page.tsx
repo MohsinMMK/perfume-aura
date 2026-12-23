@@ -18,9 +18,9 @@ export default function LoginPage() {
           <VStack gap={6}>
             <VStack gap={2}>
               <Text type="label" color="secondary">Perfume Aura Operations</Text>
-              <Heading level={1}>Sign in to operations</Heading>
+              <Heading level={1}>Sign in</Heading>
               <Text as="p" color="secondary">
-                Private access for the owner and invited staff. Customer accounts are managed separately on the storefront.
+                For the owner and staff. Customers sign in on the website.
               </Text>
             </VStack>
             <LoginForm />
@@ -30,7 +30,7 @@ export default function LoginPage() {
           href="https://perfumeaura.com"
           className="inline-flex min-h-11 items-center text-sm text-secondary underline-offset-4 hover:text-primary hover:underline"
         >
-          Return to the customer storefront
+          Go to the website
         </Link>
       </VStack>
     </main>

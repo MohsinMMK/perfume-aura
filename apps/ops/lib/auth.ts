@@ -27,6 +27,7 @@ import { resolveAuthSecret } from "./auth-secret";
 import { sendPasswordResetEmail } from "./mail";
 import { isOpsTwoFactorRequired } from "./ops-security-policy";
 import { markStaffInvitationAccepted } from "./staff-invitation-events";
+import { trackResetDelivery } from "./staff-invite-delivery";
 
 const baseURL = resolveAuthBaseUrl();
 const trustedOrigins = resolveAuthTrustedOrigins();
@@ -68,10 +69,13 @@ export function createAuth(
         RESET_PASSWORD_TOKEN_EXPIRES_IN_SECONDS,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user: resetUser, url }) => {
-        await dependencies.deliverPasswordResetEmail({
-          to: resetUser.email,
-          resetUrl: url,
-        });
+        await trackResetDelivery((isInvite) =>
+          dependencies.deliverPasswordResetEmail({
+            to: resetUser.email,
+            resetUrl: url,
+            isInvite,
+          }),
+        );
       },
       onPasswordReset: async ({ user: resetUser }) => {
         await markStaffInvitationAccepted(resetUser.id);

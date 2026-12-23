@@ -15,6 +15,7 @@ import {
   AUTH_PASSWORD_MAX_LENGTH,
   AUTH_PASSWORD_MIN_LENGTH,
   safeReturnPath,
+  twoFactorPath,
 } from "@/lib/auth-policy";
 import { isProtectedOpsRole } from "@/lib/ops-access";
 import {
@@ -32,7 +33,7 @@ function LoginFormInner() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(
     searchParams.get("error") === "access-denied"
-      ? "Operations access is required."
+      ? "This account cannot use the shop app. Ask the owner."
       : null,
   );
   const [pending, setPending] = useState(false);
@@ -50,7 +51,7 @@ function LoginFormInner() {
     setPending(true);
 
     try {
-      const { error: signInError } = await authClient.signIn.email({
+      const { data: signedIn, error: signInError } = await authClient.signIn.email({
         email: email.trim(),
         password,
       });
@@ -58,6 +59,12 @@ function LoginFormInner() {
       if (signInError) {
         setError(signInErrorMessage(signInError));
         setPending(false);
+        return;
+      }
+
+      // No session yet: the code page finishes the sign-in.
+      if (signedIn && "twoFactorRedirect" in signedIn && signedIn.twoFactorRedirect) {
+        router.push(twoFactorPath(nextPath));
         return;
       }
 
@@ -70,7 +77,7 @@ function LoginFormInner() {
 
       if (!isProtectedOpsRole(session.data?.user.role)) {
         await authClient.signOut();
-        setError("Operations access is required.");
+        setError("This account cannot use the shop app. Ask the owner.");
         setPending(false);
         return;
       }

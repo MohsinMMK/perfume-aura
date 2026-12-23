@@ -13,8 +13,8 @@ describe("operations sign-in surface", () => {
     ]);
 
     assert.match(page, /Perfume Aura Operations/u);
-    assert.match(page, /Private access for the owner and invited staff/u);
-    assert.match(page, /Customer accounts are managed separately/u);
+    assert.match(page, /For the owner and staff\./u);
+    assert.match(page, /Customers sign in on the website/u);
     assert.doesNotMatch(page, /Create account|Register/u);
     assert.match(form, /Forgot password\?/u);
     assert.match(form, /Show password/u);

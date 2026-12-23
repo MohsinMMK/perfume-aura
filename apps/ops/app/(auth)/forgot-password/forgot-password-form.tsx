@@ -9,7 +9,7 @@ import { useNativeConstraints } from "@/components/auth/native-input-constraints
 import { authClient } from "@/lib/auth-client";
 
 const GENERIC_RESET_MESSAGE =
-  "If that email belongs to the owner account, a reset link will be sent.";
+  "If that email has an account, a link is on its way. It can take a few minutes.";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -63,12 +63,12 @@ export function ForgotPasswordForm() {
           ref={emailConstraints}
           id="reset-email"
           htmlName="email"
-          label="Owner email"
+          label="Email"
           type="email"
           autoComplete="email"
           value={email}
           onChange={setEmail}
-          description="The response is identical whether or not the address exists."
+          description="The one you sign in with."
           controlClassName="min-h-11"
         />
 
@@ -77,7 +77,7 @@ export function ForgotPasswordForm() {
           variant="primary"
           width="100%"
           isLoading={pending}
-          label={pending ? "Requesting…" : "Send reset link"}
+          label={pending ? "Sending…" : "Send link"}
         />
 
         <Button

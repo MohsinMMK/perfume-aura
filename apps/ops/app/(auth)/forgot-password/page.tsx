@@ -6,7 +6,7 @@ import { ForgotPasswordForm } from "./forgot-password-form";
 
 export const metadata = {
   title: "Forgot password",
-  description: "Request a secure owner password reset",
+  description: "Get a link to choose a new password",
 };
 
 export default function ForgotPasswordPage() {
@@ -16,9 +16,9 @@ export default function ForgotPasswordPage() {
         <VStack gap={6}>
           <VStack gap={2}>
             <Text type="label" color="secondary">Perfume Aura</Text>
-            <Heading level={1}>Reset owner password</Heading>
+            <Heading level={1}>Forgot your password?</Heading>
             <Text as="p" color="secondary">
-              Request a single-use link sent through the configured owner mailbox.
+              We will email you a link to choose a new one.
             </Text>
           </VStack>
           <ForgotPasswordForm />

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  INVALID_RESET_LINK_MESSAGE,
+  resetPasswordErrorMessage,
   signInErrorMessage,
   signInNetworkErrorMessage,
+  twoFactorErrorMessage,
 } from "./auth-ui";
 
 describe("sign-in error presentation", () => {
@@ -31,5 +34,46 @@ describe("sign-in error presentation", () => {
       expected,
     );
     assert.equal(signInNetworkErrorMessage(), expected);
+  });
+});
+
+describe("too many tries", () => {
+  it("says to wait instead of blaming the password, the code or the link", () => {
+    const limited = { status: 429, message: "Too many requests. Please try again later." };
+    for (const message of [
+      signInErrorMessage(limited),
+      twoFactorErrorMessage(limited),
+      resetPasswordErrorMessage(limited),
+    ]) {
+      assert.match(message, /Wait a minute/);
+    }
+  });
+});
+
+describe("sign-in codes", () => {
+  it("answers each refusal in plain words, never the library's", () => {
+    const cases = {
+      INVALID_CODE: /did not work/,
+      INVALID_BACKUP_CODE: /recovery code did not work/,
+      ACCOUNT_TEMPORARILY_LOCKED: /Wait 15 minutes/,
+      TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: /sign in again/,
+      INVALID_TWO_FACTOR_COOKIE: /sign in again/,
+    };
+    for (const [code, expected] of Object.entries(cases)) {
+      const message = twoFactorErrorMessage({ code, status: 401, message: "Library words" });
+      assert.match(message, expected);
+      assert.doesNotMatch(message, /Library/);
+    }
+    assert.match(twoFactorErrorMessage({ status: 500 }), /unavailable/);
+  });
+});
+
+describe("saving a new password", () => {
+  it("blames the link only when the link is the problem", () => {
+    assert.equal(
+      resetPasswordErrorMessage({ status: 400, code: "INVALID_TOKEN" }),
+      INVALID_RESET_LINK_MESSAGE,
+    );
+    assert.doesNotMatch(resetPasswordErrorMessage({ status: 503 }), /link/);
   });
 });

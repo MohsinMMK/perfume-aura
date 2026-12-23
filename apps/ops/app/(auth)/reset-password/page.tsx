@@ -6,7 +6,7 @@ import { ResetPasswordForm } from "./reset-password-form";
 
 export const metadata = {
   title: "Reset password",
-  description: "Set a new owner password",
+  description: "Choose a new password for Perfume Aura Ops",
 };
 
 export default function ResetPasswordPage() {
@@ -18,7 +18,7 @@ export default function ResetPasswordPage() {
             <Text type="label" color="secondary">Perfume Aura</Text>
             <Heading level={1}>Choose a new password</Heading>
             <Text as="p" color="secondary">
-              Reset links are single-use and expire after 30 minutes.
+              The link works once and stops after 30 minutes.
             </Text>
           </VStack>
           <ResetPasswordForm />

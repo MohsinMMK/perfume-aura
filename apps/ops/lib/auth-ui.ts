@@ -15,6 +15,20 @@ const UNAVAILABLE_CODES = new Set([
 const UNAVAILABLE_MESSAGE =
   "Sign-in service is temporarily unavailable. Try again.";
 
+const RESET_UNAVAILABLE_MESSAGE =
+  "We could not save the new password. Check your internet and try again.";
+const TOO_MANY_TRIES_MESSAGE = "Too many tries. Wait a minute, then try again.";
+
+function isUnavailable(error: AuthClientError | null | undefined): boolean {
+  return (
+    (typeof error?.status === "number" && error.status >= 500) ||
+    (error?.code !== undefined && UNAVAILABLE_CODES.has(error.code.toUpperCase())) ||
+    /(?:fetch failed|network|service unavailable|timeout|timed out)/i.test(
+      `${error?.statusText ?? ""} ${error?.message ?? ""}`,
+    )
+  );
+}
+
 /**
  * Keep credential failures generic while distinguishing an unavailable auth
  * service from a bad password. This prevents database/server outages from
@@ -23,19 +37,47 @@ const UNAVAILABLE_MESSAGE =
 export function signInErrorMessage(
   error: AuthClientError | null | undefined,
 ): string {
-  if (
-    (typeof error?.status === "number" && error.status >= 500) ||
-    (error?.code && UNAVAILABLE_CODES.has(error.code.toUpperCase())) ||
-    /(?:fetch failed|network|service unavailable|timeout|timed out)/i.test(
-      `${error?.statusText ?? ""} ${error?.message ?? ""}`,
-    )
-  ) {
-    return UNAVAILABLE_MESSAGE;
-  }
+  if (error?.status === 429) return TOO_MANY_TRIES_MESSAGE;
+  if (isUnavailable(error)) return UNAVAILABLE_MESSAGE;
 
   return "Invalid email or password";
 }
 
 export function signInNetworkErrorMessage(): string {
   return UNAVAILABLE_MESSAGE;
+}
+
+/** What went wrong with a sign-in code, without the auth library's own words. */
+export function twoFactorErrorMessage(
+  error: AuthClientError | null | undefined,
+): string {
+  switch (error?.code) {
+    case "INVALID_BACKUP_CODE":
+      return "That recovery code did not work. Each one works only once.";
+    case "ACCOUNT_TEMPORARILY_LOCKED":
+      return "Too many wrong codes. Wait 15 minutes, then try again.";
+    case "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE":
+      return "Too many wrong codes. Go back and sign in again.";
+    case "INVALID_TWO_FACTOR_COOKIE":
+      return "This sign-in took too long. Go back and sign in again.";
+  }
+  if (error?.status === 429) return TOO_MANY_TRIES_MESSAGE;
+  if (isUnavailable(error)) return UNAVAILABLE_MESSAGE;
+  return "That code did not work. Try the newest one.";
+}
+
+export const INVALID_RESET_LINK_MESSAGE =
+  "This link is invalid or has expired. Ask for a new one.";
+
+/** Blames the link only when the link is the problem. */
+export function resetPasswordErrorMessage(
+  error: AuthClientError | null | undefined,
+): string {
+  if (error?.status === 429) return TOO_MANY_TRIES_MESSAGE;
+  if (isUnavailable(error)) return RESET_UNAVAILABLE_MESSAGE;
+  return INVALID_RESET_LINK_MESSAGE;
+}
+
+export function resetPasswordNetworkErrorMessage(): string {
+  return RESET_UNAVAILABLE_MESSAGE;
 }

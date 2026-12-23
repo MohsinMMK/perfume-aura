@@ -22,6 +22,7 @@ import {
 } from "./ops-security-policy";
 import { appendStaffInvitationEvent } from "./staff-invitation-events";
 import { requireCapability } from "./session";
+import { deliverStaffInvite } from "./staff-invite-delivery";
 
 const staffInviteSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(320),
@@ -184,13 +185,16 @@ export async function inviteStaffAction(
       return actionError("This email already has an account");
     }
 
-    await auth.api.requestPasswordReset({
-      headers: requestHeaders,
-      body: {
-        email: staff.email,
-        redirectTo: `${resolveAuthBaseUrl()}/reset-password`,
-      },
-    });
+    const staffEmail = staff.email;
+    await deliverStaffInvite(() =>
+      auth.api.requestPasswordReset({
+        headers: requestHeaders,
+        body: {
+          email: staffEmail,
+          redirectTo: `${resolveAuthBaseUrl()}/reset-password`,
+        },
+      }),
+    );
     await appendStaffInvitationEvent({
       actorUserId: ownerSession.user.id,
       email: staff.email,
