@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
@@ -472,7 +473,7 @@ export default async function CommerceOrderDetailPage({
         canOpenInvoice={hasOpsCapability(role, "invoices.view")}
       />
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <Grid columns={{ minWidth: 340, max: 2 }} gap={6} align="start">
         <DeliverySection detail={detail} next={next} canShip={canShip} />
         <SectionCard title="Deliver to" padded>
           <VStack gap={1}>
@@ -487,7 +488,7 @@ export default async function CommerceOrderDetailPage({
         </SectionCard>
         <MaterialsSection materials={detail.materials} isCostVisible={hasOpsCapability(role, "stock.view-cost")} />
         {payment ? <PaymentSection orderId={order.id} payment={payment} refund={detail} /> : null}
-      </div>
+      </Grid>
 
       {detail.returns.length > 0 ? (
         <SectionCard

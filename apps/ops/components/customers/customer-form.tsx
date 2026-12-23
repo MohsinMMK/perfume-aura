@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
@@ -116,14 +117,14 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
   return (
     <form ref={formRef} onSubmit={onSubmit}>
         <VStack gap={4}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Grid columns={{ minWidth: 200, max: 2 }} gap={4}>
             <FormField
               label="Name"
               name="name"
               required
               defaultValue={d?.name}
               error={fe("name")}
-              className="sm:col-span-2"
+              className="col-span-full"
             />
             <FormField
               label="Email"
@@ -144,7 +145,7 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
               name="addressLine"
               defaultValue={d?.addressLine}
               error={fe("addressLine")}
-              className="sm:col-span-2"
+              className="col-span-full"
             />
             <FormField
               label="City"
@@ -157,9 +158,9 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
               name="notes"
               defaultValue={d?.notes}
               error={fe("notes")}
-              className="sm:col-span-2"
+              className="col-span-full"
             />
-          </div>
+          </Grid>
           {phoneMatches.length > 0 ? (
             <PhoneMatch
               matches={phoneMatches}

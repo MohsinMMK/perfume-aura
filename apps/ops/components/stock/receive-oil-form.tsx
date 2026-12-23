@@ -5,6 +5,7 @@ import { useId, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
@@ -111,7 +112,7 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
             error={fieldError("productId")}
           />
         )}
-        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+        <Grid columns={{ minWidth: 200, max: 2 }} gap={4} align="start">
           <TypedNumber
             id={`${formId}-bottles`}
             label="How many bottles"
@@ -131,7 +132,7 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
             onChange={setSize}
             width="100%"
           />
-        </div>
+        </Grid>
         {size === OTHER_SIZE ? (
           <OilAmountField
             id={`${formId}-amount`}
@@ -146,7 +147,7 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
         <Text as="p" weight="medium" aria-live="polite">
           {totalMl > 0 ? `Adds ${formatExactVolume(totalMl)}` : "Enter the amount"}
         </Text>
-        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+        <Grid columns={{ minWidth: 200, max: 2 }} gap={4} align="start">
           <FormField
             id={`${formId}-supplier`}
             label="Supplier"
@@ -177,7 +178,7 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
               error={fieldError("totalCost")}
             />
           ) : null}
-        </div>
+        </Grid>
         <TextAreaField
           id={`${formId}-note`}
           label="Note"

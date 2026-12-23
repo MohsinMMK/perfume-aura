@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
 import { useToast } from "@astryxdesign/core/Toast";
@@ -112,7 +113,7 @@ function AddInvoiceLineForm({ invoiceId, variants }: AddItemProps) {
           }
           error={fieldErrors.description?.[0]}
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Grid columns={{ minWidth: 200, max: 2 }} gap={4}>
           <FormField
             label="Quantity"
             name="quantity"
@@ -135,7 +136,7 @@ function AddInvoiceLineForm({ invoiceId, variants }: AddItemProps) {
             hint={variantId ? "0 uses the normal price." : undefined}
             error={fieldErrors.unitPrice?.[0]}
           />
-        </div>
+        </Grid>
         {error ? <Banner status="error" title={error} role="alert" /> : null}
         <HStack justify="end" gap={2}>
           <Button type="submit" label="Add item" variant="primary" isLoading={pending} />

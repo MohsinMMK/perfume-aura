@@ -12,7 +12,7 @@ export const metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="w-full max-w-[28rem]">
+    <main className="w-full max-w-md">
       <VStack gap={6} align="center">
         <Card padding={6} className="w-full">
           <VStack gap={6}>

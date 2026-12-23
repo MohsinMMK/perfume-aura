@@ -7,6 +7,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { List, ListItem } from "@astryxdesign/core/List";
@@ -406,7 +407,7 @@ function SaleForm({
                 }
               />
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Grid columns={{ minWidth: 200, max: 2 }} gap={4}>
                 <FormField
                   label="Name"
                   name="name"
@@ -457,7 +458,7 @@ function SaleForm({
                   label="Address"
                   name="addressLine"
                   autoComplete="street-address"
-                  className="sm:col-span-2"
+                  className="col-span-full"
                   value={newCustomer.addressLine}
                   onChange={(value) =>
                     setNewCustomer((current) => ({ ...current, addressLine: value }))
@@ -468,14 +469,14 @@ function SaleForm({
                 <TextAreaField
                   label="Customer note"
                   name="customerNotes"
-                  className="sm:col-span-2"
+                  className="col-span-full"
                   value={newCustomer.notes}
                   onChange={(value) =>
                     setNewCustomer((current) => ({ ...current, notes: value }))
                   }
                   error={fieldErrors.customerNotes?.[0]}
                 />
-              </div>
+              </Grid>
             )}
             {customerMode === "new" && phoneMatches.length > 0 ? (
               <PhoneMatch
@@ -670,7 +671,7 @@ function SaleForm({
                     onChange={setRecordPayment}
                   />
                   {recordPayment ? (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Grid columns={{ minWidth: 200, max: 2 }} gap={4}>
                       <Selector
                         label="Payment method"
                         width="100%"
@@ -701,13 +702,13 @@ function SaleForm({
                       <TextAreaField
                         label="Payment note"
                         name="paymentNote"
-                        className="sm:col-span-2"
+                        className="col-span-full"
                         rows={2}
                         value={paymentNote}
                         onChange={setPaymentNote}
                         error={fieldErrors.paymentNote?.[0]}
                       />
-                    </div>
+                    </Grid>
                   ) : null}
                 </VStack>
             ) : null}

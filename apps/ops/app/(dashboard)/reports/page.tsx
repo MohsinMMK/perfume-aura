@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Grid } from "@astryxdesign/core/Grid";
 import { List, ListItem } from "@astryxdesign/core/List";
 import {
   Table,
@@ -75,10 +76,10 @@ export default async function ReportsPage({
             />
           </StatGrid>
           <SalesByChannelCard sales={report.sales} />
-          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+          <Grid columns={{ minWidth: 440, max: 2 }} gap={6} align="start">
             <TopPerfumes rows={report.topPerfumes} />
             <CustomerPayments report={report} />
-          </div>
+          </Grid>
           <OilRunningOut rows={report.oilRunningOut} />
         </>
       )}

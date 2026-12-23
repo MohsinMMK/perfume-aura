@@ -7,6 +7,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -201,7 +202,7 @@ function SizeDraftFields({
         onChange={(isSelected) => onChange({ isSelected })}
       />
       {draft.isSelected ? (
-        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+        <Grid columns={{ minWidth: 180, max: 3 }} gap={4} align="start">
           <FormField
             label={`Price of ${sizeMl} ml (₹)`}
             name={`retail-${sizeMl}`}
@@ -232,7 +233,7 @@ function SizeDraftFields({
             onChange={(sku) => onChange({ sku })}
             inputClassName="min-h-11"
           />
-        </div>
+        </Grid>
       ) : null}
     </VStack>
   );
