@@ -9,7 +9,7 @@ process.env.DATABASE_URL = requireDisposableTestDatabaseUrl(process.env.TEST_DAT
 
 const rules: CommerceSettingsInput = {
   flatShippingAmountMinor: 9_900,
-  freeShippingThresholdMinor: 99_900,
+  freeShippingThresholdMinor: 200_000,
   taxTreatment: "prices_include_approved_tax",
   taxPolicyApproved: false,
   taxApprovalReference: "",

@@ -252,6 +252,9 @@ Never use Vercel deploy skills.
   Signed events without an order are acknowledged and ignored. Refund statuses
   and references live in `packages/db/src/refund-reference.ts`; an open one
   (`PENDING`, `PENDING_APPROVAL`, `ONHOLD`) keeps its amount reserved.
+- The delivery fee and free-delivery limit live only in
+  `packages/db/src/delivery-charge.ts`. Ops refuses to open checkout, and the
+  website refuses to charge, when the saved settings differ from it.
 - `oil_reservations` (`0017`) and the reservation and settlement routines
   (latest bodies in `0023`; payment binding in `0025`; late payments in `0026`) are SQL, not Drizzle TS tables. Finalizer env: `STOREFRONT_PAYMENT_FINALIZER_DATABASE_URL`. That role
   has no table grants.

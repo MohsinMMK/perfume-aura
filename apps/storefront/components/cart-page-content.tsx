@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, MinusSignIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@perfume-aura/ui/components/button";
 import { formatMoney } from "@/lib/money";
-import { cartDeliveryNote } from "@/lib/order-totals";
+import { CartDelivery } from "./cart-delivery";
 import { CartLineImage } from "./cart-line-image";
 import { CartUnread } from "./cart-unread";
 import { DeliveryPinCheck } from "./delivery-pin-check";
@@ -76,7 +76,7 @@ export function CartPageContent() {
       </div>
       <aside className="border border-black/20 bg-[#fbf8f2] p-6 lg:sticky lg:top-28 lg:self-start">
         <h2 className="font-display text-3xl">Summary</h2>
-        <p className="mt-6 border-t border-black/20 pt-4 text-sm leading-5 text-[var(--aura-text-muted-on-ivory)]">{cartDeliveryNote}</p>
+        <CartDelivery cart={cart} className="mt-6 border-t border-black/20 pt-4" />
         <div className="mt-3 flex justify-between text-sm">
           <span>Subtotal</span>
           <strong>{formatMoney(cart.subtotal)}</strong>

@@ -112,7 +112,7 @@ describe("checkout delivery address", () => {
 
     const settings = {
       flatShippingAmountMinor: 9_900,
-      freeShippingThresholdMinor: 99_900,
+      freeShippingThresholdMinor: 200_000,
       taxTreatment: "no_tax_collected_owner_approved",
       taxPolicyApproved: true,
       taxApprovalReference: "test",
@@ -265,14 +265,14 @@ describe("checkout delivery address", () => {
     assert.equal(await ordersOf(shopper.userId), 1);
   });
 
-  it("delivers free from ₹999 and saves a new address only when asked", async () => {
+  it("delivers free from ₹2,000 and saves a new address only when asked", async () => {
     for (const saveAddress of [true, false]) {
       const shopper = await customer();
       const placed = await placeCheckoutOrder(
-        request(3, { kind: "new", address: typedAddress(), saveAddress }), await cart(3), shopper,
+        request(5, { kind: "new", address: typedAddress(), saveAddress }), await cart(5), shopper,
       );
       const order = await storedOrder(placed.orderNumber);
-      assert.deepEqual([order.shippingAmountMinor, order.totalAmountMinor], [0, 135_000]);
+      assert.deepEqual([order.shippingAmountMinor, order.totalAmountMinor], [0, 225_000]);
       assert.equal((await listCustomerAddresses(shopper.userId)).length, saveAddress ? 1 : 0);
     }
   });

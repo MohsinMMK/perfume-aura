@@ -117,7 +117,7 @@ describe("order history", () => {
 
 describe("before you open", () => {
   const settings = {
-    flatShippingAmountMinor: 9_900, freeShippingThresholdMinor: 99_900, taxPolicyApproved: true, taxApprovalReference: "CA note",
+    flatShippingAmountMinor: 9_900, freeShippingThresholdMinor: 200_000, taxPolicyApproved: true, taxApprovalReference: "CA note",
     catalogLegalApproved: true, legalApprovalReference: "Owner note", supportChannel: "support@perfumeaura.com",
     supportOperationsApproved: true, shippingPolicyApproved: true, returnsPolicyApproved: true, cancellationPolicyApproved: true,
   };
@@ -131,7 +131,7 @@ describe("before you open", () => {
     assert.equal(left({}, { perfumes: 0, pinCodes: 1 }).length, 1);
     assert.equal(left({}, { perfumes: 1, pinCodes: 0 }).length, 1);
     for (const broken of [
-      { flatShippingAmountMinor: 5_000 }, { freeShippingThresholdMinor: 0 }, { taxPolicyApproved: false },
+      { flatShippingAmountMinor: 5_000 }, { freeShippingThresholdMinor: 99_900 }, { taxPolicyApproved: false },
       { taxApprovalReference: "  " }, { catalogLegalApproved: false }, { legalApprovalReference: "" },
       { supportChannel: "someone@example.invalid" }, { supportOperationsApproved: false },
       { shippingPolicyApproved: false }, { returnsPolicyApproved: false }, { cancellationPolicyApproved: false },

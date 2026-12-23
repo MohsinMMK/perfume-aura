@@ -53,7 +53,7 @@ import {
   outsideDeliveryAreaCustomerMessage,
 } from "./delivery-serviceability";
 import { isCustomerAuthEnabled } from "./customer-auth-policy";
-import { orderTotals } from "./order-totals";
+import { isApprovedDeliveryCharge, orderTotals } from "./order-totals";
 
 const checkoutInputSchema = z.object({
   requestId: z.string().uuid(),
@@ -244,10 +244,7 @@ export async function placeCheckoutOrder(
   if (!isCheckoutTaxTreatment(settings.taxTreatment)) {
     throw new Error("Checkout tax treatment is not a supported approved code");
   }
-  if (
-    settings.flatShippingAmountMinor !== 9_900 ||
-    settings.freeShippingThresholdMinor !== 99_900
-  ) {
+  if (!isApprovedDeliveryCharge(settings)) {
     throw new Error("Checkout shipping policy does not match the approved launch policy");
   }
   const deliveryCharge = {

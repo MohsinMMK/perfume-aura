@@ -1,9 +1,7 @@
-import { formatMoney } from "./money";
+import { deliveryFeeText, freeDeliveryFromText } from "./order-totals";
 import type { PolicyOperator } from "./policy-publication";
 
 /** Locked commerce values (docs/COMMERCE.md, Operating policies). */
-const flatShipping = formatMoney({ currency: "INR", amountMinor: 9_900 });
-const freeShippingThreshold = formatMoney({ currency: "INR", amountMinor: 99_900 });
 const deliveryRange = "1 to 15 business days";
 const returnWindowDays = 7;
 
@@ -58,7 +56,7 @@ export function termsDocument(operator: PolicyOperator): PolicyDocument {
       {
         heading: "Prices",
         blocks: [
-          `Prices are in Indian rupees and are the full price of the product. Delivery costs ${flatShipping} for orders below ${freeShippingThreshold} and is free at or above it. Checkout shows the total, including delivery, before you pay.`,
+          `Prices are in Indian rupees and are the full price of the product. Delivery costs ${deliveryFeeText} for orders below ${freeDeliveryFromText} and is free at or above it. Checkout shows the total, including delivery, before you pay.`,
           "Perfume Aura is not currently registered under GST, so no GST is charged or shown on your order or invoice.",
           "If a product is listed at an obviously wrong price, we may cancel the order before dispatch and refund you in full.",
         ],
@@ -95,10 +93,10 @@ export function termsDocument(operator: PolicyOperator): PolicyDocument {
 export function shippingDocument(operator: PolicyOperator): PolicyDocument {
   return {
     title: "Shipping",
-    intro: `We deliver within Telangana. Delivery costs ${flatShipping} below ${freeShippingThreshold} and is free from ${freeShippingThreshold}.`,
+    intro: `We deliver within Telangana. Delivery costs ${deliveryFeeText} below ${freeDeliveryFromText} and is free from ${freeDeliveryFromText}.`,
     sections: [
       { heading: "Delivery area", blocks: ["We currently deliver only to PIN codes in Telangana. Enter your PIN code at checkout to confirm delivery before you pay. Orders for addresses outside Telangana cannot be accepted yet."] },
-      { heading: "Delivery charges", blocks: [`Orders below ${freeShippingThreshold}: ${flatShipping}. Orders of ${freeShippingThreshold} or more: free. The charge is shown at checkout before you pay.`] },
+      { heading: "Delivery charges", blocks: [`Orders below ${freeDeliveryFromText}: ${deliveryFeeText}. Orders of ${freeDeliveryFromText} or more: free. The charge is shown at checkout before you pay.`] },
       {
         heading: "Dispatch and delivery time",
         blocks: [

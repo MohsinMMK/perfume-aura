@@ -101,12 +101,15 @@ describe("authenticated UPI checkout contract", () => {
     assert.doesNotMatch(notice, /^import .*cashfree-js/m);
   });
 
-  it("tells the shopper in both carts where the delivery charge comes from", async () => {
+  it("shows the delivery message above the subtotal in both carts, and no charge while checkout is closed", async () => {
     assert.equal(cartDeliveryNote, "Delivery: calculated at checkout from your PIN");
     for (const file of ["cart-drawer.tsx", "cart-page-content.tsx"]) {
       const source = await readFile(new URL(`../components/${file}`, import.meta.url), "utf8");
-      const note = source.indexOf("{cartDeliveryNote}");
+      const note = source.indexOf("<CartDelivery ");
       assert.ok(note > 0 && note < source.indexOf("Subtotal"), file);
     }
+    const message = await readFile(new URL("../components/cart-delivery.tsx", import.meta.url), "utf8");
+    const closed = message.indexOf("if (!cart.checkoutEnabled) return");
+    assert.ok(closed > 0 && closed < message.indexOf("freeDeliveryProgress(cart"));
   });
 });

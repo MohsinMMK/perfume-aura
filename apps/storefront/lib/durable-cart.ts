@@ -20,6 +20,7 @@ import {
   variantPrices,
 } from "@perfume-aura/db";
 import type { CartLine, CartSnapshot } from "./cart-store";
+import { isApprovedDeliveryCharge } from "./order-totals";
 
 const cartLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1_000;
 
@@ -158,8 +159,7 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
   const settings = settingsRows[0];
   const checkoutEnabled =
     settings?.checkoutEnabled === true &&
-    settings.flatShippingAmountMinor === 9_900 &&
-    settings.freeShippingThresholdMinor === 99_900 &&
+    isApprovedDeliveryCharge(settings) &&
     isCheckoutTaxTreatment(settings.taxTreatment) &&
     settings.taxPolicyApproved && Boolean(settings.taxApprovalReference) &&
     settings.catalogLegalApproved && Boolean(settings.legalApprovalReference) &&

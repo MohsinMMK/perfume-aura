@@ -1,3 +1,4 @@
+import { deliveryFeeText, freeDeliveryFromText } from "./order-totals";
 import {
   perfumeAuraGoogleMapsUrl,
   perfumeAuraStoreAddress,
@@ -61,7 +62,7 @@ export function createFaqItems(isCheckoutOpen: boolean): readonly FaqItem[] {
       question: isCheckoutOpen ? "Where do you deliver?" : "Where will you deliver?",
       answer:
         isCheckoutOpen
-          ? "We deliver within Telangana. Delivery costs ₹99, and is free on orders of ₹999 or more. Enter your PIN code on a product page to see its delivery estimate."
+          ? `We deliver within Telangana. Delivery costs ${deliveryFeeText}, and is free on orders of ${freeDeliveryFromText} or more. Enter your PIN code on a product page to see its delivery estimate.`
           : "Delivery will start within Telangana. Fees, courier details, and delivery estimates will be published with the shipping policy.",
     },
   ];

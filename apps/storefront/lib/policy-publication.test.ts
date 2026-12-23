@@ -45,7 +45,7 @@ describe("policy content", () => {
   it("uses the locked shipping, return and payment values", () => {
     const shipping = text(shippingDocument(operator));
     assert.match(shipping, /₹99/u);
-    assert.match(shipping, /₹999/u);
+    assert.match(shipping, /₹2,000/u);
     assert.match(shipping, /1 to 15 business days/u);
     assert.doesNotMatch(shipping, /3–7/u);
     assert.match(text(returnsDocument(operator)), /within 7 days of delivery/u);

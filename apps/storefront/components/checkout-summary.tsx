@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { CartSnapshot } from "@/lib/cart-store";
 import { formatMoney } from "@/lib/money";
-import type { OrderTotals } from "@/lib/order-totals";
+import { freeDeliveryProgress, type OrderTotals } from "@/lib/order-totals";
 import { CartLineImage } from "./cart-line-image";
 
 const rupees = (amountMinor: number) => formatMoney({ currency: "INR", amountMinor });
@@ -35,6 +35,9 @@ function SummaryDetails({ cart, totals, estimate }: SummaryProps) {
         <div className="flex justify-between gap-4"><dt>Delivery</dt><dd>{totals.shippingAmountMinor === 0 ? "Free" : rupees(totals.shippingAmountMinor)}</dd></div>
         <div className="mt-3 flex items-baseline justify-between gap-4 text-xl font-semibold"><dt>Total</dt><dd>{rupees(totals.totalAmountMinor)}</dd></div>
       </dl>
+      {totals.shippingAmountMinor > 0 ? (
+        <p className="mt-4 leading-6">{freeDeliveryProgress(totals.subtotalAmountMinor).message}</p>
+      ) : null}
       <p className="mt-4 leading-6 text-[var(--aura-form-muted)]">{estimate}</p>
       <Link href="/cart" className={`mt-1 inline-flex min-h-11 min-w-11 items-center text-[var(--aura-form-accent)] underline underline-offset-4 ${focusClass}`}>Edit cart</Link>
     </div>
