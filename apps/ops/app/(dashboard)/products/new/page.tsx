@@ -1,6 +1,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import { VStack } from "@astryxdesign/core/VStack";
 import { DbUnavailableState } from "@/components/db-empty-state";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { CreateProductForm } from "@/components/products/create-product-form";
 import { CreateSeriesProductForm } from "@/components/products/create-series-product-form";
@@ -25,7 +26,7 @@ export default async function NewPerfumePage({
     <VStack gap={6} className="mx-auto w-full max-w-3xl">
       <PageHeader
         title="New perfume"
-        breadcrumbs={[{ label: "Perfumes", href: "/products" }, { label: "New perfume" }]}
+        breadcrumbs={<PageBreadcrumbs items={[{ label: "Perfumes", href: "/products" }, { label: "New perfume" }]} />}
         description={
           isCustom
             ? "Without a series, you can only sell bottles that are already filled."

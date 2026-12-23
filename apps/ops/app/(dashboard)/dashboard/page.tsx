@@ -3,7 +3,6 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { SectionCard } from "@/components/astryx/section-card";
@@ -48,32 +47,32 @@ export default async function HomePage() {
   const jobs: Job[] = [
     {
       count: toPack.data,
-      one: "online order to pack",
-      many: "online orders to pack",
+      one: "Online order to pack",
+      many: "Online orders to pack",
       href: "/commerce/orders?stage=to_pack",
     },
     {
       count: problems.data,
-      one: "parcel with a delivery problem",
-      many: "parcels with a delivery problem",
+      one: "Delivery problem",
+      many: "Delivery problems",
       href: "/commerce/orders?stage=delivery_problem",
     },
     {
       count: refunds.data,
-      one: "refund not sent back yet",
-      many: "refunds not sent back yet",
+      one: "Refund not sent back",
+      many: "Refunds not sent back",
       href: "/commerce/orders?payment=refund_due",
     },
     {
       count: toBuy.data,
-      one: "thing to buy",
-      many: "things to buy",
+      one: "Thing to buy",
+      many: "Things to buy",
       href: "/stock/low",
     },
     {
       count: pastDue.data,
-      one: "unpaid invoice from before today",
-      many: "unpaid invoices from before today",
+      one: "Unpaid invoice from before today",
+      many: "Unpaid invoices from before today",
       href: "/invoices/ar",
     },
   ];
@@ -180,17 +179,16 @@ function ToDoNow({
     );
   }
   return (
-    <SectionCard title="To do now">
-      <List hasDividers density="spacious">
-        {waiting.map((job) => (
-          <ListItem
-            key={job.href}
-            href={job.href}
-            label={`${formatQty(job.count ?? 0)} ${job.count === 1 ? job.one : job.many}`}
-          />
-        ))}
-      </List>
-    </SectionCard>
+    <Region title="To do now">
+      {waiting.map((job) => (
+        <StatTile
+          key={job.href}
+          label={job.count === 1 ? job.one : job.many}
+          value={formatQty(job.count ?? 0)}
+          href={job.href}
+        />
+      ))}
+    </Region>
   );
 }
 

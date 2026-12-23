@@ -6,6 +6,7 @@ import { FormDialog } from "@/components/astryx/form-dialog";
 import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
 import { StatusText } from "@/components/astryx/status-text";
 import { DbUnavailableState } from "@/components/db-empty-state";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { ProductActions } from "@/components/products/product-actions";
 import { ProductSeriesForm } from "@/components/products/product-series-form";
@@ -48,7 +49,7 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
   if (loaded.error) {
     return (
       <VStack gap={6} className="mx-auto w-full max-w-6xl">
-        <PageHeader title="Perfume" breadcrumbs={crumbs("Perfume")} />
+        <PageHeader title="Perfume" breadcrumbs={<PageBreadcrumbs items={crumbs("Perfume")} />} />
         <DbUnavailableState message={loaded.error} />
       </VStack>
     );
@@ -62,7 +63,7 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
         title={product.name}
-        breadcrumbs={crumbs(product.name)}
+        breadcrumbs={<PageBreadcrumbs items={crumbs(product.name)} />}
         status={<StatusText status={statusWord("record", product.status)} />}
         description={
           [product.seriesName ?? "No series", product.brand, product.category]

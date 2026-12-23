@@ -6,6 +6,7 @@ import { listActiveCustomersForSelect } from "@/lib/customers";
 import { safeDbQuery } from "@/lib/db-safe";
 import { CreateInvoiceForm } from "@/components/invoices/create-invoice-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { requireCapability } from "@/lib/session";
 
@@ -30,7 +31,7 @@ export default async function NewInvoicePage({
       <PageHeader
         title="New draft"
         description="For an invoice you send before you hand anything over. For a sale at the counter, use New sale."
-        breadcrumbs={[{ label: "Invoices", href: "/invoices" }, { label: "New draft" }]}
+        breadcrumbs={<PageBreadcrumbs items={[{ label: "Invoices", href: "/invoices" }, { label: "New draft" }]} />}
       />
       {result.data.length === 0 ? (
           <Card variant="muted">

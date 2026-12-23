@@ -20,6 +20,7 @@ import { StatusText } from "@/components/astryx/status-text";
 import { CatalogMediaForm, CatalogPriceButton, ProductPhotoForm } from "@/components/commerce/catalog-commercial-controls";
 import { CatalogPublicationForm, type CatalogPublicationInitial } from "@/components/commerce/catalog-publication-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { getCommerceCatalogProduct } from "@/lib/commerce";
 import { safeDbQuery } from "@/lib/db-safe";
@@ -246,7 +247,7 @@ export default async function WebsitePerfumePage({ params }: Params) {
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
-        breadcrumbs={[{ label: "Website perfumes", href: "/commerce/catalog" }, { label: product.internalName }]}
+        breadcrumbs={<PageBreadcrumbs items={[{ label: "Website perfumes", href: "/commerce/catalog" }, { label: product.internalName }]} />}
         title={product.internalName}
         status={website ? <StatusText label={website.label} tone={website.tone} /> : undefined}
         actions={<Button label="Open perfume" href={`/products/${product.productId}`} variant="secondary" className="min-h-11" />}

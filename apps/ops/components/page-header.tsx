@@ -3,7 +3,6 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { PageBreadcrumbs, type PageCrumb } from "@/components/page-breadcrumbs";
 
 type PageHeaderProps = {
   title: string;
@@ -12,8 +11,11 @@ type PageHeaderProps = {
   actions?: ReactNode;
   /** Shown beside the title, such as a StatusText. */
   status?: ReactNode;
-  /** Trail above the title; the last crumb is this page and has no href. */
-  breadcrumbs?: readonly PageCrumb[];
+  /**
+   * A `PageBreadcrumbs` above the title. Passed in, not built here, so list
+   * pages do not ship the breadcrumb code.
+   */
+  breadcrumbs?: ReactNode;
 };
 
 /** The heading row every Ops page starts with. */
@@ -47,7 +49,7 @@ export function PageHeader({
   if (!breadcrumbs) return header;
   return (
     <VStack gap={3}>
-      <PageBreadcrumbs items={breadcrumbs} />
+      {breadcrumbs}
       {header}
     </VStack>
   );

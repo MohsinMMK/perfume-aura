@@ -28,6 +28,7 @@ import {
 import { InvoiceShareActions } from "@/components/invoices/invoice-share-actions";
 import { ReceiveReturn } from "@/components/invoices/receive-return-form";
 import { RecordPayment } from "@/components/invoices/record-payment-form";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import { formatBusinessDate } from "@/lib/business-date";
@@ -163,10 +164,10 @@ export default async function InvoiceDetailPage({
         title={inv.number ?? "Draft invoice"}
         status={<StatusText status={statusWord("invoice", inv.status)} />}
         description={progress.words}
-        breadcrumbs={[
+        breadcrumbs={<PageBreadcrumbs items={[
           { label: "Invoices", href: "/invoices" },
           { label: inv.number ?? "Draft invoice" },
-        ]}
+        ]} />}
         actions={
           <>
             {inv.status === "issued" && progress.canCancel && canVoid ? (

@@ -12,6 +12,7 @@ import { ArchiveCustomerButton } from "@/components/customers/archive-customer-b
 import { EditCustomer } from "@/components/customers/customer-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { InvoiceTable } from "@/components/invoices/invoice-table";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import { formatBusinessDate } from "@/lib/business-date";
@@ -74,7 +75,7 @@ export default async function CustomerDetailPage({
             <StatusText status={statusWord("record", "archived")} />
           ) : undefined
         }
-        breadcrumbs={[{ label: "Customers", href: "/customers" }, { label: customer.name }]}
+        breadcrumbs={<PageBreadcrumbs items={[{ label: "Customers", href: "/customers" }, { label: customer.name }]} />}
         actions={
           <>
             {customer.status === "active" && can("customers.archive") ? (

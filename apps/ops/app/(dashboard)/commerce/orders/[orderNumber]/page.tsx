@@ -28,6 +28,7 @@ import { ShiprocketBooking } from "@/components/commerce/shiprocket-booking";
 import { ShipmentStepActions } from "@/components/commerce/shipment-step-actions";
 import { ShipmentUpdateForm, type ShipmentFormValue } from "@/components/commerce/shipment-update-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
+import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { formatBusinessDateTime } from "@/lib/business-date";
 import { getCommerceOrderDetail, type CommerceOrderDetail } from "@/lib/commerce";
@@ -416,7 +417,7 @@ export default async function CommerceOrderDetailPage({
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
-        breadcrumbs={[{ label: "Online orders", href: "/commerce/orders" }, { label: order.orderNumber }]}
+        breadcrumbs={<PageBreadcrumbs items={[{ label: "Online orders", href: "/commerce/orders" }, { label: order.orderNumber }]} />}
         title={order.orderNumber}
         status={<StatusText status={orderStatusWord(progress)} />}
         description={[
