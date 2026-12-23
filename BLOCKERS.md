@@ -22,12 +22,9 @@ and SMTP, then on launch approval.
 Agents never enter passwords, OTPs, Aadhaar, PAN or bank details, recharge
 wallets or submit KYC. These steps are yours.
 
-1. **Test the support inbox.** From any account except the business Gmail,
-   email `support@perfumeaura.com`. The message should arrive in the business
-   Gmail and show in Cloudflare → Email Routing → Activity log.
-2. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
+1. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
    pickup address (Kondapur `500084`), wallet of at least ₹500.
-3. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
+2. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
    (ticket 10236495) whether alcohol-based perfume may go by road within
    Telangana, with which partners, packaging, limits and cover. On 2026-12-23
    we sent the contact name, mobile and order estimate they asked for, and
@@ -35,17 +32,17 @@ wallets or submit KYC. These steps are yours.
    to 48 hours; a phone answer is not enough. Keep the contact details out of
    this public repository. Shiprocket's written answer unlocks the connection
    (§3).
-4. **Telangana PIN list:** 671 PINs are ready for the owner's review, not
+3. **Telangana PIN list:** 671 PINs are ready for the owner's review, not
    loaded (user's file `telangana-pins-for-review.csv`, from the 2026-01-07
-   India Post directory). Once Shiprocket confirms the route (step 3), replace
+   India Post directory). Once Shiprocket confirms the route (step 2), replace
    the placeholder 1–15 days (stay inside it: the shipping page promises 1 to
    15 business days), approve the list and import it in Ops → Website
    settings. Until then checkout delivers nowhere. When rebuilding it: 17 PINs
    the tool sets aside as shared are Telangana, each with one mistyped office
    from another district; 531149, 535559 and 825132 are not; 500108 (Hyderabad
    airport) is wrongly marked Andhra Pradesh; "Parkal" is not a district.
-5. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510). The policy
-   pages they review are live, so KYC can start (step 6).
+4. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510). The policy
+   pages they review are live, so KYC can start (step 5).
    - `Inspired by <brand>` is "not a concern by itself", but this is not
      approval: they review the listings and the business after KYC and may still
      refuse.
@@ -60,13 +57,15 @@ wallets or submit KYC. These steps are yours.
      the same day needs approval. They list no weekly or monthly schedule. Both
      points were asked on the same ticket on 2026-12-23; waiting for the reply.
      Confirm in the first live settlement.
-6. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
+5. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
    business proofs (Udyam is free), then the bank account and submit.
-7. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
+6. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
    origins for project `perfume-aura-signin` and publish the consent screen.
-   No real Google sign-in has been tested.
-8. **Outgoing email:** pick Resend, Brevo or Hostinger mail (all three are
-   accepted by the code), add its SPF and DKIM to DNS, then set
+   Google Cloud blocks the business Google account until it turns on 2-step
+   verification. No real Google sign-in has been tested.
+7. **Outgoing email:** Resend, chosen on 2026-12-24 (free plan: 100 emails a
+   day, 3 domains). Sign in, add `perfumeaura.com`, add its SPF and DKIM to
+   DNS without touching the Email Routing records, then set
    `CUSTOMER_SMTP_*`, `CUSTOMER_INQUIRY_NOTIFICATION_TO` and the Ops `SMTP_*`.
 
 ## 2. Provider status (read in Chrome, 2026-12-21)
@@ -75,9 +74,9 @@ wallets or submit KYC. These steps are yours.
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, no API user, brand name and logo empty |
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
-| Google OAuth | Project exists; consent screen in testing | Origin and publishing (§1.7) |
-| Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Cloudflare accepts mail for `support@` and refuses other names; forwarding to Gmail **not yet tested** (§1.1). The policy pages now show this address |
-| Mail send | None. DMARC is `p=reject`, SPF covers only Cloudflare routing | Provider choice, SPF merge and DKIM |
+| Google OAuth | Project exists; consent screen in testing | Origin and publishing (§1.6) |
+| Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
+| Mail send | None. DMARC is `p=reject`, SPF covers only Cloudflare routing | Resend sign-in, SPF and DKIM (§1.7) |
 
 ## 3. Engineering: next work
 
@@ -88,7 +87,7 @@ Built, waiting on a provider or an account:
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
   the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
   `CASHFREE_CLIENT_SECRET`. Set them with the storefront's once Cashfree
-  approves the account (§1.6), then prove one sandbox refund and one
+  approves the account (§1.5), then prove one sandbox refund and one
   cancellation; tests use a stand-in for the Cashfree API.
 - **Rejected refunds:** when Cashfree refuses a refund request outright, Ops
   treats it like an unanswered one: the amount stays reserved and only "Send
