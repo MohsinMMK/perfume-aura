@@ -5,7 +5,7 @@ import { Button } from "@perfume-aura/ui/components/button";
 import { Input } from "@perfume-aura/ui/components/input";
 import { pinCheckMessage, readPinCheck, type PinCheckResult } from "@/lib/pin-check-result";
 
-const fieldFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0";
+const fieldFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0";
 
 /**
  * "We deliver within Telangana" with a PIN-code check (COM-ADR-035). The

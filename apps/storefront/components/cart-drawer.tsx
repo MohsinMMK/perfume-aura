@@ -16,6 +16,7 @@ import {
 import { formatMoney } from "@/lib/money";
 import { cartDeliveryNote } from "@/lib/order-totals";
 import { CartLineImage } from "./cart-line-image";
+import { CartUnread } from "./cart-unread";
 import { useCart, useCartQuantityControl } from "./cart-provider";
 
 export function CartDrawer() {
@@ -31,7 +32,7 @@ export function CartDrawer() {
             <Button
               variant="outline"
               size="icon-lg"
-              className="absolute right-4 top-4 z-10 min-h-12 min-w-12 rounded-full border-black/30 bg-transparent text-[var(--aura-ink)] hover:bg-[var(--aura-ink)] hover:text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+              className="absolute right-4 top-4 z-10 min-h-12 min-w-12 rounded-full border-black/30 bg-transparent text-[var(--aura-ink)] hover:bg-[var(--aura-ink)] hover:text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0"
               aria-label="Close cart"
             />
           }
@@ -66,7 +67,7 @@ export function CartDrawer() {
             <Button
               render={<Link href={cart?.checkoutEnabled ? "/checkout" : "/cart"} />}
               nativeButton={false}
-              className="min-h-16 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] font-display text-xl text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+              className="min-h-16 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] font-display text-xl text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0"
               onClick={() => setDrawerOpen(false)}
             >
               {cart?.checkoutEnabled ? "Continue to checkout" : "Review cart"}
@@ -86,16 +87,16 @@ export function CartDrawer() {
 /** Mounted only while the drawer is open, so a quantity error clears on close. */
 function CartDrawerLines() {
   const { cart, loading, setDrawerOpen } = useCart();
-  const { changeQuantity, quantityError } = useCartQuantityControl();
+  const { itemsRef, changeQuantity, quantityError } = useCartQuantityControl();
   const lines = cart?.lines ?? [];
   const hasLines = lines.length > 0;
 
   return (
-    <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+    <div ref={itemsRef} tabIndex={-1} role="group" aria-label="Cart items" className="flex-1 overflow-y-auto px-5 py-5 outline-none sm:px-7">
       {quantityError ? (
         <p role="alert" className="mb-4 text-sm text-red-800">{quantityError}</p>
       ) : null}
-      {!hasLines ? (
+      {!cart ? <CartUnread onLoaded={() => itemsRef.current?.focus()} /> : !hasLines ? (
         <div className="grid min-h-72 place-items-center border border-dashed border-black/25 p-8 text-center">
           <div>
             <p className="font-display text-3xl">Your cart is quiet.</p>
@@ -105,7 +106,7 @@ function CartDrawerLines() {
             <Button
               render={<Link href="/shop" />}
               nativeButton={false}
-              className="mt-6 min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+              className="mt-6 min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0"
               onClick={() => setDrawerOpen(false)}
             >
               Shop the collection
@@ -134,9 +135,10 @@ function CartDrawerLines() {
                       type="button"
                       variant="ghost"
                       size="icon-lg"
-                      className="min-h-11 min-w-11 rounded-l-[calc(var(--aura-radius)-1px)] rounded-r-none border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+                      className="min-h-11 min-w-11 rounded-l-[calc(var(--aura-radius)-1px)] rounded-r-none border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0 aria-disabled:opacity-50"
                       aria-label={`Decrease ${line.productName} quantity`}
                       disabled={loading}
+                      focusableWhenDisabled
                       onClick={() => changeQuantity(line.variantId, line.quantity - 1)}
                     >
                       <HugeiconsIcon icon={MinusSignIcon} strokeWidth={1.8} />
@@ -148,9 +150,10 @@ function CartDrawerLines() {
                       type="button"
                       variant="ghost"
                       size="icon-lg"
-                      className="min-h-11 min-w-11 rounded-l-none rounded-r-[calc(var(--aura-radius)-1px)] border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0"
+                      className="min-h-11 min-w-11 rounded-l-none rounded-r-[calc(var(--aura-radius)-1px)] border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0 aria-disabled:opacity-50"
                       aria-label={`Increase ${line.productName} quantity`}
                       disabled={loading || line.quantity >= 10}
+                      focusableWhenDisabled
                       onClick={() => changeQuantity(line.variantId, line.quantity + 1)}
                     >
                       <HugeiconsIcon icon={Add01Icon} strokeWidth={1.8} />

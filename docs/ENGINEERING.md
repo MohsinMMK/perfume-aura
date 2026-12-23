@@ -618,6 +618,8 @@ Activation procedure:
   store: separate root-owned VPS environment files for storefront and Ops.
 - Use persistent labels, semantic buttons, 44px minimum targets, inert closed
   drawers, focus restoration, and reduced-motion-safe animation.
+  Shared storefront controls set `outline-none`, so a class that drops their
+  ring (`focus-visible:ring-0`) must add `focus-visible:outline-solid`.
 - Every public release flag remains false unless its owning acceptance evidence
   is recorded.
 

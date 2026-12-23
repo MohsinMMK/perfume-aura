@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@perfume-aura/ui/components/button";
 import {
   Field,
@@ -27,6 +28,23 @@ export function CustomerReviewForm({
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const rating = useRef<HTMLSelectElement>(null);
+  const done = useRef<HTMLParagraphElement>(null);
+
+  // The button or form that held focus is gone, so focus follows the change.
+  useEffect(() => {
+    if (submitted) done.current?.focus();
+    else if (open) rating.current?.focus();
+  }, [open, submitted]);
+
+  function cancel() {
+    flushSync(() => {
+      setOpen(false);
+      setError(null);
+    });
+    opener.current?.focus();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,9 +63,9 @@ export function CustomerReviewForm({
           body: String(formData.get("body") ?? ""),
         }),
       });
-      const result = await response.json() as { error?: string };
       if (!response.ok) {
-        setError(result.error ?? "Your review could not be submitted.");
+        const result = await response.json().catch(() => null) as { error?: string } | null;
+        setError(result?.error ?? "Your review could not be submitted.");
         return;
       }
       setSubmitted(true);
@@ -59,11 +77,11 @@ export function CustomerReviewForm({
   }
 
   if (submitted) {
-    return <p className="mt-3 text-sm" role="status">Thank you. Your review is awaiting moderation.</p>;
+    return <p ref={done} tabIndex={-1} className="mt-3 text-sm outline-none" role="status">Thank you. Your review is awaiting moderation.</p>;
   }
 
   if (!open) {
-    return <Button type="button" variant="outline" size="sm" className="mt-3 min-h-11 rounded-[var(--aura-radius)] border-black/25 bg-transparent" onClick={() => setOpen(true)}>Review this item</Button>;
+    return <Button ref={opener} type="button" variant="outline" size="sm" className="mt-3 min-h-11 rounded-[var(--aura-radius)] border-black/25 bg-transparent" onClick={() => setOpen(true)}>Review this item</Button>;
   }
 
   return (
@@ -72,7 +90,7 @@ export function CustomerReviewForm({
       <FieldGroup className="mt-4 gap-4">
         <Field data-disabled={pending || undefined}>
           <FieldLabel htmlFor={`review-rating-${orderItemId}`}>Rating</FieldLabel>
-          <NativeSelect id={`review-rating-${orderItemId}`} name="rating" defaultValue="5" disabled={pending} className="w-full">
+          <NativeSelect ref={rating} id={`review-rating-${orderItemId}`} name="rating" defaultValue="5" disabled={pending} className="w-full [&>select]:min-h-12 [&>select]:text-base">
             {[5, 4, 3, 2, 1].map((rating) => <NativeSelectOption key={rating} value={rating}>{rating} out of 5</NativeSelectOption>)}
           </NativeSelect>
         </Field>
@@ -80,15 +98,15 @@ export function CustomerReviewForm({
           <FieldLabel htmlFor={`review-title-${orderItemId}`}>Title (optional)</FieldLabel>
           <Input id={`review-title-${orderItemId}`} name="title" maxLength={160} disabled={pending} className="min-h-12 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
         </Field>
-        <Field data-disabled={pending || undefined} data-invalid={Boolean(error) || undefined}>
+        <Field data-disabled={pending || undefined}>
           <FieldLabel htmlFor={`review-body-${orderItemId}`}>Your review</FieldLabel>
-          <Textarea id={`review-body-${orderItemId}`} name="body" minLength={10} maxLength={2000} required disabled={pending} aria-invalid={Boolean(error) || undefined} className="min-h-28 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
-          {error ? <FieldError>{error}</FieldError> : null}
+          <Textarea id={`review-body-${orderItemId}`} name="body" minLength={10} maxLength={2000} required disabled={pending} className="min-h-28 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
         </Field>
+        {error ? <FieldError>{error}</FieldError> : null}
       </FieldGroup>
       <div className="mt-4 flex flex-wrap gap-3">
         <Button type="submit" className={accountSolidAction} disabled={pending} focusableWhenDisabled={pending}>{pending ? "Submitting…" : "Submit review"}</Button>
-        <Button type="button" variant="outline" className={`${accountOutlineAction} min-h-12`} disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>
+        <Button type="button" variant="outline" className={`${accountOutlineAction} min-h-12`} disabled={pending} onClick={cancel}>Cancel</Button>
       </div>
     </form>
   );

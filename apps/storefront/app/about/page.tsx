@@ -183,12 +183,12 @@ export default async function AboutPage() {
           {seriesPanels.map((series, index) => (
             <article key={series.name} className="group relative grid min-h-[38rem] overflow-hidden rounded-[var(--aura-radius)] sm:grid-cols-[1fr_0.9fr] lg:min-h-[44rem]" style={{ background: series.background }}>
               <div className="relative z-10 flex flex-col p-6 sm:p-9">
-                <p className="font-display text-sm tracking-[0.18em] text-[var(--aura-brass)]" aria-hidden="true">0{index + 1} / 02</p>
+                <p className="font-display text-sm tracking-[0.18em]" aria-hidden="true">0{index + 1} / 02</p>
                 <h3 className="font-display mt-auto text-[clamp(4.2rem,7vw,7rem)] leading-[0.76]">
                   {series.name}
                   <span className="text-outline block">Series</span>
                 </h3>
-                <p className="mt-6 max-w-sm text-sm leading-6 text-[color:rgb(245_228_199_/_78%)]">{series.copy}</p>
+                <p className="mt-6 max-w-sm text-sm leading-6 text-[color:rgb(245_228_199_/_90%)]">{series.copy}</p>
                 <Link
                   href={series.href}
                   className="mt-8 inline-flex min-h-12 w-fit items-center gap-3 rounded-[var(--aura-radius)] border border-[color:rgb(245_228_199_/_55%)] px-5 font-display text-lg transition-colors hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)]"

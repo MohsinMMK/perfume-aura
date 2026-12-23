@@ -32,7 +32,7 @@ export default async function FaqPage() {
         <div className="divide-y divide-[color:var(--aura-rule)] border-y border-[color:var(--aura-rule)]">
           {faqItems.map((item) => (
             <details key={item.question} className="group open:bg-white/5">
-              <summary className="flex min-h-20 cursor-pointer items-center justify-between gap-6 px-5 py-5 font-display text-2xl text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-gold)]">
+              <summary className="flex min-h-20 cursor-pointer items-center justify-between gap-6 px-5 py-5 font-display text-2xl text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-brass)]">
                 {item.question}
                 <span aria-hidden="true" className="shrink-0 group-open:hidden">+</span>
                 <span aria-hidden="true" className="hidden shrink-0 group-open:inline">−</span>
@@ -44,7 +44,7 @@ export default async function FaqPage() {
                     href={item.href}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-5 inline-flex min-h-11 items-center border-b border-[color:var(--aura-gold)] font-semibold text-[var(--aura-ivory)] transition-colors hover:text-[var(--aura-gold)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-gold)]"
+                    className="mt-5 inline-flex min-h-11 items-center border-b border-[color:var(--aura-brass)] font-semibold text-[var(--aura-ivory)] transition-colors hover:text-[var(--aura-brass)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-brass)]"
                   >
                     {item.linkLabel}
                   </a>

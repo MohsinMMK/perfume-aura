@@ -9,21 +9,26 @@ import { accountInput, accountMuted, accountOutlineAction } from "./account-styl
 export function ClaimOrderForm() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [added, setAdded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
-    setMessage(null);
+    setAdded(false);
+    setError(null);
     const orderUrl = String(new FormData(event.currentTarget).get("orderUrl") ?? "").trim();
     const orderToken = orderUrl.split("/").filter(Boolean).at(-1) ?? "";
     try {
       const response = await fetch("/api/account/claim-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderToken }) });
-      const body = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Claim failed");
-      setMessage("Order added to your account.");
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(body?.error ?? "The order could not be added. Please try again.");
+        return;
+      }
+      setAdded(true);
       router.refresh();
-    } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "Order could not be claimed.");
+    } catch {
+      setError("The order could not be added. Check your connection and try again.");
     } finally {
       setPending(false);
     }
@@ -35,7 +40,8 @@ export function ClaimOrderForm() {
       <label htmlFor="claim-order-url" className="text-sm font-semibold">Private order link</label>
       <Input id="claim-order-url" name="orderUrl" type="url" aria-describedby="claim-order-hint" required disabled={pending} className={accountInput} />
       <Button type="submit" variant="outline" className={`justify-self-start ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled>{pending ? "Adding…" : "Add order"}</Button>
-      <p className="text-sm" role="status">{message}</p>
+      <p className="text-sm" role="status">{added ? "Order added to your account." : null}</p>
+      {error ? <p className="text-sm text-red-800" role="alert">{error}</p> : null}
     </form>
   );
 }

@@ -433,11 +433,12 @@ export function ProductCard({
             <Button
               onClick={handleAddToCart}
               disabled={!canPurchase || loading}
+              focusableWhenDisabled={canPurchase}
               data-added={added ? "true" : "false"}
               aria-label={
                 canPurchase ? "Add to cart" : isSoldOut ? "Sold out" : "Add to cart is not available yet"
               }
-              className="product-card-add-button aura-cream-action pointer-events-auto min-h-11 w-full justify-between rounded-[var(--aura-radius)] px-3 font-display text-sm tracking-[0.03em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] focus-visible:ring-0 disabled:cursor-not-allowed sm:min-h-12 sm:px-4 sm:text-base"
+              className="product-card-add-button aura-cream-action pointer-events-auto min-h-11 w-full justify-between rounded-[var(--aura-radius)] px-3 font-display text-sm tracking-[0.03em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] focus-visible:outline-solid focus-visible:ring-0 disabled:cursor-not-allowed aria-disabled:opacity-50 sm:min-h-12 sm:px-4 sm:text-base"
             >
               <span>
                 {added
@@ -474,7 +475,7 @@ export function ProductCard({
                   aria-expanded={sizeMenuOpen}
                   aria-controls={`size-menu-${product.id}`}
                   onClick={toggleSizeMenu}
-                  className="pointer-events-auto min-h-11 w-full min-w-0 justify-between rounded-[var(--aura-radius)] px-1.5 font-sans text-[0.72rem] font-semibold uppercase tracking-[0.04em] text-[var(--aura-ivory)] hover:bg-[color:rgb(245_228_199_/_12%)] hover:text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--aura-ivory)] focus-visible:ring-0 sm:px-3 sm:text-xs sm:tracking-[0.08em]"
+                  className="pointer-events-auto min-h-11 w-full min-w-0 justify-between rounded-[var(--aura-radius)] px-1.5 font-sans text-[0.72rem] font-semibold uppercase tracking-[0.04em] text-[var(--aura-ivory)] hover:bg-[color:rgb(245_228_199_/_12%)] hover:text-[var(--aura-ivory)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--aura-ivory)] focus-visible:outline-solid focus-visible:ring-0 sm:px-3 sm:text-xs sm:tracking-[0.08em]"
                 >
                   <span className="truncate">
                     {selectedVariant ? `${selectedVariant.sizeMl} ml` : "Size"}
@@ -546,7 +547,7 @@ export function ProductCard({
                 variant="ghost"
                 size="icon"
                 aria-label={`View ${product.name}`}
-                className="pointer-events-auto hidden min-h-11 w-11 rounded-[var(--aura-radius)] border-l border-[color:var(--aura-rule)] text-[var(--aura-ivory)] hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--aura-ivory)] focus-visible:ring-0 sm:inline-flex"
+                className="pointer-events-auto hidden min-h-11 w-11 rounded-[var(--aura-radius)] border-l border-[color:var(--aura-rule)] text-[var(--aura-ivory)] hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--aura-ivory)] focus-visible:outline-solid focus-visible:ring-0 sm:inline-flex"
               >
                 <HugeiconsIcon
                   icon={ArrowUpRight01Icon}
@@ -567,14 +568,16 @@ export function ProductCard({
           <TitleHeading className="mt-1 font-display text-[1.15rem] leading-[0.95] tracking-[0.01em] sm:text-3xl sm:leading-[1]">
             <Link
               href={`/products/${product.slug}`}
-              className="line-clamp-2 min-h-[1.9em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] sm:min-h-[2em]"
+              className="-my-1.5 block py-1.5 focus-visible:outline-2 focus-visible:outline-[var(--aura-ivory)]"
             >
-              {inspiredReferenceName ? (
-                <>
-                  <span className="text-outline whitespace-nowrap">Inspired by</span>{" "}
-                  <span>{inspiredReferenceName}</span>
-                </>
-              ) : product.name}
+              <span className="line-clamp-2 min-h-[1.9em] sm:min-h-[2em]">
+                {inspiredReferenceName ? (
+                  <>
+                    <span className="text-outline whitespace-nowrap">Inspired by</span>{" "}
+                    <span>{inspiredReferenceName}</span>
+                  </>
+                ) : product.name}
+              </span>
             </Link>
           </TitleHeading>
         </div>

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Input } from "@perfume-aura/ui/components/input";
 import { Button } from "@perfume-aura/ui/components/button";
 import { ProductCard } from "@/components/product-card";
+import { StoreContactActions } from "@/components/store-contact-actions";
 import { getStorefrontProducts } from "@/lib/catalog";
 import {
   applyShopListingQuery,
@@ -44,9 +46,16 @@ export default async function SearchPage({
         {query && (
           <div className="mt-12">
             <p className="mb-7 text-sm text-[color:rgb(245_228_199_/_55%)]" role="status" aria-live="polite">{products.length} result{products.length === 1 ? "" : "s"} for “{query}”</p>
-            <div className="aura-product-grid grid gap-[var(--aura-gap)] lg:gap-[var(--aura-gap-lg)]">
-              {products.map((product) => <ProductCard key={product.id} product={product} />)}
-            </div>
+            {products.length > 0 ? (
+              <div className="aura-product-grid grid gap-[var(--aura-gap)] lg:gap-[var(--aura-gap-lg)]">
+                {products.map((product) => <ProductCard key={product.id} product={product} />)}
+              </div>
+            ) : (
+              <div className="max-w-xl">
+                <p className="text-base leading-7">Try a shorter name or a brand, <Link href="/shop" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)]">see every scent</Link>, or ask the store for it.</p>
+                <StoreContactActions className="mt-6" />
+              </div>
+            )}
           </div>
         )}
       </div>

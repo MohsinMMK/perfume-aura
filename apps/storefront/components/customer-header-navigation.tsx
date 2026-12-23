@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserCircleIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@perfume-aura/ui/components/button";
 import { customerSignInHrefFromPath } from "@/lib/google-one-tap-policy";
+import { loadPage } from "@/lib/load-page";
 import { NavWaveLabel } from "./nav-wave-label";
 
 const accountMenuLinks = [
@@ -15,6 +16,7 @@ const accountMenuLinks = [
   ["/account/delivery", "Delivery addresses"],
   ["/account/settings", "Settings"],
 ] as const;
+const signOutFailure = "You are still signed in. Please try again.";
 const accountMenuItemClass =
   "min-h-11 content-center rounded-sm px-3 font-display hover:bg-[var(--aura-ivory)] hover:text-[var(--aura-ink)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--aura-ivory)]";
 
@@ -25,11 +27,11 @@ export function CustomerHeaderNavigation({
   mobile?: boolean;
   closeMenu?: () => void;
 }>) {
-  const router = useRouter();
   const pathname = usePathname();
   const signInHref = customerSignInHrefFromPath(pathname);
   const menuRef = useRef<HTMLDetailsElement>(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/customer-auth/get-session", {
@@ -73,12 +75,14 @@ export function CustomerHeaderNavigation({
   }, [pathname]);
 
   const signOut = async () => {
-    const { signOutCustomer } = await import("@/lib/customer-auth-client");
-    const result = await signOutCustomer();
-    if (result.error) return;
-    closeMenu?.();
-    closeAccountMenu();
-    setSignedIn(false);
+    setSignOutFailed(false);
+    const signedOut = await import("@/lib/customer-auth-client")
+      .then(({ signOutCustomer }) => signOutCustomer())
+      .then((result) => !result.error, () => false);
+    if (!signedOut) {
+      setSignOutFailed(true);
+      return;
+    }
     try {
       const [Sentry, { resetStorefrontPostHog }] = await Promise.all([
         import("@sentry/nextjs"),
@@ -92,15 +96,14 @@ export function CustomerHeaderNavigation({
         error,
       );
     }
-    router.replace("/");
-    router.refresh();
+    loadPage("/");
   };
 
   if (mobile) {
     if (!signedIn) {
       return <Button render={<Link href={signInHref} prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)] hover:bg-[var(--aura-ink)] hover:text-[var(--aura-ivory)]"><HugeiconsIcon icon={UserCircleIcon} strokeWidth={1.7} /> Sign in</Button>;
     }
-    return <div className="col-span-2 grid grid-cols-2 gap-2"><Button render={<Link href="/account" prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="col-span-2 min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]">Account overview</Button><Button render={<Link href="/account/orders" prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]">Orders</Button><Button render={<Link href="/account/delivery" prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]">Delivery</Button><Button render={<Link href="/account/settings" prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]">Settings</Button><Button type="button" variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]" onClick={signOut}>Sign out</Button></div>;
+    return <div className="col-span-2 grid grid-cols-2 gap-2"><Button render={<Link href="/account" prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="col-span-2 min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]">Account overview</Button><Button render={<Link href="/account/orders" prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]">Orders</Button><Button render={<Link href="/account/delivery" prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]">Delivery</Button><Button render={<Link href="/account/settings" prefetch={false} onClick={closeMenu} />} nativeButton={false} variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]">Settings</Button><Button type="button" variant="outline" className="min-h-12 rounded-[var(--aura-radius)] border-[color:rgb(16_11_6_/_35%)] bg-transparent text-[var(--aura-ink)]" onClick={signOut}>Sign out</Button>{signOutFailed ? <p role="alert" className="col-span-2 text-sm">{signOutFailure}</p> : null}</div>;
   }
 
   if (!signedIn) {
@@ -114,6 +117,7 @@ export function CustomerHeaderNavigation({
           <Link key={href} href={href} prefetch={false} onClick={closeAccountMenu} className={accountMenuItemClass}>{label}</Link>
         ))}
         <button type="button" className={`text-left ${accountMenuItemClass}`} onClick={signOut}>Sign out</button>
+        {signOutFailed ? <p role="alert" className="px-3 py-2 text-sm">{signOutFailure}</p> : null}
       </div>
     </details>
   );

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { GatedInquiryForm } from "@/components/gated-inquiry-form";
+import { StoreContactActions } from "@/components/store-contact-actions";
 import { noIndexRobots } from "@/lib/seo";
+import { perfumeAuraStorePhoneDisplay } from "@/lib/store-location";
 
 export const metadata: Metadata = { title: "Wholesale", alternates: { canonical: "/wholesale" }, robots: noIndexRobots };
 
@@ -49,9 +51,9 @@ export default function WholesalePage() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--aura-text-muted-on-ink)]">Wholesale inquiry</p>
             <h2 className="font-display mt-5 text-[clamp(5rem,9vw,9rem)] leading-[0.75]">Bring the aura to your space</h2>
-            <p className="mt-6 max-w-md text-sm leading-7 text-[color:rgb(245_228_199_/_68%)]">{enabled ? "Tell us about your store and territory. We will respond with only the terms that have been approved for release." : "Wholesale terms, minimums, territories, and support details will be published before inquiries open."}</p>
+            <p className="mt-6 max-w-md text-sm leading-7 text-[color:rgb(245_228_199_/_68%)]">{enabled ? "Tell us about your store and territory. We will respond with only the terms that have been approved for release." : `Wholesale terms are not published yet. Call or message the store on ${perfumeAuraStorePhoneDisplay} to ask about stocking Perfume Aura.`}</p>
           </div>
-          <GatedInquiryForm kind="wholesale" enabled={enabled} />
+          {enabled ? <GatedInquiryForm kind="wholesale" /> : <StoreContactActions className="w-full self-center" />}
         </div>
       </section>
     </>

@@ -80,7 +80,7 @@ export default async function AccountPage() {
         Browse and build your cart without an account. Sign in only when you want to continue checkout, save delivery details, or view orders.
       </p>
       {!enabled ? (
-        <p className="mt-7 max-w-2xl rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]" role="status">
+        <p className="mt-7 max-w-2xl rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6" role="status">
           Customer accounts are not open yet. The storefront and cart remain available to browse.
         </p>
       ) : null}
