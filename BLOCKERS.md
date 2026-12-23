@@ -123,10 +123,6 @@ Owner decisions that block code:
   then, a price changed in Ops does not change the website. The loaded SKUs are
   provisional, and cost, oil, base, bottle and box counts are 0: the owners
   supply the real ones and link a bottle and box to each series size.
-- **Business day in Ops:** the code now defaults to India time, but the live
-  server still sets `BUSINESS_TIMEZONE=Asia/Karachi`, 30 minutes behind, so a
-  sale just after midnight lands on the previous day. No sale exists yet.
-  Changing it to `Asia/Kolkata` needs approval.
 - **Ready bottles added by hand** take no oil, bottle or box off. Right for
   bottles that arrive filled, wrong for bottles filled in the shop. The owners
   decide which one they do.
