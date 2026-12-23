@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `cf308cda30dae1df9b71362ef1d0af57b42fb700` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `eb71cba69d314542534d643e1e2fd9304ae3f038` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `cf308cda30dae1df9b71362ef1d0af57b42fb700` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `eb71cba69d314542534d643e1e2fd9304ae3f038` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -68,11 +68,15 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- Ops and the storefront run `cf308cda`. Ops: one price per bottle, confirmed
+- Ops and the storefront run `eb71cba6`. Ops: screens rebuilt around oil,
+  bottles, packaging and base, what to buy, online orders and money; sales by
+  channel; stock never recorded twice after a lost answer; business days in
+  India time (`BUSINESS_TIMEZONE=Asia/Kolkata` in the runtime env). Live oil,
+  base, bottle and box counts are still 0. One price per bottle, confirmed
   and saved by the owner (the website still shows its own file prices), the
   approved no-GST tax setting, the orders-to-pack count and alert, order filters, cancelling a paid order, refunds, returns with restocking, shipment
   steps, the Telangana PIN import, customer order tracking, and materials held
-  by open checkouts shown in Supplies and kept out of sales. Cancelling and
+  by open checkouts shown in Packaging and base and kept out of sales. Cancelling and
   refunding stay refused until Ops has Cashfree keys. Shiprocket booking,
   label, tracking and cancelling are hidden until its settings exist. Staff can
   set product photos, and a refused publish names what is missing. A payment that
