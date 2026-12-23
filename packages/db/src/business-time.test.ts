@@ -12,8 +12,8 @@ import {
 import { DomainError } from "./domain-errors";
 
 describe("business time", () => {
-  it("defaults to the approved Asia/Karachi zone", () => {
-    assert.equal(DEFAULT_BUSINESS_TIMEZONE, "Asia/Karachi");
+  it("defaults to India time", () => {
+    assert.equal(DEFAULT_BUSINESS_TIMEZONE, "Asia/Kolkata");
   });
 
   it("accepts valid IANA zones and rejects invalid values", () => {

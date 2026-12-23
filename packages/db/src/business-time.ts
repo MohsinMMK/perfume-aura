@@ -1,6 +1,6 @@
 import { DomainError } from "./domain-errors";
 
-export const DEFAULT_BUSINESS_TIMEZONE = "Asia/Karachi";
+export const DEFAULT_BUSINESS_TIMEZONE = "Asia/Kolkata";
 
 export function validateBusinessTimeZone(value: string): string {
   const timezone = value.trim();
@@ -102,7 +102,7 @@ export function businessYearAt(
 /**
  * Convert a timezone-local wall time to its UTC instant using only the
  * standards-based Intl API. Iteration accounts for non-whole-hour offsets and
- * daylight-saving transitions; the approved Asia/Karachi zone has no DST.
+ * daylight-saving transitions; India time has none.
  */
 export function zonedDateTimeToInstant(
   local: DateTimeParts,

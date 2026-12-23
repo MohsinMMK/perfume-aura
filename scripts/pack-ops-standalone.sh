@@ -885,7 +885,7 @@ Required env (hPanel only — never bake into zip):
   SMTP_USER=<provider user>
   SMTP_PASSWORD=<provider password>
   SMTP_FROM=<approved sender>
-  BUSINESS_TIMEZONE=Asia/Karachi
+  BUSINESS_TIMEZONE=Asia/Kolkata
   NODE_ENV=production
   PORT=<injected by Hostinger; do not set manually>
 
@@ -1380,7 +1380,7 @@ if [[ -n "${TEST_DATABASE_URL:-}" ]]; then
     BETTER_AUTH_SECRET="$SMOKE_AUTH_SECRET" \
     BETTER_AUTH_URL="https://app.perfumeaura.com" \
     NEXT_PUBLIC_BETTER_AUTH_URL="https://app.perfumeaura.com" \
-    BUSINESS_TIMEZONE="Asia/Karachi" \
+    BUSINESS_TIMEZONE="Asia/Kolkata" \
     NODE_ENV="production" \
     HOSTNAME="127.0.0.1" \
     PORT="$SMOKE_PORT" \
