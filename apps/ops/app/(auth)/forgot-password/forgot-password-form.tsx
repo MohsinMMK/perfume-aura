@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -82,7 +81,13 @@ export function ForgotPasswordForm() {
           controlClassName="min-h-11"
         />
 
-        {error ? <Banner role="alert" status="error" title={error} /> : null}
+        {error ? (
+          <div role="alert">
+            <Text as="p" className="text-error">
+              {error}
+            </Text>
+          </div>
+        ) : null}
 
         <Button
           type="submit"
