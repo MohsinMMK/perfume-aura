@@ -22,11 +22,11 @@
   "dependencies": {
     "@astryxdesign/core": "0.7.32",
     "@astryxdesign/theme-neutral": "0.7.32",
-    "@hugeicons/core-free-icons": "^4.5.0",
+    "@hugeicons/core-free-icons": "^4.5.1",
     "@hugeicons/react": "^1.1.11",
     "@perfume-aura/db": "workspace:*",
     "@perfume-aura/validators": "workspace:*",
-    "@sentry/nextjs": "11.28.0",
+    "@sentry/nextjs": "11.29.0",
     "@stylexjs/stylex": "0.19.2",
     "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",

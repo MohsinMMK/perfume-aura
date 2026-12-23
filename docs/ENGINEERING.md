@@ -85,7 +85,7 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 | Auth | Better Auth `1.7.31`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
 | Database | drizzle-orm `0.45.4`, drizzle-kit `^0.31.11`, `pg` `8.23.1` Pool (`max: 10`) |
 | Validation | Zod `4.6.7` |
-| Telemetry | `posthog-js` `1.467.3`, `@sentry/nextjs` `11.28.0` |
+| Telemetry | `posthog-js` `1.467.3`, `@sentry/nextjs` `11.29.0` |
 | Lint | ESLint `10`; `peerDependencyRules` admits it for import/jsx-a11y/react plugins still capped at 9 |
 | Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes; stock held 40 minutes, so the hold outlasts both |
 
@@ -522,6 +522,9 @@ contracts. Client-JS budgets are asserted by `pnpm check`, not by CI `quality`.
 They cover what a page downloads first. The cart drawer is not in that download:
 `LazyCartDrawer` loads it once the page is idle, or when the cart is opened, and
 falls back to `/cart` if the file is gone. Import it only through that component.
+Both `next.config.ts` files point `@hugeicons/core-free-icons` at its per-icon
+entry (`dist/esm/index.barrel`): since 4.5.1 the main entry is one module with
+every icon, which puts about 10 KB of unused icons on every page.
 
 | App | Route | Budget (bytes) |
 |---|---|---:|
