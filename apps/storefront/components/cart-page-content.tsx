@@ -7,32 +7,44 @@ import { Button } from "@perfume-aura/ui/components/button";
 import { formatMoney } from "@/lib/money";
 import { cartDeliveryNote } from "@/lib/order-totals";
 import { CartLineImage } from "./cart-line-image";
+import { CartUnread } from "./cart-unread";
 import { DeliveryPinCheck } from "./delivery-pin-check";
 import { useCart, useCartQuantityControl } from "./cart-provider";
 
 export function CartPageContent() {
   const { cart, loading } = useCart();
-  const { changeQuantity, quantityError } = useCartQuantityControl();
+  const { itemsRef, changeQuantity, quantityError } = useCartQuantityControl();
   // A renewed cart is usually empty, so the notice must show with the empty state too.
   const quantityAlert = quantityError ? (
     <p role="alert" className="mb-4 text-sm text-red-800">{quantityError}</p>
   ) : null;
 
-  if (!cart?.lines.length) {
+  // Every state shares this outer element, so it can hold focus while they swap.
+  const holder = { ref: itemsRef, tabIndex: -1, role: "group", "aria-label": "Cart items" } as const;
+
+  if (!cart) {
     return (
-      <>
+      <div {...holder} className="outline-none">
+        <CartUnread onLoaded={() => itemsRef.current?.focus()} />
+      </div>
+    );
+  }
+
+  if (!cart.lines.length) {
+    return (
+      <div {...holder} className="outline-none">
         {quantityAlert}
         <div className="border border-dashed border-black/30 px-6 py-20 text-center">
           <h2 className="font-display text-4xl">Your cart is quiet.</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">Explore the collection and choose a scent to add here.</p>
           <Button render={<Link href="/shop" />} nativeButton={false} className="mt-7 min-h-12 rounded-none bg-[var(--aura-ink)] px-8 text-[var(--aura-ivory)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0">Explore the collection</Button>
         </div>
-      </>
+      </div>
     );
   }
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_26rem]">
+    <div {...holder} className="grid gap-10 outline-none lg:grid-cols-[1fr_26rem]">
       <div>
         {quantityAlert}
         <ul className="space-y-5">
@@ -49,11 +61,11 @@ export function CartPageContent() {
                   <p className="mt-2 text-sm">{formatMoney(line.unitPrice)}</p>
                 </div>
                 <div className="mt-4 flex items-center sm:mt-0">
-                  <Button type="button" variant="outline" size="icon-lg" className="min-h-11 min-w-11 rounded-none border-black/25 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0" aria-label={`Decrease ${line.productName} quantity`} disabled={loading} onClick={() => changeQuantity(line.variantId, line.quantity - 1)}>
+                  <Button type="button" variant="outline" size="icon-lg" className="min-h-11 min-w-11 rounded-none border-black/25 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0 aria-disabled:opacity-50" aria-label={`Decrease ${line.productName} quantity`} disabled={loading} focusableWhenDisabled onClick={() => changeQuantity(line.variantId, line.quantity - 1)}>
                     <HugeiconsIcon icon={MinusSignIcon} strokeWidth={1.8} />
                   </Button>
                   <output className="grid min-h-11 min-w-11 place-items-center" aria-live="polite">{line.quantity}</output>
-                  <Button type="button" variant="outline" size="icon-lg" className="min-h-11 min-w-11 rounded-none border-black/25 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0" aria-label={`Increase ${line.productName} quantity`} disabled={loading || line.quantity >= 10} onClick={() => changeQuantity(line.variantId, line.quantity + 1)}>
+                  <Button type="button" variant="outline" size="icon-lg" className="min-h-11 min-w-11 rounded-none border-black/25 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0 aria-disabled:opacity-50" aria-label={`Increase ${line.productName} quantity`} disabled={loading || line.quantity >= 10} focusableWhenDisabled onClick={() => changeQuantity(line.variantId, line.quantity + 1)}>
                     <HugeiconsIcon icon={Add01Icon} strokeWidth={1.8} />
                   </Button>
                 </div>
@@ -73,7 +85,7 @@ export function CartPageContent() {
           <p className="mt-4 text-xs leading-5 text-[var(--aura-text-muted-on-ivory)]">Tax details are not included in this preview.</p>
         ) : null}
         <div className="mt-5 border-y border-black/20 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em]">How checkout will work</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em]">{cart.checkoutEnabled ? "How checkout works" : "How checkout will work"}</p>
           <ol className="mt-3 grid gap-2 text-sm text-[var(--aura-text-muted-on-ivory)]">
             <li><strong className="text-[var(--aura-ink)]">1.</strong> Sign in with a verified account.</li>
             <li><strong className="text-[var(--aura-ink)]">2.</strong> Confirm your delivery address.</li>

@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import type { CartSnapshot } from "@/lib/cart-store";
 
@@ -17,8 +18,9 @@ type CartContextValue = Readonly<{
   loading: boolean;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
-  refreshCart: () => Promise<void>;
-  addItem: (variantId: string) => Promise<void>;
+  /** `cart` is null while the first load runs, and stays null when it fails. */
+  refreshCart: () => Promise<CartSnapshot>;
+  addItem: (variantId: string, count?: number) => Promise<void>;
   setQuantity: (variantId: string, quantity: number) => Promise<void>;
 }>;
 
@@ -84,7 +86,10 @@ export function CartProvider({
   const refreshCart = useCallback(async () => {
     setLoading(true);
     try {
-      setCart(await requestCart("GET"));
+      const nextCart = await requestCart("GET");
+      shownCartRef.current = nextCart.cartRef;
+      setCart(nextCart);
+      return nextCart;
     } finally {
       setLoading(false);
     }
@@ -130,13 +135,17 @@ export function CartProvider({
   }, []);
 
   const addItem = useCallback(
-    async (variantId: string) => {
-      const currentQuantity =
-        cart?.lines.find((line) => line.variantId === variantId)?.quantity ?? 0;
-      await setQuantity(variantId, Math.min(currentQuantity + 1, 10));
+    async (variantId: string, count = 1) => {
+      // The server stores totals, so an unread cart must be read before adding.
+      const { lines } = cart ?? (await refreshCart());
+      const inCart = lines.find((line) => line.variantId === variantId)?.quantity ?? 0;
+      if (inCart + count > 10) {
+        throw new Error(`Your cart already has ${inCart} of this size. 10 is the most per size.`);
+      }
+      await setQuantity(variantId, inCart + count);
       setDrawerOpen(true);
     },
-    [cart, setQuantity],
+    [cart, refreshCart, setQuantity],
   );
 
   const value = useMemo<CartContextValue>(
@@ -166,13 +175,16 @@ export function useCart(): CartContextValue {
 /**
  * Quantity buttons fire and forget, so failures are kept here and announced.
  * An error belongs to the cart it was raised against: any later cart change
- * (from this control or elsewhere) retires it.
+ * (from this control or elsewhere) retires it. Removing a line also removes the
+ * focused button, so focus moves to `itemsRef`, the element that holds the lines.
  */
 export function useCartQuantityControl(): Readonly<{
+  itemsRef: RefObject<HTMLDivElement | null>;
   changeQuantity: (variantId: string, quantity: number) => void;
   quantityError: string | null;
 }> {
   const { cart, setQuantity } = useCart();
+  const itemsRef = useRef<HTMLDivElement>(null);
   const [failure, setFailure] = useState<
     Readonly<{ cart: CartSnapshot | null; message: string }> | null
   >(null);
@@ -181,13 +193,19 @@ export function useCartQuantityControl(): Readonly<{
       setFailure(null);
       // setQuantity rejects only with errors from requestCart. A renewed cart
       // replaces the snapshot, so its notice is bound to the new one.
-      setQuantity(variantId, quantity).catch((caught: CartRequestError) => {
-        setFailure({ cart: caught.renewedCart ?? cart, message: caught.message });
-      });
+      setQuantity(variantId, quantity).then(
+        () => {
+          if (quantity === 0) itemsRef.current?.focus();
+        },
+        (caught: CartRequestError) => {
+          setFailure({ cart: caught.renewedCart ?? cart, message: caught.message });
+        },
+      );
     },
     [cart, setQuantity],
   );
   return {
+    itemsRef,
     changeQuantity,
     quantityError: failure && failure.cart === cart ? failure.message : null,
   };

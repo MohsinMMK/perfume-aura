@@ -45,6 +45,8 @@ const choiceClass = "relative -mt-px flex min-h-14 gap-3 border border-[var(--au
 const headingClass = "text-xl font-semibold tracking-normal";
 const payClass = `min-h-12 w-full rounded-xl bg-[var(--aura-form-accent)] text-sm font-semibold text-[var(--aura-ink)] hover:bg-white focus-visible:ring-0 aria-disabled:opacity-50 ${focusClass}`;
 
+const checkoutFailure = "Payment could not be opened. Check your connection and try again.";
+
 /** Why payment cannot start yet, or null once the PIN is deliverable. */
 function deliveryBlock(result: PinCheckResult | null, checking: boolean): string | null {
   if (checking) return "Checking delivery to your PIN code.";
@@ -124,6 +126,10 @@ export function CheckoutForm({
     setPaymentOpen(false);
     setFieldError(null);
     requestId.current ??= crypto.randomUUID();
+    const fail = (message: string) => {
+      setError(message);
+      setPending(false);
+    };
     const form = event.currentTarget;
     try {
       const response = await fetch("/api/checkout", {
@@ -151,27 +157,22 @@ export function CheckoutForm({
         (result.code === "CART_CHANGED" || result.code === "CHECKOUT_RESTART")
       ) {
         requestId.current = null;
-        await refreshCart();
-        throw new Error(
-          result.error ?? "Your checkout changed. Review your cart before continuing.",
-        );
+        await refreshCart().catch(() => undefined);
+        return fail(result.error ?? "Your checkout changed. Review your cart before continuing.");
       }
       if (result.code === "ADDRESS_UNAVAILABLE") router.refresh();
       setPaymentOpen(result.code === "CHECKOUT_IN_PROGRESS");
       if (!response.ok) {
         if (result.field && result.error) setFieldError({ field: result.field, message: result.error });
-        throw new Error(result.error ?? "Checkout failed");
+        return fail(result.error ?? checkoutFailure);
       }
-      if (!result.cashfreePaymentSessionId || !result.cashfreeMode) {
-        throw new Error("Cashfree payment session was not returned");
-      }
+      if (!result.cashfreePaymentSessionId || !result.cashfreeMode) return fail(checkoutFailure);
       await openCashfreeCheckout({
         paymentSessionId: result.cashfreePaymentSessionId,
         mode: result.cashfreeMode,
       });
-    } catch (caughtError: unknown) {
-      setError(caughtError instanceof Error ? caughtError.message : "Checkout failed");
-      setPending(false);
+    } catch {
+      fail(checkoutFailure);
     }
   }
 

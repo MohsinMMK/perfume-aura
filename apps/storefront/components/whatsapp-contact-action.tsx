@@ -105,7 +105,7 @@ export function ProductWhatsAppAction({
       rel="noreferrer"
       aria-label={`Buy ${productName} through WhatsApp`}
       onClick={() => captureStorefrontAction("product_purchase", "open_whatsapp")}
-      className="aura-cream-action mt-auto flex min-h-12 w-full items-center justify-between rounded-[var(--aura-radius)] px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] sm:mt-0 sm:hidden"
+      className="aura-cream-action mt-auto flex min-h-12 w-full items-center justify-between rounded-[var(--aura-radius)] px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] sm:mt-0 sm:min-h-14 sm:px-4"
     >
       <span className="font-display text-base tracking-[0.02em]">Buy through WhatsApp</span>
       <span className="flex items-center gap-2 font-display text-sm tracking-[0.03em]">

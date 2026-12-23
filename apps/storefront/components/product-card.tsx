@@ -433,11 +433,12 @@ export function ProductCard({
             <Button
               onClick={handleAddToCart}
               disabled={!canPurchase || loading}
+              focusableWhenDisabled={canPurchase}
               data-added={added ? "true" : "false"}
               aria-label={
                 canPurchase ? "Add to cart" : isSoldOut ? "Sold out" : "Add to cart is not available yet"
               }
-              className="product-card-add-button aura-cream-action pointer-events-auto min-h-11 w-full justify-between rounded-[var(--aura-radius)] px-3 font-display text-sm tracking-[0.03em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] focus-visible:ring-0 disabled:cursor-not-allowed sm:min-h-12 sm:px-4 sm:text-base"
+              className="product-card-add-button aura-cream-action pointer-events-auto min-h-11 w-full justify-between rounded-[var(--aura-radius)] px-3 font-display text-sm tracking-[0.03em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] focus-visible:ring-0 disabled:cursor-not-allowed aria-disabled:opacity-50 sm:min-h-12 sm:px-4 sm:text-base"
             >
               <span>
                 {added

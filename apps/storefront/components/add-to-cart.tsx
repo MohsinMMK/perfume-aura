@@ -15,11 +15,14 @@ import { useCart } from "./cart-provider";
 import { ProductWhatsAppAction } from "./whatsapp-contact-action";
 
 export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>) {
-  const firstVariant = product.variants.find((candidate) => candidate.price) ?? product.variants[0];
+  const firstVariant =
+    product.variants.find((candidate) => candidate.purchasable && candidate.price) ??
+    product.variants.find((candidate) => candidate.price) ??
+    product.variants[0];
   const [variantId, setVariantId] = useState(firstVariant?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const { cart, loading, setDrawerOpen, setQuantity: setCartQuantity } = useCart();
+  const { addItem, loading } = useCart();
   const variant = useMemo(
     () => product.variants.find((candidate) => candidate.id === variantId),
     [product.variants, variantId],
@@ -35,12 +38,9 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
 
   async function submit() {
     if (!variant || !purchasable) return;
-    const currentQuantity =
-      cart?.lines.find((line) => line.variantId === variant.id)?.quantity ?? 0;
     setError(null);
     try {
-      await setCartQuantity(variant.id, Math.min(currentQuantity + quantity, 10));
-      setDrawerOpen(true);
+      await addItem(variant.id, quantity);
     } catch (caughtError: unknown) {
       const message =
         caughtError instanceof Error ? caughtError.message : "Unable to add this item.";
@@ -48,15 +48,19 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
     }
   }
 
+  const whatsAppAction = (
+    <ProductWhatsAppAction
+      productName={product.name}
+      sizeMl={variant?.sizeMl ?? null}
+      quantity={quantity}
+      unitPrice={variant?.price ?? null}
+      totalPrice={addToCartTotal}
+    />
+  );
+
   return (
     <div className="col-span-2 flex h-full min-h-0 flex-col gap-2 text-[var(--aura-ivory)] sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:grid sm:h-auto sm:gap-[var(--aura-gap)]">
-      <ProductWhatsAppAction
-        productName={product.name}
-        sizeMl={variant?.sizeMl ?? null}
-        quantity={quantity}
-        unitPrice={variant?.price ?? null}
-        totalPrice={addToCartTotal}
-      />
+      {whatsAppAction}
       <fieldset>
         <legend className="sr-only">Size</legend>
         <div className="flex flex-wrap gap-[var(--aura-gap)]">
@@ -91,9 +95,10 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
               type="button"
               variant="ghost"
               size="icon-lg"
-              className="min-h-12 min-w-11 rounded-none text-[var(--aura-ivory)] hover:bg-white/10 hover:text-white sm:min-h-14"
+              className="min-h-12 min-w-11 rounded-none text-[var(--aura-ivory)] hover:bg-white/10 hover:text-white aria-disabled:opacity-50 sm:min-h-14"
               aria-label="Decrease quantity"
               disabled={quantity === 1}
+              focusableWhenDisabled
               onClick={() => setQuantity((value) => Math.max(1, value - 1))}
             >
               <HugeiconsIcon icon={MinusSignIcon} strokeWidth={1.8} />
@@ -105,9 +110,10 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
               type="button"
               variant="ghost"
               size="icon-lg"
-              className="min-h-12 min-w-11 rounded-none text-[var(--aura-ivory)] hover:bg-white/10 hover:text-white sm:min-h-14"
+              className="min-h-12 min-w-11 rounded-none text-[var(--aura-ivory)] hover:bg-white/10 hover:text-white aria-disabled:opacity-50 sm:min-h-14"
               aria-label="Increase quantity"
               disabled={quantity === 10}
+              focusableWhenDisabled
               onClick={() => setQuantity((value) => Math.min(10, value + 1))}
             >
               <HugeiconsIcon icon={Add01Icon} strokeWidth={1.8} />
@@ -119,8 +125,9 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
       <Button
         type="button"
         size="lg"
-        className="min-h-12 w-full justify-between rounded-[var(--aura-radius)] bg-[var(--aura-brass)] px-4 font-display text-lg text-[var(--aura-ink)] hover:bg-[var(--aura-ivory)] sm:min-h-[4.75rem] sm:px-6 sm:text-xl lg:text-2xl"
+        className="min-h-12 w-full justify-between rounded-[var(--aura-radius)] bg-[var(--aura-brass)] px-4 font-display text-lg text-[var(--aura-ink)] hover:bg-[var(--aura-ivory)] aria-disabled:opacity-50 sm:min-h-[4.75rem] sm:px-6 sm:text-xl lg:text-2xl"
         disabled={!purchasable || loading}
+        focusableWhenDisabled={purchasable}
         onClick={submit}
         data-floating-action-avoid
       >
@@ -160,18 +167,21 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
         data-product-sticky-bottom
         className="invisible fixed inset-x-0 bottom-0 z-40 bg-transparent px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 opacity-0 sm:hidden"
       >
-        <Button
-          type="button"
-          size="lg"
-          className="min-h-13 w-full justify-between rounded-[var(--aura-radius)] bg-[var(--aura-brass)] px-4 font-display text-lg text-[var(--aura-ink)] hover:bg-[var(--aura-ivory)]"
-          disabled={!purchasable || loading}
-          onClick={submit}
-        >
-          <span>{purchasable ? loading ? "Updating cart…" : "Add to cart" : unavailableLabel}</span>
-          <span aria-live="polite">
-            {addToCartTotal ? formatMoney(addToCartTotal) : "Unpriced"}
-          </span>
-        </Button>
+        {purchasable ? (
+          <Button
+            type="button"
+            size="lg"
+            className="min-h-13 w-full justify-between rounded-[var(--aura-radius)] bg-[var(--aura-brass)] px-4 font-display text-lg text-[var(--aura-ink)] hover:bg-[var(--aura-ivory)] aria-disabled:opacity-50"
+            disabled={loading}
+            focusableWhenDisabled
+            onClick={submit}
+          >
+            <span>{loading ? "Updating cart…" : "Add to cart"}</span>
+            <span aria-live="polite">
+              {addToCartTotal ? formatMoney(addToCartTotal) : "Unpriced"}
+            </span>
+          </Button>
+        ) : whatsAppAction}
       </div>
     </div>
   );
