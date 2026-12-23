@@ -53,6 +53,7 @@ export function ScentFinder({ products }: Readonly<{ products: readonly ScentFin
       </div>
       <aside className="border border-black/20 bg-[#fbf8f2] p-6 lg:sticky lg:top-28 lg:self-start">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#79633e]">Your result</p>
+        <div role="status">
         <h2 className="mt-3 font-display text-3xl">{complete ? recommendations.length ? "Your closest matches." : "No confident match yet." : "Choose one from each row."}</h2>
         {recommendations.length ? (
           <ol className="mt-4 flex flex-col gap-4">
@@ -68,10 +69,11 @@ export function ScentFinder({ products }: Readonly<{ products: readonly ScentFin
         ) : (
           <p className="mt-4 text-sm leading-6 text-[#5f584f]">
             {complete
-              ? "The approved catalog does not yet contain enough matching scent metadata. Browse the collection without a fabricated recommendation."
+              ? "No scent fits all three answers closely enough to recommend. Change an answer, or browse every scent."
               : "Choose one answer from each row to complete your scent direction."}
           </p>
         )}
+        </div>
         <Button render={<Link href="/shop" />} nativeButton={false} className="mt-6 min-h-12 w-full rounded-none" disabled={!complete}>
           Explore the collection
         </Button>
