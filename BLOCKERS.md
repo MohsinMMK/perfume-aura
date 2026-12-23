@@ -121,9 +121,6 @@ Owner decisions that block code:
   The loaded SKUs are provisional, and cost, oil, base, bottle and box counts
   are 0: the owners supply the real ones and link a bottle and box to each
   series size.
-- **Ready bottles added by hand** take no oil, bottle or box off. Right for
-  bottles that arrive filled, wrong for bottles filled in the shop. The owners
-  decide which one they do.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.

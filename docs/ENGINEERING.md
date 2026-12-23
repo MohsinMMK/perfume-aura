@@ -382,6 +382,9 @@ Inventory rules that remain in force:
    Cashfree session, cancel a failed/expired bound intent, and settle an
    independently verified payment. `consumeCheckoutReservations` is owner-only
    support/test plumbing.
+   "Add bottles" sends one key for both kinds: `fillBottlesAhead` and a plain
+   receive each refuse a key the other already recorded, so a retry after a
+   lost answer never adds them twice.
 2. Stock never goes negative. Sales respect `available = on_hand - qty_reserved`.
    Ops sales (`completeOpsSale`) sell finished bottles first, then make the
    shortfall at sale: oil from FIFO `oil_lots` at the product series' share
