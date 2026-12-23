@@ -14,7 +14,7 @@ import {
   SheetTitle,
 } from "@perfume-aura/ui/components/sheet";
 import { formatMoney } from "@/lib/money";
-import { cartDeliveryNote } from "@/lib/order-totals";
+import { CartDelivery } from "./cart-delivery";
 import { CartLineImage } from "./cart-line-image";
 import { CartUnread } from "./cart-unread";
 import { useCart, useCartQuantityControl } from "./cart-provider";
@@ -52,7 +52,7 @@ export function CartDrawer() {
 
         {hasLines ? (
           <SheetFooter className="border-t border-dotted border-black/15 px-5 py-5 sm:px-7">
-            <p className="mb-2 text-sm leading-5 text-[var(--aura-text-muted-on-ivory)]">{cartDeliveryNote}</p>
+            {cart ? <CartDelivery cart={cart} className="mb-3" /> : null}
             <div className="mb-3 flex items-baseline justify-between">
               <span className="text-xs uppercase tracking-[0.18em]">Subtotal</span>
               <strong className="font-display text-3xl">

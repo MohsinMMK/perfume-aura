@@ -1,5 +1,7 @@
 import { commerceSettings, db, eq, isCheckoutTaxTreatment } from "@perfume-aura/db";
+import { approvedDeliveryCharge } from "@perfume-aura/db/delivery-charge";
 import { isPublicCatalogEnabled } from "./catalog-policy";
+import { deliveryFeeText, freeDeliveryFromText } from "./order-totals";
 
 export type ApprovedCommercePolicy = Readonly<{
   flatShippingAmountMinor: number;
@@ -38,8 +40,8 @@ export function commercePolicyIssues(settings: CommercePolicySettings | null | u
     [settings.shippingPolicyApproved, "Shipping policy is not approved"],
     [settings.returnsPolicyApproved, "Returns policy is not approved"],
     [settings.cancellationPolicyApproved, "Cancellation policy is not approved"],
-    [settings.flatShippingAmountMinor === 9_900, "Delivery fee must be ₹99"],
-    [settings.freeShippingThresholdMinor === 99_900, "Free delivery must start at ₹999"],
+    [settings.flatShippingAmountMinor === approvedDeliveryCharge.flatShippingAmountMinor, `Delivery fee must be ${deliveryFeeText}`],
+    [settings.freeShippingThresholdMinor === approvedDeliveryCharge.freeShippingThresholdMinor, `Free delivery must start at ${freeDeliveryFromText}`],
     [settings.supportChannel?.toLowerCase() === "support@perfumeaura.com", "Support channel must be support@perfumeaura.com"],
     [settings.checkoutEnabled, "Checkout is off"],
   ] as const).flatMap(([isMet, issue]) => (isMet ? [] : [issue]));

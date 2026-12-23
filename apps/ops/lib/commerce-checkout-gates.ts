@@ -17,14 +17,16 @@ import {
   sql,
   variantPrices,
 } from "@perfume-aura/db";
+import { approvedDeliveryCharge } from "@perfume-aura/db/delivery-charge";
 import { deliverableServiceabilityCondition } from "./commerce-serviceability";
+import { formatInr } from "./money";
 
 type Reader = Pick<typeof db, "select">;
 
 /** The approved delivery fees and help address; checkout refuses to open with others. */
 export const CHECKOUT_POLICY = {
-  deliveryFeeMinor: 9_900,
-  freeDeliveryFromMinor: 99_900,
+  deliveryFeeMinor: approvedDeliveryCharge.flatShippingAmountMinor,
+  freeDeliveryFromMinor: approvedDeliveryCharge.freeShippingThresholdMinor,
   supportEmail: "support@perfumeaura.com",
 } as const;
 
@@ -69,7 +71,7 @@ export function openingSteps(
       label: "Delivery fee",
       isDone: settings?.flatShippingAmountMinor === CHECKOUT_POLICY.deliveryFeeMinor
         && settings.freeShippingThresholdMinor === CHECKOUT_POLICY.freeDeliveryFromMinor,
-      todo: "Set ₹99 for delivery, free from ₹999.",
+      todo: `Set ${formatInr(CHECKOUT_POLICY.deliveryFeeMinor)} for delivery, free from ${formatInr(CHECKOUT_POLICY.freeDeliveryFromMinor)}.`,
       href: rules,
     },
     {

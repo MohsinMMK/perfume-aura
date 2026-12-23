@@ -4,7 +4,7 @@ import { commercePolicyIssues, resolveApprovedCommercePolicy } from "./commerce-
 
 const approvedSettings = {
   flatShippingAmountMinor: 9_900,
-  freeShippingThresholdMinor: 99_900,
+  freeShippingThresholdMinor: 200_000,
   taxTreatment: "prices_include_approved_tax",
   taxPolicyApproved: true,
   taxApprovalReference: "CA-GST-2026-08-23",
@@ -74,7 +74,7 @@ describe("public commerce policy projection", () => {
       checkoutReleaseApproved: true,
     });
     assert.equal(policy?.flatShippingAmountMinor, 9_900);
-    assert.equal(policy?.freeShippingThresholdMinor, 99_900);
+    assert.equal(policy?.freeShippingThresholdMinor, 200_000);
     assert.equal(policy?.supportChannel, "support@perfumeaura.com");
   });
 });

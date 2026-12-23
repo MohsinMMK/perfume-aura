@@ -157,7 +157,7 @@ blank public names, zero `family_approved_exact_pending`, zero `unresolved`.
 | CART-001 | Proposed | Persist server-authoritative guest carts. | Quantity and current price/availability are revalidated before checkout; client values are never trusted as financial truth. |
 | CART-002 | Proposed | Make empty-cart recovery useful. | Empty cart links to approved products or collections without fabricated recommendations. |
 | CHECK-001 | Accepted | Require a verified customer account when checkout opens. | Visitors may browse and build a cart anonymously, but `/checkout` redirects signed-out visitors to customer sign-in and every new order is linked from the server-verified session. |
-| CHECK-002 | Blocked | Use one authoritative shipping and return policy for the launch delivery area (Telangana, COM-ADR-035). | The implemented public projection remains absent unless both release planes, checkout, every policy approval, ₹99/₹999 values, and the support mailbox match the locked decision. Return creation requires a fully fulfilled delivered order inside seven calendar days. Checkout and the public PIN check serve only active Telangana PIN codes with a courier and their own business-day range, and refuse an address outside Telangana with "We currently deliver within Telangana only." Completion remains blocked until the Telangana PIN list, Shiprocket/own-rider courier, policy, tax, support, and every customer surface are approved and verified. |
+| CHECK-002 | Blocked | Use one authoritative shipping and return policy for the launch delivery area (Telangana, COM-ADR-035). | The implemented public projection remains absent unless both release planes, checkout, every policy approval, ₹99/₹2,000 values, and the support mailbox match the locked decision. Return creation requires a fully fulfilled delivered order inside seven calendar days. Checkout and the public PIN check serve only active Telangana PIN codes with a courier and their own business-day range, and refuse an address outside Telangana with "We currently deliver within Telangana only." Completion remains blocked until the Telangana PIN list, Shiprocket/own-rider courier, policy, tax, support, and every customer surface are approved and verified. |
 | INV-001 | Proposed | Reserve stock atomically. | Reservation cannot exceed available quantity and is created in a transaction with deterministic lock order. |
 | INV-002 | Proposed | Release abandoned reservations. | Expired, cancelled, and failed checkout reservations release exactly once and produce auditable stock events. |
 | ORD-001 | Proposed | Keep customer order lifecycle separate from invoices. | Order records immutable purchase facts; controlled workflow creates or links financial invoice records. |
@@ -240,6 +240,7 @@ reading. Do not silently rewrite a frozen decision cell.
 | COM-ADR-035 | 2026-12-19 | Accepted | Launch delivery within Telangana only, by road through Shiprocket courier partners or the owner's own rider (`manual`). Checkout and the public PIN check serve a PIN only when it is active, in Telangana (`TS`) and has a courier; each PIN carries its own 1–15 business-day range, and the delivery address must be in Telangana. Delhivery and India Post are no longer launch couriers. | No GST registration yet, so no inter-state supply; Cashfree prepaid UPI only, no COD. The PIN list is built from the India Post All India Pincode Directory (data.gov.in, GODL-India) filtered by state, never by the `50` prefix, then reviewed and imported in Ops. The database admits every state code, so widening the area is one constant change plus a new decision, with no migration. |
 | COM-ADR-036 | 2026-12-23 | Accepted | Change main-list retail prices only: rows 1–16 (premium) to ₹700/₹1,000/₹1,500 for 30/50/100 ml, and rows 17–94 to ₹480/₹680 for 30/50 ml with 100 ml unchanged at ₹1,200. Signature prices do not change. | The owners sent the premium prices in the owners' group and the project owner set the other two on 2026-12-23. This replaces only the main-list retail prices in COM-ADR-032; names, sizes, legal, import, publication, checkout and release gates are unchanged. |
 | COM-ADR-037 | 2026-12-23 | Accepted | Make Ops the one place to change a bottle's price. An owner's confirmed save sets one amount for the website, shop sales and new invoices, and counts as the price approval; staff cannot change prices. `launch-variants.csv` gives only the starting prices, and no import or load may overwrite a price already in Ops. | The project owner asked for the client to change prices without an engineer and for Ops and the website always to match. The website follows Ops only once `STOREFRONT_OPS_PRICES` is on, which needs its own approval; legal, media, content, publication, checkout and release gates are unchanged. |
+| COM-ADR-038 | 2026-12-23 | Accepted | Keep delivery at ₹99 and make it free from ₹2,000 of products (was ₹999). An order of exactly ₹2,000 is free. The cart shows how much more to add for free delivery once checkout is open. | The project owner accepted the ₹99 charge and set the new limit after the owners saw the cost per order. Both amounts live in one shared file, `packages/db/src/delivery-charge.ts`, read by Ops and the website; changing them needs a release. Policy, checkout and release gates are unchanged. |
 
 Field-level supersession rules: COM-ADR-027 replaces only COM-ADR-023's
 temporary `shop.perfumeaura.com` staging-domain field. COM-ADR-023's separate
@@ -261,10 +262,11 @@ legal, import, publication, checkout, or release gate.
 COM-ADR-036 replaces only the main-list retail prices in COM-ADR-032.
 COM-ADR-037 changes where prices are edited, not any amount in COM-ADR-032 or
 COM-ADR-036.
+COM-ADR-038 replaces only COM-ADR-030's ₹999 free-delivery limit.
 COM-ADR-035 replaces only COM-ADR-010's India-wide delivery reach for launch,
 and COM-ADR-030's Delhivery/India Post couriers and fixed 3–7 business-day
 estimate. COM-ADR-010's INR market and planning facts, and COM-ADR-030's
-₹99/₹999 shipping, returns, cancellation, and support values, remain accepted.
+₹99 delivery fee, returns, cancellation, and support values, remain accepted.
 
 ### Outstanding owner/legal inputs
 
@@ -274,7 +276,7 @@ Accepted scope does not make catalog rows sale-ready. These facts remain require
 - **COM-ADR-016 / 018–021 / 032 / 033 mappings:** 79 main-list rows now have owner-approved title-reference strings and 15 are explicitly `not_applicable_unknown`. Exact rows, evidence metadata, and reasons are recorded in [`REFERENCE.md`](REFERENCE.md#main-list-mapping-register) and the [B03 reconciliation packet](review-packets/2026-08-29-b03-49-name-reconciliation.md). `main_list:37`, `main_list:74`, and `main_list:87` retain explicit evidence gaps; `main_list:35` retains Ulta only as labeled strongest-available retailer evidence. All 20 Signature names have mapping not applicable. No unsupported brand may silently replace an Unknown name.
 - **COM-ADR-022 bottle/packaging surface:** designer and inspired-reference names stay disabled on bottle labels and packaging until separate owner approval and India-counsel approval for that surface. This product policy is not legal clearance.
 - **COM-ADR-032 variant prices:** all 322 source variants have owner-supplied retail prices. SKU, cost, opening stock, reorder level, media, content, legal approval, import, and publication remain unresolved. No 10 ml row is sellable or publishable.
-- **COM-ADR-030 provider and policy inputs:** Cashfree merchant approval, Google credentials, SMTP, and dated professional/owner evidence remain required. The operating values are locked at ₹99 shipping below ₹999, free shipping from ₹999, active Telangana PIN codes with a Shiprocket or own-rider courier and a per-PIN 1–15 business-day range (COM-ADR-035), seven-day unopened returns, damaged/wrong-item support, cancellation only before dispatch, and `support@perfumeaura.com`; locking these values is not professional approval.
+- **COM-ADR-030 provider and policy inputs:** Cashfree merchant approval, Google credentials, SMTP, and dated professional/owner evidence remain required. The operating values are locked at ₹99 shipping below ₹2,000, free shipping from ₹2,000 (COM-ADR-038), active Telangana PIN codes with a Shiprocket or own-rider courier and a per-PIN 1–15 business-day range (COM-ADR-035), seven-day unopened returns, damaged/wrong-item support, cancellation only before dispatch, and `support@perfumeaura.com`; locking these values is not professional approval.
 - **COM-ADR-010 product/variant data:** INR retail price and cost, SKU, optional barcode, opening stock count, reorder level, audience, family, notes, occasion, season, intensity, concentration, longevity guidance, sillage, ingredients, usage, and approved images.
 - **COM-ADR-010 policy data:** courier, PIN-code/serviceability rules, delivery fee, free-shipping threshold, delivery estimate, returns, cancellations, tax treatment, and support channel.
 - **COM-ADR-030 provider gate:** Cashfree prepaid UPI is selected and COD is excluded. Cashfree merchant KYC, sandbox access, account-specific fees, approved UPI intent/QR methods, webhook credentials, refund operations, and production activation still require owner/provider evidence. Google Pay is presented only when supported inside the Cashfree UPI flow. Razorpay, direct Google Pay integration, manual bank transfer, and COD are not approved substitutes.
@@ -639,7 +641,7 @@ slides plus editorial studies.
   the owner approves their text and sets `STOREFRONT_POLICIES_PUBLISHED=true`
   with `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the runtime env. Then
   they render the Telangana-only text in `lib/policy-content.ts`, including
-  ₹99/₹999. `/contact` adds the operator, email and Grievance Officer.
+  ₹99/₹2,000. `/contact` adds the operator, email and Grievance Officer.
   Publication is separate from checkout: Cashfree reviews these pages before
   approval, and checkout keeps its own flags and DB approvals
   ([Operating policies](#operating-policies)). Publishing is not counsel or CA
@@ -928,7 +930,7 @@ truthful, accepted checkout/shipping/tax/returns. Submission never guarantees ra
 ## Operating policies
 
 This register is locked fail-closed and is **not an approval**. Every evidence
-row below is still Pending. Locked ₹99/₹999, per-PIN delivery-day, seven-day return, and
+row below is still Pending. Locked ₹99/₹2,000, per-PIN delivery-day, seven-day return, and
 `support@perfumeaura.com` values are implementation inputs, not CA, counsel, or
 owner sign-off.
 
@@ -988,7 +990,7 @@ unless the separate surface approvals in `docs/COMMERCE.md` are complete.
 | Own-rider (`manual`) delivery process for Telangana PIN codes | Pending | Locked |
 | Reviewed Telangana PIN list from the India Post directory (GODL-India) | Pending | Locked |
 | PIN-code delivery estimates | Pending | Locked |
-| Flat shipping fee and free-shipping threshold | Pending | Locked |
+| Flat shipping fee and free-shipping threshold | COM-ADR-038, project owner, 2026-12-23 | ₹99, free from ₹2,000; still to be saved in Ops |
 | Tax treatment | Pending | Locked |
 | Returns policy | Pending | Locked |
 | Cancellation policy | Pending | Locked |
@@ -1001,7 +1003,7 @@ Deactivation replaces deletion so prior operating decisions remain auditable.
 
 The storefront reads these values through one fail-closed policy projection.
 It emits no shipping, cancellation, or return promise unless both storefront
-release planes, checkout, every approval field, ₹99/₹999, and
+release planes, checkout, every approval field, ₹99/₹2,000, and
 `support@perfumeaura.com` match this register. The implemented customer return
 path also requires a recorded delivery inside the locked seven-day window;
 these controls do not convert pending professional or owner evidence into

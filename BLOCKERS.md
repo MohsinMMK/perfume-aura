@@ -109,10 +109,15 @@ Built, waiting on a provider or an account:
 
 Owner decisions that block code:
 
-- **CA confirmation of no-GST selling (launch-critical).** Checkout can
-  open with "No tax collected" (`0025` is live), but Ops still needs the
-  approval ticked with the CA's reference. Do not tick it without the CA's
-  answer, and do not choose "included in listed prices" to get past it.
+- **Record the CA's answer (launch-critical).** The project owner said on
+  2026-12-23 that the CA's part is done. Ops → Website settings still needs "No
+  tax is charged", the approval, and who confirmed it and when. Do not choose
+  "Prices already include tax" to get past it.
+- **Save the delivery fee in Ops:** ₹99, free from ₹2,000 (COM-ADR-038), in
+  Website settings. Checkout refuses to open with other amounts.
+- **New perfumes and lower prices:** on 2026-11-26 the owners asked for newly
+  launched perfumes to be added and some prices lowered. No list is on file, and
+  the prices set on 2026-12-23 may already cover the second part. Ask them.
 - **Real stock details in Ops.** The website shows Ops prices (COM-ADR-037,
   live since 2026-12-23), so a price the owner saves in Ops changes the website.
   The loaded SKUs are provisional, and cost, oil, base, bottle and box counts

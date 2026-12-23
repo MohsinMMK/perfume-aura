@@ -68,7 +68,7 @@ import {
   uploadProductPhoto,
 } from "@/lib/commerce-catalog";
 import { CommerceRefusal, runCommerceChange, runCommerceChangeFor } from "@/lib/commerce-refusal";
-import { rupeesToPaise } from "@/lib/money";
+import { formatInr, rupeesToPaise } from "@/lib/money";
 import {
   parcelReceivedSchema,
   readParcelReceivedForm,
@@ -1264,7 +1264,7 @@ const settingsSchema = z
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["checkoutEnabled"],
-        message: "To turn checkout on, tick every approval, and use ₹99 delivery, free delivery from ₹999 and support@perfumeaura.com.",
+        message: `To turn checkout on, tick every approval, and use ${formatInr(CHECKOUT_POLICY.deliveryFeeMinor)} delivery, free delivery from ${formatInr(CHECKOUT_POLICY.freeDeliveryFromMinor)} and ${CHECKOUT_POLICY.supportEmail}.`,
       });
     }
   });
