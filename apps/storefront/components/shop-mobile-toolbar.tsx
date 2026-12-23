@@ -189,7 +189,7 @@ export function ShopMobileToolbar({
           placeholder="Search perfumes"
           autoComplete="off"
           enterKeyHint="search"
-          className="aura-mobile-search-field h-11 min-w-0 flex-1 rounded-l-[var(--aura-radius)] border border-r-0 border-[color:var(--aura-rule)] bg-[var(--aura-ink)] px-3 text-base text-[var(--aura-ivory)] outline-none placeholder:text-[var(--aura-text-muted-on-ink)] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)]"
+          className="aura-mobile-search-field h-11 min-w-0 flex-1 rounded-l-[var(--aura-radius)] border border-r-0 border-[color:var(--aura-rule)] bg-[var(--aura-ink)] px-3 text-base text-[var(--aura-ivory)] outline-none placeholder:text-[var(--aura-text-muted-on-ink)] focus-visible:z-10 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)]"
         />
         <Button
           type="submit"
