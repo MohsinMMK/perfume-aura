@@ -10,6 +10,7 @@ import {
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { SortHeader, type SortLinks } from "@/components/navigation/sort-header";
 import { StatusText } from "@/components/astryx/status-text";
 import { formatBusinessDate } from "@/lib/business-date";
 import type { InvoiceListItem, UnpaidInvoiceItem } from "@/lib/invoice-reads";
@@ -48,9 +49,12 @@ function InvoiceLink({ invoice }: { invoice: InvoiceListItem }) {
 export function InvoiceTable({
   invoices,
   showCustomer = true,
+  links,
 }: {
   invoices: readonly InvoiceListItem[];
   showCustomer?: boolean;
+  /** Given only where the whole list can be ordered. */
+  links?: SortLinks;
 }) {
   return (
     <>
@@ -58,12 +62,26 @@ export function InvoiceTable({
         <Table hasHover>
           <TableHeader>
             <TableRow isHeaderRow>
-              <TableHeaderCell>Invoice</TableHeaderCell>
-              {showCustomer ? <TableHeaderCell>Customer</TableHeaderCell> : null}
-              <TableHeaderCell>Date</TableHeaderCell>
-              <TableHeaderCell className="text-right">Total</TableHeaderCell>
-              <TableHeaderCell className="text-right">Paid</TableHeaderCell>
-              <TableHeaderCell className="text-right">Left to pay</TableHeaderCell>
+              <SortHeader links={links} sortKey="number" first="descending">
+                Invoice
+              </SortHeader>
+              {showCustomer ? (
+                <SortHeader links={links} sortKey="customer">
+                  Customer
+                </SortHeader>
+              ) : null}
+              <SortHeader links={links} sortKey="date" first="descending">
+                Date
+              </SortHeader>
+              <SortHeader links={links} sortKey="total" first="descending" className="text-right">
+                Total
+              </SortHeader>
+              <SortHeader links={links} sortKey="paid" first="descending" className="text-right">
+                Paid
+              </SortHeader>
+              <SortHeader links={links} sortKey="left" first="descending" className="text-right">
+                Left to pay
+              </SortHeader>
               <TableHeaderCell>Status</TableHeaderCell>
             </TableRow>
           </TableHeader>
@@ -120,19 +138,33 @@ export function InvoiceTable({
 }
 
 /** Who owes what, and for how long. */
-export function UnpaidInvoiceTable({ invoices }: { invoices: readonly UnpaidInvoiceItem[] }) {
+export function UnpaidInvoiceTable({
+  invoices,
+  links,
+}: {
+  invoices: readonly UnpaidInvoiceItem[];
+  links: SortLinks;
+}) {
   return (
     <>
       <div className="hidden md:block">
         <Table hasHover>
           <TableHeader>
             <TableRow isHeaderRow>
-              <TableHeaderCell>Customer</TableHeaderCell>
+              <SortHeader links={links} sortKey="customer">
+                Customer
+              </SortHeader>
               <TableHeaderCell>Invoice</TableHeaderCell>
-              <TableHeaderCell>Due</TableHeaderCell>
+              <SortHeader links={links} sortKey="due">
+                Due
+              </SortHeader>
               <TableHeaderCell className="text-right">Late</TableHeaderCell>
-              <TableHeaderCell className="text-right">Total</TableHeaderCell>
-              <TableHeaderCell className="text-right">Left to pay</TableHeaderCell>
+              <SortHeader links={links} sortKey="total" first="descending" className="text-right">
+                Total
+              </SortHeader>
+              <SortHeader links={links} sortKey="left" first="descending" className="text-right">
+                Left to pay
+              </SortHeader>
             </TableRow>
           </TableHeader>
           <TableBody>

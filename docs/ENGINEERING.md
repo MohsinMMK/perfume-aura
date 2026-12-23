@@ -152,6 +152,11 @@ Ops (Astryx):
   `useSaveKeys` (`components/astryx/form-dialog.tsx`), never from their own
   state. The dialog keeps the key after a lost answer, even when it is closed
   and opened again, and drops it only once the save is known to have worked.
+- Sorted lists take `?sort=key` or `?sort=-key`, read by `parseSort`
+  (`lib/table-sort.ts`) against that list's allowed keys and turned into SQL by
+  `sortOrder` (`lib/sort-order.ts`); headings are `navigation/sort-header.tsx`.
+  An unknown key, or an amount the person may not see, falls back to the list's
+  usual order.
 - Lists searched by a customer's name, phone or email (online orders, invoices,
   customers) go through `lib/private-search.ts`: the words stay in a 10-minute
   httpOnly cookie and the address carries only `search=1`.
@@ -190,8 +195,19 @@ Never use Vercel deploy skills.
 - `correctOil` records a count, a spill or a test, spread over the purchases
   with one movement each. It is refused when the record moved since the person
   looked, below what is held, or above what was ever added.
-- `createCustomer` refuses a phone another customer already has, however it is
-  spelled, unless the person confirms with `allowSharedPhone`.
+- `createCustomer`, and `updateCustomer` when the phone changes, refuse a phone
+  another customer already has, however it is spelled, unless the person
+  confirms with `allowSharedPhone`.
+- `fillBottlesAhead` turns oil, base, empty bottles and boxes into ready bottles
+  in one transaction, by the same recipe a sale uses. Bottles bought already
+  filled go through `applyMovement` and take nothing off the materials.
+- `loadBottleMaterialCosts` works out what one bottle's materials cost, at the
+  average paid over purchases with a price, and names what has none. It is shown
+  to people who may see cost and never changes the cost typed for a size, which
+  is what sales and profit use.
+- Website buyers under Customers are read from paid orders
+  (`apps/ops/lib/website-buyers.ts`), one row per account or guest email. They
+  are not copied into `customers`, and the tab shows no amounts.
 - `upsertSeriesSize` with `isNew` refuses a size the series already has. A sale
   or an issued invoice totalling ₹0 is refused.
 - Repo migrations: `0000`–`0026` (27 files). What production has applied is in

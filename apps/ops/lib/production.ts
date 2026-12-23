@@ -11,6 +11,7 @@ import {
   db,
   DomainError,
   eq,
+  loadBottleMaterialCosts,
   loadVariantCapacity,
   products,
   productSeries,
@@ -20,6 +21,7 @@ import {
   updateProductSeries,
   updateSupplyItem,
   upsertSeriesSize,
+  type BottleMaterialCost,
 } from "@perfume-aura/db";
 import {
   adjustSupplySchema,
@@ -245,6 +247,14 @@ export type VariantCapacityRow = {
 };
 
 const variantIdsSchema = z.array(z.string().uuid()).max(200);
+
+/** What the materials in one bottle cost, by size; only for people who may see cost. */
+export async function listBottleMaterialCosts(
+  variantIds: readonly string[],
+): Promise<Record<string, BottleMaterialCost>> {
+  await requireCapability("stock.view-cost");
+  return Object.fromEntries(await loadBottleMaterialCosts(variantIdsSchema.parse(variantIds)));
+}
 
 export async function listVariantCapacity(
   variantIds: readonly string[],

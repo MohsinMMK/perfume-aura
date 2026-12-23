@@ -25,6 +25,7 @@ describe("series and supplies integration", () => {
     schema = await import("./schema/index");
     production = await import("./production");
     ({ receiveOilLot } = await import("./oil-inventory"));
+    await (await import("./seed")).seedMainLocation();
     ({ DomainError } = await import("./domain-errors"));
   });
 
@@ -248,6 +249,42 @@ describe("series and supplies integration", () => {
     assert.equal(await seriesOf(), seriesId);
   });
 
+  it("works out what one bottle costs from what was paid", async () => {
+    const suffix = randomUUID();
+    const supply = async (kind: "bottle" | "box", purchases: [quantity: number, cents: number | undefined][]) => {
+      const { supplyId } = await production.createSupplyItem({ kind, name: `Priced ${kind} ${suffix}`, sizeMl: 50, reorderLevel: 0 });
+      for (const [quantity, totalCostCents] of purchases) {
+        await production.receiveSupply({ supplyId, quantity, totalCostCents, idempotencyKey: randomUUID() });
+      }
+      return supplyId;
+    };
+    const { seriesId } = await production.createProductSeries({
+      name: `Priced ${suffix}`, slug: `priced-${suffix}`, oilConcentrationPercent: 100, oilReorderLevelMl: 0,
+    });
+    // 10 bottles at 20 rupees and 30 at 40 average 35; the unpriced 5 do not count.
+    const bottleSupplyId = await supply("bottle", [[10, 200_00], [30, 1_200_00], [5, undefined]]);
+    const boxSupplyId = await supply("box", [[10, undefined]]);
+    await production.upsertSeriesSize({
+      actorUserId: null, seriesId, sizeMl: 50, defaultRetailCents: 0, bottleSupplyId, boxSupplyId, isActive: true,
+    });
+    const { productId, variantIds: [sizeId, otherId] } = await production.createSeriesProduct({
+      actorUserId: null, name: `Priced ${suffix}`, slug: `priced-${suffix}`, seriesId,
+      variants: [50, 30].map((sizeMl) => ({ sizeMl, sku: `PR-${sizeMl}-${suffix}`, retailCents: 0, costCents: 0, reorderLevel: 0 })),
+    });
+    assert.ok(sizeId && otherId);
+    const cost = async () => {
+      const costs = await production.loadBottleMaterialCosts([sizeId, otherId]);
+      assert.equal(costs.has(otherId), false);
+      return costs.get(sizeId);
+    };
+    assert.deepEqual(await cost(), { costCents: null, unpriced: ["Oil", `Priced box ${suffix}`] });
+
+    await production.receiveSupply({ supplyId: boxSupplyId, quantity: 10, totalCostCents: 50_00, idempotencyKey: randomUUID() });
+    await receiveOilLot({ productId, kgBottles: 1, containerMl: 1_000, totalCostCents: 3_000_00, idempotencyKey: randomUUID() });
+    // 50 ml of oil at 3 rupees, a bottle at 35 and a box at 5.
+    assert.deepEqual(await cost(), { costCents: 190_00, unpriced: [] });
+  });
+
   it("counts bottles the shelf can still make and names what blocks the rest", async () => {
     const suffix = randomUUID();
     const [base] = await db
@@ -315,5 +352,39 @@ describe("series and supplies integration", () => {
     });
     assert.equal(capacity.get(unlisted)?.canMake, 0);
     assert.match(capacity.get(unlisted)?.blocker ?? "", /no 50 ml size/);
+
+    // Filling two ahead takes their oil, base and packaging, once per key.
+    const key = randomUUID();
+    const fill = (quantity: number, idempotencyKey: string = randomUUID(), variantId = made) =>
+      production.fillBottlesAhead({ variantId, quantity, idempotencyKey });
+    const [first, again] = await Promise.all([fill(2, key), fill(2, key)]);
+    assert.deepEqual([first.quantityAfter, again.quantityAfter], [2, 2]);
+    assert.deepEqual([first.idempotent, again.idempotent].sort(), [false, true]);
+    await assert.rejects(() => fill(1, key), hasCode("IDEMPOTENCY_CONFLICT"));
+    const after = await production.loadVariantCapacity([made]);
+    assert.equal(after.get(made)?.canMake, 1);
+    const used = await db
+      .select({ type: schema.oilMovements.type, ml: schema.oilMovements.quantityDeltaMl })
+      .from(schema.oilMovements)
+      .where(eq(schema.oilMovements.refId, key));
+    assert.deepEqual(used, [{ type: "sale", ml: -100 }]);
+    const packaging = await db
+      .select({ ml: schema.supplyMovements.quantityDelta, refType: schema.supplyMovements.refType })
+      .from(schema.supplyMovements)
+      .where(eq(schema.supplyMovements.refId, key))
+      .orderBy(schema.supplyMovements.quantityDelta);
+    assert.deepEqual(packaging, [
+      { ml: -100, refType: "bottle_fill" },
+      { ml: -2, refType: "bottle_fill" },
+    ]);
+    // Short of empty bottles: nothing at all is taken.
+    await assert.rejects(() => fill(2), hasCode("INSUFFICIENT_SUPPLIES"));
+    assert.equal((await production.loadVariantCapacity([made])).get(made)?.canMake, 1);
+    await assert.rejects(() => fill(1, randomUUID(), unlisted), hasCode("INVALID_STATE"));
+    const [shelf] = await db
+      .select({ onHand: schema.productVariants.quantityOnHand })
+      .from(schema.productVariants)
+      .where(eq(schema.productVariants.id, made));
+    assert.equal(shelf?.onHand, 2);
   });
 });

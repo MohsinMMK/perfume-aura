@@ -27,6 +27,7 @@ import {
 } from "@/lib/oil-reads";
 import { hasOpsCapability } from "@/lib/ops-access";
 import type { PaginatedResult } from "@/lib/pagination";
+import type { Sort } from "@/lib/table-sort";
 import { requireCapability } from "@/lib/session";
 import { revalidateStockPages } from "@/lib/stock-revalidation";
 import { logError } from "@/lib/log-error";
@@ -39,7 +40,7 @@ export async function getOilOverview(): Promise<OilOverview> {
 }
 
 export async function listOilPerfumes(
-  options: PageOptions & { filter: OilFilter; q?: string },
+  options: PageOptions & { filter: OilFilter; q?: string; sort?: Sort<"oil"> },
 ): Promise<PaginatedResult<OilPerfumeRow>> {
   await requireCapability("stock.view");
   return readOilPerfumes(options);

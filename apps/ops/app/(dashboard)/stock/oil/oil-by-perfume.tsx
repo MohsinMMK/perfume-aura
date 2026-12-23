@@ -20,6 +20,7 @@ import { SectionCard } from "@/components/astryx/section-card";
 import { StatusText } from "@/components/astryx/status-text";
 import { FormField } from "@/components/form-field";
 import { FilterTabs } from "@/components/navigation/filter-tabs";
+import { SortHeader, type SortLinks } from "@/components/navigation/sort-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import { OilCorrectForm } from "@/components/stock/oil-correct-form";
 import { ReceiveOilForm } from "@/components/stock/receive-oil-form";
@@ -58,9 +59,10 @@ type Props = RowAccess & {
   result: PaginatedResult<OilPerfumeRow>;
   filter: OilFilter;
   q: string;
+  sort: string | undefined;
 };
 
-export function OilByPerfume({ result, filter, q, ...access }: Props) {
+export function OilByPerfume({ result, filter, q, sort, ...access }: Props) {
   const filterParam = filter === "with" ? undefined : filter;
   const search = q || undefined;
   return (
@@ -78,11 +80,13 @@ export function OilByPerfume({ result, filter, q, ...access }: Props) {
             href: paginationHref(PATH, 1, {
               filter: value === "with" ? undefined : value,
               q: search,
+              sort,
             }),
           }))}
         />
         <Form action={PATH} role="search">
           {filterParam ? <input type="hidden" name="filter" value={filterParam} /> : null}
+          {sort ? <input type="hidden" name="sort" value={sort} /> : null}
           <HStack gap={2} align="end" wrap="wrap">
             <FormField
               key={q}
@@ -100,7 +104,11 @@ export function OilByPerfume({ result, filter, q, ...access }: Props) {
         <NothingFound filter={filter} q={q} />
       ) : (
         <>
-          <PerfumeTable rows={result.items} access={access} />
+          <PerfumeTable
+            rows={result.items}
+            access={access}
+            links={{ pathname: PATH, search: { filter: filterParam, q: search }, sort }}
+          />
           <PerfumeList rows={result.items} access={access} />
         </>
       )}
@@ -109,7 +117,7 @@ export function OilByPerfume({ result, filter, q, ...access }: Props) {
         page={result.page}
         totalPages={result.totalPages}
         total={result.total}
-        search={{ filter: filterParam, q: search }}
+        search={{ filter: filterParam, q: search, sort }}
       />
     </SectionCard>
   );
@@ -134,15 +142,29 @@ function NothingFound({ filter, q }: { filter: OilFilter; q: string }) {
   );
 }
 
-function PerfumeTable({ rows, access }: { rows: OilPerfumeRow[]; access: RowAccess }) {
+function PerfumeTable({
+  rows,
+  access,
+  links,
+}: {
+  rows: OilPerfumeRow[];
+  access: RowAccess;
+  links: SortLinks;
+}) {
   return (
     <div className="hidden md:block">
       <Table hasHover>
         <TableHeader>
           <TableRow isHeaderRow>
-            <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
-            <TableHeaderCell className="w-52 min-w-44">Left</TableHeaderCell>
-            <TableHeaderCell className="w-32 text-right">Used in 30 days</TableHeaderCell>
+            <SortHeader links={links} sortKey="name" className="min-w-40">
+              Perfume
+            </SortHeader>
+            <SortHeader links={links} sortKey="left" first="descending" className="w-52 min-w-44">
+              Left
+            </SortHeader>
+            <SortHeader links={links} sortKey="used" first="descending" className="w-36 text-right">
+              Used in 30 days
+            </SortHeader>
             <TableHeaderCell className="w-36">Lasts</TableHeaderCell>
             <TableHeaderCell className="w-32 text-right">Can make</TableHeaderCell>
             <TableHeaderCell className="w-32">Status</TableHeaderCell>

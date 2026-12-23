@@ -33,6 +33,8 @@ import {
   parsePage,
   type PaginatedResult,
 } from "@/lib/pagination";
+import { sortOrder } from "@/lib/sort-order";
+import type { Sort } from "@/lib/table-sort";
 import { logError } from "@/lib/log-error";
 
 export type PaymentListItem = {
@@ -66,6 +68,7 @@ function revalidatePaymentPaths(invoiceId: string) {
 export async function listPayments(opts?: {
   invoiceId?: string;
   method?: PaymentMethod;
+  sort?: Sort<"payments">;
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedResult<PaymentListItem>> {
@@ -98,6 +101,11 @@ export async function listPayments(opts?: {
       .leftJoin(customers, eq(customers.id, payments.customerId))
       .where(where)
       .orderBy(
+        ...sortOrder(opts?.sort, {
+          date: payments.paidAt,
+          customer: customers.name,
+          amount: payments.amountCents,
+        }),
         desc(payments.paidAt),
         desc(payments.createdAt),
         desc(payments.id),

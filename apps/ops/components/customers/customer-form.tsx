@@ -87,6 +87,7 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
           : await updateCustomerAction({
               ...payload,
               customerId: customerId!,
+              allowSharedPhone: allowSharedPhone.current,
             });
       if (!result.ok) {
         if (result.phoneMatches) setPhoneMatches(result.phoneMatches);
@@ -164,7 +165,11 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
           {phoneMatches.length > 0 ? (
             <PhoneMatch
               matches={phoneMatches}
-              onUse={(customer) => router.push(`/customers/${customer.id}`)}
+              isEditing={mode === "edit"}
+              onUse={(customer) => {
+                dialog?.close();
+                router.push(`/customers/${customer.id}`);
+              }}
               onSeparate={saveSeparately}
               isPending={pending}
             />

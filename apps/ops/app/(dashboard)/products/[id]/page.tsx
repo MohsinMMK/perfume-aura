@@ -15,7 +15,11 @@ import { safeDbQuery } from "@/lib/db-safe";
 import { formatQty } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
 import type { PerfumeActivity } from "@/lib/perfume-summary";
-import { listActiveSeriesOptions, listVariantCapacity } from "@/lib/production";
+import {
+  listActiveSeriesOptions,
+  listBottleMaterialCosts,
+  listVariantCapacity,
+} from "@/lib/production";
 import { getPerfumeActivity, getProduct, type ProductDetail } from "@/lib/products";
 import { requireCapability } from "@/lib/session";
 import { statusWord } from "@/lib/status-words";
@@ -27,16 +31,18 @@ export const dynamic = "force-dynamic";
 
 const crumbs = (name: string) => [{ label: "Perfumes", href: "/products" }, { label: name }];
 
-async function loadPerfume(id: string) {
+async function loadPerfume(id: string, canViewCost: boolean) {
   const product = await getProduct(id);
   if (!product) return null;
-  const [capacity, seriesOptions, activity, website] = await Promise.all([
-    listVariantCapacity(product.variants.map((size) => size.id)),
+  const sizeIds = product.variants.map((size) => size.id);
+  const [capacity, materialCosts, seriesOptions, activity, website] = await Promise.all([
+    listVariantCapacity(sizeIds),
+    canViewCost ? listBottleMaterialCosts(sizeIds) : {},
     listActiveSeriesOptions(),
     getPerfumeActivity(id),
     readWebsiteState(id),
   ]);
-  return { product, capacity, seriesOptions, activity, website };
+  return { product, capacity, materialCosts, seriesOptions, activity, website };
 }
 
 export default async function PerfumePage({ params }: { params: Promise<{ id: string }> }) {
@@ -45,7 +51,7 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
   const can = (capability: Parameters<typeof hasOpsCapability>[1]) =>
     hasOpsCapability(session.user.role, capability);
   const { id } = await params;
-  const loaded = await safeDbQuery(() => loadPerfume(id));
+  const loaded = await safeDbQuery(() => loadPerfume(id, can("stock.view-cost")));
   if (loaded.error) {
     return (
       <VStack gap={6} className="mx-auto w-full max-w-6xl">
@@ -55,7 +61,7 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
     );
   }
   if (!loaded.data) notFound();
-  const { product, capacity, seriesOptions, activity, website } = loaded.data;
+  const { product, capacity, materialCosts, seriesOptions, activity, website } = loaded.data;
   const canManage = can("catalog.manage-commercials");
   const isInSeries = product.seriesId !== null;
 
@@ -119,6 +125,7 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
       <SizeTable
         product={product}
         capacity={capacity}
+        materialCosts={materialCosts}
         access={{
           canAdd: can("stock.receive"),
           canCorrect: can("stock.adjust"),

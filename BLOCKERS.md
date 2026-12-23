@@ -88,10 +88,7 @@ wallets or submit KYC. These steps are yours.
 
 Fixes that need no owner input, in order:
 
-- **Ops overhaul, still to do:** filling bottles ahead of sale, sortable
-  tables, real cost per bottle, photo upload, website buyers in Customers, a QR
-  code for setting up the authenticator app, and asking about a repeated phone
-  when an existing customer is edited.
+- **Ops overhaul, still to do:** uploading perfume photos from Ops.
 - **Account sign-in extras (optional):** one-time email codes would use Better
   Auth's bundled email-OTP plugin and need a mail provider first (§2).
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until

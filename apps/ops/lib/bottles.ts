@@ -33,6 +33,8 @@ import {
   parsePage,
   type PaginatedResult,
 } from "./pagination";
+import { sortOrder } from "./sort-order";
+import type { Sort } from "./table-sort";
 
 export type BottleFilter = "all" | "in" | "low";
 
@@ -103,6 +105,7 @@ export async function soldBySize(variantIds: readonly string[]): Promise<Map<str
 export async function readBottles(filter: {
   q?: string;
   show?: BottleFilter;
+  sort?: Sort<"bottles">;
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedResult<BottleRow>> {
@@ -136,7 +139,22 @@ export async function readBottles(filter: {
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))
       .where(where)
-      .orderBy(asc(products.name), asc(productVariants.sizeMl), asc(productVariants.id))
+      .orderBy(
+        ...sortOrder(filter.sort, {
+          name: products.name,
+          size: productVariants.sizeMl,
+          stock: productVariants.quantityOnHand,
+          sold: sql`(
+            select coalesce(-sum(${stockMovements.quantityDelta}), 0) from ${stockMovements}
+            where ${stockMovements.variantId} = ${productVariants.id}
+              and ${stockMovements.type} = 'sale'
+              and ${stockMovements.createdAt} >= ${businessPeriodBounds(SOLD_PERIOD_DAYS).from}
+          )`,
+        }),
+        asc(products.name),
+        asc(productVariants.sizeMl),
+        asc(productVariants.id),
+      )
       .limit(pageSize)
       .offset(pageOffset(page, pageSize)),
     db

@@ -2,7 +2,8 @@
 
 import {
   applyMovement,
-  InventoryError,
+  DomainError,
+  fillBottlesAhead,
 } from "@perfume-aura/db";
 import {
   receiveStockSchema,
@@ -35,6 +36,7 @@ import {
   type LowBottleRow,
 } from "@/lib/bottles";
 import type { PaginatedResult } from "@/lib/pagination";
+import type { Sort } from "@/lib/table-sort";
 import { logError } from "@/lib/log-error";
 
 export type { BottleHistoryRow, BottleRow, BottleTotals, LowBottleRow } from "@/lib/bottles";
@@ -42,6 +44,7 @@ export type { BottleHistoryRow, BottleRow, BottleTotals, LowBottleRow } from "@/
 export async function listBottles(filter: {
   q?: string;
   show?: BottleFilter;
+  sort?: Sort<"bottles">;
   page?: number;
 }): Promise<PaginatedResult<BottleRow>> {
   await requireCapability("stock.view");
@@ -112,6 +115,40 @@ export async function receiveStockAction(
     result = await applyMovement({
       variantId,
       type: "receive",
+      quantity,
+      note: note?.trim() || undefined,
+      userId: session.user.id,
+      idempotencyKey,
+    });
+  } catch (err) {
+    return movementError(err);
+  }
+
+  revalidateStockPaths(result.productId);
+  return actionOk({ quantityAfter: result.quantityAfter });
+}
+
+/** Fills bottles here: the oil, base and packaging come off with them. */
+export async function fillBottlesAction(
+  raw: unknown,
+): Promise<ActionResult<{ quantityAfter: number }>> {
+  let session;
+  try {
+    session = await requireCapability("stock.receive");
+  } catch {
+    return actionError("You must be signed in");
+  }
+
+  const parsed = receiveStockSchema.safeParse(raw);
+  if (!parsed.success) {
+    return actionError("Please fix the form errors", zodFieldErrors(parsed.error));
+  }
+  const { idempotencyKey, variantId, quantity, note }: ReceiveStockInput = parsed.data;
+
+  let result: Awaited<ReturnType<typeof fillBottlesAhead>>;
+  try {
+    result = await fillBottlesAhead({
+      variantId,
       quantity,
       note: note?.trim() || undefined,
       userId: session.user.id,
@@ -204,7 +241,7 @@ export async function damageStockAction(
 }
 
 function movementError(err: unknown): ActionResult<never> {
-  if (err instanceof InventoryError) return actionError(err.message);
+  if (err instanceof DomainError) return actionError(err.message);
   logError("[stock action]", err);
   return actionError("The change was not saved. Try again.");
 }

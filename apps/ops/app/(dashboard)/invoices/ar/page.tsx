@@ -12,30 +12,33 @@ import { getUnpaidTotals, listUnpaidInvoices } from "@/lib/invoices";
 import { formatInr, formatQty } from "@/lib/money";
 import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
 import { requireCapability } from "@/lib/session";
+import { parseSort } from "@/lib/table-sort";
 
 export const dynamic = "force-dynamic";
 
 export default async function UnpaidInvoicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ sort?: string; page?: string }>;
 }) {
   await requireCapability("finance.view", { redirectToLogin: true });
-  const page = parsePage((await searchParams).page);
+  const params = await searchParams;
+  const page = parsePage(params.page);
+  const sort = parseSort("unpaid", params.sort);
   const [list, totals] = await Promise.all([
-    safeDbQuery(() => listUnpaidInvoices({ page })),
+    safeDbQuery(() => listUnpaidInvoices({ page, sort })),
     safeDbQuery(() => getUnpaidTotals()),
   ]);
   if (list.data) {
     const canonical = canonicalPage(list.data.page, list.data.totalPages, list.data.total);
-    if (canonical) redirect(paginationHref("/invoices/ar", canonical));
+    if (canonical) redirect(paginationHref("/invoices/ar", canonical, { sort }));
   }
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader
         title="Unpaid invoices"
-        description="Oldest first. An invoice with no due date counts as due the day it was issued."
+        description="An invoice with no due date counts as due the day it was issued."
       />
       {list.error || totals.error || !list.data || !totals.data ? (
         <DbUnavailableState message={list.error ?? totals.error ?? undefined} />
@@ -54,12 +57,16 @@ export default async function UnpaidInvoicesPage({
             <StatTile label="Customers who owe" value={formatQty(totals.data.customerCount)} />
           </StatGrid>
           <Card padding={0} className="overflow-hidden">
-            <UnpaidInvoiceTable invoices={list.data.items} />
+            <UnpaidInvoiceTable
+              invoices={list.data.items}
+              links={{ pathname: "/invoices/ar", search: {}, sort }}
+            />
             <PaginationNav
               pathname="/invoices/ar"
               page={list.data.page}
               totalPages={list.data.totalPages}
               total={list.data.total}
+              search={{ sort }}
             />
           </Card>
         </>

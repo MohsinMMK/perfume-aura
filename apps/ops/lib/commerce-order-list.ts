@@ -28,6 +28,8 @@ import {
   paginatedResult,
   type PaginatedResult,
 } from "./pagination";
+import { sortOrder } from "./sort-order";
+import type { Sort } from "./table-sort";
 
 export type CommerceOrderRow = {
   id: string;
@@ -164,17 +166,21 @@ async function readItems(orderIds: readonly string[]): Promise<ReadonlyMap<strin
 }
 
 /**
- * One page of orders, newest first. Without payment access the payment filter
- * is ignored and payment state and totals are never read.
+ * One page of orders, newest first unless sorted. Without payment access the
+ * payment filter and the order by total are ignored, and payment state and
+ * totals are never read.
  */
 export async function readCommerceOrders(input: Readonly<{
   stage?: OrderStage | undefined;
   payment?: OrderPaymentFilter | undefined;
   search?: string | undefined;
+  sort?: Sort<"orders"> | undefined;
   page: number;
   canManagePayments: boolean;
 }>): Promise<PaginatedResult<CommerceOrderRow>> {
   const { canManagePayments } = input;
+  const customerName = sql<string | null>`nullif(btrim(${commerceOrders.shippingAddressSnapshot}->>'recipientName'), '')`;
+  const sort = !canManagePayments && input.sort?.endsWith("total") ? undefined : input.sort;
   const where = and(
     input.stage ? stageConditions[input.stage] : undefined,
     input.payment && canManagePayments ? paymentConditions[input.payment] : undefined,
@@ -192,7 +198,7 @@ export async function readCommerceOrders(input: Readonly<{
         totalAmountMinor: canManagePayments
           ? commerceOrders.totalAmountMinor
           : sql<number | null>`null::bigint`,
-        customerName: sql<string | null>`nullif(btrim(${commerceOrders.shippingAddressSnapshot}->>'recipientName'), '')`,
+        customerName,
         city: sql<string | null>`nullif(btrim(${commerceOrders.shippingAddressSnapshot}->>'city'), '')`,
         ...orderProgressColumns(canManagePayments),
         placedAt: commerceOrders.placedAt,
@@ -205,7 +211,15 @@ export async function readCommerceOrders(input: Readonly<{
       .from(commerceOrders)
       .leftJoin(shipments, eq(shipments.orderId, commerceOrders.id))
       .where(where)
-      .orderBy(desc(commerceOrders.placedAt), desc(commerceOrders.id))
+      .orderBy(
+        ...sortOrder(sort, {
+          date: commerceOrders.placedAt,
+          customer: customerName,
+          total: commerceOrders.totalAmountMinor,
+        }),
+        desc(commerceOrders.placedAt),
+        desc(commerceOrders.id),
+      )
       .limit(DEFAULT_PAGE_SIZE)
       .offset(pageOffset(input.page, DEFAULT_PAGE_SIZE)),
     db

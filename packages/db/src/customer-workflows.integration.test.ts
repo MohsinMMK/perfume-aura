@@ -104,4 +104,40 @@ describe("saving a new customer", { concurrency: false }, () => {
     const saved = await db.select().from(customers).where(inArray(customers.name, names));
     assert.equal(saved.length, 1);
   });
+
+  it("asks before an edit takes another customer's number, and only then", async () => {
+    const [taken, own] = [newNumber(), newNumber()];
+    const other = await api.createCustomer({ name: "Has it", phone: taken });
+    const name = `Edited ${randomUUID()}`;
+    const id = await api.createCustomer({ name, phone: own, city: "Hyderabad" });
+    const saved = async () =>
+      (await db.select().from(customers).where(eq(customers.id, id)))[0]!;
+
+    await assert.rejects(
+      api.updateCustomer(id, { name, phone: `+91 ${taken}`, city: "Pune" }),
+      (error) =>
+        error instanceof api.CustomerPhoneTakenError &&
+        error.matches.length === 1 &&
+        error.matches[0]!.id === other,
+    );
+    assert.equal((await saved()).phone, own);
+    assert.equal((await saved()).city, "Hyderabad");
+
+    await api.updateCustomer(id, { name, phone: taken, allowSharedPhone: true });
+    assert.equal((await saved()).phone, taken);
+    assert.equal((await saved()).city, null);
+
+    // Sharing was agreed once, so other edits and spellings do not ask again.
+    await api.updateCustomer(id, { name, phone: `0${taken}`, city: "Pune" });
+    assert.equal((await saved()).city, "Pune");
+    await api.updateCustomer(id, { name, phone: "" });
+    assert.equal((await saved()).phone, null);
+  });
+
+  it("refuses to edit a customer who does not exist", async () => {
+    await assert.rejects(
+      api.updateCustomer(randomUUID(), { name: "Nobody" }),
+      /Customer not found/,
+    );
+  });
 });

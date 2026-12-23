@@ -19,6 +19,7 @@ import {
   shipments,
   sql,
   type CustomerPhoneMatch,
+  type SQL,
 } from "@perfume-aura/db";
 import { containsPattern, normalizeSearch } from "./invoice-filters";
 import { normalizeWhatsAppRecipient } from "./invoice-sharing";
@@ -29,6 +30,8 @@ import {
   parsePage,
   type PaginatedResult,
 } from "./pagination";
+import { sortOrder } from "./sort-order";
+import type { Sort } from "./table-sort";
 import type { ActionResult } from "./action-result";
 
 export type CustomerListItem = {
@@ -80,6 +83,7 @@ const hidden = sql<null>`null::bigint`;
 export async function readCustomers(input: {
   search?: string;
   status?: "active" | "archived" | "all";
+  sort?: Sort<"customers">;
   page?: number;
   pageSize?: number;
   canSeeMoney: boolean;
@@ -101,6 +105,12 @@ export async function readCustomers(input: {
       : undefined,
   );
 
+  // One figure per customer, worked out only when the list is ordered by it.
+  const ofSales = (figure: SQL) =>
+    sql`(select ${figure} from ${invoices} where ${invoices.customerId} = ${customers.id} and ${isSale})`;
+  // The order alone would give away who owes the most.
+  const isHiddenOrder = !input.canSeeMoney && input.sort?.endsWith("owed");
+
   const [rows, [totals]] = await Promise.all([
     db
       .select({
@@ -114,7 +124,17 @@ export async function readCustomers(input: {
       })
       .from(customers)
       .where(where)
-      .orderBy(desc(customers.createdAt), desc(customers.id))
+      .orderBy(
+        ...sortOrder(isHiddenOrder ? undefined : input.sort, {
+          name: customers.name,
+          city: customers.city,
+          last: ofSales(sql`max(${invoices.issuedAt})`),
+          invoices: ofSales(sql`count(*)`),
+          owed: ofSales(owedCents),
+        }),
+        desc(customers.createdAt),
+        desc(customers.id),
+      )
       .limit(pageSize)
       .offset(pageOffset(page, pageSize)),
     db.select({ total: count(customers.id) }).from(customers).where(where),
