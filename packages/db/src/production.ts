@@ -696,7 +696,7 @@ export async function makeBottlesInTransaction(
   for (const line of input.lines) {
     const variant = variantsById.get(line.variantId);
     if (!variant) {
-      throw new DomainError("NOT_FOUND", "One or more products were not found");
+      throw new DomainError("NOT_FOUND", "One or more perfumes were not found");
     }
     const finished = finishedLeft.get(variant.id) ?? 0;
     const fromStock = Math.min(finished, line.quantity);
@@ -772,7 +772,7 @@ async function fillBottlesInTransaction(
     const { quantity } = line;
     const variant = variantsById.get(line.variantId);
     if (!variant) {
-      throw new DomainError("NOT_FOUND", "One or more products were not found");
+      throw new DomainError("NOT_FOUND", "One or more perfumes were not found");
     }
     const label = `${variant.productName} ${variant.sizeMl} ml`;
     if (variant.productStatus !== "active" || variant.status !== "active") {

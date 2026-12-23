@@ -39,6 +39,8 @@ export default async function InvoicePrintPage({
 
   return (
     <div className="min-h-svh bg-white text-black [--color-text-primary:black] [color-scheme:light]">
+      {/* Only this page has the rule, so a dark theme never fills the paper around it. */}
+      <style>{`@media print { html, body { background: white !important; } }`}</style>
       <main className="mx-auto max-w-3xl p-4 sm:p-8 print:p-0">
         <div className="mb-8 flex items-start justify-between">
           <div>
