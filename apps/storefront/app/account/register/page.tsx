@@ -9,17 +9,18 @@ import {
   resolveCustomerGoogleClientId,
   isCustomerAuthEnabled,
 } from "@/lib/customer-auth-policy";
+import { singleSearchParam, type CustomerSearchParamValue } from "@/lib/customer-auth-settings";
 import { noIndexRobots } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Create account", robots: noIndexRobots };
 
 export default async function RegisterPage({
   searchParams,
-}: Readonly<{ searchParams: Promise<{ callbackURL?: string }> }>) {
+}: Readonly<{ searchParams: Promise<{ callbackURL?: CustomerSearchParamValue }> }>) {
   const enabled = isCustomerAuthEnabled();
   if (!enabled) notFound();
 
-  const callbackURL = normalizeCustomerCallbackURL((await searchParams).callbackURL);
+  const callbackURL = normalizeCustomerCallbackURL(singleSearchParam((await searchParams).callbackURL));
   const signInHref = callbackURL === "/account"
     ? "/account/sign-in"
     : `/account/sign-in?callbackURL=${encodeURIComponent(callbackURL)}`;

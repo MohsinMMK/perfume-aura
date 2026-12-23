@@ -13,7 +13,7 @@ import { customerCanAskToCancel, customerRefundLabel, orderAddressLines } from "
 import { getCustomerOrder } from "@/lib/customer-orders";
 import { reconcileCustomerOrderPayment } from "@/lib/customer-payment-reconciliation";
 import { formatMoney } from "@/lib/money";
-import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
+import { customerSignInHref, isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
 import { singleSearchParam, type CustomerSearchParamValue } from "@/lib/customer-auth-settings";
 import { noIndexRobots } from "@/lib/seo";
 import { formatOrderTime } from "@/lib/order-time";
@@ -40,11 +40,12 @@ export default async function CustomerOrderPage({
   const session = isCustomerAuthEnabled()
     ? await createCustomerAuth().api.getSession({ headers: await headers() })
     : null;
-  if (!session?.user) {
-    redirect(`/account/sign-in?callbackURL=${encodeURIComponent(`/account/orders/${orderNumber}`)}`);
-  }
   const orderPath = `/account/orders/${encodeURIComponent(orderNumber)}`;
   const payment = singleSearchParam(query.payment);
+  if (!session?.user) {
+    // Back from paying, so the payment is still checked after signing in.
+    redirect(customerSignInHref(payment === "return" ? `${orderPath}?payment=return` : orderPath));
+  }
   if (payment === "return") {
     let outcome: "pending" | "checked" = "checked";
     try {

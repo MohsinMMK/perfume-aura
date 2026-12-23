@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
 import {
@@ -13,6 +12,7 @@ import {
 } from "@perfume-aura/ui/components/field";
 import { Input } from "@perfume-aura/ui/components/input";
 import { Spinner } from "@perfume-aura/ui/components/spinner";
+import { loadPage } from "@/lib/load-page";
 import { PasswordField } from "./password-field";
 
 const genericRecoveryMessage =
@@ -23,16 +23,19 @@ const GoogleSignInButton = dynamic(() =>
   ),
 );
 
-type CustomerAuthError = {
-  code?: string;
-  status?: number;
+type AccountFormMode = "sign-in" | "register" | "recover";
+
+const failureMessages: Readonly<Record<AccountFormMode, string>> = {
+  "sign-in": "Sign-in could not be completed. Please try again.",
+  register: "Account creation could not be completed. Check your details and try again.",
+  recover: "The reset link could not be requested. Please try again.",
 };
 
-function verificationRequired(error: CustomerAuthError | null | undefined) {
-  return (
-    error?.status === 403 ||
-    error?.code?.toUpperCase() === "EMAIL_NOT_VERIFIED"
-  );
+/** Only a refused password is a password problem; the rest must not blame it. */
+function failureMessage(mode: AccountFormMode, status: number) {
+  if (status === 429) return "Too many attempts. Wait a minute, then try again.";
+  if (mode === "sign-in" && status === 401) return "Email or password is incorrect.";
+  return failureMessages[mode];
 }
 
 function maskEmail(email: string) {
@@ -63,14 +66,13 @@ export function AccountForm({
   callbackURL = "/account",
   notice,
 }: Readonly<{
-  mode: "sign-in" | "register" | "recover";
+  mode: AccountFormMode;
   enabled: boolean;
   providers: Readonly<{ google: boolean }>;
   googleClientId: string | null;
   callbackURL?: string;
   notice?: string;
 }>) {
-  const router = useRouter();
   const register = mode === "register";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,11 +98,12 @@ export function AccountForm({
     try {
       const { customerAuthClient } = await import("@/lib/customer-auth-client");
       if (mode === "recover") {
-        await customerAuthClient.requestPasswordReset({
+        const { error: refused } = await customerAuthClient.requestPasswordReset({
           email,
           redirectTo: `${window.location.origin}/account/recover`,
         });
-        setMessage(genericRecoveryMessage);
+        if (refused) setError(failureMessage(mode, refused.status));
+        else setMessage(genericRecoveryMessage);
         return;
       }
 
@@ -118,30 +121,22 @@ export function AccountForm({
           });
 
       if (result.error) {
-        if (!register && verificationRequired(result.error)) {
+        if (!register && result.error.code === "EMAIL_NOT_VERIFIED") {
           setVerificationEmail(email);
           return;
         }
-        setError(
-          register
-            ? "Account creation could not be completed. Check your details and try again."
-            : "Email or password is incorrect.",
-        );
+        setError(failureMessage(mode, result.error.status));
         return;
       }
 
       if (register) {
         setVerificationEmail(email);
       } else {
-        router.replace(callbackURL);
-        router.refresh();
+        // The header reads the session once, so it needs a full load.
+        loadPage(callbackURL as `/${string}`);
       }
     } catch {
-      setError(
-        mode === "recover"
-          ? genericRecoveryMessage
-          : "Sign-in is temporarily unavailable. Please try again.",
-      );
+      setError(failureMessages[mode]);
     } finally {
       setPending(false);
     }
@@ -160,10 +155,14 @@ export function AccountForm({
         callbackURL,
       });
       if (result.error) {
-        setError("The verification email could not be sent. Please try again.");
+        setError(
+          result.error.status === 429
+            ? failureMessage("register", 429)
+            : "The verification email could not be sent. Please try again.",
+        );
         return;
       }
-      setMessage("A new verification email has been sent.");
+      setMessage("If this email still needs verifying, a new link is on its way.");
     } catch {
       setError("The verification email could not be sent. Please try again.");
     } finally {
@@ -183,8 +182,15 @@ export function AccountForm({
         <div className="border-y border-black/20 py-5">
           <h2 className="text-xl font-semibold">Check your email</h2>
           <p className="mt-2 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">
-            We sent a verification link to <strong className="text-[var(--aura-ink)]">{maskEmail(verificationEmail)}</strong>. Verify your email, then return to sign in.
+            {register ? "If this email is new to us, we sent a verification link to " : "We sent a verification link to "}
+            <strong className="text-[var(--aura-ink)]">{maskEmail(verificationEmail)}</strong>. Verify your email, then return to sign in.
           </p>
+          {register ? (
+            // The server never says that an email is taken, and sends it nothing.
+            <p className="mt-2 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">
+              Already have an account? <Link href="/account/sign-in" className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Sign in</Link> or <Link href="/account/recover" className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">reset your password</Link>.
+            </p>
+          ) : null}
         </div>
         <Button
           type="button"
@@ -238,7 +244,7 @@ export function AccountForm({
             id="auth-availability"
             className="rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]"
           >
-            Customer accounts are not open yet. You can continue browsing and building your cart.
+            Customer accounts are not open yet. You can still explore every scent, and order through WhatsApp.
           </p>
         ) : null}
 
@@ -305,7 +311,7 @@ export function AccountForm({
             labelAction={mode === "sign-in" && enabled ? (
               <Link
                 href="/account/recover"
-                className="text-sm font-medium text-[var(--aura-text-muted-on-ivory)] underline-offset-4 hover:text-[var(--aura-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ink)]"
+                className="-my-2.5 inline-flex min-h-11 items-center text-sm font-medium text-[var(--aura-text-muted-on-ivory)] underline-offset-4 hover:text-[var(--aura-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ink)]"
               >
                 Forgot password?
               </Link>

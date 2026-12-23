@@ -21,6 +21,7 @@ import {
   accountPanelTitle,
 } from "./account-styles";
 
+type Panel = "google" | "devices" | "delete";
 
 function assertCustomerAuthActionSucceeded(result: unknown): void {
   if (
@@ -50,7 +51,7 @@ export function AccountSettingsControls({
 }>) {
   const session = customerAuthClient.useSession();
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Readonly<{ panel: Panel; text: string; failed: boolean }> | null>(null);
   const customerUserId = session.data?.user?.id;
 
   useEffect(() => {
@@ -67,25 +68,32 @@ export function AccountSettingsControls({
   }, [customerUserId, enabled]);
 
   // The page redirects signed-out visitors before rendering these controls.
-  if (!enabled) return <p className={`mt-6 text-sm ${accountMuted}`}>Customer account controls are release-gated.</p>;
+  if (!enabled) return <p className={`mt-6 text-sm ${accountMuted}`}>Customer accounts are not open yet.</p>;
 
-  async function run(action: () => Promise<unknown>, success: string | null) {
+  async function run(panel: Panel, action: () => Promise<unknown>, success: string | null) {
     setPending(true);
     setMessage(null);
     try {
       const result = await action();
       assertCustomerAuthActionSucceeded(result);
-      if (success) setMessage(success);
+      if (success) setMessage({ panel, text: success, failed: false });
     } catch (error: unknown) {
       reportStorefrontHandledError(error, "customer.account_action");
-      setMessage("The account action could not be completed.");
+      setMessage({ panel, text: "That did not work. Please try again.", failed: true });
     } finally {
       setPending(false);
     }
   }
 
+  /** The result, beside the button that asked for it. */
+  const outcome = (panel: Panel) =>
+    message?.panel === panel ? (
+      <p role={message.failed ? "alert" : "status"} className={`mt-3 text-sm ${message.failed ? "text-red-800" : ""}`}>{message.text}</p>
+    ) : null;
+
   const connectGoogle = () =>
     run(
+      "google",
       () =>
         customerAuthClient.linkSocial({
           provider: "google",
@@ -96,7 +104,7 @@ export function AccountSettingsControls({
     );
 
   const signOut = () =>
-    run(async () => {
+    run("devices", async () => {
       const result = await signOutCustomer();
       assertCustomerAuthActionSucceeded(result);
       try {
@@ -122,6 +130,7 @@ export function AccountSettingsControls({
               <Button type="button" variant="outline" className={`mt-4 ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled={pending} onClick={connectGoogle}>Connect Google</Button>
             </>
           )}
+          {outcome("google")}
           {linkError ? <p role="alert" className="mt-3 text-sm text-red-800">{linkError}</p> : null}
           {linkedNotice ? <p role="status" className="mt-3 text-sm text-emerald-900">{linkedNotice}</p> : null}
         </div>
@@ -130,16 +139,17 @@ export function AccountSettingsControls({
         <h2 className={accountPanelTitle}>Where you are signed in</h2>
         <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Sign out every other phone or computer, or this one.</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button type="button" variant="outline" className={accountOutlineAction} disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.revokeOtherSessions(), "Your other devices are signed out.")}>Sign out other devices</Button>
+          <Button type="button" variant="outline" className={accountOutlineAction} disabled={pending} focusableWhenDisabled={pending} onClick={() => run("devices", () => customerAuthClient.revokeOtherSessions(), "Your other devices are signed out.")}>Sign out other devices</Button>
           <Button type="button" variant="outline" className={accountOutlineAction} disabled={pending} focusableWhenDisabled={pending} onClick={signOut}>Sign out</Button>
         </div>
+        {outcome("devices")}
       </div>
       <div className="rounded-[var(--aura-radius)] border border-red-900/25 p-5">
         <h2 className={accountPanelTitle}>Delete account</h2>
         <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>We email you a link to confirm. Order records are kept where the law requires it.</p>
-        <Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-[var(--aura-radius)] px-4" disabled={pending} focusableWhenDisabled={pending} onClick={() => run(() => customerAuthClient.deleteUser(), "Check your email for a link to confirm. It works once, for one hour.")}>Request account deletion</Button>
+        <Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-[var(--aura-radius)] px-4" disabled={pending} focusableWhenDisabled={pending} onClick={() => run("delete", () => customerAuthClient.deleteUser(), "Check your email for a link to confirm. It works once, for one hour.")}>Request account deletion</Button>
+        {outcome("delete")}
       </div>
-      {message ? <p role="status" className="text-sm">{message}</p> : null}
     </div>
   );
 }
