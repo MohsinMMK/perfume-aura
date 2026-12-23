@@ -1,14 +1,20 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { findStorefrontVariant } from "@/lib/catalog";
 import {
+  findStorefrontVariant,
+  getStorefrontProducts,
+  type StorefrontProduct,
+} from "@/lib/catalog";
+import {
+  isOpsPricesEnabled,
   isPreviewCatalogEnabled,
   isPublicCatalogEnabled,
 } from "@/lib/catalog-policy";
 import {
   readPreviewCart,
   readReleaseLockedCart,
+  removePreviewCartLine,
   setPreviewCartLine,
 } from "@/lib/cart-store";
 import type { CartSnapshot } from "@/lib/cart-store";
@@ -67,6 +73,19 @@ async function unsettledDurableCartToken(
   return { token: newCartToken(), created: true };
 }
 
+function previewCartAt(
+  token: string,
+  products: readonly StorefrontProduct[],
+): CartSnapshot {
+  if (!isOpsPricesEnabled()) return readPreviewCart(token);
+  const prices = new Map(
+    products.flatMap((product) =>
+      product.variants.map((variant) => [variant.id, variant.price] as const),
+    ),
+  );
+  return readPreviewCart(token, (variantId) => prices.get(variantId) ?? null);
+}
+
 function withCartCookie(
   response: NextResponse,
   token: string,
@@ -91,7 +110,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const previewCatalog = isPreviewCatalogEnabled();
     let cart: CartSnapshot;
     if (previewCatalog) {
-      cart = readPreviewCart(token);
+      cart = previewCartAt(token, isOpsPricesEnabled() ? await getStorefrontProducts() : []);
     } else if (isPublicCatalogEnabled()) {
       const durable = await unsettledDurableCartToken(token, created);
       const { readDurableCart } = await import("@/lib/durable-cart");
@@ -192,14 +211,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    const resolved = await findStorefrontVariant(parsedBody.data.variantId);
+    const products = await getStorefrontProducts();
+    if (parsedBody.data.quantity === 0) {
+      // Removing an item must work even after its price is gone.
+      removePreviewCartLine(token, parsedBody.data.variantId);
+      return withCartCookie(NextResponse.json(previewCartAt(token, products)), token, created);
+    }
+    const resolved = await findStorefrontVariant(parsedBody.data.variantId, products);
     if (!resolved?.variant.price || !resolved.variant.purchasable) {
       return NextResponse.json(
-        { error: "This item is not currently purchasable." },
+        {
+          error: "This item is not currently purchasable.",
+          cart: previewCartAt(token, products),
+        },
         { status: 409 },
       );
     }
-    const cart = setPreviewCartLine(
+    setPreviewCartLine(
       token,
       {
         variantId: resolved.variant.id,
@@ -211,7 +239,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       },
       parsedBody.data.quantity,
     );
-    return withCartCookie(NextResponse.json(cart), token, created);
+    return withCartCookie(NextResponse.json(previewCartAt(token, products)), token, created);
   } catch (error) {
     console.error("[storefront cart] failed to update cart", {
       name: error instanceof Error ? error.name : "UnknownError",

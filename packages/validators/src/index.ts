@@ -12,9 +12,9 @@ export const variantFormSchema = z.object({
   barcode: z.string().max(64).optional(),
   sizeMl: z.number().int().positive("Size (ml) must be positive"),
   /** Major units (rupees), e.g. 4500.5 */
-  cost: z.number().min(0, "Cost cannot be negative"),
+  cost: z.number("Enter a cost.").min(0, "Cost cannot be negative"),
   /** Major units (rupees) */
-  retail: z.number().min(0, "Retail cannot be negative"),
+  retail: z.number("Enter a price.").min(0, "Price cannot be negative"),
   reorderLevel: z.number().int().min(0).default(0),
 });
 
@@ -67,7 +67,7 @@ export const createProductSchema = z
     if (data.retail === undefined || data.retail < 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Retail is required",
+        message: "Price is required",
         path: ["retail"],
       });
     }
@@ -394,7 +394,7 @@ export const createSeriesProductSchema = z.object({
           .max(64)
           .regex(/^[A-Za-z0-9._-]+$/, "SKU: letters, numbers, . _ - only"),
         /** Major INR (rupees) */
-        retail: z.number().min(0, "Retail cannot be negative"),
+        retail: z.number().min(0, "Price cannot be negative"),
         cost: z.number().min(0, "Cost cannot be negative"),
       }),
     )

@@ -502,7 +502,7 @@ export async function createSeriesProductAction(
         reorderLevel: 0,
       })),
     });
-    revalidateProduction([`/products/${created.productId}`]);
+    revalidateProduction([`/products/${created.productId}`, "/commerce/catalog"]);
     return actionOk({ productId: created.productId });
   } catch (error) {
     if (error instanceof DomainError && error.code === "SKU_CONFLICT") {

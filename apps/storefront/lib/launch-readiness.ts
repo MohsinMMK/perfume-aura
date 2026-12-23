@@ -6,7 +6,7 @@
 import { and, count, db, deliverableStateCodes, eq, inArray, shippingServiceability, sql } from "@perfume-aura/db";
 import { resolveSmtp } from "@perfume-aura/db/smtp-policy";
 import { resolveCashfreeConfiguration } from "./cashfree";
-import { isCheckoutReleaseApproved, isPreviewCatalogEnabled, isPublicCatalogEnabled } from "./catalog-policy";
+import { isCheckoutReleaseApproved, isOpsPricesEnabled, isPreviewCatalogEnabled, isPublicCatalogEnabled } from "./catalog-policy";
 import { loadCommercePolicyIssues } from "./commerce-policy";
 import { isCustomerAuthEnabled, resolveCustomerAuthSecret } from "./customer-auth-policy";
 import { resolvePolicyOperator } from "./policy-publication";
@@ -105,6 +105,7 @@ export async function loadLaunchReadiness(environment: Environment = process.env
     notes: [
       `Opening the public catalog replaces the preview list with the ${products.length} published product(s).`,
       ...(isPreviewCatalogEnabled(environment) ? ["STOREFRONT_PREVIEW_CATALOG must be false before launch."] : []),
+      ...(isOpsPricesEnabled(environment) ? ["STOREFRONT_OPS_PRICES covers the preview list only. The public catalog always uses Ops prices."] : []),
       "Not checked here: the Cashfree webhook and a real payment, email delivery, Shiprocket, and the maintenance schedule.",
     ],
   };

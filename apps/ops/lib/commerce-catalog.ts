@@ -124,6 +124,7 @@ export async function findPublicationBlockers(
   const variants = await transaction.select({
     sizeMl: productVariants.sizeMl,
     costMinor: productVariants.costCents,
+    retailMinor: productVariants.retailCents,
     amountMinor: variantPrices.amountMinor,
     isActive: variantPrices.active,
     isApproved: sql<boolean>`${variantPrices.approvedAt} is not null and ${variantPrices.approvalReference} is not null`,
@@ -148,7 +149,9 @@ export async function findPublicationBlockers(
   if (variants.length === 0) blockers.push("it has no active size");
   for (const variant of variants) {
     const size = `${variant.sizeMl} ml`;
-    if (!variant.amountMinor || !variant.isApproved) blockers.push(`${size} has no approved price`);
+    if (variant.retailMinor <= 0) blockers.push(`${size} has no price`);
+    // Only a row older than the shared price writer; saving its price repairs it.
+    else if (variant.amountMinor !== variant.retailMinor || !variant.isApproved) blockers.push(`${size} needs its price saved again`);
     else if (!variant.isActive) blockers.push(`${size} is not "Active for sale"`);
     if (variant.costMinor <= 0) blockers.push(`${size} has no cost`);
     if (isStockRequired && Number(variant.available) <= 0) blockers.push(`${size} has no stock`);

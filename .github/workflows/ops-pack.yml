@@ -164,6 +164,7 @@ jobs:
           STOREFRONT_CUSTOMER_AUTH_ENABLED: "false"
           STOREFRONT_PREVIEW_CATALOG: "false"
           STOREFRONT_PUBLIC_RELEASE: "false"
+          STOREFRONT_OPS_PRICES: "false"
           STOREFRONT_CHECKOUT_RELEASE_APPROVED: "false"
           STOREFRONT_INQUIRIES_ENABLED: "false"
           STANDALONE_SOURCE_COMMIT: ${{ github.sha }}

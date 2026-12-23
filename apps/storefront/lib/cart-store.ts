@@ -50,8 +50,21 @@ function mutableCart(token: string): MutableCart {
   return created;
 }
 
-export function readPreviewCart(token: string): CartSnapshot {
-  const lines = [...mutableCart(token).lines.values()];
+/**
+ * `currentPrice` replaces the price saved when a line was added. A line with no
+ * current price is left out, but kept in case its price comes back.
+ */
+export function readPreviewCart(
+  token: string,
+  currentPrice?: (variantId: string) => Money | null,
+): CartSnapshot {
+  const saved = [...mutableCart(token).lines.values()];
+  const lines = currentPrice
+    ? saved.flatMap((line) => {
+        const unitPrice = currentPrice(line.variantId);
+        return unitPrice ? [{ ...line, unitPrice }] : [];
+      })
+    : saved;
   return {
     lines,
     subtotal: {
@@ -75,6 +88,10 @@ export function readReleaseLockedCart(): CartSnapshot {
     checkoutEnabled: false,
     checkoutBlockReason: checkoutReleaseBlockReason,
   };
+}
+
+export function removePreviewCartLine(token: string, variantId: string): void {
+  mutableCart(token).lines.delete(variantId);
 }
 
 export function setPreviewCartLine(

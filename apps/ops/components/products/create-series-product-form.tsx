@@ -213,7 +213,7 @@ export function CreateSeriesProductForm({ series }: { series: SeriesForCreate[] 
                           onChange={(value) => updateDraft(size.sizeMl, { sku: value })}
                         />
                         <FormField
-                          label={`Retail (${size.sizeMl} ml, INR)`}
+                          label={`Price (${size.sizeMl} ml, INR)`}
                           name={`retail-${size.sizeMl}`}
                           type="number"
                           required

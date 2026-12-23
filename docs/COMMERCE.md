@@ -239,6 +239,7 @@ reading. Do not silently rewrite a frozen decision cell.
 | COM-ADR-034 | 2026-10-25 | Accepted | Recreate the reference site's opening, stacking claim cards and arc narrative with Perfume Aura assets, and smooth wheel scrolling with Lenis wired to ScrollTrigger. The opening stays short, skippable and once per session; smoothing is wheel-only and off for reduced motion. | The owner asked for the reference motion after reviewing it. This supersedes the REFERENCE motion contract's "no Lenis" choice; COM-ADR-026's ban on long blocking intros and every accessibility boundary remain. |
 | COM-ADR-035 | 2026-12-19 | Accepted | Launch delivery within Telangana only, by road through Shiprocket courier partners or the owner's own rider (`manual`). Checkout and the public PIN check serve a PIN only when it is active, in Telangana (`TS`) and has a courier; each PIN carries its own 1–15 business-day range, and the delivery address must be in Telangana. Delhivery and India Post are no longer launch couriers. | No GST registration yet, so no inter-state supply; Cashfree prepaid UPI only, no COD. The PIN list is built from the India Post All India Pincode Directory (data.gov.in, GODL-India) filtered by state, never by the `50` prefix, then reviewed and imported in Ops. The database admits every state code, so widening the area is one constant change plus a new decision, with no migration. |
 | COM-ADR-036 | 2026-12-23 | Accepted | Change main-list retail prices only: rows 1–16 (premium) to ₹700/₹1,000/₹1,500 for 30/50/100 ml, and rows 17–94 to ₹480/₹680 for 30/50 ml with 100 ml unchanged at ₹1,200. Signature prices do not change. | The owners sent the premium prices in the owners' group and the project owner set the other two on 2026-12-23. This replaces only the main-list retail prices in COM-ADR-032; names, sizes, legal, import, publication, checkout and release gates are unchanged. |
+| COM-ADR-037 | 2026-12-23 | Accepted | Make Ops the one place to change a bottle's price. An owner's confirmed save sets one amount for the website, shop sales and new invoices, and counts as the price approval; staff cannot change prices. `launch-variants.csv` gives only the starting prices, and no import or load may overwrite a price already in Ops. | The project owner asked for the client to change prices without an engineer and for Ops and the website always to match. The website follows Ops only once `STOREFRONT_OPS_PRICES` is on, which needs its own approval; legal, media, content, publication, checkout and release gates are unchanged. |
 
 Field-level supersession rules: COM-ADR-027 replaces only COM-ADR-023's
 temporary `shop.perfumeaura.com` staging-domain field. COM-ADR-023's separate
@@ -258,6 +259,8 @@ rows. It does not supersede COM-ADR-022's bottle/packaging restriction or any
 legal, import, publication, checkout, or release gate.
 
 COM-ADR-036 replaces only the main-list retail prices in COM-ADR-032.
+COM-ADR-037 changes where prices are edited, not any amount in COM-ADR-032 or
+COM-ADR-036.
 COM-ADR-035 replaces only COM-ADR-010's India-wide delivery reach for launch,
 and COM-ADR-030's Delhivery/India Post couriers and fixed 3–7 business-day
 estimate. COM-ADR-010's INR market and planning facts, and COM-ADR-030's
@@ -591,9 +594,13 @@ legal clearance, import approval, or sale approval.
 114 products, 322 variants, 39 Inspired brands. Shop query: `q`, `collection`,
 `brand`, `size`, `sort`.
 
-Prices (owner-supplied, complete; COM-ADR-036). `launch-variants.csv` is the
-only source: edit it, then run `node scripts/generate-listing-workbook-data.mjs`.
-The dated review packets and intake workbooks keep the earlier prices:
+Prices: Ops owns them (COM-ADR-037). `launch-variants.csv` holds the starting
+prices. The website shows that file until `STOREFRONT_OPS_PRICES` is on, then
+only Ops prices: a size with no active Ops price shows "Price pending", never
+the file price, and a short database outage keeps the last prices read. A size
+added by hand or resized in Ops does not appear on the listing. The dated review
+packets and intake workbooks keep the earlier prices. Starting prices
+(owner-supplied; COM-ADR-036):
 
 - Main-list rows 1–16 (includes Unknown Heaven Rose and Rose Elegance):
   ₹700 / ₹1,000 / ₹1,500
@@ -700,6 +707,14 @@ exists. Without
 milestones (placed, cancelled, packed, booked, shipped, out for delivery,
 delivery failed, delivered, returned); any other event that changed the order
 status shows as "Status changed", and the rest are hidden.
+
+Changing a price (`catalog.manage-commercials`, owners only): the product page
+and Commerce → Store catalog save the same single price. Ops shows the old and
+new price and asks once; that confirmed save is the approval. It sets the shop,
+new-invoice and website price together, and issued invoices never change.
+"Active for sale" off keeps the price in Ops and shows "Price pending" on the
+website. A size on sale cannot be ₹0. A form opened before someone else changed
+the bottle or its stock is refused and asks for a reload.
 
 Publishing a product (`catalog.manage-commercials`): staff give the path of a
 WebP photo that the storefront already serves (`/images/….webp`); Ops reads its
@@ -889,7 +904,8 @@ may not advance to `approved` or `published` unless:
 
 - its public identity, copy, legal treatment, and media each have a recorded
   approval reference;
-- every active variant has an approved INR-paise price reference;
+- every active variant has an approved INR-paise price: the import row's
+  reference, or an owner's confirmed save in Ops;
 - each imported media row has an approved asset reference and accessible alt
   text;
 - SKU, cost, reorder level, size, and reviewed opening stock are supplied by

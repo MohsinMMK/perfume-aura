@@ -11,6 +11,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { createVariantAction } from "@/lib/products";
 import { FormField } from "@/components/form-field";
+import { formNumber } from "@/lib/price-change";
 
 type Props = {
   productId: string;
@@ -35,8 +36,8 @@ export function AddVariantForm({ productId }: Props) {
       sku: String(fd.get("sku") ?? "").trim(),
       barcode: String(fd.get("barcode") ?? "").trim(),
       sizeMl: Number(fd.get("sizeMl")),
-      cost: Number(fd.get("cost")),
-      retail: Number(fd.get("retail")),
+      cost: formNumber(fd.get("cost")),
+      retail: formNumber(fd.get("retail")),
       reorderLevel: Number(fd.get("reorderLevel") || 0),
     };
 
@@ -125,7 +126,7 @@ export function AddVariantForm({ productId }: Props) {
               error={fe("cost")}
             />
             <FormField
-              label="Retail (INR)"
+              label="Price (INR)"
               name="retail"
               type="number"
               required

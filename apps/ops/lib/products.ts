@@ -300,9 +300,7 @@ export async function createProductAction(
           : undefined,
     });
 
-    revalidatePath("/products");
-    revalidatePath("/dashboard");
-    revalidatePath(`/products/${created.productId}`);
+    revalidateProductPaths(created.productId);
 
     return actionOk({ productId: created.productId });
   } catch (err) {
@@ -347,10 +345,7 @@ export async function createVariantAction(
         reorderLevel: data.reorderLevel ?? 0,
       });
 
-    revalidatePath("/products");
-    revalidatePath(`/products/${data.productId}`);
-    revalidatePath("/stock");
-    revalidatePath("/dashboard");
+    revalidateProductPaths(data.productId);
 
     return actionOk({ variantId: variant.variantId });
   } catch (err) {
@@ -541,6 +536,9 @@ function revalidateProductPaths(productId: string): void {
   revalidatePath("/dashboard");
   revalidatePath("/finance");
   revalidatePath("/invoices");
+  revalidatePath("/sales/new");
+  revalidatePath("/commerce/catalog");
+  revalidatePath(`/commerce/catalog/${productId}`);
 }
 
 function productActionFailure(

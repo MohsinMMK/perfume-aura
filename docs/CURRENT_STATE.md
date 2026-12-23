@@ -115,12 +115,15 @@ All remain false: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
 `STOREFRONT_INQUIRIES_ENABLED`, `STOREFRONT_POLICIES_PUBLISHED`,
 `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`,
-`STOREFRONT_INQUIRY_EMAIL_ENABLED`, `OPS_TWO_FACTOR_REQUIRED`, and
+`STOREFRONT_INQUIRY_EMAIL_ENABLED`, `STOREFRONT_OPS_PRICES`,
+`OPS_TWO_FACTOR_REQUIRED`, and
 `OPS_STAFF_INVITES_ENABLED`.
 Database checkout must also remain disabled.
 
 Production Compose explicitly keeps `STOREFRONT_PREVIEW_CATALOG=false` along
 with the other storefront release locks; discovery catalog acceptance passes.
+The Compose file on the VPS predates `STOREFRONT_OPS_PRICES`: that switch is off
+because it is unset, so do not add it to the env file.
 
 Visitors see 114 discovery products (79 Inspired, 15 Unknown, 20 Signature),
 322 owner-priced variants. WhatsApp is the order/contact path. This is not

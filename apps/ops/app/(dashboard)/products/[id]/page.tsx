@@ -177,7 +177,7 @@ export default async function ProductDetailPage({ params }: Props) {
                   <TableHeaderCell className="text-right">Cost</TableHeaderCell>
                 ) : null}
                 {canManageCommercials ? (
-                  <TableHeaderCell className="text-right">Retail</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Price</TableHeaderCell>
                 ) : null}
                 {canManageCommercials ? (
                   <TableHeaderCell>Actions</TableHeaderCell>

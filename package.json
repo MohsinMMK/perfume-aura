@@ -30,6 +30,7 @@
     "currency:audit": "pnpm --filter @perfume-aura/db audit:inr",
     "catalog:reconcile-names": "node scripts/reconcile-catalog-names.mjs && node scripts/generate-listing-workbook-data.mjs",
     "catalog:import": "pnpm --filter @perfume-aura/db catalog:import",
+    "catalog:seed-ops": "pnpm --silent --filter @perfume-aura/db catalog:seed-ops",
     "db:generate": "pnpm --filter @perfume-aura/db generate",
     "db:migrate": "pnpm --filter @perfume-aura/db migrate",
     "db:verify-self-hosted-migration": "node scripts/verify-self-hosted-postgres-migration.mjs",

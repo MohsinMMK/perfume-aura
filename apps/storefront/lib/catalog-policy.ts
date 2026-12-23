@@ -13,6 +13,14 @@ export function isPublicCatalogEnabled(
   return environment.STOREFRONT_PUBLIC_RELEASE === "true";
 }
 
+/** Listing prices come from Ops. The public release has its own price query. */
+export function isOpsPricesEnabled(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return environment.STOREFRONT_OPS_PRICES === "true" &&
+    !isPublicCatalogEnabled(environment);
+}
+
 /** The environment half of the checkout gate; `checkout_enabled` is the other. */
 export function isCheckoutReleaseApproved(
   environment: Readonly<Record<string, string | undefined>> = process.env,

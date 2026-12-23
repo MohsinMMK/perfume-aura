@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { after, before, describe, it } from "node:test";
 import { Pool } from "pg";
+import { buildCatalogSeedSql, parseCatalogSeed } from "./ops-catalog-seed";
 import { requireDisposableTestDatabaseUrl } from "./test-database-guard";
 
 const databaseUrl = requireDisposableTestDatabaseUrl();
@@ -68,6 +69,27 @@ async function writeIdentityConflictTemplates(internalSlug: string): Promise<voi
   ]);
 }
 
+async function writeUnlistedTemplates(input: Readonly<{
+  productKey: string;
+  slug: string;
+  sku: string;
+  sizeMl: string;
+  retail: string;
+}>): Promise<void> {
+  await Promise.all([
+    writeFile(join(templateRoot, "catalog-products-review.csv"), `${headers.products}\n${csv([
+      input.productKey, "Reviewed name", input.slug, "", "", "", "Reviewed name", input.slug,
+      "", "", "", "", "", "", "", "", "", "", "", "", "",
+      "Short", "Long", "Title", "Description", "draft", "", "", "", "",
+    ])}\n`),
+    writeFile(join(templateRoot, "catalog-variants-review.csv"), `${headers.variants}\n${csv([
+      input.productKey, input.sku, input.sizeMl, "10000", input.retail, "0", "2", "CA-PRICE-TEST-2026", "false",
+    ])}\n`),
+    writeFile(join(templateRoot, "catalog-media-review.csv"), `${headers.media}\n`),
+    writeFile(join(templateRoot, "shipping-serviceability-review.csv"), `${headers.serviceability}\n`),
+  ]);
+}
+
 async function runImporter(args: readonly string[], extraEnvironment: NodeJS.ProcessEnv = {}): Promise<Readonly<{
   code: number;
   stderr: string;
@@ -90,6 +112,18 @@ async function runImporter(args: readonly string[], extraEnvironment: NodeJS.Pro
     child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
     child.on("error", reject);
     child.on("close", (code) => resolveResult({ code: code ?? -1, stderr, stdout }));
+  });
+}
+
+async function applyTemplates(): ReturnType<typeof runImporter> {
+  const dryRun = await runImporter(["--dry-run"]);
+  assert.equal(dryRun.code, 0, dryRun.stderr);
+  const manifest = JSON.parse(dryRun.stdout.trim()) as { digest: string; signature: string };
+  return runImporter(["--apply"], {
+    CONFIRM_CATALOG_IMPORT: "APPLY_REVIEWED_CATALOG",
+    CONFIRM_CATALOG_DIGEST: manifest.digest,
+    CONFIRM_CATALOG_SIGNATURE: manifest.signature,
+    DATABASE_URL_DIRECT: databaseUrl,
   });
 }
 
@@ -232,5 +266,84 @@ describe("reviewed catalog importer", () => {
     assert.match(conflict.stderr, /belongs to a different product identity/);
     const result = await pool.query<{ name: string }>("SELECT name FROM products WHERE id=$1", [existingId]);
     assert.equal(result.rows[0]?.name, "Existing Product");
+  });
+
+  it("refuses a variant that was renamed, resized and repriced in Ops", async () => {
+    const reviewed = {
+      productKey: `renamed-${randomUUID()}`,
+      slug: `renamed-${randomUUID()}`,
+      sku: `REVIEWED-${randomUUID()}`,
+      sizeMl: "30",
+      retail: "48000",
+    };
+    const inOps = { sku: `${reviewed.sku}-B`, size_ml: 35, retail_cents: 50000 };
+    try {
+      await writeUnlistedTemplates(reviewed);
+      const applied = await applyTemplates();
+      assert.equal(applied.code, 0, applied.stderr);
+      const renamed = await pool.query(
+        "UPDATE product_variants SET sku=$2, size_ml=$3, retail_cents=$4 WHERE sku=$1",
+        [reviewed.sku, inOps.sku, inOps.size_ml, inOps.retail_cents],
+      );
+      assert.equal(renamed.rowCount, 1);
+
+      const refused = await applyTemplates();
+      assert.notEqual(refused.code, 0);
+      assert.match(refused.stderr, /SKU or size conflict for REVIEWED-/);
+      const saved = await pool.query("SELECT sku, size_ml, retail_cents FROM product_variants WHERE sku=$1", [inOps.sku]);
+      assert.deepEqual(saved.rows, [inOps]);
+    } finally {
+      await pool.query("DELETE FROM products WHERE slug=$1", [reviewed.slug]);
+      await writeTemplates();
+    }
+  });
+
+  it("keeps the IDs of a loaded product and refuses to change its price", async () => {
+    const catalogRoot = resolve(packageRoot, "../../data/catalog");
+    const product = parseCatalogSeed(
+      await readFile(join(catalogRoot, "launch-products.csv"), "utf8"),
+      await readFile(join(catalogRoot, "launch-variants.csv"), "utf8"),
+    )[0];
+    const size = product?.sizes[0];
+    assert.ok(product && size);
+    const remove = () => pool.query("DELETE FROM products WHERE id=$1", [product.id]);
+    const prices = async () => (await pool.query(`
+      SELECT v.id, v.product_id, v.sku, v.retail_cents, price.amount_minor
+      FROM product_variants v JOIN variant_prices price ON price.variant_id=v.id
+      WHERE v.product_id=$1 AND v.size_ml=$2`, [product.id, size.size_ml])).rows;
+    const reviewed = {
+      productKey: "main_list:1",
+      slug: product.slug,
+      sku: `REVIEWED-${randomUUID()}`,
+      sizeMl: String(size.size_ml),
+    };
+    await remove();
+    try {
+      await pool.query(buildCatalogSeedSql([product]));
+      await writeUnlistedTemplates({ ...reviewed, retail: String(size.price) });
+      const applied = await applyTemplates();
+      assert.equal(applied.code, 0, applied.stderr);
+      const saved = [{
+        id: size.id, product_id: product.id, sku: reviewed.sku, retail_cents: size.price, amount_minor: size.price,
+      }];
+      assert.deepEqual(await prices(), saved);
+
+      await writeUnlistedTemplates({ ...reviewed, retail: String(size.price + 100) });
+      const refused = await applyTemplates();
+      assert.notEqual(refused.code, 0);
+      assert.match(refused.stderr, /price changed for REVIEWED-\S+; change prices in Ops instead/);
+      assert.deepEqual(await prices(), saved);
+
+      // A website price that drifted alone must not be overwritten either.
+      await pool.query("UPDATE variant_prices SET amount_minor=$2 WHERE variant_id=$1", [size.id, size.price + 500]);
+      await writeUnlistedTemplates({ ...reviewed, retail: String(size.price) });
+      const drifted = await applyTemplates();
+      assert.notEqual(drifted.code, 0);
+      assert.match(drifted.stderr, /change prices in Ops instead/);
+      assert.equal((await prices())[0]?.amount_minor, size.price + 500);
+    } finally {
+      await remove();
+      await writeTemplates();
+    }
   });
 });

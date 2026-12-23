@@ -28,6 +28,7 @@ import {
   reviews,
   shippingServiceability,
   sql,
+  updateVariantPrice,
   variantPrices,
   type ServiceabilityRow,
 } from "@perfume-aura/db";
@@ -68,6 +69,7 @@ import {
   setProductPhoto,
 } from "@/lib/commerce-catalog";
 import { CommerceRefusal, runCommerceChange, runCommerceChangeFor } from "@/lib/commerce-refusal";
+import { rupeesToPaise } from "@/lib/money";
 import {
   parcelReceivedSchema,
   readParcelReceivedForm,
@@ -278,11 +280,9 @@ export async function getCommerceCatalogProduct(productId: string) {
         status: productVariants.status,
         quantityOnHand: productVariants.quantityOnHand,
         qtyReserved: productVariants.qtyReserved,
-        amountMinor: variantPrices.amountMinor,
+        version: productVariants.version,
+        retailCents: productVariants.retailCents,
         priceActive: variantPrices.active,
-        priceApprovedAt: variantPrices.approvedAt,
-        priceApprovalReference: variantPrices.approvalReference,
-        priceUpdatedAt: variantPrices.updatedAt,
       })
       .from(productVariants)
       .leftJoin(variantPrices, eq(variantPrices.variantId, productVariants.id))
@@ -310,79 +310,36 @@ export async function getCommerceCatalogProduct(productId: string) {
 const catalogVariantPriceSchema = z.object({
   productId: z.string().uuid(),
   variantId: z.string().uuid(),
-  expectedUpdatedAt: z.union([z.literal("missing"), z.string().datetime({ offset: true })]),
-  amountMinor: z.number().int().positive(),
+  // Number("") is 0, a real version and a real price, so an empty field is refused.
+  expectedVersion: z.string().regex(/^\d+$/).transform(Number),
+  amount: z.string().trim().min(1, "Enter a price.").transform(Number)
+    .pipe(z.number("Enter a price.").min(0, "The price cannot be below ₹0.")),
   active: z.boolean(),
-  approved: z.boolean(),
-  approvalReference: z.string().trim().max(240).optional(),
-}).superRefine((value, context) => {
-  if (value.approved && (!value.approvalReference || value.approvalReference.length < 3)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["approvalReference"], message: "An approved price evidence reference is required." });
-  }
 });
 
-export async function updateCatalogVariantPriceAction(formData: FormData): Promise<ActionResult> {
+export async function updateCatalogVariantPriceAction(
+  formData: FormData,
+): Promise<ActionResult<{ amountMinor: number; version: number }>> {
   const session = await requireCapability("catalog.manage-commercials");
-  const amountRupees = Number(String(formData.get("amount") ?? ""));
   const parsed = catalogVariantPriceSchema.safeParse({
     productId: formData.get("productId"),
     variantId: formData.get("variantId"),
-    expectedUpdatedAt: formData.get("expectedUpdatedAt"),
-    amountMinor: Number.isFinite(amountRupees) ? Math.round(amountRupees * 100) : Number.NaN,
+    expectedVersion: formData.get("expectedVersion"),
+    amount: formData.get("amount"),
     active: formData.get("active") === "on",
-    approved: formData.get("approved") === "on",
-    approvalReference: formData.get("approvalReference"),
   });
-  if (!parsed.success) return actionError("Variant price was not saved.", zodFieldErrors(parsed.error));
+  if (!parsed.success) return actionError("Price was not saved.", zodFieldErrors(parsed.error));
 
-  const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
-    const [variant] = await transaction.select({ id: productVariants.id, productId: productVariants.productId })
-      .from(productVariants).where(eq(productVariants.id, parsed.data.variantId)).for("update").limit(1);
-    if (!variant || variant.productId !== parsed.data.productId) throw new Error("Variant was not found for this product");
-    const [current] = await transaction.select({
-      amountMinor: variantPrices.amountMinor,
-      active: variantPrices.active,
-      approvedAt: variantPrices.approvedAt,
-      updatedAt: variantPrices.updatedAt,
-    }).from(variantPrices).where(eq(variantPrices.variantId, variant.id)).for("update").limit(1);
-    if ((current && parsed.data.expectedUpdatedAt !== current.updatedAt.toISOString()) || (!current && parsed.data.expectedUpdatedAt !== "missing")) {
-      throw new CommerceRefusal("This price changed after the page loaded. Reload and try again.");
-    }
-    const priceChanged = Boolean(current && (
-      current.amountMinor !== parsed.data.amountMinor ||
-      current.active !== parsed.data.active
-    ));
-    if (changedApprovedRecordRequiresReset({
-      changed: priceChanged,
-      existingApprovedAt: current?.approvedAt,
-      requestedApproved: parsed.data.approved,
-    })) return false;
-    const now = new Date();
-    const values = {
-      currency: "INR",
-      amountMinor: parsed.data.amountMinor,
-      active: parsed.data.active,
-      approvedAt: parsed.data.approved ? current?.approvedAt ?? now : null,
-      approvalReference: parsed.data.approved ? parsed.data.approvalReference : null,
-      updatedAt: now,
-    } as const;
-    await transaction.insert(variantPrices).values({ variantId: variant.id, ...values })
-      .onConflictDoUpdate({ target: variantPrices.variantId, set: values });
-    await transaction.insert(opsAuditEvents).values({
-      id: randomUUID(), actorUserId: session.user.id,
-      action: "commerce.catalog.variant_price_updated", targetType: "variant_price", targetId: variant.id,
-      metadata: safeAuditMetadata({ from_amount_minor: current?.amountMinor ?? null, to_amount_minor: parsed.data.amountMinor, from_active: current?.active ?? false, to_active: parsed.data.active, approved: parsed.data.approved }),
-    });
-    return true;
+  const { productId, variantId, expectedVersion, active } = parsed.data;
+  const amountMinor = rupeesToPaise(parsed.data.amount);
+  const outcome = await runCommerceChangeFor(() => updateVariantPrice({
+    actorUserId: session.user.id, productId, variantId, expectedVersion, retailCents: amountMinor, active,
   }));
   if (!outcome.ok) return outcome;
-  const saved = outcome.data;
-  if (!saved) {
-    return actionError("Changed prices must first be saved unapproved, then reviewed and approved in a separate action.");
+  for (const path of ["/commerce/catalog", `/commerce/catalog/${productId}`, "/products", `/products/${productId}`, "/finance", "/invoices", "/sales/new"]) {
+    revalidatePath(path);
   }
-  revalidatePath("/commerce/catalog");
-  revalidatePath(`/commerce/catalog/${parsed.data.productId}`);
-  return actionOk();
+  return actionOk({ amountMinor, version: outcome.data.version });
 }
 
 export async function setProductPhotoAction(formData: FormData): Promise<ActionResult> {

@@ -1395,6 +1395,8 @@ describe("Phase 03 transactional workflows", () => {
           to_cost_paise: 100,
           from_retail_paise: null,
           to_retail_paise: 200,
+          from_active: null,
+          to_active: false,
         },
       },
       {
@@ -1406,6 +1408,8 @@ describe("Phase 03 transactional workflows", () => {
           to_cost_paise: 100,
           from_retail_paise: 200,
           to_retail_paise: 250,
+          from_active: false,
+          to_active: false,
         },
       },
     ]);
