@@ -47,6 +47,8 @@ type SaleWizardProps = {
   customers: CustomerOption[];
   catalog: SaleCatalogItem[];
   canRecordPayment: boolean;
+  /** Series recipes and prices are the owner's to change. */
+  canEditSeries: boolean;
   /** Chosen already when the sale starts from a customer's page. */
   initialCustomerId?: string;
 };
@@ -115,6 +117,7 @@ function SaleForm({
   customers: savedCustomers,
   catalog,
   canRecordPayment,
+  canEditSeries,
   initialCustomerId,
   onNewSale,
 }: SaleWizardProps & { onNewSale: () => void }) {
@@ -516,7 +519,7 @@ function SaleForm({
               {sizes.length > 0 ? (
                 <List hasDividers header="Sizes">
                   {sizes.map((item) => {
-                    const { quantity, words, fix } = saleAvailability(item);
+                    const { quantity, words, fix } = saleAvailability(item, { canEditSeries });
                     const inSale =
                       lines.find((line) => line.variantId === item.variantId)?.quantity ?? 0;
                     return (
@@ -547,7 +550,8 @@ function SaleForm({
                           </Text>
                         }
                         endContent={
-                          quantity > 0 ? (
+                          // A size without a price cannot be sold, so it has no button.
+                          quantity > 0 && item.retailCents > 0 ? (
                             <Button
                               type="button"
                               label={inSale > 0 ? "Add one more" : "Add"}
@@ -746,6 +750,7 @@ function SaleForm({
             ) : null}
             {step < 2 ? (
               <Button
+                key="next"
                 type="button"
                 label="Next"
                 variant="primary"
@@ -760,13 +765,17 @@ function SaleForm({
               />
             ) : (
               <Button
+                key="save"
                 type="button"
                 label="Save sale"
                 variant="primary"
                 className="min-h-11"
                 isLoading={pending}
                 isDisabled={preview.lines.length === 0 || isShort}
-                onClick={saveSale}
+                // The second press of a double click on Next lands here.
+                onClick={(event) => {
+                  if (event.detail < 2) void saveSale();
+                }}
               />
             )}
           </HStack>

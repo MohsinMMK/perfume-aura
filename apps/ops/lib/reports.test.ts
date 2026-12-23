@@ -33,9 +33,10 @@ test("reads that skip the access check are reached only through the checked file
 });
 
 test("Reports and Profit accept only the periods they offer", () => {
+  assert.equal(parseReportPeriod("1"), 1);
   assert.equal(parseReportPeriod("7"), 7);
   assert.equal(parseReportPeriod("90"), 90);
-  for (const value of [undefined, "", "1", "365", "7.0", "abc"]) {
+  for (const value of [undefined, "", "0", "365", "7.0", "abc"]) {
     assert.equal(parseReportPeriod(value), 30);
   }
 });

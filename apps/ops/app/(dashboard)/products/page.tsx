@@ -35,6 +35,7 @@ import { parseSort } from "@/lib/table-sort";
 import { formatVolume } from "@/lib/volume";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Perfumes" };
 
 type SearchParams = { q?: string; status?: string; series?: string; sort?: string; page?: string };
 

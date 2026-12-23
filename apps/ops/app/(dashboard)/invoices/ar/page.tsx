@@ -15,6 +15,7 @@ import { requireCapability } from "@/lib/session";
 import { parseSort } from "@/lib/table-sort";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Unpaid invoices" };
 
 export default async function UnpaidInvoicesPage({
   searchParams,

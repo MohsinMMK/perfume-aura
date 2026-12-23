@@ -23,6 +23,7 @@ import { requireCapability } from "@/lib/session";
 import { parseSort } from "@/lib/table-sort";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Invoices" };
 
 const filterWords: Readonly<Record<InvoiceFilter, string>> = {
   all: "All",

@@ -18,7 +18,7 @@ import {
   type CompleteSaleInput,
 } from "@perfume-aura/validators";
 import { revalidatePath } from "next/cache";
-import { actionError, actionOk, zodFieldErrors } from "@/lib/action-result";
+import { actionError, actionOk, notAllowed, zodFieldErrors } from "@/lib/action-result";
 import type { NewCustomerResult } from "@/lib/customer-reads";
 import { rupeesToPaise } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
@@ -129,7 +129,7 @@ export async function completeSaleAction(
   try {
     session = await requireCapability("sales.complete");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = completeSaleSchema.safeParse(raw);

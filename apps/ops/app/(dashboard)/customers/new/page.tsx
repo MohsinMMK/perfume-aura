@@ -5,6 +5,8 @@ import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { requireCapability } from "@/lib/session";
 
+export const metadata = { title: "New customer" };
+
 export default async function NewCustomerPage() {
   await requireCapability("customers.create", { redirectToLogin: true });
 

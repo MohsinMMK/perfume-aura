@@ -25,6 +25,7 @@ import { requireCapability } from "@/lib/session";
 import { listLowStock } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "What to buy" };
 
 export default async function WhatToBuyPage() {
   const session = await requireCapability("stock.view", { redirectToLogin: true });

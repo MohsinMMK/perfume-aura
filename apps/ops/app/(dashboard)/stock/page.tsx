@@ -32,6 +32,7 @@ import {
 import { BottleList } from "./bottle-list";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Bottles" };
 
 type SearchParams = { view?: string; show?: string; q?: string; sort?: string; page?: string };
 

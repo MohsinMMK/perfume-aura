@@ -37,6 +37,8 @@ export const REFUND_UNAVAILABLE_MESSAGE =
   "Cashfree refunds are not set up in Ops yet, so no refund can be sent.";
 export const REFUND_UNKNOWN_MESSAGE =
   "Refund outcome is being verified. Do not submit another refund.";
+export const REFUND_FAILED_MESSAGE =
+  "Cashfree did not send this refund. Reload the page, then send a new one.";
 
 export const REFUND_REASON_MIN_LENGTH = 5;
 
@@ -251,6 +253,19 @@ export async function prepareRefundResend(refundId: string, actorUserId: string)
       }),
     });
   });
+}
+
+export type RefundOutcome = "accepted" | "unknown" | "failed";
+
+/** What is known of a refund that was already asked for. */
+export async function readRefundOutcome(refundId: string): Promise<RefundOutcome> {
+  const [refund] = await db.select({
+    status: commerceRefunds.status,
+    providerRefundId: commerceRefunds.providerRefundId,
+  }).from(commerceRefunds).where(eq(commerceRefunds.id, refundId)).limit(1);
+  if (!refund) throw new Error("Refund was not found");
+  if (refund.status === "failed" || refund.status === "cancelled") return "failed";
+  return canResendRefund(refund) ? "unknown" : "accepted";
 }
 
 export function canResendRefund(refund: Readonly<{ status: string; providerRefundId: string | null }>): boolean {

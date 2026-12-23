@@ -16,6 +16,8 @@ import {
   invoices,
   or,
   payments,
+  products,
+  productVariants,
   shipments,
   sql,
   type CustomerPhoneMatch,
@@ -170,6 +172,9 @@ export async function readCustomers(input: {
   );
 }
 
+/** One perfume and size, however older invoices wrote it; typed items keep their words. */
+const boughtItem = sql<string>`coalesce(${products.name} || ' · ' || ${productVariants.sizeMl} || ' ml', ${invoiceLines.description})`;
+
 export async function readCustomerOverview(
   customerId: string,
   { canSeeMoney }: { canSeeMoney: boolean },
@@ -188,14 +193,16 @@ export async function readCustomerOverview(
       .where(and(eq(invoices.customerId, customerId), isSale)),
     db
       .select({
-        description: invoiceLines.description,
+        description: boughtItem,
         quantity: sql<number>`sum(${invoiceLines.quantity})::int`,
       })
       .from(invoiceLines)
       .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+      .leftJoin(productVariants, eq(productVariants.id, invoiceLines.variantId))
+      .leftJoin(products, eq(products.id, productVariants.productId))
       .where(and(eq(invoices.customerId, customerId), isSale))
-      .groupBy(invoiceLines.description)
-      .orderBy(desc(sql`sum(${invoiceLines.quantity})`), invoiceLines.description)
+      .groupBy(boughtItem)
+      .orderBy(desc(sql`sum(${invoiceLines.quantity})`), boughtItem)
       .limit(5),
     canSeeMoney
       ? db

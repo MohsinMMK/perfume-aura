@@ -107,8 +107,9 @@ describe("Better Auth security source contract", () => {
   });
 
   it("requires an operations session in the protected shell and a capability in each protected page", async () => {
-    const dashboardDirectory = resolve(appDirectory, "(dashboard)");
-    const files = (await filesRecursively(dashboardDirectory)).filter(
+    // The print page keeps its own check: it sits outside the dashboard layout.
+    const directories = ["(dashboard)", "(print)"].map((group) => resolve(appDirectory, group));
+    const files = (await Promise.all(directories.map(filesRecursively))).flat().filter(
       (file) => file.endsWith("/page.tsx") || file.endsWith("/layout.tsx"),
     );
     assert.ok(files.length > 0);

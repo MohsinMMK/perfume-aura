@@ -164,7 +164,8 @@ async function DeliveryAreas({ pin, page }: Readonly<{ pin: string | undefined; 
 async function CheckoutRules() {
   const result = await safeDbQuery(() => getCommerceSettings());
   if (result.error) return <DbUnavailableState message={result.error} />;
-  return <CommerceSettingsForm settings={result.data} />;
+  // A new key after each save, so the form never holds older rules.
+  return <CommerceSettingsForm key={result.data?.updatedAt.toISOString()} settings={result.data} />;
 }
 
 async function BeforeYouOpen() {

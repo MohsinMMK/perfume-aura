@@ -27,6 +27,7 @@ import { OilHistory } from "./oil-history";
 import { OilPurchases } from "./oil-purchases";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Oil" };
 
 type SearchParams = {
   view?: string;

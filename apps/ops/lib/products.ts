@@ -14,6 +14,7 @@ import {
   eq,
   ilike,
   isNull,
+  loadVariantCapacity,
   oilLots,
   or,
   postgresSqlState,
@@ -46,6 +47,7 @@ import { requireCapability } from "@/lib/session";
 import {
   actionError,
   actionOk,
+  notAllowed,
   type ActionResult,
   zodFieldErrors,
 } from "@/lib/action-result";
@@ -300,7 +302,7 @@ export async function createProductAction(
   try {
     session = await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = createProductSchema.safeParse(raw);
@@ -357,7 +359,7 @@ export async function createVariantAction(
   try {
     session = await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = createVariantSchema.safeParse(raw);
@@ -401,7 +403,7 @@ export async function archiveProductAction(
   try {
     await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = archiveProductSchema.safeParse(raw);
@@ -430,7 +432,7 @@ export async function updateProductAction(
   try {
     await requireCapability("catalog.edit-content");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = updateProductSchema.safeParse(raw);
@@ -461,7 +463,7 @@ export async function reactivateProductAction(
   try {
     await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = reactivateProductSchema.safeParse(raw);
@@ -486,7 +488,7 @@ export async function updateVariantAction(
   try {
     session = await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = updateVariantSchema.safeParse(raw);
@@ -539,7 +541,7 @@ async function setVariantStatusAction(
   try {
     await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = variantLifecycleSchema.safeParse(raw);
@@ -585,14 +587,11 @@ function productActionFailure(
   return actionError(dbErrorMessage(error));
 }
 
-/** Active variants for stock forms (label + id). */
+/** Sizes for an invoice line, with what handing them over can use. */
 export async function listActiveVariantsForSelect(): Promise<
   {
     id: string;
     label: string;
-    quantityOnHand: number;
-    productName: string;
-    sku: string;
     retailCents: number;
   }[]
 > {
@@ -601,9 +600,8 @@ export async function listActiveVariantsForSelect(): Promise<
   const rows = await db
     .select({
       id: productVariants.id,
-      sku: productVariants.sku,
       sizeMl: productVariants.sizeMl,
-      quantityOnHand: productVariants.quantityOnHand,
+      ready: sql<number>`${productVariants.quantityOnHand} - ${productVariants.qtyReserved}`,
       retailCents: productVariants.retailCents,
       productName: products.name,
       brand: products.brand,
@@ -618,14 +616,16 @@ export async function listActiveVariantsForSelect(): Promise<
     )
     .orderBy(products.name, productVariants.sizeMl, productVariants.id);
 
-  return rows.map((r) => ({
-    id: r.id,
-    sku: r.sku,
-    quantityOnHand: r.quantityOnHand,
-    productName: r.productName,
-    retailCents: r.retailCents,
-    label: `${r.productName}${r.brand ? ` · ${r.brand}` : ""} — ${r.sku} (${r.sizeMl} ml) · ${r.quantityOnHand} on hand`,
-  }));
+  const capacity = await loadVariantCapacity(rows.map((row) => row.id));
+
+  return rows.map((r) => {
+    const canMake = capacity.get(r.id)?.canMake ?? 0;
+    return {
+      id: r.id,
+      retailCents: r.retailCents,
+      label: `${r.productName}${r.brand ? ` · ${r.brand}` : ""} · ${r.sizeMl} ml · ${Math.max(0, r.ready)} ready${canMake > 0 ? `, can make ${canMake} more` : ""}`,
+    };
+  });
 }
 
 function dbErrorMessage(err: unknown): string {

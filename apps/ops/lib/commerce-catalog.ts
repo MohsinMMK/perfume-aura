@@ -13,6 +13,7 @@ import {
   inArray,
   ne,
   opsAuditEvents,
+  postgresConstraint,
   productMedia,
   productPublications,
   productSeries,
@@ -55,6 +56,16 @@ export function readWebpSize(bytes: Uint8Array): { width: number; height: number
     case "VP8 ": return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };
     default: return null;
   }
+}
+
+/** Two perfumes cannot share one website address; any other error is not this one. */
+export function takenAddressRefusal(error: unknown): CommerceRefusal | null {
+  if (postgresConstraint(error) !== "product_publications_public_slug_unique") return null;
+  return new CommerceRefusal(
+    "Another perfume already uses this website address. Choose a different one.",
+    ["publicSlug"],
+    "Used by another perfume.",
+  );
 }
 
 /** Reads the photo from the live storefront, so a wrong path cannot be saved. */

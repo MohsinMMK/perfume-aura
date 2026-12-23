@@ -33,6 +33,7 @@ import { parseSort } from "@/lib/table-sort";
 import { WebsiteBuyers } from "./website-buyers";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Customers" };
 
 const views = [
   { value: "active", label: "Active" },

@@ -11,7 +11,7 @@ export type SaleAvailability = {
   /** The most bottles one sale can hold: ready ones plus ones made now. */
   quantity: number;
   words: string;
-  /** Where to put right what stops this size from being made. */
+  /** Where to put right what stops this size from being made; null when only the owner can. */
   fix: { label: string; href: string } | null;
 };
 
@@ -22,32 +22,52 @@ const ranOut = {
   box: { reason: "no boxes left", fix: { label: "Add boxes", href: "/stock/supplies" } },
 } as const;
 
-function whyNotMade(item: SaleStock): { reason: string; fix: { label: string; href: string } } {
+type Stop = {
+  reason: string;
+  fix: { label: string; href: string };
+  /** Recipes belong to the owner; staff would only be turned away. */
+  isSeriesFix?: true;
+};
+
+function whyNotMade(item: SaleStock): Stop {
   const { blocker } = item;
   if (!blocker) return ranOut[item.limitedBy ?? "oil"];
   if (blocker === "Not in a series") {
-    return { reason: "not in a series yet", fix: { label: "Choose a series", href: `/products/${item.productId}` } };
+    return {
+      reason: "not in a series yet",
+      fix: { label: "Choose a series", href: `/products/${item.productId}` },
+      isSeriesFix: true,
+    };
   }
   if (blocker === "Add the base mixture") {
     return { reason: "no base mixture yet", fix: { label: "Add base", href: "/stock/supplies" } };
   }
   const missingBottle = /^Link a (\d+) ml bottle$/u.exec(blocker);
   if (missingBottle) {
-    return { reason: `no ${missingBottle[1]} ml bottle linked`, fix: { label: "Link a bottle", href: "/series" } };
+    return {
+      reason: `no ${missingBottle[1]} ml bottle linked`,
+      fix: { label: "Link a bottle", href: "/series" },
+      isSeriesFix: true,
+    };
   }
-  return { reason: blocker, fix: { label: "Open series", href: "/series" } };
+  return { reason: blocker, fix: { label: "Open series", href: "/series" }, isSeriesFix: true };
 }
 
-export function saleAvailability(item: SaleStock): SaleAvailability {
+export function saleAvailability(
+  item: SaleStock,
+  { canEditSeries = true }: { canEditSeries?: boolean } = {},
+): SaleAvailability {
   const ready = Math.max(0, item.finishedAvailable);
   const quantity = ready + item.canMake;
   if (item.canMake > 0) {
     return { quantity, words: `${ready} ready · can make ${item.canMake} more`, fix: null };
   }
-  const { reason, fix } = whyNotMade(item);
+  const { reason, fix, isSeriesFix } = whyNotMade(item);
+  const needsOwner = isSeriesFix === true && !canEditSeries;
+  const why = needsOwner ? `${reason}. Ask the owner to fix it` : reason;
   return {
     quantity,
-    words: ready > 0 ? `${ready} ready · cannot make more: ${reason}` : `Cannot be sold: ${reason}`,
-    fix,
+    words: ready > 0 ? `${ready} ready · cannot make more: ${why}` : `Cannot be sold: ${why}`,
+    fix: needsOwner ? null : fix,
   };
 }

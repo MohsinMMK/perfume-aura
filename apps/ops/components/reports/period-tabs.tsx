@@ -19,13 +19,15 @@ export function PeriodTabs({ pathname, days, range }: PeriodTabsProps) {
         value={String(days)}
         tabs={REPORT_PERIODS.map((period) => ({
           value: String(period),
-          label: `${period} days`,
+          label: period === 1 ? "Today" : `${period} days`,
           href: `${pathname}?days=${period}`,
         }))}
       />
       {range ? (
         <Text size="sm" color="secondary">
-          {formatBusinessDate(range.from)} to {formatBusinessDate(range.to)}, today included
+          {days === 1
+            ? formatBusinessDate(range.to)
+            : `${formatBusinessDate(range.from)} to ${formatBusinessDate(range.to)}, today included`}
         </Text>
       ) : null}
     </VStack>
