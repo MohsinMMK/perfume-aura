@@ -131,7 +131,7 @@ export default async function CustomerDetailPage({
               />
               <Table hasHover>
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell>Invoice</TableHeaderCell>
                     <TableHeaderCell>Status</TableHeaderCell>
                     <TableHeaderCell className="text-right">Total</TableHeaderCell>
@@ -184,7 +184,7 @@ export default async function CustomerDetailPage({
               />
               <Table hasHover>
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell>Product</TableHeaderCell>
                     <TableHeaderCell className="w-20 text-right">Qty</TableHeaderCell>
                   </TableRow>

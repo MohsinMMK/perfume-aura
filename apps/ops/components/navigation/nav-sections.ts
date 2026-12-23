@@ -12,11 +12,11 @@ import {
   MoneyBag01Icon,
   Package01Icon,
   PackageOpenIcon,
+  PerfumeIcon,
   Settings02Icon,
   ShoppingBag02Icon,
   StarIcon,
   Store01Icon,
-  Tag01Icon,
   UserGroupIcon,
   WarehouseIcon,
 } from "@hugeicons/core-free-icons";
@@ -28,7 +28,7 @@ import {
   type OpsRole,
 } from "@/lib/ops-access";
 
-export type NavSectionId = "inventory" | "sales" | "storefront";
+export type NavSectionId = "sell" | "stock" | "website" | "money";
 
 export type NavItem = {
   href: string;
@@ -46,45 +46,51 @@ export type NavSection = {
 
 const sections: readonly NavSection[] = [
   {
-    id: "inventory",
-    title: "Inventory",
-    icon: hugeIcon(WarehouseIcon),
-    items: [
-      { href: "/dashboard", label: "Dashboard", icon: hugeIcon(DashboardSquare01Icon), capability: "dashboard.view" },
-      { href: "/products", label: "Products", icon: hugeIcon(Package01Icon), capability: "catalog.view" },
-      { href: "/series", label: "Series", icon: hugeIcon(Layers01Icon), capability: "catalog.view" },
-      { href: "/stock", label: "Stock", icon: hugeIcon(WarehouseIcon), capability: "stock.view" },
-      { href: "/stock/oil", label: "Oil stock", icon: hugeIcon(DropletIcon), capability: "stock.view" },
-      { href: "/stock/supplies", label: "Supplies", icon: hugeIcon(PackageOpenIcon), capability: "stock.view" },
-      { href: "/stock/low", label: "Low stock", icon: hugeIcon(Alert02Icon), capability: "stock.view" },
-      { href: "/finance", label: "Finance", icon: hugeIcon(ChartHistogramIcon), capability: "finance.view" },
-      { href: "/reports", label: "Reports", icon: hugeIcon(Analytics01Icon), capability: "finance.view" },
-    ],
-  },
-  {
-    id: "sales",
-    title: "Sales",
+    id: "sell",
+    title: "Sell",
     icon: hugeIcon(ShoppingBag02Icon),
     items: [
+      { href: "/dashboard", label: "Home", icon: hugeIcon(DashboardSquare01Icon), capability: "dashboard.view" },
       { href: "/sales/new", label: "New sale", icon: hugeIcon(ShoppingBag02Icon), capability: "sales.complete" },
-      { href: "/customers", label: "Customers", icon: hugeIcon(UserGroupIcon), capability: "customers.view" },
+      { href: "/commerce/orders", label: "Online orders", icon: hugeIcon(DeliveryTruck01Icon), capability: "commerce.view" },
       { href: "/invoices", label: "Invoices", icon: hugeIcon(File01Icon), capability: "invoices.view" },
-      { href: "/invoices/ar", label: "AR", icon: hugeIcon(Invoice01Icon), capability: "finance.view" },
-      { href: "/payments", label: "Payments", icon: hugeIcon(MoneyBag01Icon), capability: "payments.record" },
+      { href: "/customers", label: "Customers", icon: hugeIcon(UserGroupIcon), capability: "customers.view" },
     ],
   },
   {
-    id: "storefront",
-    title: "Storefront",
+    id: "stock",
+    title: "Stock",
+    icon: hugeIcon(WarehouseIcon),
+    items: [
+      { href: "/products", label: "Perfumes", icon: hugeIcon(PerfumeIcon), capability: "catalog.view" },
+      { href: "/stock", label: "Bottles", icon: hugeIcon(Package01Icon), capability: "stock.view" },
+      { href: "/stock/oil", label: "Oil", icon: hugeIcon(DropletIcon), capability: "stock.view" },
+      { href: "/stock/supplies", label: "Packaging and base", icon: hugeIcon(PackageOpenIcon), capability: "stock.view" },
+      { href: "/stock/low", label: "What to buy", icon: hugeIcon(Alert02Icon), capability: "stock.view" },
+      { href: "/series", label: "Series and sizes", icon: hugeIcon(Layers01Icon), capability: "catalog.view" },
+    ],
+  },
+  {
+    id: "website",
+    title: "Website",
     icon: hugeIcon(Store01Icon),
     items: [
-      { href: "/commerce", label: "Commerce", icon: hugeIcon(ShoppingBag02Icon), capability: "commerce.view" },
-      { href: "/commerce/catalog", label: "Store catalog", icon: hugeIcon(Package01Icon), capability: "catalog.view" },
-      { href: "/commerce/orders", label: "Orders & delivery", icon: hugeIcon(DeliveryTruck01Icon), capability: "commerce.view" },
-      { href: "/commerce/promotions", label: "Promotions", icon: hugeIcon(Tag01Icon), capability: "commerce.promotions.manage" },
+      { href: "/commerce", label: "Website overview", icon: hugeIcon(Store01Icon), capability: "commerce.view" },
+      { href: "/commerce/catalog", label: "Website perfumes", icon: hugeIcon(PerfumeIcon), capability: "catalog.manage-commercials" },
+      { href: "/commerce/support", label: "Messages and returns", icon: hugeIcon(CustomerSupportIcon), capability: "commerce.support.manage" },
       { href: "/commerce/reviews", label: "Reviews", icon: hugeIcon(StarIcon), capability: "commerce.reviews.moderate" },
-      { href: "/commerce/support", label: "Support", icon: hugeIcon(CustomerSupportIcon), capability: "commerce.support.manage" },
-      { href: "/commerce/settings", label: "Checkout gates", icon: hugeIcon(Settings02Icon), capability: "commerce.release-gates.manage" },
+      { href: "/commerce/settings", label: "Website settings", icon: hugeIcon(Settings02Icon), capability: "commerce.release-gates.manage" },
+    ],
+  },
+  {
+    id: "money",
+    title: "Money",
+    icon: hugeIcon(MoneyBag01Icon),
+    items: [
+      { href: "/payments", label: "Payments received", icon: hugeIcon(MoneyBag01Icon), capability: "payments.record" },
+      { href: "/invoices/ar", label: "Unpaid invoices", icon: hugeIcon(Invoice01Icon), capability: "finance.view" },
+      { href: "/reports", label: "Reports", icon: hugeIcon(Analytics01Icon), capability: "finance.view" },
+      { href: "/finance", label: "Profit and stock value", icon: hugeIcon(ChartHistogramIcon), capability: "finance.view" },
     ],
   },
 ];

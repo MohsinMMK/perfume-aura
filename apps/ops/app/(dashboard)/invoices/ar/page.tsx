@@ -91,7 +91,7 @@ export default async function ArPage({
         <Card padding={0} className="overflow-hidden">
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Invoice</TableHeaderCell>
                 <TableHeaderCell>Customer</TableHeaderCell>
                 <TableHeaderCell>Issued</TableHeaderCell>

@@ -52,7 +52,7 @@ export function MaterialAlertsCard({ alerts }: { alerts: MaterialAlerts }) {
       </HStack>
       <Table hasHover textOverflow="truncate">
         <TableHeader>
-          <TableRow>
+          <TableRow isHeaderRow>
             <TableHeaderCell className="min-w-40">Material</TableHeaderCell>
             <TableHeaderCell className="w-36 min-w-36">Type</TableHeaderCell>
             <TableHeaderCell className="w-32 min-w-32 text-right">Left</TableHeaderCell>

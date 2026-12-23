@@ -40,7 +40,7 @@ export default async function CommerceCatalogPage() {
         <Card padding={0} className="overflow-hidden">
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Product</TableHeaderCell>
                 <TableHeaderCell>Publication</TableHeaderCell>
                 <TableHeaderCell>Approvals</TableHeaderCell>

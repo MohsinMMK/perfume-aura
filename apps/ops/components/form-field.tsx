@@ -3,7 +3,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { Field } from "@astryxdesign/core/Field";
 import { NumberInput, type NumberInputEntryError } from "@astryxdesign/core/NumberInput";
-import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { cn } from "@/lib/cn";
@@ -21,7 +20,7 @@ type FormFieldProps = {
   min?: number | string;
   step?: string | number;
   error?: string;
-  /** Shown in an info tooltip on the label, so rows of fields stay aligned. */
+  /** Help the person needs to fill the field; always visible under the label. */
   hint?: string;
   className?: string;
   inputClassName?: string;
@@ -82,22 +81,6 @@ function fieldStatus(error: string | undefined) {
   return error ? { type: "error" as const, message: error } : undefined;
 }
 
-function hintId(fieldId: string, hint: string | undefined) {
-  return hint ? `${fieldId}-hint` : undefined;
-}
-
-/**
- * The label's info icon only opens on hover, so the hint is also the
- * control's accessible description for keyboard and screen-reader users.
- */
-function HintDescription({ id, hint }: { id: string; hint?: string }) {
-  return hint ? (
-    <Text id={id} className="sr-only">
-      {hint}
-    </Text>
-  ) : null;
-}
-
 export function FormField({
   label,
   name,
@@ -120,8 +103,6 @@ export function FormField({
   const field = useFieldValue<HTMLInputElement>(value, defaultValue, onChange);
   const { attach } = field;
   const status = fieldStatus(error);
-  const describedBy = hintId(fieldId, hint);
-  const description = <HintDescription id={`${fieldId}-hint`} hint={hint} />;
 
   if (type === "number") {
     const numericValue = toNumber(field.value);
@@ -136,8 +117,7 @@ export function FormField({
       min: toNumber(min),
       step: toNumber(step),
       status,
-      labelTooltip: hint,
-      "aria-describedby": describedBy,
+      description: hint,
       autoComplete,
       onEntryErrorChange: (entryError: NumberInputEntryError | null) =>
         field.setEntryError(entryError !== null),
@@ -145,19 +125,14 @@ export function FormField({
       controlClassName: cn(inputClassName),
     };
     // Optional numbers can be emptied; required ones always hold a number.
-    return (
-      <>
-        {required ? (
-          <NumberInput {...shared} onChange={(next) => field.update(String(next))} />
-        ) : (
-          <NumberInput
-            {...shared}
-            hasClear
-            onChange={(next) => field.update(next === null ? "" : String(next))}
-          />
-        )}
-        {description}
-      </>
+    return required ? (
+      <NumberInput {...shared} onChange={(next) => field.update(String(next))} />
+    ) : (
+      <NumberInput
+        {...shared}
+        hasClear
+        onChange={(next) => field.update(next === null ? "" : String(next))}
+      />
     );
   }
 
@@ -167,7 +142,8 @@ export function FormField({
         label={label}
         inputID={fieldId}
         isRequired={required}
-        labelTooltip={hint}
+        description={hint}
+        descriptionID={`${fieldId}-hint`}
         status={status}
         statusVariant="detached"
         className={cn(className)}
@@ -183,35 +159,30 @@ export function FormField({
           min={min}
           step={step}
           aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
+          aria-describedby={hint ? `${fieldId}-hint` : undefined}
           className={cn("ops-native-input", inputClassName)}
         />
-        {description}
       </Field>
     );
   }
 
   return (
-    <>
-      <TextInput
-        ref={attach}
-        id={fieldId}
-        label={label}
-        htmlName={name}
-        type={type === "email" || type === "password" ? type : "text"}
-        value={field.value}
-        onChange={(next) => field.update(next)}
-        isRequired={required}
-        placeholder={placeholder}
-        status={status}
-        labelTooltip={hint}
-        aria-describedby={describedBy}
-        autoComplete={autoComplete}
-        containerClassName={cn(className)}
-        controlClassName={cn(inputClassName)}
-      />
-      {description}
-    </>
+    <TextInput
+      ref={attach}
+      id={fieldId}
+      label={label}
+      htmlName={name}
+      type={type === "email" || type === "password" ? type : "text"}
+      value={field.value}
+      onChange={(next) => field.update(next)}
+      isRequired={required}
+      placeholder={placeholder}
+      status={status}
+      description={hint}
+      autoComplete={autoComplete}
+      containerClassName={cn(className)}
+      controlClassName={cn(inputClassName)}
+    />
   );
 }
 
@@ -225,7 +196,7 @@ type TextAreaFieldProps = {
   value?: string;
   onChange?: (value: string) => void;
   error?: string;
-  /** Shown in an info tooltip on the label, so rows of fields stay aligned. */
+  /** Help the person needs to fill the field; always visible under the label. */
   hint?: string;
   rows?: number;
   className?: string;
@@ -253,23 +224,19 @@ export function TextAreaField({
   );
   const { attach } = field;
   return (
-    <>
-      <TextArea
-        ref={attach}
-        id={fieldId}
-        label={label}
-        htmlName={name}
-        value={field.value}
-        onChange={(next) => field.update(next)}
-        isRequired={required}
-        placeholder={placeholder}
-        rows={rows}
-        status={fieldStatus(error)}
-        labelTooltip={hint}
-        aria-describedby={hintId(fieldId, hint)}
-        containerClassName={cn(className)}
-      />
-      <HintDescription id={`${fieldId}-hint`} hint={hint} />
-    </>
+    <TextArea
+      ref={attach}
+      id={fieldId}
+      label={label}
+      htmlName={name}
+      value={field.value}
+      onChange={(next) => field.update(next)}
+      isRequired={required}
+      placeholder={placeholder}
+      rows={rows}
+      status={fieldStatus(error)}
+      description={hint}
+      containerClassName={cn(className)}
+    />
   );
 }

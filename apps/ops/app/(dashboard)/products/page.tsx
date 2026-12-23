@@ -115,7 +115,7 @@ export default async function ProductsPage({
         <Card padding={0} className="overflow-hidden">
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Name</TableHeaderCell>
                 <TableHeaderCell>Brand</TableHeaderCell>
                 <TableHeaderCell className="text-right">Variants</TableHeaderCell>

@@ -121,7 +121,7 @@ export default async function SuppliesPage({
             ) : (
               <Table hasHover textOverflow="truncate">
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell className="min-w-40">Name</TableHeaderCell>
                     <TableHeaderCell className="w-32 min-w-32">Type</TableHeaderCell>
                     <TableHeaderCell className="w-20 min-w-20 text-right">Size</TableHeaderCell>
@@ -201,7 +201,7 @@ export default async function SuppliesPage({
             ) : (
               <Table hasHover textOverflow="truncate">
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell className="w-44 min-w-44">When</TableHeaderCell>
                     <TableHeaderCell className="min-w-40">Supply</TableHeaderCell>
                     <TableHeaderCell className="w-32 min-w-32">Type</TableHeaderCell>

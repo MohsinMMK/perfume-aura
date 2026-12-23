@@ -10,11 +10,14 @@ import {
   gt,
   InventoryError,
   lte,
+  oilLots,
   or,
+  productSeries,
   productVariants,
   products,
   sql,
   stockMovements,
+  supplyItems,
 } from "@perfume-aura/db";
 import {
   receiveStockSchema,
@@ -167,10 +170,14 @@ export async function listRecentMovements(opts?: {
   );
 }
 
+/**
+ * How many lines "What to buy" shows: ready bottles, packaging, base and oil at
+ * their reorder level. One query, because every page's menu asks for it.
+ */
 export async function getLowStockCount(): Promise<number> {
   await requireCapability("stock.view");
-  const [row] = await db
-    .select({ lowStockCount: sql<number>`count(*)::int` })
+  const lowBottles = db
+    .select({ total: sql<number>`count(*)` })
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
     .where(
@@ -181,7 +188,29 @@ export async function getLowStockCount(): Promise<number> {
         tracksFinishedStock,
       ),
     );
-  return Number(row?.lowStockCount ?? 0);
+  const lowSupplies = db
+    .select({ total: sql<number>`count(*)` })
+    .from(supplyItems)
+    .where(
+      and(
+        eq(supplyItems.status, "active"),
+        sql`${supplyItems.quantityOnHand} - ${supplyItems.reservedQuantity} <= ${supplyItems.reorderLevel}`,
+      ),
+    );
+  const oilByProduct = db
+    .select({ id: products.id })
+    .from(oilLots)
+    .innerJoin(products, eq(products.id, oilLots.productId))
+    .innerJoin(productSeries, eq(productSeries.id, products.seriesId))
+    .where(and(eq(products.status, "active"), eq(productSeries.status, "active")))
+    .groupBy(products.id, productSeries.id)
+    .having(
+      sql`sum(${oilLots.remainingQuantityMl} - ${oilLots.reservedQuantityMl}) <= ${productSeries.oilReorderLevelMl}`,
+    );
+  const result = await db.execute<{ total: number }>(
+    sql`select ((${lowBottles}) + (${lowSupplies}) + (select count(*) from (${oilByProduct}) low_oil))::int as total`,
+  );
+  return Number(result.rows[0]?.total ?? 0);
 }
 
 export async function getDashboardStats(): Promise<DashboardStats> {

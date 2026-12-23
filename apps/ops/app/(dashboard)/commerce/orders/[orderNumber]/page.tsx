@@ -237,7 +237,7 @@ export default async function CommerceOrderDetailPage({
           <Heading level={2} className="p-4">Items</Heading>
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Product</TableHeaderCell>
                 <TableHeaderCell>SKU</TableHeaderCell>
                 <TableHeaderCell className="text-right">Quantity</TableHeaderCell>
@@ -293,7 +293,7 @@ export default async function CommerceOrderDetailPage({
                 <Heading level={3}>Refunds</Heading>
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow isHeaderRow>
                       <TableHeaderCell>Requested</TableHeaderCell>
                       <TableHeaderCell>Reason</TableHeaderCell>
                       <TableHeaderCell>Status</TableHeaderCell>
@@ -356,7 +356,7 @@ export default async function CommerceOrderDetailPage({
           ) : (
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow isHeaderRow>
                   <TableHeaderCell>When</TableHeaderCell>
                   <TableHeaderCell>Event</TableHeaderCell>
                   <TableHeaderCell>Order status</TableHeaderCell>
@@ -390,7 +390,7 @@ export default async function CommerceOrderDetailPage({
           ) : (
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow isHeaderRow>
                   <TableHeaderCell>When</TableHeaderCell>
                   <TableHeaderCell>Status</TableHeaderCell>
                   <TableHeaderCell>Courier · AWB</TableHeaderCell>

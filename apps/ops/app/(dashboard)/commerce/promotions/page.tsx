@@ -30,7 +30,7 @@ export default async function CommercePromotionsPage() {
         <Card padding={0} className="overflow-hidden">
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Code</TableHeaderCell>
                 <TableHeaderCell>Discount</TableHeaderCell>
                 <TableHeaderCell>Window</TableHeaderCell>

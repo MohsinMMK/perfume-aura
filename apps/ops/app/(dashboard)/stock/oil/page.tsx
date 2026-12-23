@@ -139,7 +139,7 @@ export default async function OilStockPage({
               ) : (
                 <Table hasHover textOverflow="truncate">
                   <TableHeader>
-                    <TableRow>
+                    <TableRow isHeaderRow>
                       <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
                       <TableHeaderCell className="w-24 min-w-24 text-right">Available</TableHeaderCell>
                       <TableHeaderCell className="w-20 min-w-20 text-right">Held</TableHeaderCell>
@@ -184,7 +184,7 @@ export default async function OilStockPage({
             ) : (
               <Table hasHover textOverflow="truncate">
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell className="w-40 min-w-40">Received</TableHeaderCell>
                     <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
                     <TableHeaderCell className="w-48 min-w-48">Supplier / reference</TableHeaderCell>
@@ -282,7 +282,7 @@ export default async function OilStockPage({
             ) : (
               <Table hasHover textOverflow="truncate">
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell className="w-44 min-w-44">When</TableHeaderCell>
                     <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
                     <TableHeaderCell className="w-24 min-w-24">Type</TableHeaderCell>

@@ -121,7 +121,7 @@ export default async function StockPage({
             ) : (
               <Table hasHover>
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell>When</TableHeaderCell>
                     <TableHeaderCell>Type</TableHeaderCell>
                     <TableHeaderCell>Product / SKU</TableHeaderCell>

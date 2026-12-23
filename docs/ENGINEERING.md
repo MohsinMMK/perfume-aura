@@ -127,8 +127,8 @@ Ops (Astryx):
 - Light, dark and system modes; the choice is the `ops-theme-mode` cookie and
   the switch lives in the sidebar account menu.
 - Navigation (`components/app-shell.tsx`, `app-sidebar.tsx`, `navigation/`):
-  `nav-sections.ts` groups pages into role-filtered Inventory, Sales and
-  Storefront sections. Wide screens show a section rail beside a SideNav that
+  `nav-sections.ts` groups pages into role-filtered Sell, Stock, Website and
+  Money sections. Wide screens show a section rail beside a SideNav that
   lists one section and collapses to icons from its top toggle; the
   `ops-nav-collapsed` cookie keeps that state. Narrow screens use AppShell's
   drawer with a segmented section switcher. ⌘K / Ctrl+K opens a page search.
@@ -137,6 +137,23 @@ Ops (Astryx):
 - Astryx components are client components: server pages use Table children
   mode and pass icon elements, never functions. Pending submits use
   `isLoading`, never `isDisabled`.
+- Page order: `PageHeader`, then `StatGrid` of `StatTile` (two to four numbers,
+  each linked to its list), then `SectionCard` regions. Cards never nest. Forms
+  open from a button in `FormDialog`; one primary action per region. Tables set
+  `isHeaderRow`, right-align numbers with units and show `StatusText`, not a
+  coloured chip on every row. Record facts use `MetadataList`. Below 768px a
+  wide table becomes a `List` of the same rows. `PaginationNav` hides itself
+  when there is one page.
+- Stored codes become words only through `lib/status-words.ts`; ml become litres
+  and 1 kg bottles only through `lib/volume.ts` (1 kg bottles are always ml
+  divided by 1000, never a sum of `kg_bottles`).
+- Ops words, one per idea: Perfume (not product or fragrance), Bottles (ready to
+  sell, not units or SKU), Oil, Packaging, Base, On hand, Held (for a website
+  checkout), Free (on hand minus held), Can make, Add (not receive), Correct
+  (not adjust), Reorder at, Website (not storefront or commerce), Online order,
+  Unpaid (not AR, receivable or outstanding), Paid, Cancelled invoice (not
+  void), History (not ledger or movements). Say what a number counts; never
+  show environment names, internal codes or database terms.
 
 Skills live under `.agents/skills/` and are locked by `skills-lock.json`.
 Never use Vercel deploy skills.

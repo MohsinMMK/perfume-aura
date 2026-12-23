@@ -107,7 +107,7 @@ export default async function CommerceOrdersPage({
         <Card padding={0} className="overflow-hidden">
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Order</TableHeaderCell>
                 <TableHeaderCell>Customer</TableHeaderCell>
                 <TableHeaderCell>Order state</TableHeaderCell>

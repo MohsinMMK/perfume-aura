@@ -120,6 +120,8 @@ export type OilAlertRow = {
 export type MaterialAlerts = {
   supplies: SupplyRow[];
   oil: OilAlertRow[];
+  /** Active perfumes that never had oil bought for them. */
+  oilNeverBought: number;
 };
 
 /** A supply needs buying once its unreserved count falls to its reorder level. */
@@ -271,10 +273,14 @@ export async function listSeries(): Promise<SeriesRow[]> {
   }));
 }
 
-/** Low supplies, and series products whose unreserved oil is at its reorder level. */
+/**
+ * What to buy. A perfume's oil counts as low only after oil was first bought
+ * for it, so a new catalog does not raise an alert for every perfume;
+ * `oilNeverBought` says how many of those there are.
+ */
 export async function listMaterialAlerts(): Promise<MaterialAlerts> {
   await requireCapability("stock.view");
-  const [supplies, seriesProducts, oil] = await Promise.all([
+  const [supplies, oil] = await Promise.all([
     db
       .select()
       .from(supplyItems)
@@ -291,25 +297,28 @@ export async function listMaterialAlerts(): Promise<MaterialAlerts> {
         productName: products.name,
         seriesName: productSeries.name,
         reorderLevelMl: productSeries.oilReorderLevelMl,
+        availableMl: sql<number>`coalesce(sum(${oilLots.remainingQuantityMl} - ${oilLots.reservedQuantityMl}), 0)::int`,
+        purchases: sql<number>`count(${oilLots.id})::int`,
       })
       .from(products)
       .innerJoin(productSeries, eq(productSeries.id, products.seriesId))
+      .leftJoin(oilLots, eq(oilLots.productId, products.id))
       .where(and(eq(products.status, "active"), eq(productSeries.status, "active")))
+      .groupBy(products.id, productSeries.id)
       .orderBy(asc(products.name)),
-    db
-      .select({
-        productId: oilLots.productId,
-        availableMl: sql<number>`coalesce(sum(${oilLots.remainingQuantityMl} - ${oilLots.reservedQuantityMl}), 0)::int`,
-      })
-      .from(oilLots)
-      .groupBy(oilLots.productId),
   ]);
-  const oilByProduct = new Map(oil.map((row) => [row.productId, Number(row.availableMl)]));
   return {
     supplies: supplies.map(supplyRow),
-    oil: seriesProducts
-      .map((row) => ({ ...row, availableMl: oilByProduct.get(row.productId) ?? 0 }))
-      .filter((row) => row.availableMl <= row.reorderLevelMl),
+    oil: oil
+      .filter((row) => row.purchases > 0 && row.availableMl <= row.reorderLevelMl)
+      .map(({ productId, productName, seriesName, reorderLevelMl, availableMl }) => ({
+        productId,
+        productName,
+        seriesName,
+        reorderLevelMl,
+        availableMl,
+      })),
+    oilNeverBought: oil.filter((row) => row.purchases === 0).length,
   };
 }
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Pagination } from "@astryxdesign/core/Pagination";
 import { Text } from "@astryxdesign/core/Text";
@@ -13,6 +12,8 @@ type Props = {
   total: number;
   search?: Record<string, string | number | undefined>;
   pageParam?: string;
+  /** Names the control when a page has two lists. */
+  label?: string;
 };
 
 export function PaginationNav({
@@ -22,8 +23,9 @@ export function PaginationNav({
   total,
   search = {},
   pageParam = "page",
+  label = "Pages",
 }: Props) {
-  const router = useRouter();
+  if (totalPages <= 1) return null;
   return (
     <HStack
       justify="between"
@@ -37,12 +39,14 @@ export function PaginationNav({
       </Text>
       <Pagination
         page={page}
-        totalPages={Math.max(totalPages, 1)}
+        totalPages={totalPages}
+        label={label}
         variant="compact"
         size="sm"
-        onChange={(next) =>
-          router.push(paginationHref(pathname, next, search, pageParam))
-        }
+        getPageHref={(next) => paginationHref(pathname, next, search, pageParam)}
+        // The page links navigate on their own.
+        onChange={() => {}}
+        className="pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_a]:min-w-11"
       />
     </HStack>
   );

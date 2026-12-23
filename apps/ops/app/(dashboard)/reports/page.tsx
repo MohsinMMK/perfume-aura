@@ -109,7 +109,7 @@ export default async function ReportsPage({
               description="Ranked by gross fulfilled bottles; returns are tracked separately above."
             >
               <Table hasHover>
-                <TableHeader><TableRow><TableHeaderCell>Product</TableHeaderCell><TableHeaderCell className="text-right">Qty</TableHeaderCell></TableRow></TableHeader>
+                <TableHeader><TableRow isHeaderRow><TableHeaderCell>Product</TableHeaderCell><TableHeaderCell className="text-right">Qty</TableHeaderCell></TableRow></TableHeader>
                 <TableBody>
                   {report.topProducts.length === 0 ? (
                     <TableRow><TableCell colSpan={2} className="text-center text-secondary">No fulfilled bottles in this period.</TableCell></TableRow>
@@ -130,7 +130,7 @@ export default async function ReportsPage({
 
             <TableSection title="Payment mix" description="Recorded collection by payment method.">
               <Table hasHover>
-                <TableHeader><TableRow><TableHeaderCell>Method</TableHeaderCell><TableHeaderCell className="text-right">Payments</TableHeaderCell><TableHeaderCell className="text-right">Amount</TableHeaderCell></TableRow></TableHeader>
+                <TableHeader><TableRow isHeaderRow><TableHeaderCell>Method</TableHeaderCell><TableHeaderCell className="text-right">Payments</TableHeaderCell><TableHeaderCell className="text-right">Amount</TableHeaderCell></TableRow></TableHeader>
                 <TableBody>
                   {report.paymentMethods.length === 0 ? (
                     <TableRow><TableCell colSpan={3} className="text-center text-secondary">No payments in this period.</TableCell></TableRow>
@@ -158,7 +158,7 @@ export default async function ReportsPage({
           >
             <Table hasHover>
               <TableHeader>
-                <TableRow>
+                <TableRow isHeaderRow>
                   <TableHeaderCell>Perfume</TableHeaderCell>
                   <TableHeaderCell className="text-right">Available</TableHeaderCell>
                   <TableHeaderCell className="text-right">Held</TableHeaderCell>

@@ -204,7 +204,7 @@ export default async function InvoiceDetailPage({
       <Card padding={0} className="overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow>
+            <TableRow isHeaderRow>
               <TableHeaderCell>Description</TableHeaderCell>
               <TableHeaderCell className="text-right">Qty</TableHeaderCell>
               <TableHeaderCell className="text-right">Unit</TableHeaderCell>
@@ -302,7 +302,7 @@ export default async function InvoiceDetailPage({
           </div>
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Number</TableHeaderCell>
                 <TableHeaderCell>Method</TableHeaderCell>
                 <TableHeaderCell>When</TableHeaderCell>

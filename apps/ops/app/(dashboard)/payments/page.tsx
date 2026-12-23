@@ -80,7 +80,7 @@ export default async function PaymentsPage({
         <Card padding={0} className="overflow-hidden">
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Number</TableHeaderCell>
                 <TableHeaderCell>Invoice</TableHeaderCell>
                 <TableHeaderCell>Customer</TableHeaderCell>

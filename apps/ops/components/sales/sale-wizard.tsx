@@ -397,7 +397,7 @@ export function SaleWizard({
               <Card padding={0} className="overflow-hidden">
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow isHeaderRow>
                       <TableHeaderCell>Item</TableHeaderCell>
                       <TableHeaderCell className="text-right">Qty</TableHeaderCell>
                       <TableHeaderCell className="text-right">From stock</TableHeaderCell>
@@ -462,7 +462,7 @@ export function SaleWizard({
             <Card padding={0} className="overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell>Item</TableHeaderCell>
                     <TableHeaderCell className="text-right">Qty</TableHeaderCell>
                     <TableHeaderCell className="text-right">Oil used</TableHeaderCell>

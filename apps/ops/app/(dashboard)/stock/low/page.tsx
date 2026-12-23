@@ -37,7 +37,7 @@ export default async function LowStockPage() {
     safeDbQuery(() => listLowStock()),
     safeDbQuery(() => listMaterialAlerts()),
   ]);
-  const alerts = alertsResult.data ?? { supplies: [], oil: [] };
+  const alerts = alertsResult.data ?? { supplies: [], oil: [], oilNeverBought: 0 };
   const alertCount = alerts.supplies.length + alerts.oil.length;
 
   return (
@@ -82,7 +82,7 @@ export default async function LowStockPage() {
           </VStack>
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>Product</TableHeaderCell>
                 <TableHeaderCell>SKU</TableHeaderCell>
                 <TableHeaderCell className="text-right">Size</TableHeaderCell>

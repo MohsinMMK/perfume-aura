@@ -162,7 +162,7 @@ export default async function ProductDetailPage({ params }: Props) {
         ) : (
           <Table hasHover>
             <TableHeader>
-              <TableRow>
+              <TableRow isHeaderRow>
                 <TableHeaderCell>SKU</TableHeaderCell>
                 <TableHeaderCell className="text-right">Size</TableHeaderCell>
                 <TableHeaderCell className="text-right">On hand</TableHeaderCell>

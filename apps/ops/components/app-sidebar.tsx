@@ -112,8 +112,8 @@ export function AppSidebar({
   const activeSection =
     sections.find((section) => section.id === activeSectionId) ?? sections[0];
   const sectionAlerts: Partial<Record<NavSectionId, string>> = {
-    ...(lowStockCount > 0 ? { inventory: `${lowStockCount} low stock` } : {}),
-    ...(ordersToPackCount > 0 ? { storefront: `${ordersToPackCount} to pack` } : {}),
+    ...(lowStockCount > 0 ? { stock: `${lowStockCount} to buy or refill` } : {}),
+    ...(ordersToPackCount > 0 ? { sell: `${ordersToPackCount} to pack` } : {}),
   };
   const items = activeSection ? (
     <SectionItems

@@ -111,7 +111,7 @@ export default async function SeriesPage() {
             ) : (
               <Table hasHover textOverflow="truncate">
                 <TableHeader>
-                  <TableRow>
+                  <TableRow isHeaderRow>
                     <TableHeaderCell className="w-24 min-w-24 text-right">Size</TableHeaderCell>
                     <TableHeaderCell className="w-28 min-w-28 text-right">Oil / base</TableHeaderCell>
                     <TableHeaderCell className="w-32 min-w-32 text-right">Default price</TableHeaderCell>
