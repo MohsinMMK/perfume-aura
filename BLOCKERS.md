@@ -84,6 +84,21 @@ wallets or submit KYC. These steps are yours.
 
 Fixes that need no owner input, in order:
 
+- **Ops overhaul** (no database change; one pull request per wave, each merge
+  approved by the owner):
+  1. *Foundation:* shared page parts, status words, litre display, menu, and a
+     low-oil alert that ignores perfumes that never had oil.
+  2. *Screens:* Oil in litres and 1 kg bottles with part-bottle receipts and
+     count correction; a Bottles page showing ready and can-make counts;
+     packaging, what to buy, home, sales, invoices, perfumes and online orders.
+  3. *Website and Ops together:* sales, money and refunds split by shop and
+     website. Website sales are orders with a succeeded payment and no linked
+     invoice, dated by payment verification, with delivery on its own line.
+     Returned bottles give back their cost, and stock history links to its
+     order. Finish this before checkout opens: today a website order would count
+     as cost without revenue.
+  4. *Later:* filling bottles ahead of sale, sortable tables, real cost per
+     bottle, photo upload, website buyers in Customers.
 - **Account sign-in extras (optional):** one-time email codes would use Better
   Auth's bundled email-OTP plugin and need a mail provider first (§2).
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
@@ -111,13 +126,17 @@ Owner decisions that block code:
   open with "No tax collected" (`0025` is live), but Ops still needs the
   approval ticked with the CA's reference. Do not tick it without the CA's
   answer, and do not choose "included in listed prices" to get past it.
-- **One price in Ops and on the website** (COM-ADR-037): built, and off. Two
-  steps are left and each needs the owner's approval
-  ([Operations](docs/OPERATIONS.md#launch-perfumes-and-prices-in-ops)): load the
-  114 perfumes into live Ops with today's prices, then switch the website to Ops
-  prices. Until the second step, a price changed in Ops does not change the
-  website. The loaded SKUs are provisional, and cost and stock start at 0: the
-  owners supply the real ones.
+- **One price in Ops and on the website** (COM-ADR-037): built, and off. The
+  114 perfumes are in live Ops with today's prices (2026-12-23, nothing
+  published). One step is left and needs the owner's approval: switch the
+  website to Ops prices
+  ([Operations](docs/OPERATIONS.md#launch-perfumes-and-prices-in-ops)). Until
+  then, a price changed in Ops does not change the website. The loaded SKUs are
+  provisional, and cost, oil, base, bottle and box counts are 0: the owners
+  supply the real ones and link a bottle and box to each series size.
+- **Business day in Ops** runs on Pakistan time (`Asia/Karachi`), 30 minutes
+  behind India, so a sale just after midnight lands on the previous day. No sale
+  exists yet. Changing `BUSINESS_TIMEZONE` on the live server needs approval.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.
