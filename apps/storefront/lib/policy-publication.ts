@@ -14,7 +14,7 @@ export type PolicyOperator = Readonly<{
   phone: string;
 }>;
 
-export const policyEffectiveDate = "20 December 2026";
+export const policyEffectiveDate = "24 December 2026";
 
 /**
  * Policies publish only when the owner has approved the text
