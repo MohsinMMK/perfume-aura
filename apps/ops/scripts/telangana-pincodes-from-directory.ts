@@ -68,6 +68,9 @@ async function main() {
   if (result.conflictingPostalCodes.length > 0) {
     process.stderr.write(`Left out, listed under Telangana and another state (review by hand): ${result.conflictingPostalCodes.join(", ")}\n`);
   }
+  if (result.nonDeliveryPostalCodes.length > 0) {
+    process.stderr.write(`Left out, no post office there delivers: ${result.nonDeliveryPostalCodes.join(", ")}\n`);
+  }
   if (result.multiDistrictPostalCodes.length > 0) {
     process.stderr.write(`More than one district named; the most common was kept: ${result.multiDistrictPostalCodes.join(", ")}\n`);
   }
