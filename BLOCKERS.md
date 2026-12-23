@@ -111,10 +111,9 @@ Owner decisions that block code:
   open with "No tax collected" (`0025` is live), but Ops still needs the
   approval ticked with the CA's reference. Do not tick it without the CA's
   answer, and do not choose "included in listed prices" to get past it.
-- **Ops default prices:** the live Ops series page still offers ₹450 and ₹650
-  for new 30 ml and 50 ml Inspired bottles. Change them to ₹480 and ₹680
-  (COM-ADR-036) before any product is added; Ops has no products yet. The 16
-  premium perfumes need their own prices when they are added.
+- **Premium prices in Ops:** the live Ops defaults for Inspired bottles are the
+  regular ₹480/₹680/₹1,200 (COM-ADR-036). Give the 16 premium perfumes their own
+  ₹700/₹1,000/₹1,500 when they are added; Ops has no products yet.
 - **Repository is public.** CURRENT_STATE publishes the VPS and Tailscale IPs,
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.
