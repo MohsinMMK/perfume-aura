@@ -16,6 +16,8 @@ const complete = {
   CUSTOMER_SMTP_PASSWORD: "mail-value",
   CUSTOMER_SMTP_FROM: "orders@perfumeaura.com",
   CUSTOMER_AUTH_SECRET: "a".repeat(32),
+  STOREFRONT_INQUIRY_RATE_LIMIT_SECRET: "r".repeat(32),
+  STOREFRONT_INQUIRY_TRUSTED_IP_HEADER: "x-real-ip",
   STOREFRONT_POLICIES_PUBLISHED: "true",
   STOREFRONT_OPERATOR_LEGAL_NAME: "Example Operator",
 };

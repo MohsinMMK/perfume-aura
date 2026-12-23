@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import { db } from "./client";
 import { DomainError } from "./domain-errors";
-import { applyMovementInTransaction } from "./inventory";
+import { applyMovementInTransaction, fillAheadMovementKey } from "./inventory";
 import { availableQuantity } from "./inventory-math";
 import { consumeOilInTransaction } from "./oil-inventory";
 import {
@@ -948,7 +948,8 @@ async function fillBottlesInTransaction(
 
 /**
  * Fills bottles before anyone buys them: takes the oil, base and packaging and
- * adds the bottles to finished stock. The same key never fills twice.
+ * adds the bottles to finished stock. The same key never adds bottles twice, even
+ * when the first try recorded them as already filled.
  */
 export async function fillBottlesAhead(input: {
   variantId: string;
@@ -984,11 +985,13 @@ export async function fillBottlesAhead(input: {
         quantityDelta: stockMovements.quantityDelta,
         quantityAfter: stockMovements.quantityAfter,
         note: stockMovements.note,
+        refType: stockMovements.refType,
       })
       .from(stockMovements)
-      .where(eq(stockMovements.idempotencyKey, `fill:bottle_fill:${refId}:${refId}`));
+      .where(inArray(stockMovements.idempotencyKey, [refId, fillAheadMovementKey(refId)]));
     if (saved) {
       if (
+        saved.refType !== "bottle_fill" ||
         saved.variantId !== input.variantId ||
         saved.quantityDelta !== input.quantity ||
         saved.note !== (input.note ?? null)

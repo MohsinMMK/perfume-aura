@@ -305,6 +305,12 @@ describe("Cashfree payment and refund lifecycle", () => {
     await queue("order_cancelled", "cancelled");
     const unsendable = await queue("unknown_kind", "payment_confirmed");
     const kinds: string[] = [];
+    // A run that is out of time leaves the messages as it found them.
+    assert.deepEqual(await drainOrderEmailOutbox({ now, isOutOfTime: () => true }), { sent: 0, failed: 0 });
+    const untried = await db.select({
+      status: notificationOutbox.status, attempts: notificationOutbox.attemptCount, lease: notificationOutbox.leaseExpiresAt,
+    }).from(notificationOutbox).where(eq(notificationOutbox.id, unsendable));
+    assert.deepEqual(untried, [{ status: "pending", attempts: 0, lease: null }]);
     const drain = (at: Date) => drainOrderEmailOutbox({
       now: at,
       sendImplementation: async (message) => { kinds.push(message.kind); },

@@ -12,6 +12,7 @@ describe("series and supplies integration", () => {
   let pool: typeof import("./client").pool;
   let schema: typeof import("./schema/index");
   let production: typeof import("./production");
+  let applyMovement: typeof import("./inventory").applyMovement;
   let receiveOilLot: typeof import("./oil-inventory").receiveOilLot;
   let DomainError: typeof import("./domain-errors").DomainError;
 
@@ -24,6 +25,7 @@ describe("series and supplies integration", () => {
     ({ db, pool } = await import("./client"));
     schema = await import("./schema/index");
     production = await import("./production");
+    ({ applyMovement } = await import("./inventory"));
     ({ receiveOilLot } = await import("./oil-inventory"));
     await (await import("./seed")).seedMainLocation();
     ({ DomainError } = await import("./domain-errors"));
@@ -386,5 +388,21 @@ describe("series and supplies integration", () => {
       .from(schema.productVariants)
       .where(eq(schema.productVariants.id, made));
     assert.equal(shelf?.onHand, 2);
+
+    // A try whose answer was lost is never added again as the other kind.
+    const receive = (quantity: number, idempotencyKey: string) =>
+      applyMovement({ variantId: made, type: "receive", quantity, idempotencyKey });
+    await assert.rejects(() => receive(2, key), hasCode("IDEMPOTENCY_CONFLICT"));
+    const readyKey = randomUUID();
+    assert.equal((await receive(1, readyKey)).quantityAfter, 3);
+    await assert.rejects(() => fill(1, readyKey), hasCode("IDEMPOTENCY_CONFLICT"));
+    const both = randomUUID();
+    const raced = await Promise.allSettled([receive(1, both), fill(1, both)]);
+    assert.equal(raced.filter((result) => result.status === "fulfilled").length, 1);
+    const [recount] = await db
+      .select({ onHand: schema.productVariants.quantityOnHand })
+      .from(schema.productVariants)
+      .where(eq(schema.productVariants.id, made));
+    assert.equal(recount?.onHand, 4);
   });
 });

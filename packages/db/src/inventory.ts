@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { DomainError } from "./domain-errors";
 import {
   availableQuantity,
@@ -87,6 +87,16 @@ function resolveDelta(input: ApplyMovementInput): number {
     throw error;
   }
 }
+
+/**
+ * The ledger key of bottles filled ahead under `key`. "Add bottles" sends one
+ * key whether they were filled here or came filled, so each way must look for
+ * the other's record before it adds anything.
+ */
+export function fillAheadMovementKey(key: string): string {
+  return `fill:bottle_fill:${key}:${key}`;
+}
+
 function optionalValue(value: string | undefined): string | null {
   return value ?? null;
 }
@@ -215,7 +225,10 @@ export async function applyMovementInTransaction(
     const [existing] = await tx
       .select()
       .from(stockMovements)
-      .where(eq(stockMovements.idempotencyKey, input.idempotencyKey))
+      .where(inArray(stockMovements.idempotencyKey, [
+        input.idempotencyKey,
+        fillAheadMovementKey(input.idempotencyKey),
+      ]))
       .limit(1);
 
     if (existing) {

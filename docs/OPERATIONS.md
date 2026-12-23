@@ -468,6 +468,7 @@ own switch, `STOREFRONT_INQUIRY_EMAIL_ENABLED`, because the form can open before
 checkout. Ambiguous provider states retain work and stock. Each job stops
 starting new work after 45 seconds and leaves the rest for the next run; it
 answers 503 `degraded` when a provider or mail call failed, so the run shows red.
+The mail steps never retry in the same run: a failed message is already put off.
 The expiry job also deletes expired carts no checkout used and day-old rate-limit
 counters.
 
@@ -493,7 +494,8 @@ Cashfree TTL must remain 20 minutes; Ops refunds use the same reviewed merchant.
 
 `GET https://perfumeaura.com/api/internal/launch-readiness` with
 `Authorization: Bearer <STOREFRONT_MAINTENANCE_SECRET>` lists what still blocks
-checkout: missing or wrong settings by name, Commerce settings, published
+checkout: missing or wrong settings by name (the request limits on the cart and
+contact form included), Commerce settings, published
 products and delivery PINs. It returns names and counts, never values, changes
 nothing and works while the store is closed. `isReadyToOpen` ignores the release
 switches; `isOpen` includes them. It cannot see a real payment, the webhook,

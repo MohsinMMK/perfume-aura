@@ -137,8 +137,11 @@ export function CartProvider({
   const addItem = useCallback(
     async (variantId: string, count = 1) => {
       // The server stores totals, so an unread cart must be read before adding.
-      const { lines } = cart ?? (await refreshCart());
-      const inCart = lines.find((line) => line.variantId === variantId)?.quantity ?? 0;
+      const countIn = ({ lines }: CartSnapshot) =>
+        lines.find((line) => line.variantId === variantId)?.quantity ?? 0;
+      let inCart = countIn(cart ?? (await refreshCart()));
+      // Another tab may have changed the cart, so check again before refusing.
+      if (cart && inCart + count > 10) inCart = countIn(await refreshCart());
       if (inCart + count > 10) {
         throw new Error(`Your cart already has ${inCart} of this size. 10 is the most per size.`);
       }
@@ -176,7 +179,8 @@ export function useCart(): CartContextValue {
  * Quantity buttons fire and forget, so failures are kept here and announced.
  * An error belongs to the cart it was raised against: any later cart change
  * (from this control or elsewhere) retires it. Removing a line also removes the
- * focused button, so focus moves to `itemsRef`, the element that holds the lines.
+ * focused button, so focus moves to `itemsRef`, the element that holds the lines,
+ * unless the person has already moved on to something else.
  */
 export function useCartQuantityControl(): Readonly<{
   itemsRef: RefObject<HTMLDivElement | null>;
@@ -191,11 +195,15 @@ export function useCartQuantityControl(): Readonly<{
   const changeQuantity = useCallback(
     (variantId: string, quantity: number) => {
       setFailure(null);
+      const pressed = document.activeElement;
       // setQuantity rejects only with errors from requestCart. A renewed cart
       // replaces the snapshot, so its notice is bound to the new one.
       setQuantity(variantId, quantity).then(
         () => {
-          if (quantity === 0) itemsRef.current?.focus();
+          const focused = document.activeElement;
+          if (quantity === 0 && (focused === pressed || focused === document.body)) {
+            itemsRef.current?.focus();
+          }
         },
         (caught: CartRequestError) => {
           setFailure({ cart: caught.renewedCart ?? cart, message: caught.message });
