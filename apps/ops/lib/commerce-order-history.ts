@@ -60,6 +60,7 @@ const orderSentences: Readonly<Record<string, readonly [text: string, by: string
   return_rejected: ["Return refused", "Automatic"],
   return_cancelled: ["Return cancelled", "Automatic"],
   parcel_received_back: ["Parcel received back at the shop", "Automatic"],
+  sent_again: ["Bottles taken from stock to send the order again", "Automatic"],
 };
 
 const parcelSentences: Readonly<Record<ShipmentStatus, string>> = {
@@ -123,7 +124,10 @@ export function buildOrderHistory(input: Readonly<{
   ]);
   const told = new Set(input.events.map((event) => event.moneyId));
   const parcelSteps = new Set(input.parcelEvents.filter((event) => event.fromStatus !== event.toStatus).map((event) => event.toStatus));
-  const lines: OrderHistoryLine[] = input.parcelEvents.map(parcelLine);
+  const lines: OrderHistoryLine[] = input.parcelEvents
+    // Starting over after a return is told by the order's own "sent again" line.
+    .filter((event) => !(event.fromStatus === "rto" && event.toStatus === "pending"))
+    .map(parcelLine);
 
   for (const event of input.events) {
     const parcelStatus = parcelStatusByEvent[event.eventType];

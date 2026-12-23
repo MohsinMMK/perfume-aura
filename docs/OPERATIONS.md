@@ -306,6 +306,14 @@ function.
 only adds `record_late_storefront_cashfree_payment`, so the release before it
 keeps working. `storefront_payment_finalizer` alone may execute the routine.
 
+`0027_resend_and_photos` is **not applied yet**. It adds `product_photo_files`
+(photos uploaded in Ops: Ops selects and inserts, the storefront only selects,
+nobody updates or deletes) and lets the Ops role move a `returned` order back
+to `processing` while its money is `paid` or `partially_refunded`. The
+storefront grant script also gains column-level INSERT on `commerce_reviews`,
+without `status`. The release before it keeps working on the new schema; the
+release that ships it needs it applied first.
+
 CI blocks deploys only for the merge that adds a migration; the next code merge
 deploys. Apply a merged migration straight away, before any other code merges.
 
@@ -440,6 +448,8 @@ CONFIRM_OWNER_RECOVERY=REVOKE_ALL_OWNER_SESSIONS pnpm --filter @perfume-aura/ops
 CONFIRM_OWNER_TWO_FACTOR_RESET=RESET_OWNER_TWO_FACTOR_AND_REVOKE_SESSIONS pnpm --filter @perfume-aura/ops reset:owner-two-factor
 ```
 
+Run them on the VPS with `DATABASE_URL` set to the loopback owner connection, as
+seeding does: the runtime role cannot lock `user` rows and is refused.
 Both revoke every owner session. Never print passwords, setup links, TOTP
 secrets, recovery codes or sensitive audit metadata.
 

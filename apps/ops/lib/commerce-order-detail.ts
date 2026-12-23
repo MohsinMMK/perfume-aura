@@ -33,7 +33,7 @@ import {
   type ShippingAddressView,
 } from "./commerce-fulfilment";
 import { buildOrderHistory, visibleEmailKinds, type OrderHistoryLine } from "./commerce-order-history";
-import { orderProgressColumns } from "./commerce-order-list";
+import { canSendAgain, orderProgressColumns } from "./commerce-order-list";
 import { readOrderMaterials, type OrderMaterials } from "./commerce-order-materials";
 import { canResendRefund } from "./commerce-refunds";
 import { isShiprocketConfigured } from "./shiprocket";
@@ -84,6 +84,8 @@ export type CommerceOrderDetail = {
   canCancel: boolean;
   /** A returned-to-origin parcel staff have not yet received back. */
   awaitsParcel: boolean;
+  /** Back at the shop with its money still here, so its bottles may go out again. */
+  canSendAgain: boolean;
   returns: Array<{
     id: string;
     status: string;
@@ -188,6 +190,7 @@ export async function readCommerceOrderDetail(
     shippingAddressSnapshot: commerceOrders.shippingAddressSnapshot,
     invoiceId: invoices.id,
     invoiceNumber: invoices.number,
+    canSendAgain,
     ...orderProgressColumns(canManagePayments),
   }).from(commerceOrders)
     .leftJoin(shipments, eq(shipments.orderId, commerceOrders.id))
@@ -385,6 +388,7 @@ export async function readCommerceOrderDetail(
     isRefundDue: order.isRefundDue,
     isRefundOnItsWay: order.isRefundOnItsWay,
     awaitsParcel: order.awaitsParcel,
+    canSendAgain: order.canSendAgain,
     returns,
     items,
     events: visibleEvents.map(({ id, eventType, fromStatus, toStatus, actorName, createdAt }) => (

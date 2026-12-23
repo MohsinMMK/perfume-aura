@@ -7,6 +7,7 @@ import {
   eq,
   reviews,
 } from "@perfume-aura/db";
+import { insertNamedColumns } from "./insert-named-columns";
 
 export const customerReviewSchema = z.object({
   orderItemId: z.string().uuid(),
@@ -51,20 +52,19 @@ export async function submitCustomerReview(
         eq(commerceOrderItems.id, input.orderItemId),
         eq(commerceOrderItems.orderId, candidate.orderId),
       ))
-      .for("update")
       .limit(1);
     if (
       !item ||
       item.fulfilledQuantity !== item.quantity
     ) throw new Error("This order item is not eligible for review");
 
-    await transaction.insert(reviews).values({
+    // The website may set only these columns; the review starts as pending.
+    await transaction.execute(insertNamedColumns(reviews, [{
       orderItemId: item.id,
       customerUserId,
       rating: input.rating,
       title: input.title || null,
       body: input.body,
-      status: "pending",
-    });
+    }]));
   });
 }

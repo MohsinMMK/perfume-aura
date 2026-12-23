@@ -11,10 +11,10 @@ owns the provider checklists.
 and staff flag off. Customer accounts (sign-up, password reset, settings,
 addresses, orders), checkout, Cashfree UPI with payment recovery, order
 tracking and Ops order handling from payment through delivery, cancellation,
-returns and refund are built, as are Shiprocket booking, product photos and a
-launch check that lists what is still missing. Nobody can buy yet. That waits on owner KYC with
-the providers, the Telangana PIN list, the catalog and SMTP, then on launch
-approval.
+returns, sending again and refund are built, as are Shiprocket booking, photo
+upload and a launch check that lists what is still missing. Nobody can buy yet.
+That waits on owner KYC with the providers, the Telangana PIN list, the catalog
+and SMTP, then on launch approval.
 
 ## 1. Owner: do next, in this order
 
@@ -86,9 +86,8 @@ wallets or submit KYC. These steps are yours.
 
 ## 3. Engineering: next work
 
-Fixes that need no owner input, in order:
+Built, waiting on a provider or an account:
 
-- **Ops overhaul, still to do:** uploading perfume photos from Ops.
 - **Account sign-in extras (optional):** one-time email codes would use Better
   Auth's bundled email-OTP plugin and need a mail provider first (§2).
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
@@ -102,8 +101,6 @@ Fixes that need no owner input, in order:
   definite refusals as failed so a new refund can be made. Confirm there too
   that looking up a refund Cashfree does not have answers 404: the maintenance
   job sends a refund left unsent by a crash only on that answer.
-- **Sending a returned parcel again:** a parcel that came back to the shop can
-  be restocked and refunded, but the same order cannot be shipped a second time.
 - **Connect Shiprocket (after KYC, pickup, wallet and the written perfume
   answer):** booking, pickup, label, tracking and cancelling are built in Ops
   and off. Set four env names and the webhook per

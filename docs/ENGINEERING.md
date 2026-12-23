@@ -233,7 +233,7 @@ Never use Vercel deploy skills.
   are not copied into `customers`, and the tab shows no amounts.
 - `upsertSeriesSize` with `isNew` refuses a size the series already has. A sale
   or an issued invoice totalling ₹0 is refused.
-- Repo migrations: `0000`–`0026` (27 files). What production has applied is in
+- Repo migrations: `0000`–`0027` (28 files). What production has applied is in
   [`CURRENT_STATE.md`](CURRENT_STATE.md).
 - Checkout tax: `checkoutTaxTreatments` (`packages/db/src/tax-treatment.ts`) is
   the one list Ops, the policy page, cart and checkout use; the payment binding
@@ -433,7 +433,18 @@ Remote calls run outside transactions; booking state has no table but is folded
 from `shipment_events` metadata (`shiprocket-booking-state.ts`), so each step is
 saved before the next call.
 Catalog: `lib/commerce-catalog.ts` owns the product photo, the publication
-blockers and series-page placement. Refusals reach staff through
+blockers and series-page placement. An uploaded photo is shrunk in the browser
+(`lib/photo-upload.ts`, at most 900 KB and 1600 px), recognised as WebP or JPEG
+from its own bytes (`lib/photo-size.ts`) and stored once under its SHA-256 in
+`product_photo_files`; the storefront serves it at
+`/images/uploads/<sha256>.<webp|jpg>`, which never changes. That route ignores
+the catalog flag so a photo can be checked before launch.
+Sending again: `lib/commerce-order-resend.ts` reopens a returned order whose
+parcel was received back. Each round counts `sent_again` events
+(`countOrderResends`, `packages/db/src/order-restock.ts`) and adds a suffix to
+the shipment, receipt and stock idempotency keys, so a second trip never
+collides with the first.
+Refusals reach staff through
 `runCommerceChangeFor` (`lib/commerce-refusal.ts`); anything else stays generic.
 Prices: `writeVariantPriceInTransaction` (`packages/db/src/variant-price.ts`) is
 the only writer of a price in Ops. It sets `product_variants.retail_cents` (shop,

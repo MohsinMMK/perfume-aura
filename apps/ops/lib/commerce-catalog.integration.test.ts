@@ -4,7 +4,7 @@
  * named, and publishing fills the product's series page.
  */
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { after, before, describe, it, mock } from "node:test";
@@ -95,6 +95,25 @@ describe("Ops catalog steps", { concurrency: false }, () => {
     const after = await media();
     assert.equal(after.length, 1);
     assert.deepEqual([after[0]?.id, after[0]?.storageKey, after[0]?.approvedAt], [saved.id, "/images/bottle-100ml.webp", null]);
+  });
+
+  it("stores a photo from this device once, under the name of its content", async () => {
+    const { db, eq, productPhotoFiles } = database;
+    const upload = (bytes: Uint8Array<ArrayBuffer>) => catalog.uploadProductPhoto(
+      { productId, altText: "Bottle on a dark table", photo: new Blob([bytes], { type: "text/html" }) }, userId);
+    await assert.rejects(upload(new TextEncoder().encode("<html>".repeat(20))), /not a photo we can use/);
+    const webp = new Uint8Array(photo);
+    await upload(webp);
+    await upload(webp);
+    const sha256 = createHash("sha256").update(webp).digest("hex");
+    const [saved] = await media();
+    assert.deepEqual([saved?.storageKey, saved?.approvedAt], [`/images/uploads/${sha256}.webp`, null]);
+    const files = await db.select().from(productPhotoFiles).where(eq(productPhotoFiles.createdBy, userId));
+    assert.deepEqual(files.map((file) => [file.sha256, file.contentType, file.width, file.height]), [[sha256, "image/webp", saved?.width, saved?.height]]);
+    assert.ok(Buffer.from(webp).equals(files[0]!.content));
+    assert.equal(catalog.uploadedPhotoSchema.safeParse({ productId, altText: "Bottle", photo: new Blob([]) }).success, false);
+    assert.equal(catalog.uploadedPhotoSchema.safeParse({ productId, altText: "Bottle", photo: new Blob([new Uint8Array(901 * 1024)]) }).success, false);
+    assert.equal(catalog.uploadedPhotoSchema.safeParse({ productId, altText: "Bottle", photo: "a.webp" }).success, false);
   });
 
   it("names every missing step, then none", async () => {

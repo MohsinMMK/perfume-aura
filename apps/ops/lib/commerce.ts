@@ -44,6 +44,7 @@ import {
   readRefundsDueCount,
   type CommerceOrderRow,
 } from "@/lib/commerce-order-list";
+import { orderResendSchema, readOrderResendForm, sendOrderAgain } from "@/lib/commerce-order-resend";
 import {
   prepareRefund,
   prepareRefundResend,
@@ -63,6 +64,8 @@ import {
   readableField,
   setProductPhoto,
   takenAddressRefusal,
+  uploadedPhotoSchema,
+  uploadProductPhoto,
 } from "@/lib/commerce-catalog";
 import { CommerceRefusal, runCommerceChange, runCommerceChangeFor } from "@/lib/commerce-refusal";
 import { rupeesToPaise } from "@/lib/money";
@@ -323,6 +326,18 @@ export async function setProductPhotoAction(formData: FormData): Promise<ActionR
   if (!parsed.success) return actionError("The photo was not saved.", zodFieldErrors(parsed.error));
 
   const result = await runCommerceChange(() => setProductPhoto(parsed.data, session.user.id));
+  if (result.ok) revalidatePath(`/commerce/catalog/${parsed.data.productId}`);
+  return result;
+}
+
+export async function uploadProductPhotoAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("catalog.manage-commercials");
+  const parsed = uploadedPhotoSchema.safeParse({
+    productId: formData.get("productId"), photo: formData.get("photo"), altText: formData.get("altText"),
+  });
+  if (!parsed.success) return actionError("The photo was not saved.", zodFieldErrors(parsed.error));
+
+  const result = await runCommerceChange(() => uploadProductPhoto(parsed.data, session.user.id));
   if (result.ok) revalidatePath(`/commerce/catalog/${parsed.data.productId}`);
   return result;
 }
@@ -906,6 +921,20 @@ export async function receiveReturnedParcelAction(formData: FormData): Promise<A
   if (!parsed.success) return actionError("Parcel was not received.", zodFieldErrors(parsed.error));
 
   const result = await runCommerceChange(() => receiveReturnedParcel(parsed.data, session.user.id));
+  if (result.ok) {
+    revalidateOrderScreens();
+    revalidateStockPages();
+  }
+  return result;
+}
+
+/** Sends a returned parcel's bottles to the customer again; the order goes back to be packed. */
+export async function sendOrderAgainAction(formData: FormData): Promise<ActionResult> {
+  const session = await requireCapability("commerce.shipments.update");
+  const parsed = orderResendSchema.safeParse(readOrderResendForm(formData));
+  if (!parsed.success) return actionError("The order was not sent again.", zodFieldErrors(parsed.error));
+
+  const result = await runCommerceChange(() => sendOrderAgain(parsed.data, session.user.id));
   if (result.ok) {
     revalidateOrderScreens();
     revalidateStockPages();

@@ -16,12 +16,13 @@ import {
   shipments,
   storefrontUser,
 } from "@perfume-aura/db";
-import { submitCustomerReview } from "./customer-reviews";
+import * as websiteCustomerReviews from "./customer-reviews";
 import * as websiteCustomerReturns from "./customer-returns";
 import * as websiteOrderEmailOutbox from "./order-email-outbox";
 import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
 
 actAsStorefrontRole();
+const { submitCustomerReview } = asStorefrontRole(websiteCustomerReviews);
 const { requestCustomerOrderReturn } = asStorefrontRole(websiteCustomerReturns);
 const { drainOrderEmailOutbox } = asStorefrontRole(websiteOrderEmailOutbox);
 

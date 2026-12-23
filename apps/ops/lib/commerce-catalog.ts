@@ -2,7 +2,7 @@
  * Catalog steps behind the owner's catalog actions in `commerce.ts`, which
  * authorize first. Not a "use server" file.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   and,
   availableToOrder,
@@ -15,6 +15,7 @@ import {
   opsAuditEvents,
   postgresConstraint,
   productMedia,
+  productPhotoFiles,
   productPublications,
   productSeries,
   products,
@@ -26,37 +27,31 @@ import { z } from "zod";
 import type { ReviewedPublicationContent } from "./catalog-approval-policy";
 import { CommerceRefusal } from "./commerce-refusal";
 import { safeAuditMetadata } from "./ops-audit";
+import { readJpegSize, readWebpSize } from "./photo-size";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SIDE, UPLOADED_PHOTO_PREFIX } from "./photo-upload";
 
 const STOREFRONT_ORIGIN = "https://perfumeaura.com";
 const MAXIMUM_PHOTO_BYTES = 5 * 1024 * 1024;
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export const productPhotoSchema = z.object({
+const photoFields = {
   productId: z.string().uuid(),
+  altText: z.string().trim().min(5, "Describe the photo in a few words.").max(500),
+};
+export const productPhotoSchema = z.object({
+  ...photoFields,
   path: z.string().trim().max(240)
     .regex(/^\/images\/(?:[a-z0-9][a-z0-9_-]*\/)*[a-z0-9][a-z0-9_-]*\.webp$/, "Use a path like /images/azure-tides-50ml.webp."),
-  altText: z.string().trim().min(5, "Describe the photo in a few words.").max(500),
 });
 export type ProductPhotoInput = z.infer<typeof productPhotoSchema>;
-
-/** Pixel size from a WebP header (lossy, lossless or extended), or null. */
-export function readWebpSize(bytes: Uint8Array): { width: number; height: number } | null {
-  if (bytes.length < 30) return null;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const tag = (offset: number) => String.fromCharCode(...bytes.subarray(offset, offset + 4));
-  if (tag(0) !== "RIFF" || tag(8) !== "WEBP") return null;
-  const uint24 = (offset: number) => view.getUint16(offset, true) + (view.getUint8(offset + 2) << 16);
-  switch (tag(12)) {
-    case "VP8X": return { width: uint24(24) + 1, height: uint24(27) + 1 };
-    case "VP8L": {
-      const bits = view.getUint32(21, true);
-      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
-    }
-    case "VP8 ": return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };
-    default: return null;
-  }
-}
+export const uploadedPhotoSchema = z.object({
+  ...photoFields,
+  photo: z.instanceof(Blob, { message: "Choose a photo." })
+    .refine((photo) => photo.size > 0, "Choose a photo.")
+    .refine((photo) => photo.size <= MAX_UPLOAD_BYTES, "The photo is too large. Choose a smaller one."),
+});
+export type UploadedPhotoInput = z.infer<typeof uploadedPhotoSchema>;
 
 /** Two perfumes cannot share one website address; any other error is not this one. */
 export function takenAddressRefusal(error: unknown): CommerceRefusal | null {
@@ -94,30 +89,56 @@ async function readLivePhotoSize(path: string) {
  */
 export async function setProductPhoto(input: ProductPhotoInput, userId: string): Promise<void> {
   const size = await readLivePhotoSize(input.path);
+  await db.transaction((transaction) => savePhotoChoice(transaction, { ...input, ...size }, userId));
+}
+
+/**
+ * Stores a photo sent from this device and makes it the pack photo. The type
+ * and size come from the bytes, never from what the browser said they were.
+ */
+export async function uploadProductPhoto(input: UploadedPhotoInput, userId: string): Promise<void> {
+  const content = Buffer.from(await input.photo.arrayBuffer());
+  const webpSize = readWebpSize(content);
+  const size = webpSize ?? readJpegSize(content);
+  if (!size || size.width < 1 || size.height < 1) throw new CommerceRefusal("This file is not a photo we can use.", ["photo"]);
+  if (Math.max(size.width, size.height) > MAX_UPLOAD_SIDE) throw new CommerceRefusal("The photo is too large. Choose a smaller one.", ["photo"]);
+  const sha256 = createHash("sha256").update(content).digest("hex");
+  const path = `${UPLOADED_PHOTO_PREFIX}${sha256}.${webpSize ? "webp" : "jpg"}`;
   await db.transaction(async (transaction) => {
-    const [product] = await transaction.select({ id: products.id }).from(products)
-      .where(eq(products.id, input.productId)).for("update").limit(1);
-    if (!product) throw new CommerceRefusal("This perfume was not found.");
-    const mainPhoto = and(eq(productMedia.productId, product.id), eq(productMedia.position, 0));
-    const [current] = await transaction.select({
-      id: productMedia.id, storageKey: productMedia.storageKey, altText: productMedia.altText, kind: productMedia.kind,
-    }).from(productMedia).where(mainPhoto).for("update").limit(1);
-    if (current?.kind === "pack" && current.storageKey === input.path && current.altText === input.altText) return;
-    const id = current?.id ?? randomUUID();
-    const values = {
-      kind: "pack" as const, storageKey: input.path, altText: input.altText, ...size,
-      approvedAt: null, approvalReference: null, updatedAt: new Date(),
-    };
-    if (current) await transaction.update(productMedia).set(values).where(eq(productMedia.id, id));
-    else await transaction.insert(productMedia).values({ id, productId: product.id, position: 0, ...values });
-    await transaction.insert(opsAuditEvents).values({
-      id: randomUUID(),
-      actorUserId: userId,
-      action: "commerce.catalog.photo_set",
-      targetType: "product_media",
-      targetId: id,
-      metadata: safeAuditMetadata({ from_path: current?.storageKey ?? null, to_path: input.path }),
-    });
+    await transaction.insert(productPhotoFiles).values({
+      sha256, contentType: webpSize ? "image/webp" : "image/jpeg", ...size, content, createdBy: userId,
+    }).onConflictDoNothing();
+    await savePhotoChoice(transaction, { productId: input.productId, altText: input.altText, path, ...size }, userId);
+  });
+}
+
+async function savePhotoChoice(
+  transaction: Transaction,
+  { width, height, ...input }: ProductPhotoInput & Readonly<{ width: number; height: number }>,
+  userId: string,
+): Promise<void> {
+  const [product] = await transaction.select({ id: products.id }).from(products)
+    .where(eq(products.id, input.productId)).for("update").limit(1);
+  if (!product) throw new CommerceRefusal("This perfume was not found.");
+  const mainPhoto = and(eq(productMedia.productId, product.id), eq(productMedia.position, 0));
+  const [current] = await transaction.select({
+    id: productMedia.id, storageKey: productMedia.storageKey, altText: productMedia.altText, kind: productMedia.kind,
+  }).from(productMedia).where(mainPhoto).for("update").limit(1);
+  if (current?.kind === "pack" && current.storageKey === input.path && current.altText === input.altText) return;
+  const id = current?.id ?? randomUUID();
+  const values = {
+    kind: "pack" as const, storageKey: input.path, altText: input.altText, width, height,
+    approvedAt: null, approvalReference: null, updatedAt: new Date(),
+  };
+  if (current) await transaction.update(productMedia).set(values).where(eq(productMedia.id, id));
+  else await transaction.insert(productMedia).values({ id, productId: product.id, position: 0, ...values });
+  await transaction.insert(opsAuditEvents).values({
+    id: randomUUID(),
+    actorUserId: userId,
+    action: "commerce.catalog.photo_set",
+    targetType: "product_media",
+    targetId: id,
+    metadata: safeAuditMetadata({ from_path: current?.storageKey ?? null, to_path: input.path }),
   });
 }
 

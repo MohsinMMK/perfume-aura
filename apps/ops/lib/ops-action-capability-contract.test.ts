@@ -81,6 +81,12 @@ describe("direct operations action capability boundaries", () => {
       },
       {
         source: commerce,
+        name: "sendOrderAgainAction",
+        capability: "commerce.shipments.update",
+        input: "orderResendSchema.safeParse",
+      },
+      {
+        source: commerce,
         name: "updateCommerceReturnStatusAction",
         capability: "commerce.support.manage",
         input: "returnStatusSchema.safeParse",
@@ -333,6 +339,7 @@ describe("direct operations action capability boundaries", () => {
     const commerce = await sourceFile("commerce.ts");
     for (const name of [
       "commerce-order-cancel.ts",
+      "commerce-order-resend.ts",
       "commerce-refunds.ts",
       "commerce-returns.ts",
       "commerce-order-list.ts",
@@ -341,13 +348,14 @@ describe("direct operations action capability boundaries", () => {
     }
     assert.doesNotMatch(
       commerce,
-      /export \{[^}]*(cancelPaidOrder|prepareRefund|sendRefund|updateReturnStatus|receiveReturnedParcel|readCommerceOrders)/s,
+      /export \{[^}]*(cancelPaidOrder|prepareRefund|sendRefund|updateReturnStatus|receiveReturnedParcel|sendOrderAgain|readCommerceOrders)/s,
     );
     for (const [action, call] of [
       ["requestRefundAction", "prepareRefund(parsed.data, session.user.id)"],
       ["resendRefundAction", "prepareRefundResend(parsed.data.refundId, session.user.id)"],
       ["cancelOrderAction", "cancelPaidOrder(parsed.data, session.user.id)"],
       ["receiveReturnedParcelAction", "receiveReturnedParcel(parsed.data, session.user.id)"],
+      ["sendOrderAgainAction", "sendOrderAgain(parsed.data, session.user.id)"],
       ["updateCommerceReturnStatusAction", "updateReturnStatus(parsed.data, session.user.id)"],
     ] as const) {
       assert.ok(exportedFunction(commerce, action).includes(call), `${action} must record who acted`);

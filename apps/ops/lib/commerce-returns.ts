@@ -16,11 +16,13 @@ import {
   commerceRefunds,
   commerceReturnItems,
   commerceReturns,
+  countOrderResends,
   db,
   eq,
   gte,
   notificationOutbox,
   opsAuditEvents,
+  orderRoundSuffix,
   paymentAttempts,
   restockOrderItemsInTransaction,
   runDomainTransaction,
@@ -207,8 +209,8 @@ export function readParcelReceivedForm(formData: FormData) {
 }
 
 /**
- * Records that a parcel returned to origin is physically back, once per order,
- * and restocks its sellable bottles. It is recorded even when none are.
+ * Records that a parcel returned to origin is physically back, once per
+ * trip, and restocks its sellable bottles. It is recorded even when none are.
  */
 export async function receiveReturnedParcel(input: ParcelReceivedInput, actorUserId: string): Promise<void> {
   await runDomainTransaction(async (tx) => {
@@ -223,12 +225,13 @@ export async function receiveReturnedParcel(input: ParcelReceivedInput, actorUse
     if (shipment?.status !== "rto") {
       throw new CommerceRefusal("Mark the parcel as coming back to the shop before you receive it.");
     }
+    const round = orderRoundSuffix(await countOrderResends(tx, order.id));
     const [event] = await tx.insert(commerceOrderEvents).values({
       orderId: order.id,
       eventType: PARCEL_RECEIVED_EVENT_TYPE,
       fromStatus: order.status,
       toStatus: order.status,
-      idempotencyKey: `parcel-received:${order.id}`,
+      idempotencyKey: `parcel-received:${order.id}${round}`,
       actorId: actorUserId,
     }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });
     if (!event) throw new CommerceRefusal("This parcel was already received back.");
@@ -238,7 +241,7 @@ export async function receiveReturnedParcel(input: ParcelReceivedInput, actorUse
     const restockedBottles = await restockOrderItemsInTransaction(tx, {
       orderId: order.id,
       lines: sellableLines(items, input.sellable),
-      idempotencyPrefix: "commerce-rto",
+      idempotencyPrefix: `commerce-rto${round}`,
       note: `Parcel returned to origin, order ${order.orderNumber}`,
       actorUserId,
     });

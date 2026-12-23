@@ -22,6 +22,7 @@ describe("Ops order handling", { concurrency: false }, () => {
   let cancelModule: typeof import("./commerce-order-cancel");
   let refundModule: typeof import("./commerce-refunds");
   let returnsModule: typeof import("./commerce-returns");
+  let resendModule: typeof import("./commerce-order-resend");
   let shipmentsModule: typeof import("./commerce-shipments");
   let listModule: typeof import("./commerce-order-list");
   let detailModule: typeof import("./commerce-order-detail");
@@ -49,6 +50,7 @@ describe("Ops order handling", { concurrency: false }, () => {
     cancelModule = await import("./commerce-order-cancel");
     refundModule = await import("./commerce-refunds");
     returnsModule = await import("./commerce-returns");
+    resendModule = await import("./commerce-order-resend");
     shipmentsModule = await import("./commerce-shipments");
     listModule = await import("./commerce-order-list");
     detailModule = await import("./commerce-order-detail");
@@ -867,6 +869,108 @@ describe("Ops order handling", { concurrency: false }, () => {
       assert.deepEqual(await find(name.replace("5%_", "%")), [], "% is not a wildcard");
       const [row] = (await listModule.readCommerceOrders({ page: 1, canManagePayments: false, search: name })).items;
       assert.deepEqual([row?.customerName, row?.city, row?.paymentState, row?.totalAmountMinor], [name, "Hyderabad", null, null]);
+    });
+  });
+
+  describe("sending a returned order again", () => {
+    const sendAgain = async (orderId: string, expectedUpdatedAt?: string) => resendModule.sendOrderAgain(
+      { orderId, expectedUpdatedAt: expectedUpdatedAt ?? (await shipmentVersion(orderId))! }, staffId);
+    const receiveAll = (seeded: Awaited<ReturnType<typeof seedOrder>>) => returnsModule.receiveReturnedParcel(
+      { orderId: seeded.orderId, sellable: { [seeded.items[0]!.id]: 2, [seeded.items[1]!.id]: 1 } }, staffId);
+    const ship = async (orderId: string, status: "packed" | "booked" | "shipped" | "rto" | "delivered") => shipmentsModule.applyShipmentUpdate({
+      orderId, status, courier: "Delhivery", trackingNumber: `AWB-${orderId.slice(0, 8)}`, expectedUpdatedAt: await shipmentVersion(orderId),
+    }, staffId);
+    const readDetail = async (orderNumber: string) => {
+      const detail = await detailModule.readCommerceOrderDetail(orderNumber, { canManagePayments: false });
+      assert.ok(detail);
+      return detail;
+    };
+
+    it("starts the order over each time, with its own stock, events and emails", async () => {
+      const seeded = await seedOrder({ status: "processing", shipment: "packed" });
+      await ship(seeded.orderId, "booked");
+      await ship(seeded.orderId, "shipped");
+      await ship(seeded.orderId, "rto");
+      await assert.rejects(sendAgain(seeded.orderId), isRefusal(/Receive the returned parcel first/));
+      assert.equal((await readDetail(seeded.orderNumber)).canSendAgain, false);
+      await receiveAll(seeded);
+      assert.deepEqual(await onHand(seeded.variantIds), [5, 4]);
+      assert.equal((await readDetail(seeded.orderNumber)).canSendAgain, true);
+
+      const version = (await shipmentVersion(seeded.orderId))!;
+      const outcome = await race(() => sendAgain(seeded.orderId, version), () => sendAgain(seeded.orderId, version));
+      assert.equal(outcome.fulfilled, 1);
+      assert.equal(outcome.rejected.length, 1);
+      assert.deepEqual(await onHand(seeded.variantIds), [3, 3], "two presses take the bottles once");
+      const again = await readDetail(seeded.orderNumber);
+      assert.deepEqual([again.order.status, again.shipment?.status, again.shipment?.trackingNumber], ["processing", "pending", null]);
+      assert.deepEqual([again.canSendAgain, again.awaitsParcel, again.canCancel], [false, false, true]);
+      assert.ok(again.events.some((event) => event.eventType === "sent_again" && event.actorName === "Order Staff"));
+      assert.equal(again.history.filter((line) => /again/.test(line.text)).length, 1, "the restart is told once");
+      assert.deepEqual((await auditOf(seeded.orderId)).filter((row) => row.action === "commerce.order.sent_again"), [{
+        action: "commerce.order.sent_again", actorUserId: staffId,
+        metadata: { order_number: seeded.orderNumber, bottles: 3, resend_number: 1 },
+      }]);
+
+      await ship(seeded.orderId, "packed");
+      await ship(seeded.orderId, "booked");
+      await ship(seeded.orderId, "shipped");
+      await ship(seeded.orderId, "rto");
+      assert.equal((await readDetail(seeded.orderNumber)).awaitsParcel, true, "the second parcel is awaited in its own right");
+      await receiveAll(seeded);
+      assert.deepEqual(await onHand(seeded.variantIds), [5, 4]);
+      await assert.rejects(receiveAll(seeded), isRefusal(/already received back/));
+      await sendAgain(seeded.orderId);
+      await ship(seeded.orderId, "booked");
+      await ship(seeded.orderId, "shipped");
+      await ship(seeded.orderId, "delivered");
+      assert.deepEqual(await onHand(seeded.variantIds), [3, 3]);
+      const mail = await api.db.select({ kind: api.notificationOutbox.kind }).from(api.notificationOutbox)
+        .innerJoin(api.commerceOrderEvents, api.eq(api.commerceOrderEvents.id, api.notificationOutbox.orderEventId))
+        .where(api.eq(api.commerceOrderEvents.orderId, seeded.orderId));
+      assert.deepEqual(mail.map((row) => row.kind).sort(), ["order_delivered", "order_returning", "order_returning", "order_shipped", "order_shipped", "order_shipped"]);
+    });
+
+    it("keeps the order as it is when money, stock or a return stands in the way", async () => {
+      const back = async (options: SeedOptions = {}) => {
+        const seeded = await seedOrder({ status: "returned", shipment: "rto", ...options });
+        await receiveAll(seeded);
+        return seeded;
+      };
+      const refunded = await back({ paymentState: "refunded" });
+      await assert.rejects(sendAgain(refunded.orderId), isRefusal(/has their money back/));
+
+      const partRefunded = await back({ paymentState: "partially_refunded" });
+      await assert.rejects(sendAgain(partRefunded.orderId), isRefusal(/Part of the customer's money has gone back/));
+      assert.equal((await readDetail(partRefunded.orderNumber)).canSendAgain, false);
+      assert.deepEqual(await onHand(partRefunded.variantIds), [5, 4], "a refusal takes nothing");
+
+      const refunding = await back();
+      await refundModule.prepareRefund(refundInput(refunding.orderId, 100), ownerId);
+      await assert.rejects(sendAgain(refunding.orderId), isRefusal(/refund for this order is on its way/));
+      assert.equal((await readDetail(refunding.orderNumber)).canSendAgain, false);
+
+      const returning = await back();
+      await api.db.insert(api.commerceReturns).values({ orderId: returning.orderId, status: "requested", reason: "Leaking bottle" });
+      await assert.rejects(sendAgain(returning.orderId), isRefusal(/still open/));
+
+      const short = await back();
+      await api.db.update(api.productVariants).set({ quantityOnHand: 2, qtyReserved: 1 })
+        .where(api.eq(api.productVariants.id, short.variantIds[0]!));
+      await assert.rejects(sendAgain(short.orderId), isRefusal(/Order Scent 0 50 ml: 2 needed, 1 ready/));
+      assert.deepEqual(await onHand(short.variantIds), [2, 4], "a refusal takes nothing");
+
+      const deleted = await back();
+      await api.db.update(api.commerceOrderItems).set({ variantId: null }).where(api.eq(api.commerceOrderItems.id, deleted.items[1]!.id));
+      await assert.rejects(sendAgain(deleted.orderId), isRefusal(/no longer in the catalog/));
+
+      const stale = await back();
+      await assert.rejects(sendAgain(stale.orderId, new Date(0).toISOString()));
+      const delivered = await seedOrder({ status: "delivered", shipment: "delivered" });
+      await assert.rejects(sendAgain(delivered.orderId), isRefusal(/came back to the shop/));
+      for (const seeded of [refunded, refunding, returning, short, deleted, stale]) {
+        assert.equal((await orderRow(seeded.orderId)).status, "returned");
+      }
     });
   });
 

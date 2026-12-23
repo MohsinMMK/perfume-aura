@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   foreignKey,
   index,
   integer,
@@ -115,6 +116,29 @@ export const productMedia = pgTable("product_media", {
   uniqueIndex("product_media_product_position_unique").on(table.productId, table.position),
   index("product_media_product_kind_idx").on(table.productId, table.kind),
   check("product_media_dimensions_check", sql`${table.width} > 0 AND ${table.height} > 0 AND ${table.position} >= 0`),
+]);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/** The most one uploaded photo may weigh. Ops shrinks photos in the browser first. */
+export const PRODUCT_PHOTO_MAX_BYTES = 1_048_576;
+
+/**
+ * Photos uploaded in Ops, named by their content and never changed. The website
+ * serves them at `/images/uploads/<sha256>`; `product_media` says which are shown.
+ */
+export const productPhotoFiles = pgTable("product_photo_files", {
+  sha256: text("sha256").primaryKey(),
+  contentType: text("content_type").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  content: bytea("content").notNull(),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check("product_photo_files_sha256_check", sql`${table.sha256} ~ '^[0-9a-f]{64}$'`),
+  check("product_photo_files_content_type_check", sql`${table.contentType} IN ('image/webp', 'image/jpeg')`),
+  check("product_photo_files_size_check", sql`${table.width} > 0 AND ${table.height} > 0 AND octet_length(${table.content}) BETWEEN 1 AND ${sql.raw(String(PRODUCT_PHOTO_MAX_BYTES))}`),
 ]);
 
 export const commerceCollections = pgTable("commerce_collections", {
@@ -393,6 +417,10 @@ export const paymentAttempts = pgTable("payment_attempts", {
   index("payment_attempts_reconciliation_due_idx")
     .on(table.status, table.nextReconcileAt, table.createdAt)
     .where(sql`${table.provider} = 'cashfree' AND ${table.status} IN ('created', 'pending')`),
+  // The sweep that asks Cashfree about payments of orders already closed.
+  index("payment_attempts_closed_recheck_idx")
+    .on(table.nextReconcileAt, table.id)
+    .where(sql`${table.provider} = 'cashfree' AND ${table.status} IN ('failed', 'cancelled') AND ${table.providerOrderId} IS NOT NULL`),
   check("payment_attempts_reconciliation_attempt_check", sql`${table.reconciliationAttemptCount} >= 0`),
   check("payment_attempts_money_check", sql`${table.currency} = 'INR' AND ${table.amountMinor} > 0`),
 ]);
@@ -438,6 +466,7 @@ export const commerceRefunds = pgTable("commerce_refunds", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (table) => [
+  index("commerce_refunds_payment_attempt_idx").on(table.paymentAttemptId),
   index("commerce_refunds_reconciliation_due_idx")
     .on(table.status, table.nextReconcileAt, table.createdAt)
     .where(sql`${table.status} = 'processing'`),
