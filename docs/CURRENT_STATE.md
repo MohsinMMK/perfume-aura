@@ -106,7 +106,7 @@ outside it is still open.
 ## Active release locks
 
 Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.31`, ESLint `10.17`,
-Sentry `11.29.0`, Sharp `0.35.6`, Nodemailer `10.6.10`, PostHog `1.467.3`, Astryx
+Sentry `11.29.0`, Sharp `0.35.6`, Nodemailer `11.0.2`, PostHog `1.467.3`, Astryx
 `0.7.32` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
 (GHSA-rfgr-cjwv-66j6). The production and full audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
 the protected context keeps its `postgresql-16-integration` name. Docker Hub has

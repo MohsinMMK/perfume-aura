@@ -236,8 +236,8 @@ importers:
         specifier: 16.5.3
         version: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nodemailer:
-        specifier: ^10.6.10
-        version: 10.6.10
+        specifier: ^11.0.2
+        version: 11.0.2
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -345,8 +345,8 @@ importers:
         specifier: 16.5.3
         version: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nodemailer:
-        specifier: ^10.6.10
-        version: 10.6.10
+        specifier: ^11.0.2
+        version: 11.0.2
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -4024,8 +4024,8 @@ packages:
     resolution: {integrity: sha512-d5F42lBs2joQkGNrIMVwWvM9wfSqvU/a3Lg+1GJMbNhflgOE6riYjwjkfCyNzNpvblWPeLIUn5Z78Rx6mAGXBg==}
     engines: {node: '>=18'}
 
-  nodemailer@10.6.10:
-    resolution: {integrity: sha512-/KBL4vgOhNpd+PHMs/OgZlRE/wcuMi1yQGqL4vewNNqmDxmnHF4QIx7fTdNEOsTpF/HWQPFVvuekno2YQNfA2Q==}
+  nodemailer@11.0.2:
+    resolution: {integrity: sha512-74+Egh0BgmojKrdC0p9i1HAry3GNFzhuKbrI8UGqYH0Z5HVExoDvyiutX440J4E3YgC6u3nBO834arWC7p1T7Q==}
     engines: {node: '>=20.0.0'}
 
   npm-run-path@4.0.1:
@@ -8077,7 +8077,7 @@ snapshots:
 
   node-releases@2.0.69: {}
 
-  nodemailer@10.6.10: {}
+  nodemailer@11.0.2: {}
 
   npm-run-path@4.0.1:
     dependencies:
