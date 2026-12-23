@@ -65,7 +65,7 @@ export function ProductEditForm({ product }: Props) {
       dialog?.close();
       router.refresh();
     } catch {
-      setError("This was not saved. Try again.");
+      setError("We could not tell if this was saved. Reload to check.");
       setSaving(false);
     }
   }
@@ -107,7 +107,7 @@ export function ProductEditForm({ product }: Props) {
           defaultValue={product.description ?? ""}
           error={fieldError("description")}
         />
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

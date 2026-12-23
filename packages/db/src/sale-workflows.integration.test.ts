@@ -433,6 +433,18 @@ describe("completeOpsSale integration", () => {
     assert.equal(result.oilConsumedMl, 50);
   });
 
+  it("refuses a sale that adds up to nothing, in words staff can act on", async () => {
+    await assert.rejects(
+      () =>
+        completeOpsSale({
+          customer: { name: "No price" },
+          lines: [{ variantId: variant100Id, quantity: 1, unitPriceCents: 0 }],
+          idempotencyKey: randomUUID(),
+        }),
+      /Set a price for this size first/,
+    );
+  });
+
   it("ceils Signature 105 ml oil to 53 ml and puts the rest in base", async () => {
     const variant105Id = await addVariant({
       productId,

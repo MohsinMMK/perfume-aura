@@ -91,7 +91,7 @@ export async function receiveInvoiceLineReturn(
       ) {
         throw new DomainError(
           "IDEMPOTENCY_CONFLICT",
-          "Return request key was already used for a different change",
+          "The first try was already saved, with other details. Reload the page to check.",
         );
       }
       return {

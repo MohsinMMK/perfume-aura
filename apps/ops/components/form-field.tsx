@@ -144,7 +144,7 @@ export function FormField({
         isRequired={required}
         description={hint}
         descriptionID={`${fieldId}-hint`}
-        status={status}
+        status={status && { ...status, messageID: `${fieldId}-error` }}
         statusVariant="detached"
         className={cn(className)}
       >
@@ -159,7 +159,10 @@ export function FormField({
           min={min}
           step={step}
           aria-invalid={error ? true : undefined}
-          aria-describedby={hint ? `${fieldId}-hint` : undefined}
+          aria-describedby={
+            [hint && `${fieldId}-hint`, error && `${fieldId}-error`].filter(Boolean).join(" ") ||
+            undefined
+          }
           className={cn("ops-native-input", inputClassName)}
         />
       </Field>

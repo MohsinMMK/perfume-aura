@@ -86,7 +86,7 @@ function SupplyForm({ supply }: { supply?: SupplyRow }) {
       dialog?.close();
       router.refresh();
     } catch {
-      setError("This was not saved. Try again.");
+      setError("We could not tell if this was saved. Reload to check.");
       setSaving(false);
     }
   }
@@ -166,7 +166,7 @@ function SupplyForm({ supply }: { supply?: SupplyRow }) {
             controlClassName="min-h-11"
           />
         ) : null}
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

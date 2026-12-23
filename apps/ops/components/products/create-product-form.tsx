@@ -132,7 +132,7 @@ export function CreateProductForm() {
             inputClassName="min-h-11"
           />
           <PerfumeDetailsFields fieldError={fieldError} />
-          {error ? <Banner status="error" title={error} /> : null}
+          {error ? <Banner role="alert" status="error" title={error} /> : null}
           <HStack justify="end" gap={2} wrap="wrap">
             <Button label="Cancel" href="/products" variant="secondary" className="min-h-11" />
             <Button

@@ -42,7 +42,7 @@ function useSizeSave() {
         setFieldErrors(result.fieldErrors ?? {});
       }
     } catch {
-      setError("This was not saved. Try again.");
+      setError("We could not tell if this was saved. Reload to check.");
     } finally {
       setPending(false);
       dialog?.setBusy(false);
@@ -81,7 +81,7 @@ function updateSize(
 function SaveRow({ label, pending, error }: { label: string; pending: boolean; error: string | null }) {
   return (
     <>
-      {error ? <Banner status="error" title={error} /> : null}
+      {error ? <Banner role="alert" status="error" title={error} /> : null}
       <HStack justify="end">
         <Button
           type="submit"

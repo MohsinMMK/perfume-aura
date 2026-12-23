@@ -106,7 +106,10 @@ export function OrdersSection({ orders }: { orders: PerfumeOrder[] }) {
             <ListItem
               key={order.orderNumber}
               label={
-                <Link href={`/commerce/orders/${encodeURIComponent(order.orderNumber)}`}>
+                <Link
+                  href={`/commerce/orders/${encodeURIComponent(order.orderNumber)}`}
+                  className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                >
                   {order.orderNumber}
                 </Link>
               }

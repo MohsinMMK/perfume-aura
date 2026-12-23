@@ -169,6 +169,8 @@ async function assertPackaging(
 
 export type SeriesSizeInput = AuditActor & {
   seriesId: string;
+  /** Refuses a size the series already has instead of changing it. */
+  isNew?: boolean;
   sizeMl: number;
   defaultRetailCents: number;
   bottleSupplyId: string | null;
@@ -199,6 +201,9 @@ export async function upsertSeriesSize(
       .from(seriesSizes)
       .where(and(eq(seriesSizes.seriesId, input.seriesId), eq(seriesSizes.sizeMl, input.sizeMl)))
       .limit(1);
+    if (input.isNew && saved) {
+      throw new DomainError("CONFLICT", `This series already has ${input.sizeMl} ml. Edit that size instead.`);
+    }
 
     const [last] = await tx
       .select({ position: max(seriesSizes.position) })
@@ -510,7 +515,7 @@ async function recordSupplyMovement(input: {
       ) {
         throw new DomainError(
           "IDEMPOTENCY_CONFLICT",
-          "This request was already used for a different supply change",
+          "The first try was already saved, with other details. Reload the page to check.",
         );
       }
       return {

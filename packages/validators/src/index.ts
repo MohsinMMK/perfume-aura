@@ -217,12 +217,6 @@ export const invoiceIdSchema = z.object({
   invoiceId: z.string().uuid(),
 });
 
-export const markInvoicePaidSchema = invoiceIdSchema.extend({
-  idempotencyKey: z.string().uuid(),
-  /** Stable UTC instant generated once per client request. */
-  paidAt: z.string().datetime({ offset: true }),
-});
-
 export const fulfillInvoiceSchema = z.object({
   invoiceId: z.string().uuid(),
   /** If empty, fulfill all remaining variant lines. */
@@ -408,6 +402,8 @@ export const updateSeriesSchema = seriesFieldsSchema.extend({
 
 export const seriesSizeSchema = z.object({
   seriesId: z.string().uuid(),
+  /** Adding a size; one the series already has is refused, not changed. */
+  isNew: z.boolean().default(false),
   sizeMl: z.number().int("Whole ml only").min(1, "Size is required").max(1000),
   /** Major INR (rupees) */
   defaultRetail: z.number().min(0, "Price cannot be negative"),

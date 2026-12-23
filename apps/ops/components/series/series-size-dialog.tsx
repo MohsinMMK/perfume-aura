@@ -98,6 +98,7 @@ function SeriesSizeForm({ seriesId, size, supplies }: Props) {
       const result = await saveSeriesSizeAction({
         seriesId,
         sizeMl,
+        isNew: size === undefined,
         defaultRetail: formNumber(form.get("defaultRetail")),
         bottleSupplyId: bottleValue === NONE ? "" : bottleValue,
         boxSupplyId: boxValue === NONE ? "" : boxValue,
@@ -114,7 +115,7 @@ function SeriesSizeForm({ seriesId, size, supplies }: Props) {
       dialog?.close();
       router.refresh();
     } catch {
-      setError("This was not saved. Try again.");
+      setError("We could not tell if this was saved. Reload to check.");
       setSaving(false);
     }
   }
@@ -191,7 +192,7 @@ function SeriesSizeForm({ seriesId, size, supplies }: Props) {
           value={isActive}
           onChange={setIsActive}
         />
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

@@ -240,7 +240,7 @@ function PerfumeName({ row }: { row: OilPerfumeRow }) {
     <VStack gap={0.5}>
       <Link
         href={`/products/${row.productId}`}
-        className="font-medium text-primary underline-offset-4 hover:underline"
+        className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
       >
         {row.productName}
       </Link>

@@ -204,7 +204,7 @@ export function ShipmentStepActions({
                   {fields.length === 0 && shipment.courier ? (
                     <Text as="p" type="supporting">The saved courier and tracking number stay as they are.</Text>
                   ) : null}
-                  {error ? <Banner status="error" title={error} /> : null}
+                  {error ? <Banner role="alert" status="error" title={error} /> : null}
                 </VStack>
               </form>
             </LayoutContent>

@@ -119,7 +119,7 @@ function RecordPaymentForm({
   return (
     <form onSubmit={onSubmit}>
       <VStack gap={4}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField
             label="Amount in rupees"
             name="amount"
@@ -145,7 +145,7 @@ function RecordPaymentForm({
             label="Paid on"
             name="paidAt"
             type="datetime-local"
-            hint="Leave empty for now."
+            hint="Leave empty to use the time now."
             error={fieldErrors.paidAt?.[0]}
           />
           <FormField

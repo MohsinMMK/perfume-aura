@@ -64,7 +64,7 @@ export default async function PaymentsPage({
             {canSeeOrders ? (
               <Link
                 href="/commerce/orders"
-                className="text-primary underline underline-offset-4"
+                className="text-primary underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
               >
                 Online orders
               </Link>
@@ -125,7 +125,7 @@ export default async function PaymentsPage({
                     <TableCell>
                       <Link
                         href={`/invoices/${payment.invoiceId}`}
-                        className="font-medium text-primary underline-offset-4 hover:underline"
+                        className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                       >
                         {payment.invoiceNumber ?? "Invoice"}
                       </Link>

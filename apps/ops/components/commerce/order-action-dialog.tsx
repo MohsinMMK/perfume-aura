@@ -95,7 +95,7 @@ export function OrderActionDialog({
               <form id={formId} onSubmit={onSubmit}>
                 <VStack gap={4}>
                   {children(fieldErrors)}
-                  {error ? <Banner status="error" title={error} /> : null}
+                  {error ? <Banner role="alert" status="error" title={error} /> : null}
                 </VStack>
               </form>
             </LayoutContent>

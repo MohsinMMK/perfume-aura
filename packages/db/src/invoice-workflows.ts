@@ -306,6 +306,9 @@ export async function issueInvoice(
     }
 
     const subtotalCents = authoritativeSubtotal(lines);
+    if (subtotalCents === 0) {
+      throw new DomainError("INVALID_INPUT", "The total is ₹0. Add a price before you issue it.");
+    }
     const number = await allocateDocumentNumberInTransaction(
       tx,
       "invoice",

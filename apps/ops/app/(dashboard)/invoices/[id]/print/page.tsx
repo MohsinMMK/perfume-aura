@@ -4,6 +4,7 @@ import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr, formatQty } from "@/lib/money";
 import { formatBusinessDate } from "@/lib/business-date";
 import { requireCapability } from "@/lib/session";
+import { statusWord } from "@/lib/status-words";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function InvoicePrintPage({
           <p className="text-xl font-semibold">
             {inv.number ?? "DRAFT"}
           </p>
-          <p className="text-sm uppercase tracking-wide">{inv.status}</p>
+          <p className="text-sm uppercase tracking-wide">{statusWord("invoice", inv.status).label}</p>
           {inv.issueDate ? (
             <p className="text-sm text-neutral-600">
               Issued {formatBusinessDate(inv.issueDate)}

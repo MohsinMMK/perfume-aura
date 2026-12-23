@@ -43,7 +43,7 @@ export function StatusChangeDialog({
       onOpenChange(false);
       router.refresh();
     } catch {
-      setError("This was not saved. Try again.");
+      setError("We could not tell if this was saved. Reload to check.");
     } finally {
       setPending(false);
     }

@@ -188,7 +188,7 @@ export function ShipmentUpdateForm({ shipment }: Readonly<{ shipment: ShipmentFo
           onClick={() => setClearOpen(true)}
         />
       ) : null}
-      {message ? <Banner status="error" title={message} /> : null}
+      {message ? <Banner role="alert" status="error" title={message} /> : null}
       <AlertDialog
         isOpen={isClearOpen}
         onOpenChange={(nextOpen) => {

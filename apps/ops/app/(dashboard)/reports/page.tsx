@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Reports" };
 
 const NUMBER = "text-right tabular-nums";
-const LINK = "font-medium text-primary underline-offset-4 hover:underline";
+const LINK = "font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center";
 
 export default async function ReportsPage({
   searchParams,
@@ -75,7 +75,7 @@ export default async function ReportsPage({
             />
           </StatGrid>
           <SalesByChannelCard sales={report.sales} />
-          <div className="grid items-start gap-6 xl:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
             <TopPerfumes rows={report.topPerfumes} />
             <CustomerPayments report={report} />
           </div>

@@ -158,10 +158,10 @@ export function CreateSeriesProductForm({ series }: { series: SeriesForCreate[] 
               ) : null;
             })
           )}
-          {variantsError ? <Banner status="error" title={variantsError} /> : null}
+          {variantsError ? <Banner role="alert" status="error" title={variantsError} /> : null}
           <Heading level={2}>Extra details, if you want them</Heading>
           <PerfumeDetailsFields fieldError={fieldError} />
-          {error ? <Banner status="error" title={error} /> : null}
+          {error ? <Banner role="alert" status="error" title={error} /> : null}
           <HStack justify="end" gap={2} wrap="wrap">
             <Button label="Cancel" href="/products" variant="secondary" className="min-h-11" />
             <Button
@@ -201,7 +201,7 @@ function SizeDraftFields({
         onChange={(isSelected) => onChange({ isSelected })}
       />
       {draft.isSelected ? (
-        <div className="grid items-start gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
           <FormField
             label={`Price of ${sizeMl} ml (₹)`}
             name={`retail-${sizeMl}`}

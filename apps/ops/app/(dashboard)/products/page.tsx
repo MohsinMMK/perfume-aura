@@ -147,7 +147,7 @@ function PerfumeTable({ rows }: { rows: ProductListItem[] }) {
                 <VStack gap={0.5}>
                   <Link
                     href={`/products/${row.id}`}
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                   >
                     {row.name}
                   </Link>

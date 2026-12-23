@@ -9,13 +9,47 @@ type FormDialogControls = {
   close: () => void;
   /** Keeps the dialog open while a save is running. */
   setBusy: (busy: boolean) => void;
+  /** One save key per name, kept while the dialog is closed. */
+  saveKeys: SaveKeys;
 };
+
+type SaveKeys = {
+  /** The key for this save; the same one on every retry. */
+  take: (name: string) => string;
+  /** Call once the save is known to have worked. */
+  done: (name: string) => void;
+};
+
+function createSaveKeys(): SaveKeys {
+  const keys = new Map<string, string>();
+  return {
+    take: (name) => {
+      const key = keys.get(name) ?? crypto.randomUUID();
+      keys.set(name, key);
+      return key;
+    },
+    done: (name) => {
+      keys.delete(name);
+    },
+  };
+}
 
 const FormDialogContext = createContext<FormDialogControls | null>(null);
 
 /** For a form that may sit in a `FormDialog`; null when it is on a page. */
 export function useFormDialog(): FormDialogControls | null {
   return useContext(FormDialogContext);
+}
+
+/**
+ * Save keys for a form that adds or takes off stock. In a dialog they outlive
+ * the form: closing it after a lost answer and trying again must not record
+ * the same movement twice.
+ */
+export function useSaveKeys(): SaveKeys {
+  const dialog = useFormDialog();
+  const [own] = useState(createSaveKeys);
+  return dialog?.saveKeys ?? own;
 }
 
 type FormDialogWindowProps = {
@@ -40,6 +74,7 @@ export function FormDialogWindow({
   children,
 }: FormDialogWindowProps) {
   const [isBusy, setBusy] = useState(false);
+  const [saveKeys] = useState(createSaveKeys);
   const controls = useMemo<FormDialogControls>(
     () => ({
       close: () => {
@@ -47,8 +82,9 @@ export function FormDialogWindow({
         onOpenChange(false);
       },
       setBusy,
+      saveKeys,
     }),
-    [onOpenChange],
+    [onOpenChange, saveKeys],
   );
   const requestOpenChange = (next: boolean) => {
     if (!isBusy) onOpenChange(next);

@@ -15,8 +15,6 @@ import {
   invoices,
   inArray,
   issueInvoice,
-  parseBusinessDateTime,
-  recordRemainingInvoiceBalance,
   receiveInvoiceLineReturn,
   removeInvoiceLine,
   sql,
@@ -28,7 +26,6 @@ import {
   fulfillInvoiceSchema,
   invoiceIdSchema,
   invoiceLineSchema,
-  markInvoicePaidSchema,
   removeInvoiceLineSchema,
   returnInvoiceLineSchema,
 } from "@perfume-aura/validators";
@@ -353,39 +350,6 @@ export async function voidInvoiceAction(
     return actionOk();
   } catch (error) {
     return expectedDomainFailure(error, "Could not cancel the invoice");
-  }
-}
-
-/** Record the authoritative remaining balance through the payment primitive. */
-export async function markInvoicePaidAction(
-  raw: unknown,
-): Promise<ActionResult> {
-  let session;
-  try {
-    session = await requireCapability("payments.record");
-  } catch {
-    return actionError("You must be signed in");
-  }
-
-  const parsed = markInvoicePaidSchema.safeParse(raw);
-  if (!parsed.success) return actionError("Invalid payment request");
-
-  try {
-    await recordRemainingInvoiceBalance({
-      invoiceId: parsed.data.invoiceId,
-      idempotencyKey: parsed.data.idempotencyKey,
-      method: "cash",
-      paidAt: parseBusinessDateTime(parsed.data.paidAt),
-      note: "Marked paid (full remaining balance)",
-      createdBy: session.user.id,
-    });
-    revalidateInvoicePaths(parsed.data.invoiceId);
-    revalidatePath("/payments");
-    revalidatePath("/reports");
-    revalidatePath("/finance");
-    return actionOk();
-  } catch (error) {
-    return expectedDomainFailure(error, "Could not mark paid");
   }
 }
 

@@ -154,7 +154,12 @@ function NoOilYet({ count }: { count: number }) {
   return (
     <Text as="p" color="secondary">
       {formatQty(count)} {count === 1 ? "perfume has" : "perfumes have"} never had oil.{" "}
-      <Link href="/stock/oil?filter=none">See which</Link>
+      <Link
+        href="/stock/oil?filter=none"
+        className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+      >
+        See which
+      </Link>
     </Text>
   );
 }

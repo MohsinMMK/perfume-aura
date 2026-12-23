@@ -143,7 +143,7 @@ export async function receiveOilLotInTransaction(
       ) {
         throw new OilInventoryError(
           "IDEMPOTENCY_CONFLICT",
-          "Idempotency key was already used for a different oil receive",
+          "The first try was already saved, with other details. Reload the page to check.",
         );
       }
       return {
@@ -214,7 +214,7 @@ export async function receiveOilLot(
     if (isUniqueViolation(error) && input.idempotencyKey) {
       throw new OilInventoryError(
         "IDEMPOTENCY_CONFLICT",
-        "Idempotency key was already used by a concurrent oil receive",
+        "This is already being saved. Reload the page to check.",
         { cause: error },
       );
     }
@@ -592,7 +592,7 @@ export async function correctOilInTransaction(
     if (!isSame) {
       throw new OilInventoryError(
         "IDEMPOTENCY_CONFLICT",
-        "This form was already saved with different values. Close it and start again.",
+        "The first try was already saved, with other details. Reload the page to check.",
       );
     }
     return {

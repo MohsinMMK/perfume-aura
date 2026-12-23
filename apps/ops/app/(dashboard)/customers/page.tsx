@@ -123,7 +123,7 @@ export default async function CustomersPage({
                     <TableCell>
                       <Link
                         href={`/customers/${customer.id}`}
-                        className="font-medium text-primary underline-offset-4 hover:underline"
+                        className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                       >
                         {customer.name}
                       </Link>

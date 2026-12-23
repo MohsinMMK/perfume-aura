@@ -61,7 +61,7 @@ export function ProductSeriesForm({
       dialog?.close();
       router.refresh();
     } catch {
-      setError("This was not saved. Try again.");
+      setError("We could not tell if this was saved. Reload to check.");
       setSaving(false);
     }
   }
@@ -81,7 +81,7 @@ export function ProductSeriesForm({
           ]}
           controlClassName="min-h-11"
         />
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

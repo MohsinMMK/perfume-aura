@@ -32,20 +32,17 @@ function assertStableClientKey(
   actionCall: string,
   formName: string,
 ): void {
-  const initialize = source.indexOf(
-    "idempotencyKeyRef.current ??= crypto.randomUUID()",
-  );
-  const payload = source.indexOf(
-    "idempotencyKey: idempotencyKeyRef.current",
-  );
+  const payload = source.indexOf("idempotencyKey: saveKeys.take(saveName)");
   const submit = source.indexOf(actionCall);
   const rejected = source.indexOf("if (!result.ok)", submit);
-  const clear = source.indexOf("idempotencyKeyRef.current = null", rejected);
+  const clear = source.indexOf("saveKeys.done(saveName)", rejected);
   const ambiguousFailure = source.indexOf("} catch", clear);
 
-  assert.ok(source.includes("useRef<string | null>(null)"));
-  assert.ok(initialize >= 0, `${formName} must generate a client UUID`);
-  assert.ok(payload > initialize, `${formName} must send the generated UUID`);
+  assert.ok(
+    source.includes("const saveKeys = useSaveKeys();"),
+    `${formName} must take its UUID from the dialog, which outlives the form`,
+  );
+  assert.ok(payload >= 0, `${formName} must send the kept UUID`);
   assert.ok(submit > payload, `${formName} must send the UUID with the action`);
   assert.ok(rejected > submit, `${formName} must handle a rejected result`);
   assert.match(
@@ -62,7 +59,7 @@ function assertStableClientKey(
     `${formName} must retain its UUID after an ambiguous thrown failure`,
   );
   assert.equal(
-    source.match(/idempotencyKeyRef\.current = null/g)?.length,
+    source.match(/saveKeys\.done\(saveName\)/g)?.length,
     1,
     `${formName} must rotate the UUID in exactly one confirmed-success branch`,
   );

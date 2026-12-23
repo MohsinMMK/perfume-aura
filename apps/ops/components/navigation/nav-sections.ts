@@ -103,10 +103,10 @@ const sections: readonly NavSection[] = [
 export type SearchOnlyPage = Omit<NavItem, "capability">;
 
 const searchOnlyPages: readonly NavItem[] = [
-  { href: "/invoices/new", label: "New draft invoice", icon: hugeIcon(File01Icon), capability: "invoices.draft", keywords: ["create invoice", "quote", "bill"] },
+  { href: "/invoices/new", label: "New draft", icon: hugeIcon(File01Icon), capability: "invoices.draft", keywords: ["new invoice", "create invoice", "quote", "bill"] },
   { href: "/customers/new", label: "New customer", icon: hugeIcon(UserGroupIcon), capability: "customers.create", keywords: ["add customer", "create customer"] },
   { href: "/products/new", label: "New perfume", icon: hugeIcon(PerfumeIcon), capability: "catalog.manage-commercials", keywords: ["add perfume", "create product"] },
-  { href: "/commerce/promotions", label: "Promotions and bundles", icon: hugeIcon(DiscountTag01Icon), capability: "commerce.promotions.manage", keywords: ["discounts", "coupons", "offers"] },
+  { href: "/commerce/promotions", label: "Discount codes", icon: hugeIcon(DiscountTag01Icon), capability: "commerce.promotions.manage", keywords: ["promotions", "coupons", "offers"] },
   { href: "/settings/security", label: "Security", icon: hugeIcon(LockPasswordIcon), capability: "security.self", keywords: ["password", "two-factor", "2fa", "authenticator", "settings"] },
   { href: "/settings/staff", label: "Staff access", icon: hugeIcon(UserGroupIcon), capability: "security.staff.manage", keywords: ["team", "users", "invite", "employees", "settings"] },
 ];

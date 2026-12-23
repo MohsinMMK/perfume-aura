@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { HStack } from "@astryxdesign/core/HStack";
 import { useToast } from "@astryxdesign/core/Toast";
-import { useFormDialog } from "@/components/astryx/form-dialog";
+import { useFormDialog, useSaveKeys } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
 import {
   formatSupply,
@@ -30,7 +30,8 @@ export function ReceiveSupplyForm({ supply, canViewCost }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const saveKeys = useSaveKeys();
+  const saveName = `add:${supply.id}`;
   const isBase = supply.kind === "base";
 
   function setSaving(saving: boolean) {
@@ -46,9 +47,8 @@ export function ReceiveSupplyForm({ supply, canViewCost }: Props) {
     setFieldErrors({});
     const form = new FormData(event.currentTarget);
     const cost = String(form.get("totalCost") ?? "").trim();
-    idempotencyKeyRef.current ??= crypto.randomUUID();
     const payload = {
-      idempotencyKey: idempotencyKeyRef.current,
+      idempotencyKey: saveKeys.take(saveName),
       supplyId: supply.id,
       quantity: typedSupplyQuantity(supply.kind, formNumber(form.get("quantity"))),
       supplierName: String(form.get("supplierName") ?? "").trim(),
@@ -63,7 +63,7 @@ export function ReceiveSupplyForm({ supply, canViewCost }: Props) {
         setSaving(false);
         return;
       }
-      idempotencyKeyRef.current = null;
+      saveKeys.done(saveName);
       showToast({
         body: `Added. ${formatSupply(supply.kind, result.data?.quantityAfter ?? 0)} on hand now.`,
       });
@@ -116,7 +116,7 @@ export function ReceiveSupplyForm({ supply, canViewCost }: Props) {
           rows={2}
           error={fieldErrors.note?.[0]}
         />
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

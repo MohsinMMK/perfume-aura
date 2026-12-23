@@ -86,11 +86,6 @@ describe("Phase 03 Server Action boundaries", () => {
       },
       {
         source: files.invoices,
-        name: "markInvoicePaidAction",
-        firstBusinessCall: "markInvoicePaidSchema.safeParse",
-      },
-      {
-        source: files.invoices,
         name: "fulfillInvoiceAction",
         firstBusinessCall: "fulfillInvoiceSchema.safeParse",
       },
@@ -163,11 +158,6 @@ describe("Phase 03 Server Action boundaries", () => {
         source: files.invoices,
         name: "voidInvoiceAction",
         transactionCall: "await voidInvoice(",
-      },
-      {
-        source: files.invoices,
-        name: "markInvoicePaidAction",
-        transactionCall: "await recordRemainingInvoiceBalance(",
       },
       {
         source: files.invoices,

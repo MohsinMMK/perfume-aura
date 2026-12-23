@@ -217,7 +217,7 @@ export function ShiprocketBooking({
           Open the label to print
         </Link>
       ) : null}
-      {error ? <Banner status="error" title={error} /> : null}
+      {error ? <Banner role="alert" status="error" title={error} /> : null}
       {booking.stage !== "none" && isBeforeDispatch ? (
         <HStack>
           <OrderActionDialog

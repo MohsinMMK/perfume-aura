@@ -37,7 +37,7 @@ function InvoiceLink({ invoice }: { invoice: InvoiceListItem }) {
   return (
     <Link
       href={`/invoices/${invoice.id}`}
-      className="font-medium text-primary underline-offset-4 hover:underline"
+      className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
     >
       {invoice.number ?? "Draft"}
     </Link>
@@ -141,7 +141,7 @@ export function UnpaidInvoiceTable({ invoices }: { invoices: readonly UnpaidInvo
                 <TableCell>
                   <Link
                     href={`/customers/${invoice.customerId}`}
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                   >
                     {invoice.customerName}
                   </Link>

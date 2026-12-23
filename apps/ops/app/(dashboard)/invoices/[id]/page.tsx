@@ -210,7 +210,7 @@ export default async function InvoiceDetailPage({
           <MetadataListItem label="Customer">
             <Link
               href={`/customers/${inv.customerId}`}
-              className="font-medium text-primary underline-offset-4 hover:underline"
+              className="font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
             >
               {inv.customerName}
             </Link>

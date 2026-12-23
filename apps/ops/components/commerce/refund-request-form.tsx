@@ -86,7 +86,7 @@ export function RefundRequestForm({
           inputClassName="min-h-11"
           {...(reasonError ? { error: reasonError } : {})}
         />
-        {message ? <Banner status="error" title={message} /> : null}
+        {message ? <Banner role="alert" status="error" title={message} /> : null}
         <HStack justify="end">
           <Button type="submit" variant="primary" className="min-h-11" label="Send refund" isLoading={pending} />
         </HStack>

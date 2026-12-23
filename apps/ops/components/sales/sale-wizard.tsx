@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -118,6 +118,14 @@ function SaleForm({
   onNewSale,
 }: SaleWizardProps & { onNewSale: () => void }) {
   const router = useRouter();
+  // Stock is often added in another tab, so read it again on coming back.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [router]);
   const [step, setStep] = useState(0);
   const [saved, setSaved] = useState<SavedSale | null>(null);
   const [pending, setPending] = useState(false);
@@ -398,7 +406,7 @@ function SaleForm({
                 }
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FormField
                   label="Name"
                   name="name"
@@ -529,7 +537,7 @@ function SaleForm({
                                 <Link
                                   href={fix.href}
                                   target="_blank"
-                                  className="text-primary underline underline-offset-4"
+                                  className="text-primary underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                                 >
                                   {fix.label}
                                 </Link>
@@ -662,7 +670,7 @@ function SaleForm({
                     onChange={setRecordPayment}
                   />
                   {recordPayment ? (
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Selector
                         label="Payment method"
                         width="100%"

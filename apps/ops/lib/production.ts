@@ -330,6 +330,7 @@ export async function saveSeriesSizeAction(raw: unknown): Promise<ActionResult> 
       actorUserId: session.user.id,
       seriesId: data.seriesId,
       sizeMl: data.sizeMl,
+      isNew: data.isNew,
       defaultRetailCents: rupeesToPaise(data.defaultRetail),
       bottleSupplyId: data.bottleSupplyId || null,
       boxSupplyId: data.boxSupplyId || null,

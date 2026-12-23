@@ -164,6 +164,27 @@ describe("series and supplies integration", () => {
       .from(schema.seriesSizes)
       .where(eq(schema.seriesSizes.id, first.seriesSizeId));
     assert.equal(row?.price, 2_000);
+
+    // "Add size" must never change a size that is already there.
+    await assert.rejects(
+      () =>
+        production.upsertSeriesSize({
+          actorUserId: null,
+          seriesId,
+          sizeMl: 50,
+          isNew: true,
+          defaultRetailCents: 9_000,
+          bottleSupplyId: null,
+          boxSupplyId: null,
+          isActive: false,
+        }),
+      hasCode("CONFLICT"),
+    );
+    const [kept] = await db
+      .select({ price: schema.seriesSizes.defaultRetailCents, isActive: schema.seriesSizes.isActive })
+      .from(schema.seriesSizes)
+      .where(eq(schema.seriesSizes.id, first.seriesSizeId));
+    assert.deepEqual(kept, { price: 2_000, isActive: true });
   });
 
   it("rejects a duplicate series slug and duplicate product sizes", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
@@ -10,7 +10,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { ML_PER_KG_OIL_BOTTLE } from "@perfume-aura/db/oil-math";
-import { useFormDialog } from "@/components/astryx/form-dialog";
+import { useFormDialog, useSaveKeys } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
 import {
   OilAmountField,
@@ -43,7 +43,8 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
   const [size, setSize] = useState(String(ML_PER_KG_OIL_BOTTLE));
   const [amount, setAmount] = useState("");
   const [unit, setUnit] = useState<VolumeUnit>("ml");
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const saveKeys = useSaveKeys();
+  const saveName = "add-oil";
 
   const bottleMl = size === OTHER_SIZE ? parseVolume(amount, unit) : Number(size);
   const bottleCount = /^\d+$/.test(bottles.trim()) ? Number(bottles) : 0;
@@ -70,9 +71,8 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
     setError(null);
     setFieldErrors({});
     const text = (name: string) => String(form.get(name) ?? "").trim();
-    idempotencyKeyRef.current ??= crypto.randomUUID();
     const payload = {
-      idempotencyKey: idempotencyKeyRef.current,
+      idempotencyKey: saveKeys.take(saveName),
       productId,
       bottles: bottleCount,
       bottleMl,
@@ -88,7 +88,7 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
         fail(result.error, result.fieldErrors);
         return;
       }
-      idempotencyKeyRef.current = null;
+      saveKeys.done(saveName);
       showToast({
         body: `Added ${formatExactVolume(result.data?.receivedMl ?? totalMl)} of ${perfume?.name ?? "oil"}`,
       });
@@ -111,7 +111,7 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
             error={fieldError("productId")}
           />
         )}
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
           <TypedNumber
             id={`${formId}-bottles`}
             label="How many bottles"
@@ -146,7 +146,7 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
         <Text as="p" weight="medium" aria-live="polite">
           {totalMl > 0 ? `Adds ${formatExactVolume(totalMl)}` : "Enter the amount"}
         </Text>
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
           <FormField
             id={`${formId}-supplier`}
             label="Supplier"
@@ -185,7 +185,7 @@ export function ReceiveOilForm({ perfumes, perfumeId = "", canViewCost }: Props)
           rows={2}
           error={fieldError("note")}
         />
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

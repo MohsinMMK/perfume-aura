@@ -84,7 +84,7 @@ export function ShippingServiceabilityImport() {
       if (!result.ok || !result.data) { setError(result.ok ? "The import did not finish." : result.error); return; }
       setMessage(`Imported ${result.data.inserted} new and ${result.data.updated} updated PIN codes.`);
       setPreview(null); setCsv(""); setFile(null);
-    } catch { setError("The import did not finish. Nothing was saved. Reload and try again."); }
+    } catch { setError("We could not tell if the import was saved. Reload to check."); }
     finally { setPending(null); }
   }
 

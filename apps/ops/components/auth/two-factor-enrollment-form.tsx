@@ -106,7 +106,7 @@ export function TwoFactorEnrollmentForm({
 
   const errorBanner = error ? (
     <div role="alert">
-      <Banner status="error" title={error} />
+      <Banner role="alert" status="error" title={error} />
     </div>
   ) : null;
 

@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { HStack } from "@astryxdesign/core/HStack";
 import { useToast } from "@astryxdesign/core/Toast";
-import { useFormDialog } from "@/components/astryx/form-dialog";
+import { useFormDialog, useSaveKeys } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
 import {
   exactSupplyQuantity,
@@ -32,7 +32,8 @@ export function AdjustSupplyForm({ supply }: { supply: CountedSupply }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const saveKeys = useSaveKeys();
+  const saveName = `count:${supply.id}`;
   const { kind, quantityOnHand, reservedQuantity } = supply;
 
   function setSaving(saving: boolean) {
@@ -47,9 +48,8 @@ export function AdjustSupplyForm({ supply }: { supply: CountedSupply }) {
     setError(null);
     setFieldErrors({});
     const form = new FormData(event.currentTarget);
-    idempotencyKeyRef.current ??= crypto.randomUUID();
     const payload = {
-      idempotencyKey: idempotencyKeyRef.current,
+      idempotencyKey: saveKeys.take(saveName),
       supplyId: supply.id,
       countedQuantity: typedSupplyQuantity(kind, formNumber(form.get("countedQuantity"))),
       recordedQuantity: quantityOnHand,
@@ -65,7 +65,7 @@ export function AdjustSupplyForm({ supply }: { supply: CountedSupply }) {
         router.refresh();
         return;
       }
-      idempotencyKeyRef.current = null;
+      saveKeys.done(saveName);
       showToast({
         body: `Corrected. ${formatSupply(kind, result.data?.quantityAfter ?? 0)} on hand now.`,
       });
@@ -107,7 +107,7 @@ export function AdjustSupplyForm({ supply }: { supply: CountedSupply }) {
           placeholder="Counted again, broken, spilled…"
           error={fieldErrors.note?.[0]}
         />
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

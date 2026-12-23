@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { HStack } from "@astryxdesign/core/HStack";
 import { useToast } from "@astryxdesign/core/Toast";
-import { useFormDialog } from "@/components/astryx/form-dialog";
+import { useFormDialog, useSaveKeys } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
 import { formatQty } from "@/lib/money";
 import { formNumber } from "@/lib/price-change";
@@ -22,7 +22,8 @@ export function DamageStockForm({ variantId, free }: { variantId: string; free: 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const saveKeys = useSaveKeys();
+  const saveName = `damage:${variantId}`;
 
   function setSaving(saving: boolean) {
     setPending(saving);
@@ -36,9 +37,8 @@ export function DamageStockForm({ variantId, free }: { variantId: string; free: 
     setError(null);
     setFieldErrors({});
     const form = new FormData(event.currentTarget);
-    idempotencyKeyRef.current ??= crypto.randomUUID();
     const payload = {
-      idempotencyKey: idempotencyKeyRef.current,
+      idempotencyKey: saveKeys.take(saveName),
       variantId,
       quantity: formNumber(form.get("quantity")),
       note: String(form.get("note") ?? "").trim(),
@@ -52,7 +52,7 @@ export function DamageStockForm({ variantId, free }: { variantId: string; free: 
         router.refresh();
         return;
       }
-      idempotencyKeyRef.current = null;
+      saveKeys.done(saveName);
       showToast({ body: `Taken off as damaged. ${formatQty(result.data?.quantityAfter ?? 0)} on hand now.` });
       setSaving(false);
       dialog?.close();
@@ -85,7 +85,7 @@ export function DamageStockForm({ variantId, free }: { variantId: string; free: 
           rows={2}
           error={fieldErrors.note?.[0]}
         />
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

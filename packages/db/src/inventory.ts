@@ -221,7 +221,7 @@ export async function applyMovementInTransaction(
     if (existing) {
       if (!existingMovementMatches(existing, input, locationId, delta)) {
         throw new InventoryError(
-          "Idempotency key was already used for a different stock movement",
+          "The first try was already saved, with other details. Reload the page to check.",
           "IDEMPOTENCY_CONFLICT",
         );
       }
@@ -354,7 +354,7 @@ export async function applyMovement(
     if (error instanceof InventoryError) throw error;
     if (isUniqueViolation(error) && input.idempotencyKey) {
       throw new InventoryError(
-        "Idempotency key was already used by a concurrent operation",
+        "This is already being saved. Reload the page to check.",
         "IDEMPOTENCY_CONFLICT",
       );
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
@@ -9,7 +9,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
-import { useFormDialog } from "@/components/astryx/form-dialog";
+import { useFormDialog, useSaveKeys } from "@/components/astryx/form-dialog";
 import { TextAreaField } from "@/components/form-field";
 import {
   OilAmountField,
@@ -61,7 +61,8 @@ export function OilCorrectForm({ perfumes, perfumeId = "" }: Props) {
   const [kind, setKind] = useState<Kind>("count");
   const [amount, setAmount] = useState("");
   const [unit, setUnit] = useState<VolumeUnit>("ml");
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const saveKeys = useSaveKeys();
+  const saveName = "correct-oil";
 
   const perfume = perfumes.find((row) => row.id === productId);
   const amountMl = parseVolume(amount, unit);
@@ -80,15 +81,14 @@ export function OilCorrectForm({ perfumes, perfumeId = "" }: Props) {
     if (!perfume) return fail("Pick a perfume", { productId: ["Pick a perfume"] });
     // An empty box must never be read as a count of zero.
     if (amountMl === null) {
-      return fail("Check the amount", { amountMl: ["Enter a number, such as 750, with no part ml"] });
+      return fail("Check the amount", { amountMl: [unit === "l" ? "Enter litres, such as 1.5" : "Enter whole ml, such as 750"] });
     }
     setPending(true);
     dialog?.setBusy(true);
     setError(null);
     setFieldErrors({});
-    idempotencyKeyRef.current ??= crypto.randomUUID();
     const payload = {
-      idempotencyKey: idempotencyKeyRef.current,
+      idempotencyKey: saveKeys.take(saveName),
       productId: perfume.id,
       kind,
       amountMl,
@@ -103,7 +103,7 @@ export function OilCorrectForm({ perfumes, perfumeId = "" }: Props) {
         router.refresh();
         return;
       }
-      idempotencyKeyRef.current = null;
+      saveKeys.done(saveName);
       showToast({
         body: `${perfume.name} now has ${formatExactVolume(result.data?.remainingMl ?? 0)}`,
       });
@@ -168,7 +168,7 @@ export function OilCorrectForm({ perfumes, perfumeId = "" }: Props) {
           rows={2}
           error={fieldError("note")}
         />
-        {error ? <Banner status="error" title={error} /> : null}
+        {error ? <Banner role="alert" status="error" title={error} /> : null}
         <HStack justify="end">
           <Button
             type="submit"

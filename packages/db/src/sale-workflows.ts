@@ -236,6 +236,10 @@ export async function completeOpsSale(
         });
       }
 
+      if (subtotalCents === 0) {
+        throw new DomainError("INVALID_INPUT", "The total is ₹0. Set a price for this size first.");
+      }
+
       const now = input.now ?? new Date();
       const [invoice] = await tx
         .insert(invoices)

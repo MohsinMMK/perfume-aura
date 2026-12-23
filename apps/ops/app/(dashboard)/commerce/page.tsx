@@ -49,7 +49,12 @@ export default async function CommercePage() {
       {isCheckoutOn === false ? (
         <Text as="p">
           Customers cannot order on the website yet.{" "}
-          <Link href="/commerce/settings?tab=open">See what is left before you open</Link>
+          <Link
+            href="/commerce/settings?tab=open"
+            className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+          >
+            See what is left before you open
+          </Link>
         </Text>
       ) : null}
       <TileSection
