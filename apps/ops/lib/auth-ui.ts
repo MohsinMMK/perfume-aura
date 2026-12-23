@@ -17,6 +17,8 @@ const UNAVAILABLE_MESSAGE =
 
 const RESET_UNAVAILABLE_MESSAGE =
   "We could not save the new password. Check your internet and try again.";
+const RESET_LINK_UNAVAILABLE_MESSAGE =
+  "We could not ask for a link. Check your internet and try again.";
 const TOO_MANY_TRIES_MESSAGE = "Too many tries. Wait a minute, then try again.";
 
 function isUnavailable(error: AuthClientError | null | undefined): boolean {
@@ -80,4 +82,15 @@ export function resetPasswordErrorMessage(
 
 export function resetPasswordNetworkErrorMessage(): string {
   return RESET_UNAVAILABLE_MESSAGE;
+}
+
+/**
+ * Why no link was asked for. The server answers the same for every address, so
+ * a refusal here never says whether an account exists.
+ */
+export function requestResetErrorMessage(
+  error: AuthClientError | null | undefined,
+): string {
+  if (error?.status === 429) return TOO_MANY_TRIES_MESSAGE;
+  return RESET_LINK_UNAVAILABLE_MESSAGE;
 }

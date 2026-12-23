@@ -566,6 +566,38 @@ describe(
       ]);
     });
 
+    it("reports a saved password as saved when recording the invitation fails", async () => {
+      const email = `${testPrefix}-record-fails@example.com`;
+      const newPassword = "Saved replacement password 456";
+      const owner = await ensureOwnerAccount({ email, password: "Original owner password 123" });
+      const token = `${testPrefix}-record-fails-token`;
+      await api.db.insert(api.verification).values({
+        id: randomUUID(),
+        identifier: `reset-password:${token}`,
+        value: owner.userId,
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      let asked = 0;
+      const failingAuth = createAuth({
+        deliverPasswordResetEmail: async () => undefined,
+        markStaffInvitationAccepted: async () => {
+          asked += 1;
+          throw new Error("database went away");
+        },
+      });
+
+      const reset = await failingAuth.handler(
+        postRequest("/reset-password", { token, newPassword }),
+      );
+
+      assert.equal(asked, 1);
+      assert.equal(reset.status, 200);
+      const signIn = await failingAuth.handler(
+        postRequest("/sign-in/email", { email, password: newPassword }),
+      );
+      assert.equal(signIn.status, 200);
+    });
+
     it("marks a staff invitation accepted exactly once after mailbox-proven password setup", async () => {
       const staffId = randomUUID();
       const email = `${testPrefix}-staff-acceptance@example.com`;

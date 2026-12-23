@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   INVALID_RESET_LINK_MESSAGE,
+  requestResetErrorMessage,
   resetPasswordErrorMessage,
   signInErrorMessage,
   signInNetworkErrorMessage,
@@ -44,6 +45,7 @@ describe("too many tries", () => {
       signInErrorMessage(limited),
       twoFactorErrorMessage(limited),
       resetPasswordErrorMessage(limited),
+      requestResetErrorMessage(limited),
     ]) {
       assert.match(message, /Wait a minute/);
     }
@@ -65,6 +67,14 @@ describe("sign-in codes", () => {
       assert.doesNotMatch(message, /Library/);
     }
     assert.match(twoFactorErrorMessage({ status: 500 }), /unavailable/);
+  });
+});
+
+describe("asking for a reset link", () => {
+  it("never says a link is coming when the request failed", () => {
+    for (const error of [{ status: 500 }, { status: 0 }, null]) {
+      assert.match(requestResetErrorMessage(error), /could not ask for a link/);
+    }
   });
 });
 

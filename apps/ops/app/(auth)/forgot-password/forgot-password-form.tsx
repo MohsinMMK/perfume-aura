@@ -7,6 +7,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useNativeConstraints } from "@/components/auth/native-input-constraints";
 import { authClient } from "@/lib/auth-client";
+import { requestResetErrorMessage } from "@/lib/auth-ui";
 
 const GENERIC_RESET_MESSAGE =
   "If that email has an account, a link is on its way. It can take a few minutes.";
@@ -15,6 +16,7 @@ export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const emailConstraints = useNativeConstraints({
     required: true,
     maxLength: 320,
@@ -23,17 +25,24 @@ export function ForgotPasswordForm() {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
+    setError(null);
 
     try {
-      await authClient.requestPasswordReset({
+      const result = await authClient.requestPasswordReset({
         email: email.trim(),
         redirectTo: `${window.location.origin}/reset-password`,
       });
-    } catch {
-      // Deliberately return the same UI for unknown users and mail failures.
-    } finally {
+      // Unknown addresses and mail failures also answer with success, so an
+      // error only means that the request itself did not go through.
+      if (result.error) {
+        setError(requestResetErrorMessage(result.error));
+        return;
+      }
       setEmail("");
       setSubmitted(true);
+    } catch {
+      setError(requestResetErrorMessage(null));
+    } finally {
       setPending(false);
     }
   }
@@ -71,6 +80,14 @@ export function ForgotPasswordForm() {
           description="The one you sign in with."
           controlClassName="min-h-11"
         />
+
+        {error ? (
+          <div role="alert">
+            <Text as="p" className="text-error">
+              {error}
+            </Text>
+          </div>
+        ) : null}
 
         <Button
           type="submit"
