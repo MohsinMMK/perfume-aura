@@ -1040,10 +1040,10 @@ async function verifyCommerceFoundation() {
   const decisionIds = decisionRows.map(([id]) => id);
   assert.deepEqual(
     decisionIds,
-    Array.from({ length: 37 }, (_, index) =>
+    Array.from({ length: 38 }, (_, index) =>
       `COM-ADR-${String(index + 1).padStart(3, "0")}`,
     ),
-    "commerce decision IDs must be unique and sequential through COM-ADR-037",
+    "commerce decision IDs must be unique and sequential through COM-ADR-038",
   );
   for (const [id, date, status, decision, reason] of decisionRows) {
     assertCalendarDate(date, `${id} decision date`);
@@ -1092,6 +1092,7 @@ async function verifyCommerceFoundation() {
     ["COM-ADR-035", "Accepted"],
     ["COM-ADR-036", "Accepted"],
     ["COM-ADR-037", "Accepted"],
+    ["COM-ADR-038", "Accepted"],
   ]) {
     assert.equal(
       decisionStatuses.get(id),
@@ -1167,6 +1168,10 @@ async function verifyCommerceFoundation() {
     [
       "COM-ADR-037",
       "Make Ops the one place to change a bottle's price. An owner's confirmed save sets one amount for the website, shop sales and new invoices, and counts as the price approval; staff cannot change prices. `launch-variants.csv` gives only the starting prices, and no import or load may overwrite a price already in Ops.",
+    ],
+    [
+      "COM-ADR-038",
+      "Keep delivery at ₹99 and make it free from ₹2,000 of products (was ₹999). An order of exactly ₹2,000 is free. The cart shows how much more to add for free delivery once checkout is open.",
     ],
   ]);
   for (const [id, , , decision] of decisionRows) {
