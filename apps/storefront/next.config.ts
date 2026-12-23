@@ -22,6 +22,14 @@ const nextConfig: NextConfig = {
   // Standalone output is packaged into the GHCR image deployed to the VPS.
   output: "standalone",
   outputFileTracingRoot: monorepoRoot,
+  turbopack: {
+    resolveAlias: {
+      // The package's main entry holds every icon in one module, which puts all
+      // the icons a site uses on every page. This entry has one module per icon.
+      "@hugeicons/core-free-icons":
+        "@hugeicons/core-free-icons/dist/esm/index.barrel",
+    },
+  },
   env: releaseName
     ? {
         PERFUME_AURA_BUILD_COMMIT: releaseName,
