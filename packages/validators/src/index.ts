@@ -337,7 +337,7 @@ export const completeSaleSchema = z
     /** True only after the person saw who has this number already. */
     allowSharedPhone: z.boolean().optional(),
     notes: z.string().max(5000).optional(),
-    lines: z.array(saleLineInputSchema).min(1, "Add at least one product"),
+    lines: z.array(saleLineInputSchema).min(1, "Add at least one bottle"),
     paymentAmount: z.number().min(0).optional(),
     paymentMethod: paymentMethodSchema.optional(),
     paymentReference: z.string().max(120).optional(),

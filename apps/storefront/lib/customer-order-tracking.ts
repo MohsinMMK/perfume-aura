@@ -153,6 +153,7 @@ const customerEventLabels: Readonly<Record<string, string>> = {
   delivered: "Delivered",
   cancelled: "Order cancelled",
   returned: "Returning to us",
+  sent_again: "Preparing to send it again",
   refund_requested: "Refund requested",
   refund_processing: "Refund processing",
   refund_succeeded: "Refund completed",

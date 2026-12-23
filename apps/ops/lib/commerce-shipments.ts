@@ -9,10 +9,12 @@ import {
   commerceOrderEvents,
   commerceOrderItems,
   commerceOrders,
+  countOrderResends,
   db,
   eq,
   notificationOutbox,
   opsAuditEvents,
+  orderRoundSuffix,
   shipmentEvents,
   shipments,
   sql,
@@ -434,16 +436,17 @@ export async function applyShipmentChange(
     if (orderMoves) {
       await transaction.update(commerceOrders).set({ status: toOrderStatus, updatedAt: now }).where(eq(commerceOrders.id, order.id));
     }
+    const round = orderMoves ? orderRoundSuffix(await countOrderResends(transaction, order.id)) : "";
     const [orderEvent] = await transaction.insert(commerceOrderEvents).values({
       orderId: order.id,
       eventType: transition.eventType,
       fromStatus: order.status,
       toStatus: toOrderStatus,
-      // A move happens once per order, so its key stays stable and the
-      // shipped and delivered emails are queued once. Steps that leave the
+      // A move happens once per trip, so its key stays stable and the
+      // shipped and delivered emails are queued once for each trip. Steps that leave the
       // order where it is (another attempt, a re-booking) are each recorded.
       idempotencyKey: orderMoves
-        ? `shipment:${order.id}:${input.status}`
+        ? `shipment:${order.id}:${input.status}${round}`
         : `shipment:${order.id}:${input.status}:${shipmentEventId}`,
       actorId: actorUserId,
     }).onConflictDoNothing().returning({ id: commerceOrderEvents.id });

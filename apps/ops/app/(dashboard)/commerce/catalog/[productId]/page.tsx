@@ -17,6 +17,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { FormDialog } from "@/components/astryx/form-dialog";
 import { SectionCard } from "@/components/astryx/section-card";
 import { StatusText } from "@/components/astryx/status-text";
+import Link from "next/link";
 import { CatalogMediaForm, CatalogPriceButton, ProductPhotoForm } from "@/components/commerce/catalog-commercial-controls";
 import { CatalogPublicationForm, type CatalogPublicationInitial } from "@/components/commerce/catalog-publication-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
@@ -171,7 +172,11 @@ function PhotosSection({ product, media }: Pick<CatalogProduct, "product" | "med
               description={(
                 <VStack gap={0.5}>
                   <Text>{photo.altText}</Text>
-                  <Text type="supporting" wordBreak="break-all">{photo.storageKey}</Text>
+                  {photo.storageKey.startsWith("/") ? (
+                    <Link href={`https://perfumeaura.com${photo.storageKey}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center">
+                      See the photo<span className="sr-only"> (opens in a new tab)</span>
+                    </Link>
+                  ) : <Text type="supporting" wordBreak="break-all">{photo.storageKey}</Text>}
                   <StatusText label={photo.approvedAt ? "Approved" : "Needs your approval"} tone={photo.approvedAt ? "success" : "warning"} />
                 </VStack>
               )}

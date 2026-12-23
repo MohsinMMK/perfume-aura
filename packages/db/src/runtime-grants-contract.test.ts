@@ -13,6 +13,7 @@ describe("customer commerce runtime grant matrices", () => {
       orderCancellation,
       noGstCheckout,
       latePayment,
+      resendAndPhotos,
       reservations,
       paymentFinalization,
       finalizerClient,
@@ -28,6 +29,7 @@ describe("customer commerce runtime grant matrices", () => {
       readFile(new URL("../drizzle/0024_ops_order_cancellation.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0025_no_gst_checkout.sql", import.meta.url), "utf8"),
       readFile(new URL("../drizzle/0026_late_payment_recovery.sql", import.meta.url), "utf8"),
+      readFile(new URL("../drizzle/0027_resend_and_photos.sql", import.meta.url), "utf8"),
       readFile(new URL("./commerce-reservations.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalization.ts", import.meta.url), "utf8"),
       readFile(new URL("../../../apps/storefront/lib/payment-finalizer-client.ts", import.meta.url), "utf8"),
@@ -71,7 +73,7 @@ describe("customer commerce runtime grant matrices", () => {
     assert.match(ops, /\('shipment_events', ARRAY\['SELECT','INSERT'\]\)/);
     assert.match(
       ops,
-      /REVOKE ALL PRIVILEGES ON TABLE[\s\S]*?"storefront_customer_addresses", "shipment_events"\s*FROM :"runtime_role";/,
+      /REVOKE ALL PRIVILEGES ON TABLE[\s\S]*?"storefront_customer_addresses", "shipment_events", "product_photo_files"\s*FROM :"runtime_role";/,
     );
     assert.doesNotMatch(
       ops,
@@ -206,6 +208,16 @@ describe("customer commerce runtime grant matrices", () => {
     for (const grants of [storefront, ops]) {
       assert.doesNotMatch(grants, /record_late_storefront_cashfree_payment/);
     }
+    // 0027 replaces the payment state guard, and adds photos Ops writes once and the website reads.
+    assert.match(
+      resendAndPhotos,
+      /CREATE OR REPLACE FUNCTION public\.enforce_storefront_payment_state_transition\([^$]*?SECURITY DEFINER\s+SET search_path = pg_catalog, public, pg_temp/,
+    );
+    assert.match(resendAndPhotos, /REVOKE ALL ON FUNCTION public\.enforce_storefront_payment_state_transition\(\) FROM PUBLIC/);
+    assert.match(ops, /\('product_photo_files', ARRAY\['SELECT','INSERT'\]\)/);
+    assert.match(storefront, /\('product_photo_files', ARRAY\['SELECT'\]\)/);
+    // A customer's review never sets its own approval.
+    assert.match(storefront, /GRANT INSERT \("order_item_id", "customer_user_id", "rating", "title", "body"\)\s*ON TABLE "commerce_reviews"/);
     assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_available_quantity\(uuid\) FROM PUBLIC/);
     assert.match(makeAtSale, /REVOKE ALL ON FUNCTION public\.storefront_checkout_holds_match\(uuid\) FROM PUBLIC/);
     assert.match(storefront, /GRANT EXECUTE ON FUNCTION public\.storefront_available_quantity\(uuid\)/);

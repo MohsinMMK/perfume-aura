@@ -22,7 +22,7 @@ REVOKE ALL PRIVILEGES ON TABLE
   "commerce_orders", "commerce_refunds", "commerce_return_items",
   "commerce_returns", "commerce_settings", "customer_order_claims",
   "inquiry_notification_outbox", "notification_outbox", "payment_attempts", "payment_events", "product_media",
-  "product_publications", "promotion_redemptions", "promotions",
+  "product_photo_files", "product_publications", "promotion_redemptions", "promotions",
   "commerce_reviews", "shipments", "shipping_serviceability", "variant_prices",
   "runtime_capability_roles"
 FROM :"runtime_role";
@@ -76,6 +76,12 @@ GRANT INSERT (
 ON TABLE "commerce_order_items"
 TO :"runtime_role";
 
+-- A customer may write a review, never approve one: `status` and the
+-- moderation columns keep their defaults until Ops decides.
+GRANT INSERT ("order_item_id", "customer_user_id", "rating", "title", "body")
+ON TABLE "commerce_reviews"
+TO :"runtime_role";
+
 GRANT SELECT, INSERT, UPDATE ON TABLE
   "commerce_refunds",
   "payment_events", "inquiry_notification_outbox", "notification_outbox"
@@ -105,7 +111,7 @@ TO :"runtime_role";
 GRANT SELECT ON TABLE
   "commerce_bundle_items", "commerce_bundles", "commerce_collection_products",
   "commerce_collections", "commerce_settings", "product_media",
-  "product_publications", "promotions", "commerce_reviews", "shipments",
+  "product_photo_files", "product_publications", "promotions", "commerce_reviews", "shipments",
   "variant_prices"
 TO :"runtime_role";
 
@@ -208,6 +214,7 @@ WITH matrix(table_name, allowed) AS (
     ('commerce_returns', ARRAY['SELECT','INSERT','UPDATE','DELETE']),
     ('commerce_settings', ARRAY['SELECT']),
     ('product_media', ARRAY['SELECT']),
+    ('product_photo_files', ARRAY['SELECT']),
     ('product_publications', ARRAY['SELECT']),
     ('promotions', ARRAY['SELECT']),
     ('commerce_reviews', ARRAY['SELECT']),
@@ -372,13 +379,18 @@ WITH allowed_inserts(table_name, column_name) AS (
     ('commerce_order_items', 'size_ml_snapshot'),
     ('commerce_order_items', 'unit_price_amount_minor'),
     ('commerce_order_items', 'quantity'),
-    ('commerce_order_items', 'line_total_amount_minor')
+    ('commerce_order_items', 'line_total_amount_minor'),
+    ('commerce_reviews', 'order_item_id'),
+    ('commerce_reviews', 'customer_user_id'),
+    ('commerce_reviews', 'rating'),
+    ('commerce_reviews', 'title'),
+    ('commerce_reviews', 'body')
 )
 SELECT column_info.table_name, column_info.column_name
 FROM information_schema.columns AS column_info
 WHERE column_info.table_schema = 'public'
   AND column_info.table_name IN (
-    'checkout_sessions', 'commerce_orders', 'payment_attempts', 'commerce_order_items'
+    'checkout_sessions', 'commerce_orders', 'payment_attempts', 'commerce_order_items', 'commerce_reviews'
   )
   AND has_column_privilege(
     :'runtime_role',

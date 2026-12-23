@@ -29,7 +29,13 @@ export {
   type StockMovementType,
 } from "./inventory";
 
-export { restockOrderItemsInTransaction, type RestockLine } from "./order-restock";
+export {
+  countOrderResends,
+  ORDER_SENT_AGAIN_EVENT_TYPE,
+  orderRoundSuffix,
+  restockOrderItemsInTransaction,
+  type RestockLine,
+} from "./order-restock";
 
 export {
   CASHFREE_REFUND_ID_MAX_LENGTH,

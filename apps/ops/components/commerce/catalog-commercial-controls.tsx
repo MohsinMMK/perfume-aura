@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { FileInput } from "@astryxdesign/core/FileInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Switch } from "@astryxdesign/core/Switch";
+import { Text } from "@astryxdesign/core/Text";
 import { FormDialogWindow } from "@/components/astryx/form-dialog";
 import { useDialogForm } from "@/components/commerce/use-dialog-form";
 import { FormField } from "@/components/form-field";
@@ -15,7 +17,9 @@ import {
   setProductPhotoAction,
   updateCatalogMediaAction,
   updateCatalogVariantPriceAction,
+  uploadProductPhotoAction,
 } from "@/lib/commerce";
+import { shrinkPhoto, UPLOADED_PHOTO_PREFIX } from "@/lib/photo-upload";
 import { describePriceChange, formNumber } from "@/lib/price-change";
 
 /** Controlled Astryx checkbox that still posts "on" under `name`, like a native one. */
@@ -126,22 +130,66 @@ export function ProductPhotoForm({ productId, currentPath, currentAltText }: Rea
   currentPath: string | null;
   currentAltText: string | null;
 }>) {
-  const form = useDialogForm({ action: setProductPhotoAction, successMessage: "Photo saved. Now approve it." });
+  const [file, setFile] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<Readonly<{ blob: Blob; preview: string }> | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const form = useDialogForm({
+    action: (formData) => {
+      if (!photo) return setProductPhotoAction(formData);
+      formData.set("photo", photo.blob);
+      return uploadProductPhotoAction(formData);
+    },
+    successMessage: "Photo saved. Now approve it.",
+  });
+  const preview = photo?.preview;
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  async function onFile(next: File | File[] | null) {
+    const chosen = Array.isArray(next) ? next[0] ?? null : next;
+    setFile(chosen);
+    setPhoto(null);
+    setFileError(null);
+    if (!chosen) return;
+    setPreparing(true);
+    const blob = await shrinkPhoto(chosen);
+    setPreparing(false);
+    if (blob) setPhoto({ blob, preview: URL.createObjectURL(blob) });
+    else setFileError("This photo cannot be opened here. Save it as a JPG or PNG and choose it again.");
+  }
+
+  const photoError = fileError ?? form.fieldError("photo");
   return (
     <form onSubmit={form.onSubmit}>
       <input type="hidden" name="productId" value={productId} />
       <FormLayout>
         <Banner status="info" title="A new photo needs your approval. Until then the perfume is not shown for sale." />
-        <FormField
-          id={`photo-path-${productId}`}
-          label="Photo address"
-          name="path"
-          placeholder="/images/azure-tides-50ml.webp"
-          hint="The photo must already be on the website."
-          required
-          defaultValue={currentPath ?? ""}
-          error={form.fieldError("path")}
+        <FileInput
+          label="Photo from this device"
+          accept="image/*"
+          value={file}
+          onChange={(next) => void onFile(next)}
+          isDisabled={preparing || form.pending}
+          isOptional
+          width="100%"
+          {...(photoError ? { status: { type: "error" as const, message: photoError } } : {})}
         />
+        {preparing ? <Text as="p" role="status">Preparing the photo…</Text> : null}
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file */}
+        {preview ? <img src={preview} alt="The photo you chose" className="max-h-64 w-full object-contain" /> : null}
+        {file ? null : (
+          <FormField
+            id={`photo-path-${productId}`}
+            label="Or the address of a photo already on the website"
+            name="path"
+            placeholder="/images/azure-tides-50ml.webp"
+            required
+            defaultValue={currentPath?.startsWith(UPLOADED_PHOTO_PREFIX) ? "" : currentPath ?? ""}
+            error={form.fieldError("path")}
+          />
+        )}
         <FormField
           id={`photo-alt-${productId}`}
           label="What the photo shows"
@@ -153,7 +201,7 @@ export function ProductPhotoForm({ productId, currentPath, currentAltText }: Rea
         />
         {form.error ? <Banner status="error" title={form.error} role="alert" /> : null}
         <HStack justify="end">
-          <Button type="submit" variant="primary" className="min-h-11" label="Save photo" isLoading={form.pending} />
+          <Button type="submit" variant="primary" className="min-h-11" label="Save photo" isLoading={form.pending} isDisabled={file !== null && photo === null} />
         </HStack>
       </FormLayout>
     </form>

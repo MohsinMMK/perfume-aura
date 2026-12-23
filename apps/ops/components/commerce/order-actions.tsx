@@ -6,7 +6,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { TextAreaField } from "@/components/form-field";
-import { cancelOrderAction, receiveReturnedParcelAction, resendRefundAction } from "@/lib/commerce";
+import { cancelOrderAction, receiveReturnedParcelAction, resendRefundAction, sendOrderAgainAction } from "@/lib/commerce";
 import { formatInr } from "@/lib/money";
 import { OrderActionDialog } from "./order-action-dialog";
 import { SellableBottlesFields, type SellableItem } from "./sellable-bottles-fields";
@@ -83,6 +83,37 @@ export function ReceiveParcelButton({
         <>
           <input type="hidden" name="orderId" value={orderId} />
           <SellableBottlesFields idPrefix={id} items={items} error={errors.sellable} />
+        </>
+      )}
+    </OrderActionDialog>
+  );
+}
+
+/** Starts a returned order over: its bottles leave stock again and it goes back to be packed. */
+export function SendOrderAgainButton({
+  orderId,
+  orderNumber,
+  shipmentUpdatedAt,
+  bottles,
+}: Readonly<{ orderId: string; orderNumber: string; shipmentUpdatedAt: string; bottles: number }>) {
+  return (
+    <OrderActionDialog
+      label="Send it again"
+      title={`Send ${orderNumber} again`}
+      subtitle="Agree this with the customer first. It goes to the same address."
+      submitLabel="Send it again"
+      successMessage={`${orderNumber} is ready to pack again`}
+      failureMessage="The page lost contact before the result came back. Reload to see whether it was saved."
+      action={sendOrderAgainAction}
+    >
+      {() => (
+        <>
+          <input type="hidden" name="orderId" value={orderId} />
+          <input type="hidden" name="expectedUpdatedAt" value={shipmentUpdatedAt} />
+          <Text as="p">
+            {bottles === 1 ? "1 bottle is" : `${bottles} bottles are`} taken from ready stock, and the order goes back to Pack.
+            The customer pays nothing more here.
+          </Text>
         </>
       )}
     </OrderActionDialog>

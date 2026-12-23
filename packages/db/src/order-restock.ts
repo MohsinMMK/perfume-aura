@@ -1,10 +1,25 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { DomainError } from "./domain-errors";
 import { applyMovementInTransaction } from "./inventory";
-import { commerceOrderItems, products, productVariants, stockMovements } from "./schema";
+import { commerceOrderEvents, commerceOrderItems, products, productVariants, stockMovements } from "./schema";
 import type { DbTransaction } from "./transactions";
 
 const RESTOCK_REF_TYPE = "commerce_order_item";
+
+/** The order event written each time a returned parcel is sent to the customer again. */
+export const ORDER_SENT_AGAIN_EVENT_TYPE = "sent_again";
+
+/** How often the order's bottles were sent again. Hold the order row lock. */
+export async function countOrderResends(tx: DbTransaction, orderId: string): Promise<number> {
+  const [row] = await tx
+    .select({ total: sql<number>`count(*)::int` })
+    .from(commerceOrderEvents)
+    .where(and(eq(commerceOrderEvents.orderId, orderId), eq(commerceOrderEvents.eventType, ORDER_SENT_AGAIN_EVENT_TYPE)));
+  return row?.total ?? 0;
+}
+
+/** Ends a "once per order" key, so each trip to the customer has its own. Empty for the first trip. */
+export const orderRoundSuffix = (resends: number): string => (resends > 0 ? `:again-${resends}` : "");
 
 export type RestockLine = Readonly<{ orderItemId: string; quantity: number }>;
 
@@ -14,7 +29,8 @@ export type RestockLine = Readonly<{ orderItemId: string; quantity: number }>;
  *
  * Bottles made at sale come back as finished bottles: oil, base and packaging
  * are never restored. Across cancellation, customer returns and parcels
- * returned to origin, an item can never bring back more than was sold. Rows
+ * returned to origin, an item can never bring back more than was sold, counting
+ * the bottles again each time the order was sent again. Rows
  * are locked products first, then variants, each in id order.
  *
  * Returns the number of bottles restocked. An item whose size was deleted has
@@ -70,11 +86,12 @@ export async function restockOrderItemsInTransaction(
     .groupBy(stockMovements.refId);
   const restocked = new Map(earlier.map((row) => [row.itemId, Number(row.quantity)]));
 
+  const timesSold = 1 + await countOrderResends(tx, input.orderId);
   const restocks: Array<{ itemId: string; variantId: string; quantity: number }> = [];
   for (const item of items) {
     const quantity = quantities.get(item.id) ?? 0;
     if (quantity === 0) continue;
-    if ((restocked.get(item.id) ?? 0) + quantity > item.quantity) {
+    if ((restocked.get(item.id) ?? 0) + quantity > item.quantity * timesSold) {
       throw new DomainError("CONFLICT", "More bottles would go back to stock than were sold");
     }
     if (item.variantId) restocks.push({ itemId: item.id, variantId: item.variantId, quantity });

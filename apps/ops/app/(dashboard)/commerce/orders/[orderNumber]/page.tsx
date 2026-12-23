@@ -23,7 +23,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { FormDialog } from "@/components/astryx/form-dialog";
 import { SectionCard } from "@/components/astryx/section-card";
 import { StatusText } from "@/components/astryx/status-text";
-import { CancelOrderButton, ReceiveParcelButton, ResendRefundButton } from "@/components/commerce/order-actions";
+import { CancelOrderButton, ReceiveParcelButton, ResendRefundButton, SendOrderAgainButton } from "@/components/commerce/order-actions";
 import { RefundRequestForm } from "@/components/commerce/refund-request-form";
 import { ShiprocketBooking } from "@/components/commerce/shiprocket-booking";
 import { ShipmentStepActions } from "@/components/commerce/shipment-step-actions";
@@ -108,6 +108,19 @@ function NextAction({
             : "The customer's money still needs to go back."}
         </Text>
         <Button label={detail.payment?.hasUnconfirmedLatePayment ? "Go to payment" : "Go to refund"} href="#payment" variant="primary" className="min-h-11" />
+      </HStack>
+    );
+  }
+  if (canShip && detail.canSendAgain && detail.shipment) {
+    return (
+      <HStack gap={4} align="center" wrap="wrap">
+        <Text as="p">The parcel is back at the shop. Refund the customer, or send it again if they still want it.</Text>
+        <SendOrderAgainButton
+          orderId={detail.order.id}
+          orderNumber={detail.order.orderNumber}
+          shipmentUpdatedAt={detail.shipment.updatedAt.toISOString()}
+          bottles={detail.items.reduce((total, item) => total + item.quantity, 0)}
+        />
       </HStack>
     );
   }

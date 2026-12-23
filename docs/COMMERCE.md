@@ -736,9 +736,11 @@ and names what is missing, by the same rules as the storefront's
 `loadPublishedProducts`; change both together. While catalog publication is off
 the public site shows its fixed list of 114 perfumes, and the page says so.
 
-Publishing a product (`catalog.manage-commercials`): staff give the path of a
-WebP photo that the storefront already serves (`/images/….webp`); Ops reads its
-real size and saves it as the main photo, unapproved. Changing a photo removes
+Publishing a product (`catalog.manage-commercials`): staff choose a
+photo from their device (or give the path of a WebP the storefront already
+serves, `/images/….webp`); Ops reads its real size and saves it as the main
+photo, unapproved. An uploaded photo has a public address from then on, though
+no page shows it before approval and publication. Changing a photo removes
 its approval, so the product leaves sale until it is approved again. Publishing
 is refused with the full list of what is missing: public text, price, cost,
 opening stock, main photo or an approval. A product already on sale may sell
@@ -793,6 +795,13 @@ Coming back: marking a return received (`commerce.support.manage`) or receiving
 an RTO parcel (`commerce.shipments.update`, once per order) asks how many
 bottles of each item are fit to sell and restocks only those. Neither sends a
 refund; that stays a separate `commerce.refunds.manage` action.
+
+Sending again (`commerce.shipments.update`): once an RTO parcel is received
+back, staff may send the same order again while the customer's money is still
+here, no refund or return is open and enough ready bottles are on the shelf.
+The bottles leave stock at once, the order goes back to processing with an
+empty shipment, and the customer gets the shipping emails again. It can be
+repeated. The earlier trip stays in the history.
 
 Returns: the customer picks which bottles and how many, once per order, within
 seven days of delivery. The request emails the customer and alerts

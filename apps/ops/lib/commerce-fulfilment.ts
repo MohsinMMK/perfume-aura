@@ -415,6 +415,7 @@ export const STAFF_VISIBLE_ORDER_EVENT_TYPES: ReadonlySet<string> = new Set([
   "delivered",
   "returned",
   PARCEL_RECEIVED_EVENT_TYPE,
+  "sent_again",
   "return_requested",
   "return_approved",
   "return_received",

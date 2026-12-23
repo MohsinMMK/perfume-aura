@@ -1,6 +1,6 @@
 /**
- * Proof for 0024: Ops may cancel a paid order before dispatch and nothing
- * else, checked with a real restricted login because the table owner bypasses
+ * Proof for 0024 and 0027: Ops may cancel a paid order before dispatch, may
+ * send a returned one again while its money is here, and nothing else, checked with a real restricted login because the table owner bypasses
  * the trigger; and an order can have only one shipment.
  */
 import assert from "node:assert/strict";
@@ -156,13 +156,12 @@ describe("Ops order cancellation migration (0024)", () => {
       }
       await owner.query(`GRANT SELECT, UPDATE ON commerce_orders TO "${roles.storefront}"`);
       await owner.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${roles.ops}"`);
-      assert.equal(await applyOpsGrants(databaseUrl(), roles.ops), "", "ops grant script reported privilege drift");
 
       // Before 0024 the database refuses the move; existing orders survive it.
       const upgraded = await seedOrder(owner, "confirmed", "paid");
       await assert.rejects(() => ops.query(cancelSql, [upgraded]), hasCode("42501"));
       await migrateAt(databaseUrl());
-      assert.equal(await applyOpsGrants(databaseUrl(), roles.ops), "", "0024 changed what the ops grant script expects");
+      assert.equal(await applyOpsGrants(databaseUrl(), roles.ops), "", "ops grant script reported privilege drift");
 
       await assert.rejects(() => storefront.query(cancelSql, [upgraded]), hasCode("42501"));
       await assert.rejects(
@@ -198,6 +197,19 @@ describe("Ops order cancellation migration (0024)", () => {
       ] as const) {
         const orderId = await seedOrder(owner, status, paymentState);
         await assert.rejects(() => ops.query(cancelSql, [orderId]), hasCode("42501"), `${status} ${paymentState}`);
+      }
+
+      const sendAgainSql = "UPDATE commerce_orders SET status = 'processing' WHERE id = $1";
+      for (const paymentState of ["paid", "partially_refunded"]) {
+        const returned = await seedOrder(owner, "returned", paymentState);
+        await assert.rejects(() => storefront.query(sendAgainSql, [returned]), hasCode("42501"));
+        assert.equal((await ops.query(sendAgainSql, [returned])).rowCount, 1, paymentState);
+      }
+      for (const [status, paymentState] of [
+        ["returned", "refunded"], ["returned", "unpaid"], ["delivered", "paid"], ["cancelled", "paid"],
+      ] as const) {
+        const closed = await seedOrder(owner, status, paymentState);
+        await assert.rejects(() => ops.query(sendAgainSql, [closed]), hasCode("42501"), `${status} ${paymentState}`);
       }
 
       const orderId = await seedOrder(owner, "confirmed", "paid");

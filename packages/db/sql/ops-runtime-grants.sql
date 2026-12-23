@@ -13,7 +13,7 @@ REVOKE ALL PRIVILEGES ON TABLE
   "inquiry_notification_outbox", "notification_outbox", "shipping_serviceability",
   "oil_lots", "oil_movements", "oil_reservations", "ops_sales", "runtime_capability_roles",
   "product_series", "series_sizes", "supply_items", "supply_movements", "supply_reservations",
-  "storefront_customer_addresses", "shipment_events"
+  "storefront_customer_addresses", "shipment_events", "product_photo_files"
 FROM :"runtime_role";
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
@@ -40,7 +40,7 @@ TO :"runtime_role";
 
 GRANT SELECT, INSERT ON TABLE
   "staff_invitation_events", "ops_audit_events", "oil_movements", "ops_sales",
-  "supply_movements", "shipment_events"
+  "supply_movements", "shipment_events", "product_photo_files"
 TO :"runtime_role";
 
 -- Ops reads saved customer addresses for support; only the customer surface
@@ -76,6 +76,7 @@ WITH matrix(table_name, allowed) AS (
     ('supply_movements', ARRAY['SELECT','INSERT']),
     ('supply_reservations', ARRAY[]::text[]),
     ('shipment_events', ARRAY['SELECT','INSERT']),
+    ('product_photo_files', ARRAY['SELECT','INSERT']),
     ('storefront_customer_addresses', ARRAY['SELECT'])
 ), privileges(privilege) AS (
   VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'),

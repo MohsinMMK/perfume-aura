@@ -12,6 +12,7 @@ import {
   desc,
   eq,
   inArray,
+  ORDER_SENT_AGAIN_EVENT_TYPE,
   shipments,
   sql,
 } from "@perfume-aura/db";
@@ -68,10 +69,15 @@ const hasNoParcel = sql`(${shipments.status} IS NULL OR ${shipments.status} IN (
  */
 const isToPack = and(isOpenOrder, hasNoParcel, sql`${commerceOrders.paymentState} <> 'refunded'`);
 
-/** A parcel coming back that staff have not marked as received. */
+/** A parcel coming back that staff have not marked as received since it was last sent. */
 const awaitsParcel = sql`(coalesce(${shipments.status} = 'rto', false) AND NOT EXISTS (
   SELECT 1 FROM commerce_order_events AS received
   WHERE received.order_id = ${commerceOrders.id} AND received.event_type = ${PARCEL_RECEIVED_EVENT_TYPE}
+    AND NOT EXISTS (
+      SELECT 1 FROM commerce_order_events AS resent
+      WHERE resent.order_id = received.order_id AND resent.event_type = ${ORDER_SENT_AGAIN_EVENT_TYPE}
+        AND resent.created_at >= received.created_at
+    )
 ))`;
 
 const stageConditions: Readonly<Record<OrderStage, ReturnType<typeof and>>> = {
@@ -95,6 +101,16 @@ const hasRefund = (isWithCashfree: boolean) => sql`EXISTS (
   WHERE refunded_payment.order_id = ${commerceOrders.id} AND open_refund.status IN ('requested', 'processing')
     AND open_refund.provider_refund_id IS ${isWithCashfree ? sql`NOT NULL` : sql`NULL`}
 )`;
+
+/** A returned order `sendOrderAgain` would accept, apart from the bottles it needs. */
+export const canSendAgain = sql<boolean>`(${commerceOrders.status} = 'returned'
+  AND coalesce(${shipments.status} = 'rto', false) AND NOT ${awaitsParcel}
+  AND ${commerceOrders.paymentState} IN ('paid', 'partially_refunded')
+  AND NOT ${hasRefund(true)} AND NOT ${hasRefund(false)}
+  AND NOT EXISTS (
+    SELECT 1 FROM commerce_returns AS open_return
+    WHERE open_return.order_id = ${commerceOrders.id} AND open_return.status IN ('requested', 'approved', 'received')
+  ))`;
 
 /**
  * Money somebody must still send back: a refund Cashfree has not confirmed, a
