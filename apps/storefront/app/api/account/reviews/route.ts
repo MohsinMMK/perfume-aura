@@ -4,6 +4,7 @@ import { createCustomerAuth } from "@/lib/customer-auth";
 import { submitCustomerReview } from "@/lib/customer-reviews";
 import { isTrustedStorefrontMutation } from "@/lib/customer-request-security";
 import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
+import { readBoundedJson } from "@/lib/bounded-body";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isCustomerAuthEnabled()) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await createCustomerAuth().api.getSession({ headers: request.headers });
   if (!session?.user || session.user.emailVerified !== true) return NextResponse.json({ error: "A verified customer session is required." }, { status: 401 });
   try {
-    const payload = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request);
     await submitCustomerReview(session.user.id, payload);
     return NextResponse.json({ submitted: true, moderationStatus: "pending" }, { status: 201 });
   } catch (error) {

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { deleteCustomerAddress, updateCustomerAddress } from "@/lib/customer-addresses";
 import { addressFailure, customerJson, verifiedCustomer } from "@/lib/customer-api";
+import { readBoundedJson } from "@/lib/bounded-body";
 
 type Context = Readonly<{ params: Promise<{ id: string }> }>;
 
@@ -19,7 +20,7 @@ export async function PUT(request: NextRequest, context: Context): Promise<NextR
   if (!id) return missing();
   try {
     const address = await updateCustomerAddress(
-      customer.userId, id, await request.json().catch(() => null),
+      customer.userId, id, await readBoundedJson(request),
     );
     return address ? customerJson({ address }) : missing();
   } catch (error) {

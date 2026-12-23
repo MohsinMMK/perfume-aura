@@ -9,8 +9,14 @@ import {
   sql,
   storefrontRateLimit,
 } from "@perfume-aura/db";
-import { claimInquiryRateLimit, inquiryRateLimitDigest } from "./inquiry-security";
-import { drainInquiryNotificationOutbox } from "./inquiry-notification-outbox";
+import { inquiryRateLimitDigest } from "./inquiry-security";
+import * as websiteInquirySecurity from "./inquiry-security";
+import * as websiteInquiryNotificationOutbox from "./inquiry-notification-outbox";
+import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+actAsStorefrontRole();
+const { claimInquiryRateLimit, deleteExpiredRateLimits } = asStorefrontRole(websiteInquirySecurity);
+const { drainInquiryNotificationOutbox } = asStorefrontRole(websiteInquiryNotificationOutbox);
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
@@ -51,6 +57,20 @@ describe("inquiry throttling and notification delivery", () => {
     const [stored] = await db.select({ count: storefrontRateLimit.count, lastRequest: storefrontRateLimit.lastRequest })
       .from(storefrontRateLimit).where(eq(storefrontRateLimit.key, key));
     assert.deepEqual(stored, { count: 1, lastRequest: start + 61 * 60_000 });
+  });
+
+  it("forgets a counter a day after its window began", async () => {
+    const now = new Date();
+    const claim = (key: string, hoursAgo: number) => claimInquiryRateLimit({
+      key, limit: 3, windowMilliseconds: 60_000, now: new Date(now.getTime() - hoursAgo * 3_600_000),
+    });
+    const [old, recent] = [randomUUID(), randomUUID()];
+    await claim(old, 25);
+    await claim(recent, 23);
+    assert.ok(await deleteExpiredRateLimits(now) >= 1);
+    const left = await db.select({ key: storefrontRateLimit.key }).from(storefrontRateLimit)
+      .where(sql`${storefrontRateLimit.key} IN (${old}, ${recent})`);
+    assert.deepEqual(left, [{ key: recent }]);
   });
 
   it("reclaims expired leases, joins PII only for sending, and persists retry state", async () => {

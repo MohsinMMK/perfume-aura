@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthorizedMaintenanceRequest } from "@/lib/maintenance-authorization";
+import { startMaintenanceBudget } from "@/lib/maintenance-budget";
 import { reconcileClosedPayments, reconcilePendingPayments } from "@/lib/payment-reconciliation";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isAuthorizedMaintenanceRequest(request.headers)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    const result = await reconcilePendingPayments();
-    const late = await reconcileClosedPayments();
+    const isOutOfTime = startMaintenanceBudget();
+    const result = await reconcilePendingPayments({ isOutOfTime });
+    const late = await reconcileClosedPayments({ isOutOfTime });
     if (result.failed > 0 || result.mismatched > 0 || late.failed > 0) {
       return NextResponse.json(
         { status: "degraded", ...result, late },

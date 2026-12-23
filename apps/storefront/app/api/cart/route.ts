@@ -20,6 +20,13 @@ import {
 import type { CartSnapshot } from "@/lib/cart-store";
 import { resolveCartMedia } from "@/lib/cart-media";
 import { isTrustedStorefrontMutation } from "@/lib/customer-request-security";
+import { readBoundedJson } from "@/lib/bounded-body";
+import {
+  claimInquiryRateLimit,
+  inquiryRateLimitDigest,
+  resolveInquiryRateLimitSecret,
+  resolveTrustedInquiryIp,
+} from "@/lib/inquiry-security";
 
 const cartCookieName = "pa_storefront_cart";
 
@@ -135,7 +142,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isTrustedStorefrontMutation(request.headers)) {
     return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403 });
   }
-  const parsedBody = cartMutationSchema.safeParse(await request.json().catch(() => null));
+  const parsedBody = cartMutationSchema.safeParse(await readBoundedJson(request));
   if (!parsedBody.success) {
     return NextResponse.json(
       { error: "Invalid cart request." },
@@ -154,6 +161,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     if (!previewCatalog) {
+      // Only where the contact form's address settings exist: a cart must work without them.
+      const ip = process.env.STOREFRONT_INQUIRY_RATE_LIMIT_SECRET
+        ? resolveTrustedInquiryIp(request.headers)
+        : null;
+      if (ip && !(await claimInquiryRateLimit({
+        key: `cart:ip:${inquiryRateLimitDigest(ip, resolveInquiryRateLimitSecret())}`,
+        limit: 120,
+        windowMilliseconds: 60_000,
+      }))) {
+        return NextResponse.json({ error: "Too many cart changes. Wait a minute, then try again." }, { status: 429 });
+      }
       const {
         DurableCartClosedError,
         durableCartReference,

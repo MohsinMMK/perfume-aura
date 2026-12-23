@@ -293,6 +293,7 @@ export {
   lt,
   lte,
   ne,
+  notExists,
   or,
   sql,
   type SQL,

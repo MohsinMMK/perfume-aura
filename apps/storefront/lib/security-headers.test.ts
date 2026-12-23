@@ -48,7 +48,7 @@ describe("storefront security headers", () => {
       /frame-src[^;]+https:\/\/accounts\.google\.com\/gsi\//,
     );
     assert.match(policy, /upgrade-insecure-requests/);
-    assert.equal(headers.get("Strict-Transport-Security"), "max-age=31536000");
+    assert.equal(headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains");
     assert.equal(headers.get("X-Frame-Options"), "DENY");
     assert.equal(
       headers.get("Cross-Origin-Opener-Policy"),

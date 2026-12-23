@@ -3,12 +3,12 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import { checkoutSessions, commerceCarts, db } from "@perfume-aura/db";
-import {
-  DurableCartClosedError,
-  durableCartReference,
-  isDurableCartSettled,
-  setDurableCartLine,
-} from "./durable-cart";
+import { DurableCartClosedError, durableCartReference } from "./durable-cart";
+import * as websiteDurableCart from "./durable-cart";
+import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+actAsStorefrontRole();
+const { deleteExpiredCarts, isDurableCartSettled, readDurableCart, setDurableCartLine } = asStorefrontRole(websiteDurableCart);
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
@@ -119,5 +119,35 @@ describe("durable cart changes during checkout", () => {
     assert.match(cart.cartRef ?? "", /^[A-Za-z0-9_-]{43}$/);
     assert.notEqual(cart.cartRef, token);
     assert.notEqual(cart.cartRef, durableCartReference(randomBytes(32).toString("base64url")));
+  });
+});
+
+describe("durable cart storage", () => {
+  const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+  const isSaved = async (token: string) => (await db.select({ id: commerceCarts.id }).from(commerceCarts)
+    .where(eq(commerceCarts.tokenDigest, digest(token)))).length === 1;
+
+  it("saves nothing when a new visitor only looks", async () => {
+    const token = randomBytes(32).toString("base64url");
+    const cart = await readDurableCart(token);
+    assert.deepEqual(cart.lines, []);
+    assert.equal(cart.cartRef, durableCartReference(token));
+    assert.equal(await isSaved(token), false);
+  });
+
+  it("deletes expired carts, but none in use or behind a checkout", async () => {
+    const past = new Date("2001-01-01T00:00:00.000Z");
+    const abandoned = randomBytes(32).toString("base64url");
+    await db.insert(commerceCarts).values({ tokenDigest: digest(abandoned), createdAt: past, expiresAt: new Date(past.getTime() + 1_000) });
+    const active = randomBytes(32).toString("base64url");
+    await setDurableCartLine(active, randomUUID(), 0);
+    const checkedOut = await seedCart("converted", "cancelled");
+    await db.update(commerceCarts).set({ createdAt: past, expiresAt: new Date(past.getTime() + 1_000) })
+      .where(eq(commerceCarts.tokenDigest, digest(checkedOut)));
+    assert.ok(await deleteExpiredCarts() >= 1);
+    assert.deepEqual(
+      await Promise.all([abandoned, active, checkedOut].map(isSaved)),
+      [false, true, true],
+    );
   });
 });

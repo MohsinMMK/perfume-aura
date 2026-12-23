@@ -83,7 +83,8 @@ export function isOwnRiderCourier(courier: string | null | undefined): boolean {
 export const TRACKING_REQUIRED_MESSAGE =
   "Courier and tracking number are required once a shipment has shipped. Own rider needs only the courier.";
 
-export const DELIVERY_FAILURE_REASON_MAX_LENGTH = 280;
+/** The audit trail refuses a longer value. */
+export const DELIVERY_FAILURE_REASON_MAX_LENGTH = 256;
 export const SHIPMENT_TEXT_MAX_LENGTH = 100;
 export const TRACKING_URL_MAX_LENGTH = 2048;
 

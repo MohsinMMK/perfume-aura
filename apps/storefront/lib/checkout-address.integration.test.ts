@@ -30,12 +30,20 @@ import {
   upsertSeriesSize,
   variantPrices,
 } from "@perfume-aura/db";
-import { placeCheckoutOrder } from "./checkout";
+import * as websiteCheckout from "./checkout";
 import { lockCommerceForTest } from "./commerce-test-lock";
-import { createCustomerAddress, listCustomerAddresses, updateCustomerAddress } from "./customer-addresses";
-import { setDurableCartLine } from "./durable-cart";
-import { customerOrdersPageSize, getCustomerOrder, listCustomerOrders } from "./customer-orders";
+import * as websiteCustomerAddresses from "./customer-addresses";
+import * as websiteDurableCart from "./durable-cart";
+import { customerOrdersPageSize } from "./customer-orders";
+import * as websiteCustomerOrders from "./customer-orders";
 import type { DeliveryAddress } from "./delivery-address";
+import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+actAsStorefrontRole();
+const { placeCheckoutOrder } = asStorefrontRole(websiteCheckout);
+const { createCustomerAddress, listCustomerAddresses, updateCustomerAddress } = asStorefrontRole(websiteCustomerAddresses);
+const { setDurableCartLine } = asStorefrontRole(websiteDurableCart);
+const { getCustomerOrder, listCustomerOrders } = asStorefrontRole(websiteCustomerOrders);
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
@@ -279,6 +287,17 @@ describe("checkout delivery address", () => {
     );
     assert.equal(await ordersOf(shopper.userId), 1);
     assert.equal((await listCustomerAddresses(shopper.userId)).length, 10);
+  });
+
+  it("holds bottles for at most three unpaid checkouts of one customer", async () => {
+    const shopper = await customer();
+    const start = async () => placeCheckoutOrder(request(1, { kind: "new", address: typedAddress() }), await cart(1), shopper);
+    // Together, so the limit is proven against a race and not only in turn.
+    const results = await Promise.allSettled([start(), start(), start(), start()]);
+    const refused = results.filter((result) => result.status === "rejected");
+    assert.equal(refused.length, 1);
+    assert.equal((refused[0]?.reason as { code?: string }).code, "CHECKOUT_IN_PROGRESS");
+    assert.equal(await ordersOf(shopper.userId), 3);
   });
 
   it("refuses another customer's address and one edited since it was shown", async () => {

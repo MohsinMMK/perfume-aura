@@ -89,6 +89,9 @@ function getPaymentFinalizerPool(): Pool {
     application_name: "perfume-aura-storefront-payment-finalizer",
     ...resolveRuntimeDatabaseTlsOptions(connectionString),
   });
+  paymentFinalizerPool.on("error", (error) => {
+    console.error("[payment finalizer] idle connection lost", { name: error.name });
+  });
   return paymentFinalizerPool;
 }
 

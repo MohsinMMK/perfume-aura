@@ -4,10 +4,10 @@ import { commerceInquiries, db, inquiryNotificationOutbox } from "@perfume-aura/
 import {
   claimInquiryRateLimit,
   inquiryRateLimitDigest,
-  readBoundedInquiryJson,
   requireTrustedInquiryIp,
   resolveInquiryRateLimitSecret,
 } from "@/lib/inquiry-security";
+import { readBoundedJson } from "@/lib/bounded-body";
 
 const inquirySchema = z.object({
   kind: z.enum(["contact", "wholesale"]),
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return NextResponse.json({ error: "Inquiry could not be submitted." }, { status: 400 });
   }
-  const parsed = inquirySchema.safeParse(await readBoundedInquiryJson(request));
+  const parsed = inquirySchema.safeParse(await readBoundedJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Check the form and try again." }, { status: 400 });
   if (parsed.data.website) return acceptedResponse();
 

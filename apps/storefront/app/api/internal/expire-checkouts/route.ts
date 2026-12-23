@@ -12,6 +12,9 @@ import {
   paymentAttempts,
 } from "@perfume-aura/db";
 import { getCashfreeOrder, hasUnsettledCashfreePayment } from "@/lib/cashfree";
+import { deleteExpiredCarts } from "@/lib/durable-cart";
+import { deleteExpiredRateLimits } from "@/lib/inquiry-security";
+import { startMaintenanceBudget } from "@/lib/maintenance-budget";
 import { recoverCashfreePaymentBinding } from "@/lib/payment-binding-recovery";
 import { cancelCashfreePaymentAttempt } from "@/lib/payment-finalizer-client";
 
@@ -46,7 +49,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     let expiredCheckoutCount = 0;
     let releasedReservationCount = 0;
     let skippedCount = 0;
+    let failedCount = 0;
+    const isOutOfTime = startMaintenanceBudget();
     for (const candidate of candidates) {
+      if (isOutOfTime()) break;
       let providerOrderId = candidate.providerOrderId;
       let recoveredProviderStatus:
         | "ACTIVE"
@@ -78,7 +84,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             checkoutSessionId: candidate.checkoutSessionId,
             name: error instanceof Error ? error.name : "UnknownError",
           });
-          skippedCount += 1;
+          failedCount += 1;
           continue;
         }
       }
@@ -111,7 +117,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             checkoutSessionId: candidate.checkoutSessionId,
             name: error instanceof Error ? error.name : "UnknownError",
           });
-          skippedCount += 1;
+          failedCount += 1;
           continue;
         }
       }
@@ -137,12 +143,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         skippedCount += 1;
       }
     }
-    return NextResponse.json({
-      status: "ok",
+    const result = {
       expiredCheckoutCount,
       releasedReservationCount,
       skippedCount,
-    });
+      failedCount,
+      deletedCartCount: await deleteExpiredCarts(now),
+      deletedRateLimitCount: await deleteExpiredRateLimits(now),
+    };
+    // Cashfree could not be asked about some orders: their bottles stay held.
+    if (failedCount > 0) return NextResponse.json({ status: "degraded", ...result }, { status: 503 });
+    return NextResponse.json({ status: "ok", ...result });
   } catch (error) {
     console.error("[checkout expiry] maintenance job failed", {
       name: error instanceof Error ? error.name : "UnknownError",

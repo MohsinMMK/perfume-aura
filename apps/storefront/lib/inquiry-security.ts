@@ -1,9 +1,7 @@
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 
-import { db, sql, storefrontRateLimit } from "@perfume-aura/db";
-
-const maximumInquiryBodyBytes = 8 * 1024;
+import { db, lte, sql, storefrontRateLimit } from "@perfume-aura/db";
 
 type InquirySecurityEnvironment = Record<string, string | undefined> & {
   STOREFRONT_INQUIRY_RATE_LIMIT_SECRET?: string;
@@ -54,45 +52,6 @@ export function requireTrustedInquiryIp(
   return trustedIp;
 }
 
-export async function readBoundedInquiryJson(
-  request: Request,
-): Promise<unknown | null> {
-  const contentLength = request.headers.get("content-length");
-  if (
-    contentLength &&
-    (!/^\d+$/.test(contentLength) || Number(contentLength) > maximumInquiryBodyBytes)
-  ) {
-    return null;
-  }
-  if (!request.body) return null;
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let received = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    received += value.byteLength;
-    if (received > maximumInquiryBodyBytes) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-
-  const body = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
-  } catch {
-    return null;
-  }
-}
-
 export async function claimInquiryRateLimit(input: Readonly<{
   key: string;
   limit: number;
@@ -136,4 +95,11 @@ export async function claimInquiryRateLimit(input: Readonly<{
     })
     .returning({ count: storefrontRateLimit.count });
   return Boolean(claimed && claimed.count <= input.limit);
+}
+
+/** Counters older than a day are past every window that uses this table. */
+export async function deleteExpiredRateLimits(now = new Date()): Promise<number> {
+  const result = await db.delete(storefrontRateLimit)
+    .where(lte(storefrontRateLimit.lastRequest, now.getTime() - 24 * 60 * 60 * 1_000));
+  return result.rowCount ?? 0;
 }

@@ -57,10 +57,7 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
-          ...securityHeaders({
-            reportOnly: false,
-            development: process.env.NODE_ENV === "development",
-          }),
+          ...securityHeaders(process.env.NODE_ENV === "development"),
           // Ops is private, including its publicly reachable sign-in pages.
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],

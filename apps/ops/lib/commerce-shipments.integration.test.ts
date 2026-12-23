@@ -623,6 +623,19 @@ describe("Ops shipment updates", { concurrency: false }, () => {
       .from(api.commerceOrders).where(api.eq(api.commerceOrders.id, seeded.orderId));
     assert.deepEqual(order, { status: "returned", paymentState: "partially_refunded" });
 
+    // Refunded in full while on its way: the parcel still arrives, then comes back.
+    const refundedOnTheWay = await seedPaidOrder(
+      { status: "shipped", courier: "Delhivery", trackingNumber: "AWB-3" },
+      { paymentState: "refunded" },
+    );
+    for (const status of ["out_for_delivery", "delivered", "rto"] as const) {
+      await shipmentsModule.applyShipmentUpdate(
+        { orderId: refundedOnTheWay.orderId, status, expectedUpdatedAt: await version(refundedOnTheWay.orderId) },
+        actorUserId,
+      );
+      assert.equal((await savedShipment(refundedOnTheWay.orderId)).status, status);
+    }
+
     // A fully refunded order cannot enter fulfilment.
     const unshipped = await seedPaidOrder(
       { status: "pending", courier: null, trackingNumber: null },

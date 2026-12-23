@@ -7,6 +7,7 @@ import {
   CheckoutUserError,
   earlierDetailsOpenMessage,
   replayablePaymentSession,
+  tooManyOpenCheckoutsMessage,
 } from "./checkout-replay";
 import {
   and,
@@ -38,6 +39,7 @@ import {
   bindCreatedCashfreePaymentAttempt,
   cancelCashfreePaymentAttempt,
 } from "./payment-finalizer-client";
+import { insertNamedColumns } from "./insert-named-columns";
 import {
   checkoutCartSnapshotChanged,
   compareCheckoutCartSet,
@@ -94,6 +96,8 @@ export class CheckoutCartChangedError extends Error {
     this.name = "CheckoutCartChangedError";
   }
 }
+
+const maximumOpenCheckouts = 3;
 
 const shortageMessage =
   "We don't have enough left for everything in your cart. Lower a quantity or remove an item, then try again. You have not been charged.";
@@ -282,6 +286,8 @@ export async function placeCheckoutOrder(
   };
 
   const created = await db.transaction(async (transaction) => {
+    // Each open checkout holds bottles for 40 minutes, so one account may hold only a few.
+    await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`checkout-user:${customer.userId}`}))`);
     await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.requestId}))`);
     const [existingRequest] = await transaction.select({ payloadDigest: checkoutSessions.payloadDigest })
       .from(checkoutSessions).where(eq(checkoutSessions.requestId, input.requestId)).limit(1);
@@ -293,6 +299,16 @@ export async function placeCheckoutOrder(
           ? checkoutPreparingMessage
           : earlierDetailsOpenMessage,
       );
+    }
+    const openCheckouts = await transaction.select({ id: checkoutSessions.id }).from(checkoutSessions)
+      .innerJoin(commerceOrders, eq(commerceOrders.checkoutSessionId, checkoutSessions.id))
+      .where(and(
+        eq(commerceOrders.customerUserId, customer.userId),
+        inArray(checkoutSessions.status, ["open", "payment_pending"]),
+      ))
+      .limit(maximumOpenCheckouts);
+    if (openCheckouts.length === maximumOpenCheckouts) {
+      throw new CheckoutUserError("CHECKOUT_IN_PROGRESS", tooManyOpenCheckoutsMessage);
     }
     const [lockedCart] = await transaction
       .select({ status: commerceCarts.status }).from(commerceCarts)
@@ -392,7 +408,9 @@ export async function placeCheckoutOrder(
       },
     };
 
-    const [checkout] = await transaction.insert(checkoutSessions).values({
+    // The website may set only these columns of the four tables below; the rest
+    // start at their database defaults (see the storefront runtime grants).
+    const [checkout] = (await transaction.execute<{ id: string }>(sql`${insertNamedColumns(checkoutSessions, [{
       cartId: cart.id,
       tokenDigest: digest(checkoutToken),
       requestId: input.requestId,
@@ -401,10 +419,10 @@ export async function placeCheckoutOrder(
       email: customer.email,
       shippingAddress: approvedShippingAddress,
       expiresAt: finalizationDeadlineAt,
-    }).returning({ id: checkoutSessions.id });
+    }])} RETURNING id`)).rows;
     if (!checkout) throw new Error("Checkout session could not be created");
 
-    const [order] = await transaction.insert(commerceOrders).values({
+    const [order] = (await transaction.execute<{ id: string }>(sql`${insertNamedColumns(commerceOrders, [{
       orderNumber: createdOrderNumber,
       accessTokenDigest: digest(legacyAccessToken),
       checkoutSessionId: checkout.id,
@@ -416,10 +434,10 @@ export async function placeCheckoutOrder(
       discountAmountMinor: 0,
       totalAmountMinor,
       shippingAddressSnapshot: approvedShippingAddress,
-    }).returning({ id: commerceOrders.id });
+    }])} RETURNING id`)).rows;
     if (!order) throw new Error("Order could not be created");
 
-    await transaction.insert(commerceOrderItems).values(lines.map((line) => ({
+    await transaction.execute(insertNamedColumns(commerceOrderItems, lines.map((line) => ({
       orderId: order.id,
       variantId: line.variantId,
       productNameSnapshot: line.productName ?? "Approved product",
@@ -428,21 +446,21 @@ export async function placeCheckoutOrder(
       unitPriceAmountMinor: line.amountMinor,
       quantity: line.quantity,
       lineTotalAmountMinor: line.amountMinor * line.quantity,
-    })));
+    }))));
     await transaction.insert(commerceOrderEvents).values({
       orderId: order.id,
       eventType: "order_placed",
       toStatus: "pending",
       idempotencyKey: `order-placed:${order.id}`,
     });
-    const [attempt] = await transaction.insert(paymentAttempts).values({
+    const [attempt] = (await transaction.execute<{ id: string }>(sql`${insertNamedColumns(paymentAttempts, [{
       orderId: order.id,
       provider: "cashfree",
       idempotencyKey: input.requestId,
       amountMinor: totalAmountMinor,
       providerOrderExpiresAt,
       finalizationDeadlineAt,
-    }).returning({ id: paymentAttempts.id });
+    }])} RETURNING id`)).rows;
     if (!attempt) throw new Error("Payment attempt could not be created");
 
     if (input.delivery.kind === "new" && input.delivery.saveAddress) {

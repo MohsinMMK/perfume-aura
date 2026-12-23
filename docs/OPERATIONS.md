@@ -465,7 +465,27 @@ workers, switched on by the GitHub variable
 `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`, reconcile payments, expire checkouts,
 reconcile refunds and send order email. A fifth sends contact-form mail on its
 own switch, `STOREFRONT_INQUIRY_EMAIL_ENABLED`, because the form can open before
-checkout. Ambiguous provider states retain work and stock. Do not enable jobs, Cashfree credentials or inquiries in this migration.
+checkout. Ambiguous provider states retain work and stock. Each job stops
+starting new work after 45 seconds and leaves the rest for the next run; it
+answers 503 `degraded` when a provider or mail call failed, so the run shows red.
+The expiry job also deletes expired carts no checkout used and day-old rate-limit
+counters.
+
+GitHub can start a scheduled run many minutes late, and unpaid orders hold
+bottles until the expiry job runs. So at launch install the VPS timer as the main
+schedule and keep GitHub as the second one; running both at once is safe:
+
+```bash
+sudo install -o root -g root -m 0755 deploy/storefront-vps/maintenance.sh /usr/local/sbin/perfume-aura-storefront-maintenance
+sudo install -o root -g root -m 0644 deploy/storefront-vps/perfume-aura-storefront-maintenance.service deploy/storefront-vps/perfume-aura-storefront-maintenance.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start perfume-aura-storefront-maintenance.service
+sudo systemctl enable --now perfume-aura-storefront-maintenance.timer
+```
+
+Enable the timer only after the one manual run succeeds
+(`journalctl -u perfume-aura-storefront-maintenance`). Contact-form mail stays on
+GitHub. Do not enable jobs, Cashfree credentials or inquiries before their gates.
 Cashfree TTL must remain 20 minutes; Ops refunds use the same reviewed merchant.
 [Commerce launch gates](COMMERCE.md#launch-gates) own provider/business approval.
 

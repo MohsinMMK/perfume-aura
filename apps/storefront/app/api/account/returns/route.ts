@@ -4,6 +4,7 @@ import { createCustomerAuth } from "@/lib/customer-auth";
 import { requestCustomerOrderReturn } from "@/lib/customer-returns";
 import { isTrustedStorefrontMutation } from "@/lib/customer-request-security";
 import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
+import { readBoundedJson } from "@/lib/bounded-body";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isCustomerAuthEnabled()) {
@@ -18,7 +19,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const payload = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request);
     const result = await requestCustomerOrderReturn(session.user.id, payload);
     return NextResponse.json({ status: "requested", returnId: result.returnId }, { status: 201 });
   } catch (error) {

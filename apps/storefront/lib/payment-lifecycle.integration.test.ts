@@ -26,15 +26,25 @@ import {
   variantPrices,
 } from "@perfume-aura/db";
 import { NextRequest } from "next/server";
-import { POST as expireCheckouts } from "../app/api/internal/expire-checkouts/route";
-import { processCashfreeWebhook } from "./cashfree-webhook";
-import { finalizeCashfreePayment } from "./payment-finalization";
+import * as websiteExpireCheckouts from "../app/api/internal/expire-checkouts/route";
+import * as websiteCashfreeWebhook from "./cashfree-webhook";
+import * as websitePaymentFinalization from "./payment-finalization";
 import { cancelCashfreePaymentAttempt } from "./payment-finalizer-client";
-import { reconcileClosedPayments, reconcilePendingPayments } from "./payment-reconciliation";
-import { reconcilePendingRefunds, sendUnsentRefunds } from "./refund-reconciliation";
-import { reconcileCustomerOrderPayment } from "./customer-payment-reconciliation";
-import { drainOrderEmailOutbox } from "./order-email-outbox";
+import * as websitePaymentReconciliation from "./payment-reconciliation";
+import * as websiteRefundReconciliation from "./refund-reconciliation";
+import * as websiteCustomerPaymentReconciliation from "./customer-payment-reconciliation";
+import * as websiteOrderEmailOutbox from "./order-email-outbox";
 import { lockCommerceForTest } from "./commerce-test-lock";
+import { asOwner, asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+actAsStorefrontRole();
+const { POST: expireCheckouts } = asStorefrontRole(websiteExpireCheckouts);
+const { processCashfreeWebhook } = asStorefrontRole(websiteCashfreeWebhook);
+const { finalizeCashfreePayment } = asStorefrontRole(websitePaymentFinalization);
+const { reconcileClosedPayments, reconcilePendingPayments } = asStorefrontRole(websitePaymentReconciliation);
+const { reconcilePendingRefunds, sendUnsentRefunds } = asStorefrontRole(websiteRefundReconciliation);
+const { reconcileCustomerOrderPayment } = asStorefrontRole(websiteCustomerPaymentReconciliation);
+const { drainOrderEmailOutbox } = asStorefrontRole(websiteOrderEmailOutbox);
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
@@ -365,16 +375,20 @@ describe("Cashfree payment and refund lifecycle", () => {
     const secret = "m".repeat(40);
     process.env.STOREFRONT_MAINTENANCE_SECRET = secret;
     process.env.CASHFREE_PAYMENT_TTL_MINUTES = "20";
-    const expire = async () => {
+    const expire = async (expectedStatus = 200) => {
       const response = await expireCheckouts(new NextRequest("http://localhost/api/internal/expire-checkouts", {
         method: "POST", headers: { authorization: `Bearer ${secret}` },
       }));
-      assert.equal(response.status, 200);
+      assert.equal(response.status, expectedStatus);
       const [order] = await db.select({ status: commerceOrders.status }).from(commerceOrders)
         .where(eq(commerceOrders.id, seeded.orderId));
       return order?.status;
     };
     try {
+      const answer = globalThis.fetch;
+      globalThis.fetch = async () => { throw new Error("simulated provider outage"); };
+      assert.equal(await expire(503), "pending");
+      globalThis.fetch = answer;
       assert.equal(await expire(), "pending");
       paymentStatus = "FAILED";
       assert.equal(await expire(), "cancelled");
@@ -556,7 +570,9 @@ describe("Cashfree payment and refund lifecycle", () => {
       if (url.endsWith(`/payments/${paymentId}`)) return Response.json(capturedPayment(succeeded.providerOrderId, paymentId));
       return Response.json(paidOrder(succeeded.providerOrderId));
     };
-    const result = await reconcilePendingPayments({ now: new Date(), limit: 10 });
+    const now = new Date();
+    assert.equal((await reconcilePendingPayments({ now, limit: 10, isOutOfTime: () => true })).processed, 0);
+    const result = await reconcilePendingPayments({ now, limit: 10 });
     assert.deepEqual(result, { processed: 2, succeeded: 1, retried: 1, mismatched: 0, failed: 1 });
     const [failedAttempt] = await db.select({ code: paymentAttempts.lastReconciliationErrorCode, count: paymentAttempts.reconciliationAttemptCount })
       .from(paymentAttempts).where(eq(paymentAttempts.id, failed.attemptId));
@@ -729,8 +745,8 @@ describe("Cashfree payment and refund lifecycle", () => {
     });
     globalThis.fetch = async () => {
       // Ops cancels after the batch was read and before the refund is settled.
-      await db.update(commerceOrders).set({ status: "cancelled", cancelledAt: new Date() })
-        .where(eq(commerceOrders.id, seeded.orderId));
+      await asOwner(async () => db.update(commerceOrders).set({ status: "cancelled", cancelledAt: new Date() })
+        .where(eq(commerceOrders.id, seeded.orderId)));
       return Response.json({
         cf_payment_id: paymentId,
         cf_refund_id: `cf-refund-${idempotencyKey}`,

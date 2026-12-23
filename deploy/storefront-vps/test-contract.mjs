@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,5 +57,36 @@ for (const hasAcceptedImage of [false, true]) {
   } finally {
     rmSync(state, { recursive: true });
   }
+}
+
+// Run the real maintenance script with a stand-in for curl and a fixture secret.
+const maintenance = readFileSync(`${prefix}maintenance.sh`, "utf8");
+const service = readFileSync(`${prefix}perfume-aura-storefront-maintenance.service`, "utf8");
+const jobs = service.match(/^ExecStart=\/usr\/local\/sbin\/perfume-aura-storefront-maintenance (.+)$/m)?.[1]?.split(" ") ?? [];
+assert.deepEqual(jobs, ["reconcile-payments", "expire-checkouts", "reconcile-refunds", "send-order-emails"]);
+for (const job of jobs)
+  assert.ok(existsSync(`apps/storefront/app/api/internal/${job}/route.ts`), `no such maintenance job: ${job}`);
+const box = mkdtempSync(join(tmpdir(), "storefront-maintenance-test-"));
+try {
+  const secret = "fixture-only-".padEnd(40, "0");
+  const runMaintenance = (environment, args) => {
+    writeFileSync(join(box, "env"), environment);
+    writeFileSync(join(box, "curl"), `#!/usr/bin/env bash\nprintf 'args:%s\\n' "$*"; cat\n[[ "$*" != *expire-checkouts* ]]\n`, { mode: 0o755 });
+    const script = maintenance
+      .replace("/etc/khanect/perfume-aura-storefront.env", join(box, "env"))
+      .replace("export PATH=", `export PATH=${box}:`);
+    return spawnSync("bash", ["-c", script, "maintenance", ...args], { encoding: "utf8" });
+  };
+  const result = runMaintenance(`OTHER=1\nSTOREFRONT_MAINTENANCE_SECRET=${secret}\n`, jobs);
+  const calls = result.stdout.split("\n").filter((line) => line.startsWith("args:"));
+  assert.equal(calls.length, jobs.length, "every job runs after one fails");
+  assert.ok(calls.every((call) => !call.includes(secret)), "the secret must not be an argument");
+  assert.ok(result.stdout.includes(`header = "Authorization: Bearer ${secret}"`));
+  assert.equal(result.status, 1, "one failed job fails the unit");
+  assert.equal(runMaintenance(`STOREFRONT_MAINTENANCE_SECRET=${secret}\n`, ["reconcile-payments"]).status, 0);
+  assert.equal(runMaintenance("OTHER=1\n", jobs).status, 2);
+  assert.equal(runMaintenance(`STOREFRONT_MAINTENANCE_SECRET=${secret}\n`, ["../x"]).status, 2);
+} finally {
+  rmSync(box, { recursive: true });
 }
 console.log("storefront VPS contract ok");

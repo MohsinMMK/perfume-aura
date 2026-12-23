@@ -20,9 +20,17 @@ if (!connectionString) {
 export const pool = new Pool({
   connectionString: connectionString ?? "postgresql://invalid",
   max: 10,
+  // Without this a request waits forever while the database is unreachable.
+  connectionTimeoutMillis: 5_000,
   ...resolveRuntimeDatabaseTlsOptions(
     connectionString ?? "postgresql://invalid",
   ),
+});
+
+// An idle connection the database closes is replaced on the next query. With no
+// listener, Node treats it as an uncaught error.
+pool.on("error", (error) => {
+  console.error("[@perfume-aura/db] idle connection lost", { name: error.name });
 });
 
 export const db = drizzle(pool, { schema });

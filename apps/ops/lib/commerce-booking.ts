@@ -10,10 +10,14 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import {
+  and,
+  asc,
   commerceOrderItems,
   commerceOrders,
   db,
   eq,
+  gt,
+  inArray,
   opsAuditEvents,
   shipmentEvents,
   shipments,
@@ -502,7 +506,7 @@ async function saveCarrierUpdate(
   try {
     return await run(false);
   } catch (error) {
-    // For example a refunded order the courier still delivered: a person decides.
+    // For example a cancelled order the courier still moved: a person decides.
     if (!(error instanceof CommerceRefusal)) throw error;
     return run(true);
   }
@@ -514,6 +518,41 @@ export async function refreshTracking(orderId: string): Promise<void> {
   const update = await trackAwb(awb);
   if (!update) throw new CommerceRefusal("The courier has reported nothing yet. Try again later.");
   await saveCarrierUpdate({ orderId, awb }, update, { source: "poll", rawPayload: null });
+}
+
+/** Parcels asked about in one sweep, and the shortest time between sweeps. */
+const QUIET_PARCEL_BATCH = 10;
+const QUIET_PARCEL_SWEEP_MS = 30 * 60 * 1000;
+let nextSweepAt = 0;
+let sweptUpTo: string | null = null;
+
+/**
+ * Asks Shiprocket about parcels still on their way, a few at a time, so a
+ * parcel does not stay "Shipped" when its webhook never arrived. Open Ops tabs
+ * trigger it. The position is kept in memory: a restart only starts over.
+ */
+export async function refreshParcelsOnTheWay(now = Date.now()): Promise<void> {
+  if (!isShiprocketConfigured() || now < nextSweepAt) return;
+  nextSweepAt = now + QUIET_PARCEL_SWEEP_MS;
+  const parcels = await db.select({ id: shipments.id, orderId: shipments.orderId }).from(shipments)
+    .where(and(
+      inArray(shipments.status, ["booked", "shipped", "out_for_delivery", "delivery_failed"]),
+      sql`EXISTS (SELECT 1 FROM ${shipmentEvents} WHERE ${shipmentEvents.shipmentId} = ${shipments.id} AND ${shipmentEvents.metadata} ? 'shiprocket_attempt')`,
+      sweptUpTo ? gt(shipments.id, sweptUpTo) : undefined,
+    ))
+    .orderBy(asc(shipments.id))
+    .limit(QUIET_PARCEL_BATCH);
+  sweptUpTo = parcels.length === QUIET_PARCEL_BATCH ? parcels.at(-1)?.id ?? null : null;
+  let failed = 0;
+  for (const { orderId } of parcels) {
+    try {
+      await refreshTracking(orderId);
+    } catch (error) {
+      // Nothing reported yet, or booked by hand since: not a fault.
+      if (!(error instanceof CommerceRefusal)) failed += 1;
+    }
+  }
+  if (failed > 0) console.error("[Parcel tracking] some parcels could not be checked", { failed });
 }
 
 const webhookSchema = z.object({ awb: z.union([z.string(), z.number()]).transform(String).pipe(z.string().trim().min(1).max(100)) });

@@ -8,7 +8,10 @@ import {
   commerceSettings,
   db,
   eq,
+  inArray,
   isCheckoutTaxTreatment,
+  lte,
+  notExists,
   productMedia,
   productPublications,
   products,
@@ -51,31 +54,6 @@ export class DurableCartClosedError extends Error {
   }
 }
 
-async function ensureCart(token: string): Promise<string> {
-  const digest = tokenDigest(token);
-  const [existing] = await db
-    .select({ id: commerceCarts.id })
-    .from(commerceCarts)
-    .where(and(eq(commerceCarts.tokenDigest, digest), eq(commerceCarts.status, "active")))
-    .limit(1);
-  if (existing) return existing.id;
-
-  const [created] = await db
-    .insert(commerceCarts)
-    .values({ tokenDigest: digest, status: "active", currency: "INR", expiresAt: expiresAt() })
-    .onConflictDoNothing({ target: commerceCarts.tokenDigest })
-    .returning({ id: commerceCarts.id });
-  if (created) return created.id;
-
-  const [raced] = await db
-    .select({ id: commerceCarts.id })
-    .from(commerceCarts)
-    .where(eq(commerceCarts.tokenDigest, digest))
-    .limit(1);
-  if (!raced) throw new Error("Cart could not be initialized");
-  return raced.id;
-}
-
 /**
  * A cart converts when checkout starts and returns to active if that payment is
  * cancelled. Only a checkout that payment settlement completed retires the cart
@@ -95,8 +73,8 @@ export async function isDurableCartSettled(token: string): Promise<boolean> {
   return Boolean(settled);
 }
 
+/** Reading never saves a cart: crawlers and one-page visits would fill the table. */
 export async function readDurableCart(token: string): Promise<CartSnapshot> {
-  const cartId = await ensureCart(token);
   const [rows, settingsRows] = await Promise.all([
     db
       .select({
@@ -108,7 +86,8 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
         quantity: commerceCartItems.quantity,
         amountMinor: variantPrices.amountMinor,
       })
-      .from(commerceCartItems)
+      .from(commerceCarts)
+      .innerJoin(commerceCartItems, eq(commerceCartItems.cartId, commerceCarts.id))
       .innerJoin(productVariants, eq(productVariants.id, commerceCartItems.variantId))
       .innerJoin(products, eq(products.id, productVariants.productId))
       .innerJoin(productPublications, eq(productPublications.productId, products.id))
@@ -123,7 +102,7 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
       )
       .where(
         and(
-          eq(commerceCartItems.cartId, cartId),
+          eq(commerceCarts.tokenDigest, tokenDigest(token)),
           eq(products.status, "active"),
           eq(productVariants.status, "active"),
           eq(productPublications.status, "published"),
@@ -299,4 +278,23 @@ export async function setDurableCartLine(
   });
 
   return readDurableCart(token);
+}
+
+/**
+ * Deletes a batch of carts nobody has touched for their whole lifetime. A cart
+ * a checkout was started from is history and stays.
+ */
+export async function deleteExpiredCarts(now = new Date(), limit = 500): Promise<number> {
+  const expired = db.select({ id: commerceCarts.id }).from(commerceCarts)
+    .where(and(
+      lte(commerceCarts.expiresAt, now),
+      notExists(db.select({ id: checkoutSessions.id }).from(checkoutSessions)
+        .where(eq(checkoutSessions.cartId, commerceCarts.id))),
+    ))
+    .limit(limit);
+  // The age is checked again in case the shopper came back since the list was read.
+  const deleted = await db.delete(commerceCarts)
+    .where(and(inArray(commerceCarts.id, expired), lte(commerceCarts.expiresAt, now)))
+    .returning({ id: commerceCarts.id });
+  return deleted.length;
 }
