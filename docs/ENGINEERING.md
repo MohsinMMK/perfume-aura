@@ -172,7 +172,8 @@ Ops (Astryx):
   every theme. Pages there call `requireCapability` themselves.
 - Website settings and customer edits send the saved time they were opened with
   and are refused when somebody saved in between.
-- A size with no price cannot be sold; a ₹0 price typed on purpose can.
+- A size with no price cannot be sold or put on an invoice. A ₹0 price typed on
+  purpose is allowed on a sale; on an invoice line ₹0 means the normal price.
 - Ops words, one per idea: Perfume (not product or fragrance), Bottles (ready to
   sell, not units or SKU), Oil, Packaging, Base, On hand, Held (for a website
   checkout), Free (on hand minus held), Can make, Add (not receive), Correct
@@ -302,6 +303,9 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   reads no counts until then. `next` is kept through `/two-factor`. A staff
   invite waits for its email (`lib/staff-invite-delivery.ts`) and reports a
   failure; a public password reset stays in the background and never says so.
+- Ops blocks every `/admin/*` endpoint Better Auth ships (`disabledPaths`); staff
+  changes go through the audited server workflows. The auth integration test
+  reads the list from the library, so an upgrade that adds one fails there.
 - Customer: `apps/storefront/lib/customer-auth.ts`. Enabled only when
   `STOREFRONT_CUSTOMER_AUTH_ENABLED === "true"`. `createCustomerAuth()`
   builds Better Auth once per process (a failed build is not cached).

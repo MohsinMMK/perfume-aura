@@ -198,6 +198,13 @@ export async function addInvoiceLine(input: {
       description =
         description || `${product.name} · ${variant.sizeMl} ml`;
       if (unitPriceCents === 0) unitPriceCents = variant.retailCents;
+      // ₹0 here means "the normal price"; a size nobody priced has none.
+      if (unitPriceCents === 0) {
+        throw new DomainError(
+          "INVALID_INPUT",
+          `${product.name} ${variant.sizeMl} ml has no price yet. Set a price for this size first.`,
+        );
+      }
     }
 
     if (!description) {

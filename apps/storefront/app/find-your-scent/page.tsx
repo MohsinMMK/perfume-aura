@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HeaderBand } from "@/components/header-band";
 import { ScentFinder } from "@/components/scent-finder";
 import { getStorefrontProducts } from "@/lib/catalog";
 import { noIndexRobots } from "@/lib/seo";
@@ -18,6 +19,7 @@ export default async function FindYourScentPage() {
     }));
   return (
     <section className="min-h-[75svh] bg-[var(--aura-ivory)] px-[var(--aura-gutter)] pb-20 pt-28 text-[var(--aura-ink)] lg:px-[var(--aura-gutter-lg)] lg:pt-32">
+      <HeaderBand />
       <div className="mx-auto max-w-5xl">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#79633e]">Scent finder</p>
         <h1 className="font-display mt-3 max-w-[11ch] text-[clamp(5rem,11vw,11rem)] leading-[0.74]">Begin with a feeling.</h1>

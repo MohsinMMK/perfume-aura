@@ -142,6 +142,14 @@ Defects to fix before accounts or checkout open:
   whether Cashfree marks an expired order `PAID` when a payment lands late, or
   returns the money itself. Ops records and refunds only the first kind, and
   flags the second for a manual check.
+- **Mail jobs:** the two mail steps in the GitHub schedule retry a failed run,
+  which can turn it green, and they do not stop at 45 seconds like the other
+  jobs, so a slow mail server could get one message sent twice. Fix both before
+  checkout or the contact form opens.
+- **Cart request limit is off live:** it needs
+  `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (at least 32 characters; a shorter one
+  makes every cart change fail) and `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` in the
+  storefront env. Set both at launch, then prove one cart change.
 - **Hardening:** deploy secrets are repository secrets, not a `production`
   environment. The website's CSP still allows inline scripts: a nonce would make
   every prerendered page render on each request, so this is accepted for now.

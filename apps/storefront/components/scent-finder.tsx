@@ -69,7 +69,9 @@ export function ScentFinder({ products }: Readonly<{ products: readonly ScentFin
         ) : (
           <p className="mt-4 text-sm leading-6 text-[#5f584f]">
             {complete
-              ? "No scent fits all three answers closely enough to recommend. Change an answer, or browse every scent."
+              ? products.length
+                ? "No scent fits your answers closely enough to recommend. Change an answer, or browse every scent."
+                : "The finder cannot suggest a scent yet. Browse every scent, or ask us on WhatsApp."
               : "Choose one answer from each row to complete your scent direction."}
           </p>
         )}

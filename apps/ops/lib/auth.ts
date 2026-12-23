@@ -103,20 +103,27 @@ export function createAuth(
       updateAge: 60 * 60 * 24,
     },
     /**
-     * Operations never exposes Better Auth's broad admin mutations directly.
-     * Server-side invite/deactivation workflows use auth.api and append their
-     * own immutable audit events. Enforced 2FA also removes the public disable
+     * Operations never exposes Better Auth's admin endpoints directly: every one
+     * of them is listed here, reads included. Server-side invite/deactivation
+     * workflows use auth.api and append their own immutable audit events. Enforced 2FA also removes the public disable
      * endpoint, so a protected user cannot bypass it with a raw request.
      */
     disabledPaths: [
       "/admin/ban-user",
       "/admin/create-user",
+      "/admin/get-user",
+      "/admin/has-permission",
       "/admin/impersonate-user",
+      "/admin/list-user-sessions",
+      "/admin/list-users",
       "/admin/remove-user",
+      "/admin/revoke-user-session",
       "/admin/revoke-user-sessions",
       "/admin/set-role",
+      "/admin/set-user-password",
       "/admin/stop-impersonating",
       "/admin/unban-user",
+      "/admin/update-user",
       ...(isOpsTwoFactorRequired() ? ["/two-factor/disable"] : []),
     ],
     advanced: {
