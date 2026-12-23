@@ -34,10 +34,14 @@ wallets or submit KYC. These steps are yours.
    to 48 hours; a phone answer is not enough. Keep the contact details out of
    this public repository. Shiprocket's written answer unlocks the connection
    (§3).
-4. **Telangana PIN list:** run `pnpm --filter @perfume-aura/ops
-   pincodes:telangana` on the India Post directory CSV, set each PIN's courier
-   and 1–15 day range, approve it, then import it in Ops → Website
-   settings. Until then checkout delivers nowhere.
+4. **Telangana PIN list:** 671 PINs are ready for the owner's review, not
+   loaded (user's file `telangana-pins-for-review.csv`, from the 2026-01-07
+   India Post directory). Once Shiprocket confirms the route (step 3), replace
+   the placeholder 1–15 days, approve the list and import it in Ops → Website
+   settings. Until then checkout delivers nowhere. When rebuilding it: 17 PINs
+   the tool sets aside as shared are Telangana, each with one mistyped office
+   from another district; 531149, 535559 and 825132 are not; 500108 (Hyderabad
+   airport) is wrongly marked Andhra Pradesh; "Parkal" is not a district.
 5. **Policy pages** (Cashfree reviews the live site, so do this before Cashfree
    KYC): put `STOREFRONT_OPERATOR_LEGAL_NAME` (as on PAN) in the root-owned
    storefront env. Then an engineer opens `STOREFRONT_POLICIES_PUBLISHED` in
