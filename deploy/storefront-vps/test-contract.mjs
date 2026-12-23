@@ -14,7 +14,9 @@ for (const contract of [
 assert.doesNotMatch(compose, /docker.sock|privileged:|3020:|perfume-aura-ops.env/);
 const previewCompose = readFileSync(`${prefix}compose.preview.yaml`, "utf8");
 assert.ok(previewCompose.includes('STOREFRONT_OPS_PRICES: "false"'));
-for (const flag of ["CUSTOMER_AUTH_ENABLED", "INQUIRIES_ENABLED", "PREVIEW_CATALOG", "PUBLIC_RELEASE", "OPS_PRICES", "CHECKOUT_RELEASE_APPROVED"])
+// Not a release lock: the website follows Ops prices (COM-ADR-037).
+assert.ok(compose.includes('STOREFRONT_OPS_PRICES: "true"'));
+for (const flag of ["CUSTOMER_AUTH_ENABLED", "INQUIRIES_ENABLED", "PREVIEW_CATALOG", "PUBLIC_RELEASE", "CHECKOUT_RELEASE_APPROVED"])
   assert.ok(compose.includes(`STOREFRONT_${flag}: "false"`));
 
 const sshCommand = `${prefix}deploy-ssh.sh`;

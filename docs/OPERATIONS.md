@@ -482,11 +482,11 @@ Read the secret from the root-owned env on the VPS; never paste it in chat or
 logs.
 
 The storefront release switches in the env file have no effect:
-`deploy/storefront-vps/compose.yaml` sets every one to `"false"`, and a CI deploy
+`deploy/storefront-vps/compose.yaml` sets each of them to `"false"`, and a CI deploy
 does not install a new Compose file. Opening one, `STOREFRONT_POLICIES_PUBLISHED`
 included, needs a reviewed change to that file (and `test-contract.mjs`), the
-file installed on the VPS, then a deploy. `STOREFRONT_OPS_PRICES` is switched the
-same way.
+file installed on the VPS, then a deploy. `STOREFRONT_OPS_PRICES` is not a release
+switch; it is `"true"` there and is changed the same way.
 
 ### Launch perfumes and prices in Ops
 
@@ -500,7 +500,7 @@ Two steps, each with its own owner approval. Neither opens checkout.
    transaction, only inserts and stops on any clash. Expect 114 products, 322
    sizes with equal shop and website prices, zero cost and stock, provisional
    SKUs and nothing published.
-2. **Switch the website to Ops prices.** Compare all 322 Ops prices with the live
+2. **Switch the website to Ops prices** (done on live, 2026-12-23). Compare all 322 Ops prices with the live
    site first, and prove the running storefront can read `variant_prices` through
    its own pooler and role. Then change the Compose switch as above. Compare the
    live prices again. To go back, set the switch to `"false"` and deploy; the
