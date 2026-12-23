@@ -169,7 +169,7 @@ export async function applyMovementInTransaction(
       .limit(1);
     if (!candidate) {
       throw new InventoryError(
-        `Variant not found: ${input.variantId}`,
+        "This size was not found. Reload the page.",
         "NOT_FOUND",
       );
     }
@@ -183,7 +183,7 @@ export async function applyMovementInTransaction(
       .limit(1);
     if (!product) {
       throw new InventoryError(
-        `Product not found for variant: ${input.variantId}`,
+        "This perfume was not found. Reload the page.",
         "NOT_FOUND",
       );
     }
@@ -206,7 +206,7 @@ export async function applyMovementInTransaction(
 
   if (!variant) {
     throw new InventoryError(
-      `Variant not found: ${input.variantId}`,
+      "This size was not found. Reload the page.",
       "NOT_FOUND",
     );
   }

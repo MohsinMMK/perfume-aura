@@ -8,6 +8,7 @@ import { listSaleCatalog } from "@/lib/sales";
 import { requireCapability } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "New sale" };
 
 export default async function NewSalePage({
   searchParams,
@@ -39,6 +40,7 @@ export default async function NewSalePage({
         initialCustomerId={customerId}
         catalog={catalogResult.data ?? []}
         canRecordPayment={hasOpsCapability(session.user.role, "payments.record")}
+        canEditSeries={hasOpsCapability(session.user.role, "catalog.manage-commercials")}
       />
     </VStack>
   );

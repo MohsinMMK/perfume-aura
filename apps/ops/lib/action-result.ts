@@ -15,6 +15,11 @@ export function actionError(
   return { ok: false, error, fieldErrors };
 }
 
+/** The sign-in ended, or this account may not do it: both read the same here. */
+export function notAllowed(): ActionResult<never> {
+  return actionError("You cannot do this. Sign in again, or ask the owner.");
+}
+
 export function zodFieldErrors(
   error: ZodError,
 ): Record<string, string[]> {

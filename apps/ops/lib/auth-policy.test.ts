@@ -8,6 +8,7 @@ import {
   resolveAuthBaseUrl,
   resolveAuthTrustedOrigins,
   safeReturnPath,
+  twoFactorPath,
 } from "./auth-policy";
 
 describe("auth origin policy", () => {
@@ -92,6 +93,17 @@ describe("safe auth return paths", () => {
     assert.equal(safeReturnPath("/settings/security"), "/settings/security");
     assert.equal(safeReturnPath("/commerce/orders"), "/commerce/orders");
     assert.equal(safeReturnPath("/reports?days=90"), "/reports?days=90");
+    for (const path of ["/sales/new", "/series", "/settings/staff"]) {
+      assert.equal(safeReturnPath(path), path);
+    }
+  });
+
+  it("keeps the next page through the sign-in code step, and only a safe one", () => {
+    const nextOf = (path: string) =>
+      safeReturnPath(new URL(path, PRODUCTION_AUTH_ORIGIN).searchParams.get("next"));
+    assert.equal(nextOf(twoFactorPath("/invoices/abc?print=true&x=1")), "/invoices/abc?print=true&x=1");
+    assert.equal(nextOf(twoFactorPath("//evil.example")), DEFAULT_RETURN_PATH);
+    assert.equal(nextOf(twoFactorPath(null)), DEFAULT_RETURN_PATH);
   });
 
   it("rejects external, encoded, malformed, and unrecognized targets", () => {

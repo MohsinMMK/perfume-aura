@@ -178,7 +178,12 @@ export async function requireCapability(
   }
 
   if (options?.redirectToLogin) {
-    redirect("/login?error=access-denied");
+    // Signed in, only not allowed here. Home itself must not send them to Home.
+    redirect(
+      hasOpsCapability(session.user.role, "dashboard.view")
+        ? "/dashboard?notice=no-access"
+        : "/login?error=access-denied",
+    );
   }
 
   throw new OpsAuthorizationError();

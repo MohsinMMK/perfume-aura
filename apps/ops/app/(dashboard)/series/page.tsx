@@ -34,6 +34,7 @@ import type { StatusWord } from "@/lib/status-words";
 import { formatVolume } from "@/lib/volume";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Series and sizes" };
 
 export default async function SeriesPage() {
   const session = await requireCapability("catalog.view", { redirectToLogin: true });

@@ -25,6 +25,7 @@ import { PageHeader } from "@/components/page-header";
 import { getCommerceCatalogProduct } from "@/lib/commerce";
 import { safeDbQuery } from "@/lib/db-safe";
 import { formatInr, formatQty } from "@/lib/money";
+import { requireRouteId } from "@/lib/route-id";
 import { requireCapability } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ const readProduct = cache((productId: string) => safeDbQuery(() => getCommerceCa
 
 export async function generateMetadata({ params }: Params) {
   await requireCapability("catalog.manage-commercials", { redirectToLogin: true });
-  const { data } = await readProduct((await params).productId);
+  const { data } = await readProduct(requireRouteId((await params).productId));
   return { title: data ? `${data.product.internalName} on the website` : "Website perfumes" };
 }
 
@@ -238,7 +239,7 @@ function publicationInitial(product: CatalogProduct["product"]): CatalogPublicat
 
 export default async function WebsitePerfumePage({ params }: Params) {
   await requireCapability("catalog.manage-commercials", { redirectToLogin: true });
-  const result = await readProduct((await params).productId);
+  const result = await readProduct(requireRouteId((await params).productId));
   if (result.error) return <DbUnavailableState message={result.error} />;
   if (!result.data) notFound();
   const { product, variants, media, website } = result.data;

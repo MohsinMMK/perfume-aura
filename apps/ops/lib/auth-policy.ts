@@ -26,8 +26,11 @@ const ALLOWED_RETURN_PATH_PREFIXES = [
   "/payments",
   "/finance",
   "/reports",
+  "/sales",
+  "/series",
   "/commerce",
   "/settings/security",
+  "/settings/staff",
 ] as const;
 
 export type AuthEnvironment = {
@@ -180,6 +183,11 @@ export function safeReturnPath(
   }
 
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+}
+
+/** The code page, remembering the page the person was on their way to. */
+export function twoFactorPath(next: string | null | undefined): string {
+  return `/two-factor?next=${encodeURIComponent(safeReturnPath(next))}`;
 }
 
 export function isOwnerRole(role: unknown): role is typeof OWNER_ROLE {

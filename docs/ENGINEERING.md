@@ -164,6 +164,15 @@ Ops (Astryx):
   httpOnly cookie and the address carries only `search=1`.
 - Log failures with `logError` (`lib/log-error.ts`), never the error itself: a
   database error's message holds the saved values.
+- Record pages pass their address id through `requireRouteId` (`lib/route-id.ts`)
+  before any read, so a wrong one is a 404. `(dashboard)/not-found.tsx` and
+  `(dashboard)/error.tsx` keep the menu; `app/not-found.tsx` covers the rest.
+  There is no `loading.tsx`: it would send 200 before a redirect or a 404.
+- The printed invoice is in `app/(print)`, outside the shell, black on white in
+  every theme. Pages there call `requireCapability` themselves.
+- Website settings and customer edits send the saved time they were opened with
+  and are refused when somebody saved in between.
+- A size with no price cannot be sold; a ₹0 price typed on purpose can.
 - Ops words, one per idea: Perfume (not product or fragrance), Bottles (ready to
   sell, not units or SKU), Oil, Packaging, Base, On hand, Held (for a website
   checkout), Free (on hand minus held), Can make, Add (not receive), Correct
@@ -287,6 +296,12 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
 
 - Ops: `apps/ops/lib/auth.ts`. Public sign-up disabled. Roles exact `owner` /
   `staff` / `user`. Admin + 2FA plugins. Flags default off.
+  A role that may not open a page goes to `/dashboard?notice=no-access`. The
+  dashboard layout admits someone without sign-in codes so they can set them
+  up; only `/settings/security` may use `allowPendingTwoFactor`, and the layout
+  reads no counts until then. `next` is kept through `/two-factor`. A staff
+  invite waits for its email (`lib/staff-invite-delivery.ts`) and reports a
+  failure; a public password reset stays in the background and never says so.
 - Customer: `apps/storefront/lib/customer-auth.ts`. Enabled only when
   `STOREFRONT_CUSTOMER_AUTH_ENABLED === "true"`. `createCustomerAuth()`
   builds Better Auth once per process (a failed build is not cached).

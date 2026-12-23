@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Button } from "@astryxdesign/core/Button";
 import { useToast } from "@astryxdesign/core/Toast";
-import { archiveCustomerAction } from "@/lib/customers";
+import { archiveCustomerAction, restoreCustomerAction } from "@/lib/customers";
 
 export function ArchiveCustomerButton({ customerId }: { customerId: string }) {
   const router = useRouter();
@@ -52,7 +52,7 @@ export function ArchiveCustomerButton({ customerId }: { customerId: string }) {
           setOpen(nextOpen);
         }}
         title="Archive customer?"
-        description="They no longer show when you make a sale. Their invoices and payments stay."
+        description="They no longer show when you make a sale. Their invoices and payments stay, and you can use them again later."
         cancelLabel="Cancel"
         actionLabel="Archive customer"
         actionVariant="destructive"
@@ -61,4 +61,28 @@ export function ArchiveCustomerButton({ customerId }: { customerId: string }) {
       />
     </>
   );
+}
+
+export function RestoreCustomerButton({ customerId }: { customerId: string }) {
+  const router = useRouter();
+  const showToast = useToast();
+  const [pending, setPending] = useState(false);
+
+  async function onRestore() {
+    setPending(true);
+    try {
+      const result = await restoreCustomerAction({ customerId });
+      showToast(result.ok ? { body: "Customer is in use again" } : { body: result.error, type: "error" });
+      if (result.ok) router.refresh();
+    } catch {
+      showToast({
+        body: "We could not tell if that was saved. Reload the page to check.",
+        type: "error",
+      });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <Button label="Use again" variant="secondary" isLoading={pending} onClick={onRestore} />;
 }

@@ -115,6 +115,24 @@ describe("Ops catalog steps", { concurrency: false }, () => {
     assert.deepEqual(await blockers(), []);
   });
 
+  it("says when another perfume already has the website address", async () => {
+    const { db, productPublications, products } = database;
+    const publicSlug = `address-${suffix}`;
+    const [first, second] = await db.insert(products).values(
+      ["a", "b"].map((name) => ({ name: `Address ${name} ${suffix}`, slug: `address-${name}-${suffix}`, status: "active" as const })),
+    ).returning({ id: products.id });
+    assert.ok(first && second);
+    const publish = (id: string) => db.insert(productPublications).values({ productId: id, publicName: "Address", publicSlug });
+    await publish(first.id);
+    await assert.rejects(publish(second.id), (error: unknown) => {
+      const refused = catalog.takenAddressRefusal(error);
+      assert.match(refused?.message ?? "", /already uses this website address/);
+      assert.deepEqual(refused?.fields, ["publicSlug"]);
+      return true;
+    });
+    assert.equal(catalog.takenAddressRefusal(new Error("something else")), null);
+  });
+
   it("shows a refused price save as readable text", async () => {
     // tsx loads the package twice here, and commerce-refusal knows only the
     // errors of the required copy.

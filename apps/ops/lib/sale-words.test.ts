@@ -26,6 +26,16 @@ describe("sale availability words", () => {
     );
   });
 
+  it("sends staff to the owner only for what the owner alone can fix", () => {
+    const staff = { canEditSeries: false };
+    assert.deepEqual(saleAvailability({ ...item, blocker: "Not in a series" }, staff), {
+      quantity: 0,
+      words: "Cannot be sold: not in a series yet. Ask the owner to fix it",
+      fix: null,
+    });
+    assert.equal(saleAvailability({ ...item, limitedBy: "oil" }, staff).fix?.href, "/stock/oil");
+  });
+
   it("never counts bottles held for online orders as ready", () => {
     assert.equal(saleAvailability({ ...item, finishedAvailable: -1, canMake: 2 }).quantity, 2);
   });

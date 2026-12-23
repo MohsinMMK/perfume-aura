@@ -35,7 +35,7 @@ export function PaginationNav({
       className="border-t border-border px-4 py-3"
     >
       <Text size="sm" color="secondary" aria-live="polite">
-        Page {page} of {totalPages} · {total} {total === 1 ? "record" : "records"}
+        Page {page} of {totalPages} · {total} in total
       </Text>
       <Pagination
         page={page}

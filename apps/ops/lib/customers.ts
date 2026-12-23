@@ -8,6 +8,7 @@ import {
   DomainError,
   eq,
   findCustomersByPhone,
+  restoreCustomer,
   updateCustomer,
   type CustomerPhoneMatch,
 } from "@perfume-aura/db";
@@ -19,10 +20,12 @@ import {
 } from "@perfume-aura/validators";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireCapability } from "@/lib/session";
 import {
   actionError,
   actionOk,
+  notAllowed,
   type ActionResult,
   zodFieldErrors,
 } from "@/lib/action-result";
@@ -42,6 +45,11 @@ import { parseSort, type Sort } from "@/lib/table-sort";
 import { savePrivateSearch } from "@/lib/private-search";
 import { logError } from "@/lib/log-error";
 import { readWebsiteBuyers, type WebsiteBuyerRow } from "@/lib/website-buyers";
+
+/** The time the edit form was filled from, so an older form cannot undo a newer save. */
+const customerEditSchema = updateCustomerSchema.extend({
+  expectedUpdatedAt: z.string().datetime(),
+});
 
 export type CustomerDetail = CustomerListItem & {
   addressLine: string | null;
@@ -152,7 +160,7 @@ export async function createCustomerAction(
   try {
     await requireCapability("customers.create");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = createCustomerSchema.safeParse(raw);
@@ -180,10 +188,10 @@ export async function updateCustomerAction(
   try {
     await requireCapability("customers.update");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
-  const parsed = updateCustomerSchema.safeParse(raw);
+  const parsed = customerEditSchema.safeParse(raw);
   if (!parsed.success) {
     return actionError("Please fix the form errors", zodFieldErrors(parsed.error));
   }
@@ -210,12 +218,12 @@ export async function archiveCustomerAction(
   try {
     await requireCapability("customers.archive");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = archiveCustomerSchema.safeParse(raw);
   if (!parsed.success) {
-    return actionError("Invalid customer");
+    return actionError("This customer was not found");
   }
 
   try {
@@ -228,6 +236,35 @@ export async function archiveCustomerAction(
     return actionOk();
   } catch (err) {
     logError("[archiveCustomer]", err);
-    return actionError("Could not archive customer");
+    return actionError("Could not archive the customer. Try again.");
+  }
+}
+
+export async function restoreCustomerAction(
+  raw: unknown,
+): Promise<ActionResult> {
+  try {
+    await requireCapability("customers.archive");
+  } catch {
+    return notAllowed();
+  }
+
+  const parsed = archiveCustomerSchema.safeParse(raw);
+  if (!parsed.success) {
+    return actionError("This customer was not found");
+  }
+
+  try {
+    await restoreCustomer(parsed.data.customerId);
+    revalidatePath("/customers");
+    revalidatePath(`/customers/${parsed.data.customerId}`);
+    return actionOk();
+  } catch (error) {
+    if (error instanceof CustomerPhoneTakenError) {
+      return actionError(`${error.message}. Use that customer, or change the number here first.`);
+    }
+    if (error instanceof DomainError) return actionError(error.message);
+    logError("[restoreCustomer]", error);
+    return actionError("Could not bring the customer back. Try again.");
   }
 }

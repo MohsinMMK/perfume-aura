@@ -14,6 +14,11 @@ import {
   AUTH_PASSWORD_MAX_LENGTH,
   AUTH_PASSWORD_MIN_LENGTH,
 } from "@/lib/auth-policy";
+import {
+  INVALID_RESET_LINK_MESSAGE,
+  resetPasswordErrorMessage,
+  resetPasswordNetworkErrorMessage,
+} from "@/lib/auth-ui";
 
 function ResetPasswordFormInner() {
   const router = useRouter();
@@ -24,7 +29,7 @@ function ResetPasswordFormInner() {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState<string | null>(
-    !token || callbackError ? "This reset link is invalid or expired." : null,
+    !token || callbackError ? INVALID_RESET_LINK_MESSAGE : null,
   );
   const [pending, setPending] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -38,7 +43,7 @@ function ResetPasswordFormInner() {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) {
-      setError("This reset link is invalid or expired.");
+      setError(INVALID_RESET_LINK_MESSAGE);
       return;
     }
     if (
@@ -65,7 +70,7 @@ function ResetPasswordFormInner() {
       });
 
       if (result.error) {
-        setError("This reset link is invalid or expired.");
+        setError(resetPasswordErrorMessage(result.error));
         return;
       }
 
@@ -74,7 +79,7 @@ function ResetPasswordFormInner() {
       setSuccess(true);
       router.replace("/reset-password");
     } catch {
-      setError("This reset link is invalid or expired.");
+      setError(resetPasswordNetworkErrorMessage());
     } finally {
       setPending(false);
     }
@@ -85,7 +90,7 @@ function ResetPasswordFormInner() {
       <VStack gap={5}>
         <div role="status">
           <Text as="p" color="secondary">
-            Your password has been reset. You are signed out everywhere. Sign in again.
+            Your new password is saved. You are signed out everywhere, so sign in again.
           </Text>
         </div>
         <Button label="Sign in" href="/login" variant="primary" width="100%" />
@@ -135,7 +140,7 @@ function ResetPasswordFormInner() {
           width="100%"
           isLoading={pending}
           isDisabled={!token || Boolean(callbackError)}
-          label={pending ? "Resetting…" : "Reset password"}
+          label={pending ? "Saving…" : "Save password"}
         />
 
         <Button

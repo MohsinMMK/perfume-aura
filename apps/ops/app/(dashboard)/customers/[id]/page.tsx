@@ -8,7 +8,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { SectionCard } from "@/components/astryx/section-card";
 import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
 import { StatusText } from "@/components/astryx/status-text";
-import { ArchiveCustomerButton } from "@/components/customers/archive-customer-button";
+import { ArchiveCustomerButton, RestoreCustomerButton } from "@/components/customers/archive-customer-button";
 import { EditCustomer } from "@/components/customers/customer-form";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { InvoiceTable } from "@/components/invoices/invoice-table";
@@ -26,10 +26,12 @@ import { listInvoices } from "@/lib/invoices";
 import { formatInr, formatQty } from "@/lib/money";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
+import { requireRouteId } from "@/lib/route-id";
 import { requireCapability } from "@/lib/session";
 import { statusWord } from "@/lib/status-words";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Customer" };
 
 export default async function CustomerDetailPage({
   params,
@@ -41,7 +43,8 @@ export default async function CustomerDetailPage({
   const session = await requireCapability("customers.view", { redirectToLogin: true });
   const can = (capability: Parameters<typeof hasOpsCapability>[1]) =>
     hasOpsCapability(session.user.role, capability);
-  const [{ id }, { page }] = await Promise.all([params, searchParams]);
+  const [{ id: routeId }, { page }] = await Promise.all([params, searchParams]);
+  const id = requireRouteId(routeId);
   const [result, overview, invoiceList, websiteOrders] = await Promise.all([
     safeDbQuery(() => getCustomer(id)),
     safeDbQuery(() => getCustomerOverview(id)),
@@ -81,9 +84,13 @@ export default async function CustomerDetailPage({
             {customer.status === "active" && can("customers.archive") ? (
               <ArchiveCustomerButton customerId={customer.id} />
             ) : null}
+            {customer.status === "archived" && can("customers.archive") ? (
+              <RestoreCustomerButton customerId={customer.id} />
+            ) : null}
             {can("customers.update") ? (
               <EditCustomer
                 customerId={customer.id}
+                updatedAt={customer.updatedAt.toISOString()}
                 defaults={{
                   name: customer.name,
                   email: customer.email ?? "",

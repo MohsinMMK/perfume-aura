@@ -556,6 +556,33 @@ describe("Ops order handling", { concurrency: false }, () => {
       );
     });
 
+    it("tells a repeated form what became of the refund, not that it worked", async () => {
+      console.error = () => undefined;
+      const seeded = await seedOrder();
+      const input = refundInput(seeded.orderId, 5_000);
+      const { refundId } = await refundModule.prepareRefund(input, ownerId);
+      const outcomeOfRepeat = async () => {
+        const repeat = await refundModule.prepareRefund(input, ownerId);
+        assert.deepEqual(repeat, { refundId, isRepeat: true });
+        return refundModule.readRefundOutcome(repeat.refundId);
+      };
+      assert.equal(await outcomeOfRepeat(), "unknown", "the first try is still being sent");
+
+      respond = () => new Response("upstream error", { status: 502 });
+      await refundModule.sendRefund(refundId);
+      assert.equal(await outcomeOfRepeat(), "unknown");
+
+      respond = accept;
+      await refundModule.sendRefund(refundId);
+      assert.equal(await outcomeOfRepeat(), "accepted");
+      const settle = (status: "succeeded" | "failed") =>
+        api.db.update(api.commerceRefunds).set({ status }).where(api.eq(api.commerceRefunds.id, refundId));
+      await settle("succeeded");
+      assert.equal(await outcomeOfRepeat(), "accepted");
+      await settle("failed");
+      assert.equal(await outcomeOfRepeat(), "failed");
+    });
+
     it("never refunds more than was paid, even from two screens at once", async () => {
       const seeded = await seedOrder();
       const outcome = await race(

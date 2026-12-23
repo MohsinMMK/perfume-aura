@@ -41,10 +41,12 @@ import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
 import { listPayments } from "@/lib/payments";
 import { listActiveVariantsForSelect } from "@/lib/products";
+import { requireRouteId } from "@/lib/route-id";
 import { requireCapability } from "@/lib/session";
 import { PAYMENT_METHOD_WORDS, statusWord } from "@/lib/status-words";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Invoice" };
 
 export default async function InvoiceDetailPage({
   params,
@@ -65,7 +67,7 @@ export default async function InvoiceDetailPage({
     "payments.record",
   );
   const canReceiveReturns = hasOpsCapability(session.user.role, "stock.adjust");
-  const { id } = await params;
+  const id = requireRouteId((await params).id);
   const resolvedSearch = await searchParams;
   const paymentsPage = parsePage(resolvedSearch.paymentsPage);
   const preservedSearch = { ...resolvedSearch };

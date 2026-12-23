@@ -20,8 +20,9 @@ function exportedFunction(source: string, name: string): string {
 
 describe("direct operations action capability boundaries", () => {
   it("authorizes sensitive server actions before accepting caller data", async () => {
-    const [commerce, products, staff, stock, production] = await Promise.all([
+    const [commerce, customers, products, staff, stock, production] = await Promise.all([
       sourceFile("commerce.ts"),
+      sourceFile("customers.ts"),
       sourceFile("products.ts"),
       sourceFile("staff-operations.ts"),
       sourceFile("stock.ts"),
@@ -101,6 +102,18 @@ describe("direct operations action capability boundaries", () => {
         name: "importShippingServiceabilityAction",
         capability: "commerce.release-gates.manage",
         input: "serviceabilityImportSchema.safeParse",
+      },
+      {
+        source: customers,
+        name: "archiveCustomerAction",
+        capability: "customers.archive",
+        input: "archiveCustomerSchema.safeParse",
+      },
+      {
+        source: customers,
+        name: "restoreCustomerAction",
+        capability: "customers.archive",
+        input: "archiveCustomerSchema.safeParse",
       },
       {
         source: products,

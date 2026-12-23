@@ -205,6 +205,7 @@ export {
   createCustomer,
   CustomerPhoneTakenError,
   findCustomersByPhone,
+  restoreCustomer,
   updateCustomer,
   type CustomerPhoneMatch,
   type NewCustomerInput,

@@ -19,6 +19,7 @@ import { requireCapability } from "@/lib/session";
 import {
   actionError,
   actionOk,
+  notAllowed,
   type ActionResult,
   zodFieldErrors,
 } from "@/lib/action-result";
@@ -95,7 +96,7 @@ export async function receiveStockAction(
   try {
     session = await requireCapability("stock.receive");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = receiveStockSchema.safeParse(raw);
@@ -136,7 +137,7 @@ export async function fillBottlesAction(
   try {
     session = await requireCapability("stock.receive");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = receiveStockSchema.safeParse(raw);
@@ -169,7 +170,7 @@ export async function adjustStockAction(
   try {
     session = await requireCapability("stock.adjust");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = adjustStockSchema.safeParse(raw);
@@ -212,7 +213,7 @@ export async function damageStockAction(
   try {
     session = await requireCapability("stock.adjust");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = damageStockSchema.safeParse(raw);

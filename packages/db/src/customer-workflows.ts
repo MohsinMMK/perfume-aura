@@ -148,16 +148,25 @@ export async function createCustomer(input: NewCustomerInput): Promise<string> {
  */
 export async function updateCustomer(
   customerId: string,
-  input: NewCustomerInput,
+  input: NewCustomerInput & {
+    /** What the form was filled from; another person's later save is never lost. */
+    expectedUpdatedAt?: string;
+  },
 ): Promise<void> {
   const values = customerValues(input);
   await runDomainTransaction(async (tx) => {
     const [saved] = await tx
-      .select({ phone: customers.phone })
+      .select({ phone: customers.phone, updatedAt: customers.updatedAt })
       .from(customers)
       .where(eq(customers.id, customerId))
       .for("update");
     if (!saved) throw new DomainError("NOT_FOUND", "Customer not found");
+    if (input.expectedUpdatedAt && input.expectedUpdatedAt !== saved.updatedAt.toISOString()) {
+      throw new DomainError(
+        "STALE_WRITE",
+        "Someone else changed this customer after you opened the form. Reload the page and try again.",
+      );
+    }
 
     const digits = phoneDigits(input.phone);
     if (digits && digits !== phoneDigits(saved.phone) && !input.allowSharedPhone) {
@@ -166,6 +175,29 @@ export async function updateCustomer(
     await tx
       .update(customers)
       .set({ ...values, updatedAt: new Date() })
+      .where(eq(customers.id, customerId));
+  });
+}
+
+/**
+ * Brings an archived customer back. Refused while another active customer has
+ * the same number, so one person is not left with two records in use.
+ */
+export async function restoreCustomer(customerId: string): Promise<void> {
+  await runDomainTransaction(async (tx) => {
+    const [saved] = await tx
+      .select({ phone: customers.phone, status: customers.status })
+      .from(customers)
+      .where(eq(customers.id, customerId))
+      .for("update");
+    if (!saved) throw new DomainError("NOT_FOUND", "Customer not found");
+    if (saved.status === "active") return;
+
+    const digits = phoneDigits(saved.phone);
+    if (digits) await refuseTakenPhone(tx, digits, customerId);
+    await tx
+      .update(customers)
+      .set({ status: "active", updatedAt: new Date() })
       .where(eq(customers.id, customerId));
   });
 }

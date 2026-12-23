@@ -23,6 +23,7 @@ import { rupeesToPaise } from "@/lib/money";
 import {
   actionError,
   actionOk,
+  notAllowed,
   type ActionResult,
   zodFieldErrors,
 } from "@/lib/action-result";
@@ -148,7 +149,7 @@ export async function recordPaymentAction(
   try {
     session = await requireCapability("payments.record");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = recordPaymentSchema.safeParse(raw);

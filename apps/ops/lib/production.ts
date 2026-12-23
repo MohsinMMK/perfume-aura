@@ -39,6 +39,7 @@ import { z } from "zod";
 import {
   actionError,
   actionOk,
+  notAllowed,
   type ActionResult,
   zodFieldErrors,
 } from "@/lib/action-result";
@@ -286,7 +287,7 @@ export async function createSeriesAction(
   try {
     await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = createSeriesSchema.safeParse(raw);
   if (!parsed.success) {
@@ -308,7 +309,7 @@ export async function updateSeriesAction(raw: unknown): Promise<ActionResult> {
   try {
     await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = updateSeriesSchema.safeParse(raw);
   if (!parsed.success) {
@@ -328,7 +329,7 @@ export async function saveSeriesSizeAction(raw: unknown): Promise<ActionResult> 
   try {
     session = await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = seriesSizeSchema.safeParse(raw);
   if (!parsed.success) {
@@ -362,7 +363,7 @@ export async function createSeriesProductAction(
   try {
     session = await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = createSeriesProductSchema.safeParse(raw);
   if (!parsed.success) {
@@ -406,7 +407,7 @@ export async function assignProductSeriesAction(raw: unknown): Promise<ActionRes
   try {
     await requireCapability("catalog.manage-commercials");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = assignProductSeriesSchema.safeParse(raw);
   if (!parsed.success) {
@@ -434,7 +435,7 @@ export async function createSupplyAction(
   try {
     await requireCapability("stock.adjust");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = createSupplySchema.safeParse(raw);
   if (!parsed.success) {
@@ -459,7 +460,7 @@ export async function updateSupplyAction(raw: unknown): Promise<ActionResult> {
   try {
     await requireCapability("stock.adjust");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = updateSupplySchema.safeParse(raw);
   if (!parsed.success) {
@@ -482,7 +483,7 @@ export async function receiveSupplyAction(
   try {
     session = await requireCapability("stock.receive");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = receiveSupplySchema.safeParse(raw);
   if (!parsed.success) {
@@ -520,7 +521,7 @@ export async function adjustSupplyAction(
   try {
     session = await requireCapability("stock.adjust");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
   const parsed = adjustSupplySchema.safeParse(raw);
   if (!parsed.success) {

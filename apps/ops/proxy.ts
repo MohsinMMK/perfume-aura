@@ -21,6 +21,9 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/invoices") ||
     pathname.startsWith("/payments") ||
     pathname.startsWith("/finance") ||
+    pathname.startsWith("/reports") ||
+    pathname.startsWith("/sales") ||
+    pathname.startsWith("/series") ||
     pathname.startsWith("/commerce") ||
     pathname.startsWith("/settings");
 

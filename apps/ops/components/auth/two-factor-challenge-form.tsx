@@ -9,12 +9,9 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useNativeConstraints } from "@/components/auth/native-input-constraints";
 import { authClient } from "@/lib/auth-client";
+import { twoFactorErrorMessage } from "@/lib/auth-ui";
 
-function errorMessage(error: { message?: string } | null): string {
-  return error?.message || "That code did not work. Try the newest one.";
-}
-
-export function TwoFactorChallengeForm() {
+export function TwoFactorChallengeForm({ nextPath }: { nextPath: string }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
@@ -43,10 +40,10 @@ export function TwoFactorChallengeForm() {
           });
 
       if (result.error) {
-        setError(errorMessage(result.error));
+        setError(twoFactorErrorMessage(result.error));
         return;
       }
-      router.replace("/dashboard");
+      router.replace(nextPath);
       router.refresh();
     } catch {
       setError("We could not check the code. Check your internet and try again.");
@@ -103,6 +100,13 @@ export function TwoFactorChallengeForm() {
             setCode("");
             setError(null);
           }}
+        />
+
+        <Button
+          label="Back to sign in"
+          href={`/login?next=${encodeURIComponent(nextPath)}`}
+          variant="ghost"
+          width="100%"
         />
       </VStack>
     </form>

@@ -10,7 +10,13 @@ import {
   receiveOilSchema,
   type ReceiveOilInput,
 } from "@perfume-aura/validators";
-import { actionError, actionOk, zodFieldErrors, type ActionResult } from "@/lib/action-result";
+import {
+  actionError,
+  actionOk,
+  notAllowed,
+  zodFieldErrors,
+  type ActionResult,
+} from "@/lib/action-result";
 import { rupeesToPaise } from "@/lib/money";
 import {
   readOilHistory,
@@ -77,7 +83,7 @@ export async function receiveOilAction(
   try {
     session = await requireCapability("stock.receive");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = receiveOilSchema.safeParse(raw);

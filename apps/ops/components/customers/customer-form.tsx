@@ -6,6 +6,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
+import { useToast } from "@astryxdesign/core/Toast";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
   createCustomerAction,
@@ -19,6 +20,8 @@ import { FormField, TextAreaField } from "@/components/form-field";
 type Props = {
   mode: "create" | "edit";
   customerId?: string;
+  /** When the saved details shown here were last changed. */
+  updatedAt?: string;
   defaults?: {
     name: string;
     email: string;
@@ -31,20 +34,23 @@ type Props = {
 
 export function EditCustomer({
   customerId,
+  updatedAt,
   defaults,
 }: {
   customerId: string;
+  updatedAt: string;
   defaults: NonNullable<Props["defaults"]>;
 }) {
   return (
     <FormDialog label="Edit details" title="Edit customer">
-      <CustomerForm mode="edit" customerId={customerId} defaults={defaults} />
+      <CustomerForm mode="edit" customerId={customerId} updatedAt={updatedAt} defaults={defaults} />
     </FormDialog>
   );
 }
 
-export function CustomerForm({ mode, customerId, defaults }: Props) {
+export function CustomerForm({ mode, customerId, updatedAt, defaults }: Props) {
   const router = useRouter();
+  const showToast = useToast();
   const dialog = useFormDialog();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +93,7 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
           : await updateCustomerAction({
               ...payload,
               customerId: customerId!,
+              expectedUpdatedAt: updatedAt,
               allowSharedPhone: allowSharedPhone.current,
             });
       if (!result.ok) {
@@ -102,6 +109,7 @@ export function CustomerForm({ mode, customerId, defaults }: Props) {
           ? (result as { ok: true; data?: { customerId: string } }).data
               ?.customerId
           : customerId;
+      showToast({ body: mode === "create" ? "Customer added" : "Customer saved" });
       dialog?.close();
       if (mode === "create") router.push(id ? `/customers/${id}` : "/customers");
       router.refresh();

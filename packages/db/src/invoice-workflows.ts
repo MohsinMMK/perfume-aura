@@ -124,7 +124,7 @@ export async function addInvoiceLine(input: {
     !Number.isInteger(input.unitPriceCents) ||
     input.unitPriceCents < 0
   ) {
-    throw new DomainError("INVALID_INPUT", "Invalid invoice line");
+    throw new DomainError("INVALID_INPUT", "Check the quantity and the price");
   }
 
   return runDomainTransaction(async (tx) => {
@@ -152,7 +152,7 @@ export async function addInvoiceLine(input: {
       if (!candidate) {
         throw new DomainError(
           "INVALID_STATE",
-          "Variant not found or inactive",
+          "This size is not in use any more. Reload the page and choose another.",
         );
       }
 
@@ -165,7 +165,7 @@ export async function addInvoiceLine(input: {
       if (!product || product.status !== "active") {
         throw new DomainError(
           "INVALID_STATE",
-          "Product not found or inactive",
+          "This perfume is not in use any more. Reload the page and choose another.",
         );
       }
 
@@ -191,12 +191,12 @@ export async function addInvoiceLine(input: {
       if (!variant || variant.status !== "active") {
         throw new DomainError(
           "INVALID_STATE",
-          "Variant not found or inactive",
+          "This size is not in use any more. Reload the page and choose another.",
         );
       }
 
       description =
-        description || `${product.name} · ${variant.sizeMl}ml · ${variant.sku}`;
+        description || `${product.name} · ${variant.sizeMl} ml`;
       if (unitPriceCents === 0) unitPriceCents = variant.retailCents;
     }
 
@@ -333,7 +333,7 @@ export async function issueInvoice(
       .returning({ id: invoices.id });
 
     if (!updated) {
-      throw new DomainError("CONFLICT", "Invoice state changed while issuing");
+      throw new DomainError("CONFLICT", "This invoice changed while it was being saved. Reload the page and check it.");
     }
 
     return { number, issueDate, idempotent: false };
@@ -409,7 +409,7 @@ export async function voidInvoice(
       .returning({ id: invoices.id });
 
     if (!updated) {
-      throw new DomainError("CONFLICT", "Invoice state changed while voiding");
+      throw new DomainError("CONFLICT", "This invoice changed while it was being saved. Reload the page and check it.");
     }
     await recordOpsAuditInTransaction(tx, {
       actorUserId,
@@ -435,7 +435,7 @@ export async function fulfillInvoice(input: {
     if (invoice.status !== "issued" && invoice.status !== "paid") {
       throw new DomainError(
         "INVALID_STATE",
-        "Only issued or paid invoices can be fulfilled",
+        "Issue the invoice before you hand over the bottles",
       );
     }
 
@@ -454,7 +454,7 @@ export async function fulfillInvoice(input: {
     if (requestedIds && selectedLines.length !== requestedIds.size) {
       throw new DomainError(
         "NOT_FOUND",
-        "Every selected line must belong to this invoice",
+        "This item is not on the invoice any more. Reload the page.",
       );
     }
 
@@ -497,7 +497,7 @@ export async function fulfillInvoice(input: {
     if (lockedVariants.length !== variantIds.length) {
       throw new DomainError(
         "NOT_FOUND",
-        "One or more invoice variants no longer exist",
+        "A size on this invoice no longer exists",
       );
     }
 
@@ -544,7 +544,7 @@ export async function fulfillInvoice(input: {
       if (!updated) {
         throw new DomainError(
           "CONFLICT",
-          "Invoice fulfillment state changed",
+          "This invoice changed while it was being saved. Reload the page and check it.",
         );
       }
     }

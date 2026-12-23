@@ -24,13 +24,18 @@ export const metadata = { title: "Home" };
 
 const NOT_ALLOWED = { data: null, error: null };
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ notice?: string }>;
+}) {
   const session = await requireCapability("dashboard.view", { redirectToLogin: true });
   const can = (capability: OpsCapability) => hasOpsCapability(session.user.role, capability);
   function read<T>(capability: OpsCapability, load: () => Promise<T>) {
     return can(capability) ? safeDbQuery(load) : NOT_ALLOWED;
   }
 
+  const { notice } = await searchParams;
   const [toPack, problems, refunds, toBuy, pastDue, today, oil, bottles] = await Promise.all([
     read("commerce.view", countOrdersToPack),
     read("commerce.view", countDeliveryProblems),
@@ -82,6 +87,13 @@ export default async function HomePage() {
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader title="Home" />
+      {notice === "no-access" ? (
+        <Banner
+          status="info"
+          title="That page is not open to you"
+          description="Ask the owner if you need it."
+        />
+      ) : null}
       {hasFailedRead ? (
         <Banner
           status="warning"
@@ -102,7 +114,7 @@ export default async function HomePage() {
               ? `Shop ${formatQty(today.data.bottles.shop)}, website ${formatQty(today.data.bottles.website)}`
               : undefined
           }
-          href={can("finance.view") ? "/reports?days=7" : undefined}
+          href={can("finance.view") ? "/reports?days=1" : undefined}
         />
         {can("finance.view") ? (
           <StatTile
@@ -113,7 +125,7 @@ export default async function HomePage() {
                 ? `Shop ${formatInr(today.data.sales.shopCents)}, website ${formatInr(today.data.sales.websiteCents)}`
                 : undefined
             }
-            href="/reports?days=7"
+            href="/reports?days=1"
           />
         ) : null}
       </Region>

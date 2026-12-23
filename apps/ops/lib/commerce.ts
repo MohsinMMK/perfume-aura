@@ -48,10 +48,13 @@ import {
   prepareRefund,
   prepareRefundResend,
   readRefundRequestForm,
+  REFUND_FAILED_MESSAGE,
   REFUND_UNKNOWN_MESSAGE,
   refundRequestSchema,
   refundResendSchema,
   sendRefund,
+  readRefundOutcome,
+  type RefundOutcome,
 } from "@/lib/commerce-refunds";
 import {
   findPublicationBlockers,
@@ -59,6 +62,7 @@ import {
   productPhotoSchema,
   readableField,
   setProductPhoto,
+  takenAddressRefusal,
 } from "@/lib/commerce-catalog";
 import { CommerceRefusal, runCommerceChange, runCommerceChangeFor } from "@/lib/commerce-refusal";
 import { rupeesToPaise } from "@/lib/money";
@@ -104,6 +108,7 @@ import {
   shipmentUpdateSchema,
 } from "@/lib/commerce-shipments";
 import { CHECKOUT_POLICY, readCheckoutReadiness } from "@/lib/commerce-checkout-gates";
+import { NO_SAVED_SETTINGS, saveCommerceSettings } from "@/lib/commerce-settings";
 import {
   parseMessageStatus,
   parseReturnFilter,
@@ -643,10 +648,14 @@ export async function updateCatalogPublicationAction(
       featuredRank: parsed.data.featuredRank,
       updatedAt: now,
     } as const;
-    await transaction
-      .insert(productPublications)
-      .values({ productId: product.id, ...values })
-      .onConflictDoUpdate({ target: productPublications.productId, set: values });
+    try {
+      await transaction
+        .insert(productPublications)
+        .values({ productId: product.id, ...values })
+        .onConflictDoUpdate({ target: productPublications.productId, set: values });
+    } catch (error) {
+      throw takenAddressRefusal(error) ?? error;
+    }
     if (parsed.data.status === "published") await placeInSeriesCollection(transaction, product.id);
     await transaction.insert(opsAuditEvents).values({
       id: randomUUID(),
@@ -832,7 +841,11 @@ export async function getShippingLabelAction(formData: FormData): Promise<Action
  * failure: the refund stays reserved until Cashfree confirms it.
  */
 async function sendRefundForForm(refundId: string): Promise<ActionResult> {
-  const outcome = await sendRefund(refundId);
+  return refundResult(await sendRefund(refundId));
+}
+
+function refundResult(outcome: RefundOutcome): ActionResult {
+  if (outcome === "failed") return actionError(REFUND_FAILED_MESSAGE);
   return outcome === "accepted" ? actionOk() : actionError(REFUND_UNKNOWN_MESSAGE);
 }
 
@@ -844,8 +857,10 @@ export async function requestRefundAction(formData: FormData): Promise<ActionRes
   let result: ActionResult = actionOk();
   const saved = await runCommerceChange(async () => {
     const refund = await prepareRefund(parsed.data, session.user.id);
-    // A repeated submit finds the refund already sent, or being sent.
-    if (!refund.isRepeat) result = await sendRefundForForm(refund.refundId);
+    // A repeated submit sends nothing; it hears what became of the first one.
+    result = refund.isRepeat
+      ? refundResult(await readRefundOutcome(refund.refundId))
+      : await sendRefundForForm(refund.refundId);
   });
   if (!saved.ok) return saved;
   revalidateOrderScreens();
@@ -1187,6 +1202,7 @@ export async function importShippingServiceabilityAction(
 
 const settingsSchema = z
   .object({
+    expectedUpdatedAt: z.union([z.literal(NO_SAVED_SETTINGS), z.string().datetime({ offset: true })]),
     flatShippingAmountMinor: z.number().int().nonnegative(),
     freeShippingThresholdMinor: z.number().int().nonnegative().nullable(),
     taxTreatment: z.enum(checkoutTaxTreatments),
@@ -1237,6 +1253,7 @@ export async function updateCommerceSettingsAction(
 ): Promise<ActionResult<{ checkoutEnabled: boolean }>> {
   const session = await requireCapability("commerce.release-gates.manage");
   const parsed = settingsSchema.safeParse({
+    expectedUpdatedAt: formData.get("expectedUpdatedAt"),
     flatShippingAmountMinor: parseRupees(formData.get("flatShippingAmount")),
     freeShippingThresholdMinor: parseRupees(formData.get("freeShippingThreshold"), true),
     taxTreatment: formData.get("taxTreatment"),
@@ -1256,55 +1273,13 @@ export async function updateCommerceSettingsAction(
     return actionError("Nothing was saved. Fix the boxes marked in red.", zodFieldErrors(parsed.error));
   }
 
-  const outcome = await runCommerceChangeFor(() => db.transaction(async (transaction) => {
-    const [current] = await transaction
-      .select({ checkoutEnabled: commerceSettings.checkoutEnabled })
-      .from(commerceSettings)
-      .where(eq(commerceSettings.id, "primary"))
-      .for("update")
-      .limit(1);
-    if (parsed.data.checkoutEnabled) {
-      const ready = await readCheckoutReadiness(transaction);
-      if (ready.perfumes < 1 || ready.pinCodes < 1) {
-        throw new CommerceRefusal("Checkout needs one published perfume in stock and one Telangana PIN code you deliver to.", ["checkoutEnabled"]);
-      }
-    }
-    const [updated] = await transaction
-      .insert(commerceSettings)
-      .values({
-        id: "primary",
-        currency: "INR",
-        ...parsed.data,
-        updatedBy: session.user.id,
-      })
-      .onConflictDoUpdate({
-        target: commerceSettings.id,
-        set: { ...parsed.data, updatedBy: session.user.id, updatedAt: new Date() },
-      })
-      .returning({ checkoutEnabled: commerceSettings.checkoutEnabled });
-    await transaction.insert(opsAuditEvents).values({
-      id: randomUUID(),
-      actorUserId: session.user.id,
-      action: "commerce.settings.updated",
-      targetType: "commerce_settings",
-      targetId: "primary",
-      metadata: safeAuditMetadata({
-        from_checkout_enabled: current?.checkoutEnabled ?? false,
-        to_checkout_enabled: parsed.data.checkoutEnabled,
-        tax_policy_approved: parsed.data.taxPolicyApproved,
-        catalog_legal_approved: parsed.data.catalogLegalApproved,
-        support_operations_approved: parsed.data.supportOperationsApproved,
-        shipping_policy_approved: parsed.data.shippingPolicyApproved,
-        returns_policy_approved: parsed.data.returnsPolicyApproved,
-        cancellation_policy_approved: parsed.data.cancellationPolicyApproved,
-      }),
-    });
-    return updated;
-  }));
+  const { expectedUpdatedAt, ...rules } = parsed.data;
+  const outcome = await runCommerceChangeFor(() =>
+    saveCommerceSettings(rules, expectedUpdatedAt, session.user.id));
   if (!outcome.ok) return outcome;
   const saved = outcome.data;
 
   revalidatePath("/commerce");
   revalidatePath("/commerce/settings");
-  return actionOk({ checkoutEnabled: saved?.checkoutEnabled ?? false });
+  return actionOk({ checkoutEnabled: saved.checkoutEnabled });
 }

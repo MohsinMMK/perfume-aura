@@ -21,6 +21,7 @@ import {
   listVariantCapacity,
 } from "@/lib/production";
 import { getPerfumeActivity, getProduct, type ProductDetail } from "@/lib/products";
+import { requireRouteId } from "@/lib/route-id";
 import { requireCapability } from "@/lib/session";
 import { statusWord } from "@/lib/status-words";
 import { formatVolume } from "@/lib/volume";
@@ -28,6 +29,7 @@ import { OilSection, OrdersSection, SoldSection } from "./perfume-activity";
 import { SizeTable } from "./size-table";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Perfume" };
 
 const crumbs = (name: string) => [{ label: "Perfumes", href: "/products" }, { label: name }];
 
@@ -50,7 +52,7 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
   const session = await requireCapability("catalog.view", { redirectToLogin: true });
   const can = (capability: Parameters<typeof hasOpsCapability>[1]) =>
     hasOpsCapability(session.user.role, capability);
-  const { id } = await params;
+  const id = requireRouteId((await params).id);
   const loaded = await safeDbQuery(() => loadPerfume(id, can("stock.view-cost")));
   if (loaded.error) {
     return (

@@ -30,6 +30,7 @@ import { parseSort } from "@/lib/table-sort";
 import { PAYMENT_METHOD_WORDS } from "@/lib/status-words";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Payments received" };
 
 type PaymentMethod = keyof typeof PAYMENT_METHOD_WORDS;
 const methods = Object.keys(PAYMENT_METHOD_WORDS) as PaymentMethod[];

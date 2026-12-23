@@ -31,6 +31,7 @@ import { statusWord } from "@/lib/status-words";
 import { SupplyList } from "./supply-list";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Packaging and base" };
 
 const PATH = "/stock/supplies";
 

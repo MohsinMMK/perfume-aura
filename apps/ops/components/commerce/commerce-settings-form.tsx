@@ -28,6 +28,7 @@ type SettingsValue = {
   returnsPolicyApproved: boolean;
   cancellationPolicyApproved: boolean;
   checkoutEnabled: boolean;
+  updatedAt: Date;
 } | null;
 
 const APPROVED_BY = "Who approved it, or where that is written";
@@ -50,6 +51,7 @@ export function CommerceSettingsForm({ settings }: Readonly<{ settings: Settings
 
   return (
     <form onSubmit={onSubmit}>
+      <input type="hidden" name="expectedUpdatedAt" value={settings?.updatedAt.toISOString() ?? "missing"} />
       <VStack gap={6}>
         <SectionCard title="Delivery fee" padded>
           <Grid columns={{ minWidth: 260 }} gap={4}>

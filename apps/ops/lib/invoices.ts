@@ -36,6 +36,7 @@ import { rupeesToPaise } from "@/lib/money";
 import {
   actionError,
   actionOk,
+  notAllowed,
   type ActionResult,
   zodFieldErrors,
 } from "@/lib/action-result";
@@ -237,7 +238,7 @@ export async function createInvoiceDraftAction(
   try {
     session = await requireCapability("invoices.draft");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = createInvoiceDraftSchema.safeParse(raw);
@@ -267,7 +268,7 @@ export async function addInvoiceLineAction(
   try {
     await requireCapability("invoices.draft");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = invoiceLineSchema.safeParse(raw);
@@ -299,7 +300,7 @@ export async function removeInvoiceLineAction(
   try {
     await requireCapability("invoices.draft");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = removeInvoiceLineSchema.safeParse(raw);
@@ -320,7 +321,7 @@ export async function issueInvoiceAction(
   try {
     await requireCapability("invoices.issue");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = invoiceIdSchema.safeParse(raw);
@@ -342,7 +343,7 @@ export async function voidInvoiceAction(
   try {
     session = await requireCapability("invoices.void");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = invoiceIdSchema.safeParse(raw);
@@ -364,7 +365,7 @@ export async function fulfillInvoiceAction(
   try {
     session = await requireCapability("invoices.fulfill");
   } catch {
-    return actionError("You must be signed in");
+    return notAllowed();
   }
 
   const parsed = fulfillInvoiceSchema.safeParse(raw);

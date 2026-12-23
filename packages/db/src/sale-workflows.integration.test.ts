@@ -445,6 +445,30 @@ describe("completeOpsSale integration", () => {
     );
   });
 
+  it("refuses a size nobody priced, even beside a priced one", async () => {
+    const unpricedId = await addVariant({
+      productId,
+      sizeMl: 20,
+      quantityOnHand: 2,
+      retailCents: 0,
+    });
+    const before = await onHand(variant100Id);
+    await assert.rejects(
+      () =>
+        completeOpsSale({
+          customer: { name: "Mixed" },
+          lines: [
+            { variantId: variant100Id, quantity: 1 },
+            { variantId: unpricedId, quantity: 1 },
+          ],
+          idempotencyKey: randomUUID(),
+        }),
+      /20 ml has no price yet/,
+    );
+    assert.equal(await onHand(variant100Id), before);
+    assert.equal(await onHand(unpricedId), 2);
+  });
+
   it("ceils Signature 105 ml oil to 53 ml and puts the rest in base", async () => {
     const variant105Id = await addVariant({
       productId,

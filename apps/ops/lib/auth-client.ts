@@ -13,7 +13,8 @@ import type { auth } from "./auth";
 export const authClient = createAuthClient({
   plugins: [
     adminClient(),
-    twoFactorClient({ twoFactorPage: "/two-factor" }),
+    // The sign-in form opens the code page itself, so it can keep where to go next.
+    twoFactorClient(),
     inferAdditionalFields<typeof auth>(),
   ],
 });

@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { requireCapability } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "New invoice" };
 
 export default async function NewInvoicePage({
   searchParams,
