@@ -184,7 +184,10 @@ export {
   receiveSupply,
   adjustSupply,
   makeBottlesInTransaction,
+  fillBottlesAhead,
+  loadBottleMaterialCosts,
   loadVariantCapacity,
+  type BottleMaterialCost,
   type VariantCapacity,
   type SupplyKind,
   type ProductSeriesInput,
@@ -202,6 +205,7 @@ export {
   createCustomer,
   CustomerPhoneTakenError,
   findCustomersByPhone,
+  updateCustomer,
   type CustomerPhoneMatch,
   type NewCustomerInput,
 } from "./customer-workflows";
@@ -291,4 +295,6 @@ export {
   ne,
   or,
   sql,
+  type SQL,
+  type SQLWrapper,
 } from "drizzle-orm";

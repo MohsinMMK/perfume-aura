@@ -180,7 +180,7 @@ export const createCustomerSchema = customerFormSchema.extend({
 
 export const customerPhoneSchema = z.string().max(40);
 
-export const updateCustomerSchema = customerFormSchema.extend({
+export const updateCustomerSchema = createCustomerSchema.extend({
   customerId: z.string().uuid(),
 });
 

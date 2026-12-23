@@ -34,6 +34,8 @@ import {
   parsePage,
   type PaginatedResult,
 } from "./pagination";
+import { sortOrder } from "./sort-order";
+import type { Sort } from "./table-sort";
 
 /** "Used lately" everywhere on the oil page: today and the 29 days before. */
 const USAGE_DAYS = 30;
@@ -93,6 +95,8 @@ export type OilHistoryRow = {
   leftAfterMl: number;
   note: string | null;
   createdAt: Date;
+  /** Used to fill bottles before anyone bought them. */
+  isFillAhead: boolean;
   source: MovementSource | null;
 };
 
@@ -161,7 +165,7 @@ export async function readOilOverview(): Promise<OilOverview> {
 }
 
 export async function readOilPerfumes(
-  options: PageOptions & { filter: OilFilter; q?: string },
+  options: PageOptions & { filter: OilFilter; q?: string; sort?: Sort<"oil"> },
 ): Promise<PaginatedResult<OilPerfumeRow>> {
   const page = parsePage(options.page);
   const pageSize = normalizePageSize(options.pageSize);
@@ -187,6 +191,16 @@ export async function readOilPerfumes(
       .from(shelf)
       .where(where)
       .orderBy(
+        ...sortOrder(options.sort, {
+          name: shelf.productName,
+          left: shelf.leftMl,
+          used: sql`(
+            select coalesce(-sum(${oilMovements.quantityDeltaMl}), 0) from ${oilMovements}
+            where ${oilMovements.productId} = ${shelf.productId}
+              and ${oilMovements.type} = 'sale'
+              and ${oilMovements.createdAt} >= ${businessPeriodBounds(USAGE_DAYS).from}
+          )`,
+        }),
         ...(options.filter === "low" ? [asc(shelf.freeMl)] : []),
         asc(shelf.productName),
         asc(shelf.productId),
@@ -242,7 +256,7 @@ function perfumeStatus(row: {
   return row.isLow ? "low" : "ok";
 }
 
-/** Oil sold in bottles, shop and website alike; corrections are not use. */
+/** Oil that filled bottles, for a sale or ahead of one; corrections are not use. */
 async function readUsage(productIds: string[]) {
   if (productIds.length === 0) return new Map<string, never>();
   const { from } = businessPeriodBounds(USAGE_DAYS);
@@ -372,6 +386,7 @@ export async function readOilHistory(
     leftAfterMl: row.leftAfterMl,
     note: row.note,
     createdAt: row.createdAt,
+    isFillAhead: row.refType === "bottle_fill",
     source: sources[index] ?? null,
   }));
   return paginatedResult(items, Number(totals[0]?.total ?? 0), page, pageSize);

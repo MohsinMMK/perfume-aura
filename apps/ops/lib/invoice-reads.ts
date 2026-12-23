@@ -30,6 +30,8 @@ import {
   parsePage,
   type PaginatedResult,
 } from "./pagination";
+import { sortOrder } from "./sort-order";
+import type { Sort } from "./table-sort";
 
 type InvoiceStatus = "draft" | "issued" | "paid" | "void";
 
@@ -84,6 +86,7 @@ export async function readInvoices(input: {
   filter?: InvoiceFilter;
   search?: string;
   customerId?: string;
+  sort?: Sort<"invoices">;
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedResult<InvoiceListItem>> {
@@ -109,7 +112,18 @@ export async function readInvoices(input: {
       .from(invoices)
       .innerJoin(customers, eq(customers.id, invoices.customerId))
       .where(where)
-      .orderBy(desc(invoices.createdAt), desc(invoices.id))
+      .orderBy(
+        ...sortOrder(input.sort, {
+          number: invoices.number,
+          customer: customers.name,
+          date: sql`coalesce(${invoices.issueDate}::timestamp at time zone ${sql.raw(`'${BUSINESS_TIMEZONE}'`)}, ${invoices.createdAt})`,
+          total: invoices.totalCents,
+          paid: invoices.amountPaidCents,
+          left: sql`case when ${invoices.status} in ('issued', 'paid') then ${invoices.totalCents} - ${invoices.amountPaidCents} end`,
+        }),
+        desc(invoices.createdAt),
+        desc(invoices.id),
+      )
       .limit(pageSize)
       .offset(pageOffset(page, pageSize)),
     db
@@ -129,10 +143,11 @@ const isOwed = and(
   sql`${invoices.totalCents} > ${invoices.amountPaidCents}`,
 );
 
-/** Issued invoices with money left to pay, longest overdue first. */
+/** Issued invoices with money left to pay, longest overdue first unless sorted. */
 export async function readUnpaidInvoices(input: {
   /** Today's business date, `yyyy-mm-dd`. */
   today: string;
+  sort?: Sort<"unpaid">;
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedResult<UnpaidInvoiceItem>> {
@@ -144,7 +159,16 @@ export async function readUnpaidInvoices(input: {
       .from(invoices)
       .innerJoin(customers, eq(customers.id, invoices.customerId))
       .where(isOwed)
-      .orderBy(asc(effectiveDueDate), asc(invoices.id))
+      .orderBy(
+        ...sortOrder(input.sort, {
+          customer: customers.name,
+          due: effectiveDueDate,
+          total: invoices.totalCents,
+          left: sql`(${invoices.totalCents} - ${invoices.amountPaidCents})`,
+        }),
+        asc(effectiveDueDate),
+        asc(invoices.id),
+      )
       .limit(pageSize)
       .offset(pageOffset(page, pageSize)),
     db.select({ total: count(invoices.id) }).from(invoices).where(isOwed),

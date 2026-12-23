@@ -20,6 +20,7 @@ import type { OilFilter, OilOverview, OilPerfumeOption } from "@/lib/oil-reads";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
 import { requireCapability } from "@/lib/session";
+import { parseSort, type Sort } from "@/lib/table-sort";
 import { formatKgBottles, formatVolume } from "@/lib/volume";
 import { OilByPerfume } from "./oil-by-perfume";
 import { OilHistory } from "./oil-history";
@@ -31,6 +32,7 @@ type SearchParams = {
   view?: string;
   filter?: string;
   q?: string;
+  sort?: string;
   page?: string;
   add?: string;
 };
@@ -52,10 +54,16 @@ function parseFilter(raw: string | undefined): OilFilter {
 }
 
 /** Only the view on screen is read. */
-async function loadView(view: View, page: number, filter: OilFilter, q: string) {
+async function loadView(
+  view: View,
+  page: number,
+  filter: OilFilter,
+  q: string,
+  sort: Sort<"oil"> | undefined,
+) {
   if (view === "purchases") return { view, result: await listOilPurchases({ page }) };
   if (view === "history") return { view, result: await listOilHistory({ page }) };
-  return { view, result: await listOilPerfumes({ page, filter, q }) };
+  return { view, result: await listOilPerfumes({ page, filter, q, sort }) };
 }
 
 export default async function OilPage({
@@ -71,12 +79,13 @@ export default async function OilPage({
   const view = parseView(params.view);
   const filter = parseFilter(params.filter);
   const q = params.q?.trim() ?? "";
+  const sort = parseSort("oil", params.sort);
 
   const loaded = await safeDbQuery(() =>
     Promise.all([
       getOilOverview(),
       canAdd || canCorrect ? listOilPerfumeOptions() : [],
-      loadView(view, parsePage(params.page), filter, q),
+      loadView(view, parsePage(params.page), filter, q, sort),
     ]),
   );
   if (loaded.error || !loaded.data) {
@@ -97,6 +106,7 @@ export default async function OilPage({
         view: params.view,
         filter: params.filter,
         q: q || undefined,
+        sort,
       }),
     );
   }
@@ -133,6 +143,7 @@ export default async function OilPage({
           result={shown.result}
           filter={filter}
           q={q}
+          sort={sort}
           canAdd={canAdd}
           canCorrect={canCorrect}
           canViewCost={canViewCost}
@@ -155,7 +166,7 @@ function OilTiles({ overview }: { overview: OilOverview }) {
       <StatTile
         label="Used in 30 days"
         value={formatVolume(overview.usedLast30DaysMl)}
-        hint="Sold in the shop and on the website"
+        hint="To fill bottles, sold or kept ready"
         href="/stock/oil?view=history"
       />
       <StatTile

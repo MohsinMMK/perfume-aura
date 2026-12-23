@@ -49,6 +49,7 @@ import {
 } from "@/lib/invoice-reads";
 import { parseInvoiceFilter, type InvoiceFilter } from "@/lib/invoice-filters";
 import { paginationHref, type PaginatedResult } from "@/lib/pagination";
+import { parseSort, type Sort } from "@/lib/table-sort";
 import { savePrivateSearch } from "@/lib/private-search";
 import { revalidateStockPages } from "@/lib/stock-revalidation";
 import { logError } from "@/lib/log-error";
@@ -115,6 +116,7 @@ export async function searchInvoicesAction(formData: FormData): Promise<void> {
   const filter = parseInvoiceFilter(formData.get("status"));
   redirect(paginationHref("/invoices", 1, {
     status: filter === "all" ? undefined : filter,
+    sort: parseSort("invoices", formData.get("sort")),
     search: await savePrivateSearch("invoices", formData),
   }));
 }
@@ -123,6 +125,7 @@ export async function listInvoices(opts?: {
   filter?: InvoiceFilter;
   search?: string;
   customerId?: string;
+  sort?: Sort<"invoices">;
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedResult<InvoiceListItem>> {
@@ -130,12 +133,13 @@ export async function listInvoices(opts?: {
   return readInvoices(opts ?? {});
 }
 
-/** Who still owes money, longest overdue first. */
+/** Who still owes money, longest overdue first unless another order is asked for. */
 export async function listUnpaidInvoices(opts?: {
+  sort?: Sort<"unpaid">;
   page?: number;
 }): Promise<PaginatedResult<UnpaidInvoiceItem>> {
   await requireCapability("finance.view");
-  return readUnpaidInvoices({ today: businessDateAt(), page: opts?.page });
+  return readUnpaidInvoices({ today: businessDateAt(), sort: opts?.sort, page: opts?.page });
 }
 
 export async function getUnpaidTotals(): Promise<UnpaidTotals> {

@@ -51,7 +51,7 @@ export type OilDemand = {
 
 export type ConsumeOilInput = {
   demands: readonly OilDemand[];
-  refType: "invoice" | "commerce_order";
+  refType: "invoice" | "commerce_order" | "bottle_fill";
   refId: string;
   userId?: string | null;
   idempotencyPrefix: string;

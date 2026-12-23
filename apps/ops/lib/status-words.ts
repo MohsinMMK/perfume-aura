@@ -94,6 +94,8 @@ const words = {
   /** Finished bottles, oil, and packaging history share these. */
   movement: {
     receive: { label: "Added", tone: "success" },
+    filled: { label: "Filled here", tone: "success" },
+    used: { label: "Used to fill bottles", tone: "accent" },
     sale: { label: "Sold", tone: "accent" },
     adjust: { label: "Corrected", tone: "warning" },
     damage: { label: "Damaged", tone: "error" },

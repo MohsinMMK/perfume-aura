@@ -1,5 +1,5 @@
 import { BUSINESS_TIMEZONE } from "./business-time";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { DomainError } from "./domain-errors";
 import { customers } from "./schema";
 import { runDomainTransaction, type DbTransaction } from "./transactions";
@@ -56,6 +56,7 @@ export class CustomerPhoneTakenError extends DomainError {
 async function phoneMatches(
   tx: DbTransaction,
   digits: string,
+  exceptCustomerId?: string,
 ): Promise<CustomerPhoneMatch[]> {
   if (!digits) return [];
   return tx
@@ -67,7 +68,13 @@ async function phoneMatches(
       addedOn: sql<string>`to_char(${customers.createdAt} at time zone ${BUSINESS_TIMEZONE}, 'DD-Mon-YYYY')`,
     })
     .from(customers)
-    .where(and(eq(customers.status, "active"), sql`${savedPhoneDigits} = ${digits}`))
+    .where(
+      and(
+        eq(customers.status, "active"),
+        sql`${savedPhoneDigits} = ${digits}`,
+        exceptCustomerId ? ne(customers.id, exceptCustomerId) : undefined,
+      ),
+    )
     .orderBy(asc(customers.createdAt), asc(customers.id))
     .limit(MAX_PHONE_MATCHES);
 }
@@ -83,36 +90,45 @@ function emptyToNull(value: string | null | undefined): string | null {
   return value?.trim() || null;
 }
 
-export async function createCustomerInTransaction(
-  tx: DbTransaction,
-  input: NewCustomerInput,
-): Promise<string> {
+function customerValues(input: NewCustomerInput) {
   const name = input.name.trim();
   if (!name) {
     throw new DomainError("INVALID_INPUT", "Customer name is required");
   }
+  return {
+    name,
+    email: emptyToNull(input.email),
+    phone: emptyToNull(input.phone),
+    addressLine: emptyToNull(input.addressLine),
+    city: emptyToNull(input.city),
+    notes: emptyToNull(input.notes),
+  };
+}
 
+async function refuseTakenPhone(
+  tx: DbTransaction,
+  digits: string,
+  exceptCustomerId?: string,
+): Promise<void> {
+  // Two people saving the same new number at once must not both pass the check.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`ops-customer-phone:${digits}`}))`,
+  );
+  const matches = await phoneMatches(tx, digits, exceptCustomerId);
+  if (matches.length > 0) throw new CustomerPhoneTakenError(matches);
+}
+
+export async function createCustomerInTransaction(
+  tx: DbTransaction,
+  input: NewCustomerInput,
+): Promise<string> {
+  const values = customerValues(input);
   const digits = phoneDigits(input.phone);
-  if (digits && !input.allowSharedPhone) {
-    // Two people saving the same new number at once must not both pass the check.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${`ops-customer-phone:${digits}`}))`,
-    );
-    const matches = await phoneMatches(tx, digits);
-    if (matches.length > 0) throw new CustomerPhoneTakenError(matches);
-  }
+  if (digits && !input.allowSharedPhone) await refuseTakenPhone(tx, digits);
 
   const [created] = await tx
     .insert(customers)
-    .values({
-      name,
-      email: emptyToNull(input.email),
-      phone: emptyToNull(input.phone),
-      addressLine: emptyToNull(input.addressLine),
-      city: emptyToNull(input.city),
-      notes: emptyToNull(input.notes),
-      status: "active",
-    })
+    .values({ ...values, status: "active" })
     .returning({ id: customers.id });
   if (!created) {
     throw new DomainError("CONFLICT", "Failed to create customer");
@@ -123,4 +139,33 @@ export async function createCustomerInTransaction(
 /** Saves a customer, unless an active one already has the phone number. */
 export async function createCustomer(input: NewCustomerInput): Promise<string> {
   return runDomainTransaction((tx) => createCustomerInTransaction(tx, input));
+}
+
+/**
+ * Saves changed details. A new number that another active customer already has
+ * is refused, unless the person was shown who has it and wants to share it. The
+ * same number written another way is not a new number.
+ */
+export async function updateCustomer(
+  customerId: string,
+  input: NewCustomerInput,
+): Promise<void> {
+  const values = customerValues(input);
+  await runDomainTransaction(async (tx) => {
+    const [saved] = await tx
+      .select({ phone: customers.phone })
+      .from(customers)
+      .where(eq(customers.id, customerId))
+      .for("update");
+    if (!saved) throw new DomainError("NOT_FOUND", "Customer not found");
+
+    const digits = phoneDigits(input.phone);
+    if (digits && digits !== phoneDigits(saved.phone) && !input.allowSharedPhone) {
+      await refuseTakenPhone(tx, digits, customerId);
+    }
+    await tx
+      .update(customers)
+      .set({ ...values, updatedAt: new Date() })
+      .where(eq(customers.id, customerId));
+  });
 }

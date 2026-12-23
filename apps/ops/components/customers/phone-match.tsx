@@ -14,27 +14,34 @@ export type PhoneMatchOption = {
 };
 
 /** Says where and when they were saved once two of them share a name. */
-function matchLabel(customer: PhoneMatchOption, matches: readonly PhoneMatchOption[]) {
+function matchLabel(
+  verb: string,
+  customer: PhoneMatchOption,
+  matches: readonly PhoneMatchOption[],
+) {
   const isNameShared = matches.some(
     (other) => other.id !== customer.id && other.name === customer.name,
   );
-  if (!isNameShared) return `Use ${customer.name}`;
-  return [`Use ${customer.name}`, customer.city, `added ${customer.addedOn}`]
+  if (!isNameShared) return `${verb} ${customer.name}`;
+  return [`${verb} ${customer.name}`, customer.city, `added ${customer.addedOn}`]
     .filter(Boolean)
     .join(", ");
 }
 
-/** Asks whether the new customer is someone saved already. */
+/** Asks whether the customer being saved is someone saved already. */
 export function PhoneMatch({
   matches,
   onUse,
   onSeparate,
   isPending = false,
+  isEditing = false,
 }: {
   matches: readonly PhoneMatchOption[];
   onUse: (customer: PhoneMatchOption) => void;
   onSeparate: () => void;
   isPending?: boolean;
+  /** The person already has a record, so nothing is being added. */
+  isEditing?: boolean;
 }) {
   return (
     <VStack gap={3}>
@@ -53,7 +60,7 @@ export function PhoneMatch({
           <Button
             key={customer.id}
             type="button"
-            label={matchLabel(customer, matches)}
+            label={matchLabel(isEditing ? "Open" : "Use", customer, matches)}
             variant="secondary"
             className="min-h-11"
             isDisabled={isPending}
@@ -62,7 +69,7 @@ export function PhoneMatch({
         ))}
         <Button
           type="button"
-          label="Save as a separate customer"
+          label={isEditing ? "Save, they share the phone" : "Save as a separate customer"}
           variant="ghost"
           className="min-h-11"
           isLoading={isPending}

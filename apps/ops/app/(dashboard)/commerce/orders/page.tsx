@@ -19,6 +19,7 @@ import { OrderNextStep } from "@/components/commerce/order-next-step";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { FilterTabs } from "@/components/navigation/filter-tabs";
 import { ListSearch } from "@/components/navigation/list-search";
+import { SortHeader } from "@/components/navigation/sort-header";
 import { PageHeader } from "@/components/page-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import { formatBusinessDateTime } from "@/lib/business-date";
@@ -40,13 +41,14 @@ import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref } from "@/lib/pagination";
 import { readPrivateSearch } from "@/lib/private-search";
 import { requireCapability } from "@/lib/session";
+import { parseSort } from "@/lib/table-sort";
 
 export const metadata = { title: "Online orders" };
 export const dynamic = "force-dynamic";
 
 const ORDERS_PATH = "/commerce/orders";
 
-type SearchParams = Promise<{ stage?: string; payment?: string; search?: string; page?: string }>;
+type SearchParams = Promise<{ stage?: string; payment?: string; search?: string; sort?: string; page?: string }>;
 
 function OrderLink({ orderNumber }: Readonly<{ orderNumber: string }>) {
   return (
@@ -80,11 +82,14 @@ export default async function CommerceOrdersPage({
   const payment = canManagePayments ? parseOrderPaymentFilter(params.payment) : undefined;
   const search = await readPrivateSearch("orders", params.search);
   const searchFlag = search ? "1" : undefined;
+  const sort = parseSort("orders", params.sort);
+  const filters = { stage, payment, search: searchFlag };
+  const links = { pathname: ORDERS_PATH, search: filters, sort };
   const result = await safeDbQuery(() => listCommerceOrders({ ...params, search }));
   const canonical = result.data
     ? canonicalPage(result.data.page, result.data.totalPages, result.data.total)
     : null;
-  if (canonical) redirect(paginationHref(ORDERS_PATH, canonical, { stage, payment, search: searchFlag }));
+  if (canonical) redirect(paginationHref(ORDERS_PATH, canonical, { ...filters, sort }));
   const orders = result.data?.items ?? [];
 
   return (
@@ -95,18 +100,18 @@ export default async function CommerceOrdersPage({
           pathname={ORDERS_PATH}
           label="Find an order by number, name, phone or email"
           value={search}
-          filters={{ stage, payment }}
+          filters={{ stage, payment, sort }}
           action={searchOrdersAction}
         />
         <FilterTabs
           label="Delivery status"
           value={stage ?? "all"}
           tabs={[
-            { value: "all", label: "All", href: paginationHref(ORDERS_PATH, 1, { payment, search: searchFlag }) },
+            { value: "all", label: "All", href: paginationHref(ORDERS_PATH, 1, { payment, search: searchFlag, sort }) },
             ...ORDER_STAGES.map((value) => ({
               value,
               label: ORDER_STAGE_LABELS[value],
-              href: paginationHref(ORDERS_PATH, 1, { stage: value, payment, search: searchFlag }),
+              href: paginationHref(ORDERS_PATH, 1, { ...filters, stage: value, sort }),
             })),
           ]}
         />
@@ -115,11 +120,11 @@ export default async function CommerceOrdersPage({
             label="Payment"
             value={payment ?? "all"}
             tabs={[
-              { value: "all", label: "Any payment", href: paginationHref(ORDERS_PATH, 1, { stage, search: searchFlag }) },
+              { value: "all", label: "Any payment", href: paginationHref(ORDERS_PATH, 1, { stage, search: searchFlag, sort }) },
               ...ORDER_PAYMENT_FILTERS.map((value) => ({
                 value,
                 label: ORDER_PAYMENT_FILTER_LABELS[value],
-                href: paginationHref(ORDERS_PATH, 1, { stage, payment: value, search: searchFlag }),
+                href: paginationHref(ORDERS_PATH, 1, { ...filters, payment: value, sort }),
               })),
             ]}
           />
@@ -148,12 +153,20 @@ export default async function CommerceOrdersPage({
             <Table hasHover>
               <TableHeader>
                 <TableRow isHeaderRow>
-                  <TableHeaderCell>Order</TableHeaderCell>
-                  <TableHeaderCell>Customer</TableHeaderCell>
+                  <SortHeader links={links} sortKey="date" first="descending">
+                    Order
+                  </SortHeader>
+                  <SortHeader links={links} sortKey="customer">
+                    Customer
+                  </SortHeader>
                   <TableHeaderCell>Items</TableHeaderCell>
                   <TableHeaderCell>Delivery</TableHeaderCell>
                   {canManagePayments ? <TableHeaderCell>Payment</TableHeaderCell> : null}
-                  {canManagePayments ? <TableHeaderCell className="text-right">Total</TableHeaderCell> : null}
+                  {canManagePayments ? (
+                    <SortHeader links={links} sortKey="total" first="descending" className="text-right">
+                      Total
+                    </SortHeader>
+                  ) : null}
                   <TableHeaderCell>Next step</TableHeaderCell>
                 </TableRow>
               </TableHeader>
@@ -218,7 +231,7 @@ export default async function CommerceOrdersPage({
             page={result.data.page}
             totalPages={result.data.totalPages}
             total={result.data.total}
-            search={{ stage, payment, search: searchFlag }}
+            search={{ ...filters, sort }}
           />
         </Card>
       )}

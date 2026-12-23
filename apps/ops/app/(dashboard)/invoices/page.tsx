@@ -20,6 +20,7 @@ import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
 import { readPrivateSearch } from "@/lib/private-search";
 import { requireCapability } from "@/lib/session";
+import { parseSort } from "@/lib/table-sort";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ const emptyWords: Readonly<Record<InvoiceFilter, string>> = {
 export default async function InvoicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; search?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; search?: string; sort?: string; page?: string }>;
 }) {
   const session = await requireCapability("invoices.view", { redirectToLogin: true });
   const canDraft = hasOpsCapability(session.user.role, "invoices.draft");
@@ -50,12 +51,14 @@ export default async function InvoicesPage({
   const params = await searchParams;
   const filter = parseInvoiceFilter(params.status);
   const search = await readPrivateSearch("invoices", params.search);
-  const query = {
+  const sort = parseSort("invoices", params.sort);
+  const filters = {
     status: filter === "all" ? undefined : filter,
     search: search ? "1" : undefined,
   };
+  const query = { ...filters, sort };
   const result = await safeDbQuery(() =>
-    listInvoices({ filter, search, page: parsePage(params.page) }),
+    listInvoices({ filter, search, sort, page: parsePage(params.page) }),
   );
   if (result.data) {
     const { page, totalPages, total } = result.data;
@@ -81,7 +84,7 @@ export default async function InvoicesPage({
         label="Search invoices"
         placeholder="Invoice number, customer or phone"
         value={search}
-        filters={{ status: query.status }}
+        filters={{ status: query.status, sort }}
         action={searchInvoicesAction}
       />
       <FilterTabs
@@ -93,6 +96,7 @@ export default async function InvoicesPage({
           href: paginationHref("/invoices", 1, {
             status: value === "all" ? undefined : value,
             search: query.search,
+            sort,
           }),
         }))}
       />
@@ -109,7 +113,10 @@ export default async function InvoicesPage({
         </Card>
       ) : (
         <Card padding={0} className="overflow-hidden">
-          <InvoiceTable invoices={result.data.items} />
+          <InvoiceTable
+            invoices={result.data.items}
+            links={{ pathname: "/invoices", search: filters, sort }}
+          />
           <PaginationNav
             pathname="/invoices"
             page={result.data.page}

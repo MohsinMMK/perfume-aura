@@ -16,6 +16,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { StatGrid, StatTile } from "@/components/astryx/stat-tile";
 import { DbUnavailableState } from "@/components/db-empty-state";
 import { FilterTabs } from "@/components/navigation/filter-tabs";
+import { SortHeader } from "@/components/navigation/sort-header";
 import { PageHeader } from "@/components/page-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import { formatBusinessDate } from "@/lib/business-date";
@@ -25,6 +26,7 @@ import { hasOpsCapability } from "@/lib/ops-access";
 import { canonicalPage, paginationHref, parsePage } from "@/lib/pagination";
 import { getCashCollectedThisMonthCents, listPayments } from "@/lib/payments";
 import { requireCapability } from "@/lib/session";
+import { parseSort } from "@/lib/table-sort";
 import { PAYMENT_METHOD_WORDS } from "@/lib/status-words";
 
 export const dynamic = "force-dynamic";
@@ -35,15 +37,17 @@ const methods = Object.keys(PAYMENT_METHOD_WORDS) as PaymentMethod[];
 export default async function PaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ method?: string; page?: string }>;
+  searchParams: Promise<{ method?: string; sort?: string; page?: string }>;
 }) {
   const session = await requireCapability("payments.record", { redirectToLogin: true });
   const canSeeTotals = hasOpsCapability(session.user.role, "finance.view");
   const canSeeOrders = hasOpsCapability(session.user.role, "commerce.view");
   const params = await searchParams;
   const method = methods.find((value) => value === params.method);
+  const sort = parseSort("payments", params.sort);
+  const links = { pathname: "/payments", search: { method }, sort };
   const [result, month] = await Promise.all([
-    safeDbQuery(() => listPayments({ method, page: parsePage(params.page) })),
+    safeDbQuery(() => listPayments({ method, sort, page: parsePage(params.page) })),
     canSeeTotals
       ? safeDbQuery(() => getCashCollectedThisMonthCents())
       : Promise.resolve({ data: null, error: null }),
@@ -51,7 +55,7 @@ export default async function PaymentsPage({
   if (result.data) {
     const { page, totalPages, total } = result.data;
     const canonical = canonicalPage(page, totalPages, total);
-    if (canonical) redirect(paginationHref("/payments", canonical, { method }));
+    if (canonical) redirect(paginationHref("/payments", canonical, { method, sort }));
   }
 
   return (
@@ -85,11 +89,11 @@ export default async function PaymentsPage({
         label="Paid by"
         value={method ?? "all"}
         tabs={[
-          { value: "all", label: "All", href: "/payments" },
+          { value: "all", label: "All", href: paginationHref("/payments", 1, { sort }) },
           ...methods.map((value) => ({
             value,
             label: PAYMENT_METHOD_WORDS[value],
-            href: `/payments?method=${value}`,
+            href: paginationHref("/payments", 1, { method: value, sort }),
           })),
         ]}
       />
@@ -109,11 +113,22 @@ export default async function PaymentsPage({
             <Table hasHover>
               <TableHeader>
                 <TableRow isHeaderRow>
-                  <TableHeaderCell>Date</TableHeaderCell>
-                  <TableHeaderCell>Customer</TableHeaderCell>
+                  <SortHeader links={links} sortKey="date" first="descending">
+                    Date
+                  </SortHeader>
+                  <SortHeader links={links} sortKey="customer">
+                    Customer
+                  </SortHeader>
                   <TableHeaderCell>Invoice</TableHeaderCell>
                   <TableHeaderCell>Paid by</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Amount</TableHeaderCell>
+                  <SortHeader
+                    links={links}
+                    sortKey="amount"
+                    first="descending"
+                    className="text-right"
+                  >
+                    Amount
+                  </SortHeader>
                   <TableHeaderCell>Note</TableHeaderCell>
                 </TableRow>
               </TableHeader>
@@ -174,7 +189,7 @@ export default async function PaymentsPage({
             page={result.data.page}
             totalPages={result.data.totalPages}
             total={result.data.total}
-            search={{ method }}
+            search={{ method, sort }}
           />
         </Card>
       )}

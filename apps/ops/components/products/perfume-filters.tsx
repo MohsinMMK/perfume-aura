@@ -13,12 +13,16 @@ export type PerfumeStatusFilter = "active" | "archived" | "all";
 
 type Filters = { q: string; status: PerfumeStatusFilter; series: string };
 
-type Props = Filters & { seriesOptions: { id: string; name: string }[] };
+type Props = Filters & {
+  /** The order of the list, kept while the filters change. */
+  sort: string | undefined;
+  seriesOptions: { id: string; name: string }[];
+};
 
 const ANY = "any";
 
 /** Search and filters for the perfume list. They live in the address, so a list can be shared. */
-export function PerfumeFilters({ q, status, series, seriesOptions }: Props) {
+export function PerfumeFilters({ q, status, series, sort, seriesOptions }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -32,6 +36,7 @@ export function PerfumeFilters({ q, status, series, seriesOptions }: Props) {
           q: filters.q.trim() || undefined,
           status: filters.status === "active" ? undefined : filters.status,
           series: filters.series || undefined,
+          sort,
         }),
       );
     });

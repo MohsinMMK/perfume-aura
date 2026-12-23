@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import { db } from "./client";
 import { DomainError } from "./domain-errors";
 import { applyMovementInTransaction } from "./inventory";
@@ -18,6 +18,7 @@ import {
   productSeries,
   productVariants,
   seriesSizes,
+  stockMovements,
   supplyItems,
   supplyMovements,
 } from "./schema";
@@ -614,10 +615,10 @@ export async function adjustSupply(input: {
   return recordSupplyMovement({ ...input, type: "adjust" });
 }
 
-// ── Making bottles at sale ──────────────────────────────────────────────────
+// ── Making bottles ──────────────────────────────────────────────────────────
 
 export type MakeBottlesLine = {
-  /** The invoice line the bottles are made for. */
+  /** The invoice line the bottles are made for, or the save key when none is. */
   lineId: string;
   variantId: string;
   quantity: number;
@@ -647,6 +648,27 @@ type FillPlan = {
   boxSupplyId: string | null;
 };
 
+async function loadFillVariants(tx: DbTransaction, lines: readonly MakeBottlesLine[]) {
+  const variantIds = [...new Set(lines.map((line) => line.variantId))].sort();
+  if (variantIds.length === 0) return new Map<string, never>();
+  const variants = await tx
+    .select({
+      id: productVariants.id,
+      productId: productVariants.productId,
+      sizeMl: productVariants.sizeMl,
+      status: productVariants.status,
+      quantityOnHand: productVariants.quantityOnHand,
+      qtyReserved: productVariants.qtyReserved,
+      productName: products.name,
+      productStatus: products.status,
+      seriesId: products.seriesId,
+    })
+    .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(inArray(productVariants.id, variantIds));
+  return new Map(variants.map((variant) => [variant.id, variant]));
+}
+
 /**
  * Makes the bottles finished stock cannot cover, just before they are sold:
  * oil at the series share, the shared base for the rest of the bottle, plus
@@ -661,40 +683,16 @@ export async function makeBottlesInTransaction(
   tx: DbTransaction,
   input: MakeBottlesInput,
 ): Promise<MakeBottlesResult> {
-  const result: MakeBottlesResult = {
-    filledBottles: 0,
-    oilConsumedMl: 0,
-    baseConsumedMl: 0,
-  };
-  if (input.lines.length === 0) return result;
-
-  const variantIds = [...new Set(input.lines.map((line) => line.variantId))].sort();
-  const variants = await tx
-    .select({
-      id: productVariants.id,
-      productId: productVariants.productId,
-      sku: productVariants.sku,
-      sizeMl: productVariants.sizeMl,
-      status: productVariants.status,
-      quantityOnHand: productVariants.quantityOnHand,
-      qtyReserved: productVariants.qtyReserved,
-      productName: products.name,
-      productStatus: products.status,
-      seriesId: products.seriesId,
-    })
-    .from(productVariants)
-    .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(inArray(productVariants.id, variantIds));
-  const variantsById = new Map(variants.map((variant) => [variant.id, variant]));
+  const variantsById = await loadFillVariants(tx, input.lines);
 
   // Finished stock is used first; a variant on several lines shares it.
   const finishedLeft = new Map(
-    variants.map((variant) => [
+    [...variantsById.values()].map((variant) => [
       variant.id,
       availableQuantity(variant.quantityOnHand, variant.qtyReserved),
     ]),
   );
-  const shortfalls: Array<{ line: MakeBottlesLine; quantity: number }> = [];
+  const shortfalls: MakeBottlesLine[] = [];
   for (const line of input.lines) {
     const variant = variantsById.get(line.variantId);
     if (!variant) {
@@ -704,14 +702,47 @@ export async function makeBottlesInTransaction(
     const fromStock = Math.min(finished, line.quantity);
     finishedLeft.set(variant.id, finished - fromStock);
     if (line.quantity > fromStock) {
-      shortfalls.push({ line, quantity: line.quantity - fromStock });
+      shortfalls.push({ ...line, quantity: line.quantity - fromStock });
     }
   }
-  if (shortfalls.length === 0) return result;
+  return fillBottlesInTransaction(tx, {
+    ...input,
+    lines: shortfalls,
+    stockRefType: "fill",
+    note: "Made at sale",
+  });
+}
+
+type FillBottlesInput = {
+  lines: readonly MakeBottlesLine[];
+  /** What the oil and supplies were used for. */
+  refType: "invoice" | "bottle_fill";
+  refId: string;
+  /** What the new bottles say they are. */
+  stockRefType: "fill" | "bottle_fill";
+  note?: string;
+  userId?: string | null;
+};
+
+/**
+ * Takes the oil, base and packaging for every bottle asked for, and adds the
+ * bottles to finished stock. Lock order as in `makeBottlesInTransaction`.
+ */
+async function fillBottlesInTransaction(
+  tx: DbTransaction,
+  input: FillBottlesInput,
+): Promise<MakeBottlesResult> {
+  const result: MakeBottlesResult = {
+    filledBottles: 0,
+    oilConsumedMl: 0,
+    baseConsumedMl: 0,
+  };
+  if (input.lines.length === 0) return result;
+  const variantsById = await loadFillVariants(tx, input.lines);
 
   const seriesIds = [
     ...new Set(
-      shortfalls.flatMap(({ line }) => {
+      input.lines.flatMap((line) => {
         const seriesId = variantsById.get(line.variantId)?.seriesId;
         return seriesId ? [seriesId] : [];
       }),
@@ -737,7 +768,8 @@ export async function makeBottlesInTransaction(
     : [];
 
   const plans: FillPlan[] = [];
-  for (const { line, quantity } of shortfalls) {
+  for (const line of input.lines) {
+    const { quantity } = line;
     const variant = variantsById.get(line.variantId);
     if (!variant) {
       throw new DomainError("NOT_FOUND", "One or more products were not found");
@@ -893,7 +925,7 @@ export async function makeBottlesInTransaction(
       .where(and(eq(supplyItems.id, supply.id), eq(supplyItems.version, supply.version)))
       .returning({ id: supplyItems.id });
     if (updated.length !== 1) {
-      throw new DomainError("CONFLICT", "Supplies changed during the sale. Try again.");
+      throw new DomainError("CONFLICT", "Supplies changed while this was saving. Try again.");
     }
   }
 
@@ -902,9 +934,9 @@ export async function makeBottlesInTransaction(
       variantId: plan.line.variantId,
       type: "receive",
       quantity: plan.quantity,
-      note: `Made at sale`,
+      note: input.note,
       userId: input.userId ?? undefined,
-      refType: "fill",
+      refType: input.stockRefType,
       refId: input.refId,
       idempotencyKey: `fill:${input.refType}:${input.refId}:${plan.line.lineId}`,
     });
@@ -912,6 +944,89 @@ export async function makeBottlesInTransaction(
     result.baseConsumedMl += plan.baseMl;
   }
   return result;
+}
+
+/**
+ * Fills bottles before anyone buys them: takes the oil, base and packaging and
+ * adds the bottles to finished stock. The same key never fills twice.
+ */
+export async function fillBottlesAhead(input: {
+  variantId: string;
+  quantity: number;
+  note?: string;
+  userId?: string | null;
+  idempotencyKey: string;
+}): Promise<{ productId: string; quantityAfter: number; idempotent: boolean }> {
+  assertPositiveInt(input.quantity, "Enter 1 or more, in whole bottles");
+  return runDomainTransaction(async (tx) => {
+    const [found] = await tx
+      .select({ productId: productVariants.productId })
+      .from(productVariants)
+      .where(eq(productVariants.id, input.variantId));
+    if (!found) throw new DomainError("NOT_FOUND", "This size was not found");
+    const { productId } = found;
+    const [product] = await tx
+      .select({ name: products.name, status: products.status, seriesId: products.seriesId })
+      .from(products)
+      .where(eq(products.id, productId))
+      .for("update");
+    const [variant] = await tx
+      .select({ status: productVariants.status, quantityOnHand: productVariants.quantityOnHand })
+      .from(productVariants)
+      .where(eq(productVariants.id, input.variantId))
+      .for("update");
+    if (!product || !variant) throw new DomainError("NOT_FOUND", "This size was not found");
+
+    const refId = input.idempotencyKey;
+    const [saved] = await tx
+      .select({
+        variantId: stockMovements.variantId,
+        quantityDelta: stockMovements.quantityDelta,
+        quantityAfter: stockMovements.quantityAfter,
+        note: stockMovements.note,
+      })
+      .from(stockMovements)
+      .where(eq(stockMovements.idempotencyKey, `fill:bottle_fill:${refId}:${refId}`));
+    if (saved) {
+      if (
+        saved.variantId !== input.variantId ||
+        saved.quantityDelta !== input.quantity ||
+        saved.note !== (input.note ?? null)
+      ) {
+        throw new DomainError(
+          "IDEMPOTENCY_CONFLICT",
+          "The first try was already saved, with other details. Reload the page to check.",
+        );
+      }
+      return { productId, quantityAfter: saved.quantityAfter, idempotent: true };
+    }
+
+    if (product.status !== "active" || variant.status !== "active") {
+      throw new DomainError(
+        "INVALID_STATE",
+        "This perfume or size is archived. Reactivate it first.",
+      );
+    }
+    if (!product.seriesId) {
+      throw new DomainError(
+        "INVALID_STATE",
+        `Put ${product.name} in a series first, so its oil and packaging can be worked out.`,
+      );
+    }
+    await fillBottlesInTransaction(tx, {
+      lines: [{ lineId: refId, variantId: input.variantId, quantity: input.quantity }],
+      refType: "bottle_fill",
+      refId,
+      stockRefType: "bottle_fill",
+      note: input.note,
+      userId: input.userId,
+    });
+    return {
+      productId,
+      quantityAfter: variant.quantityOnHand + input.quantity,
+      idempotent: false,
+    };
+  });
 }
 
 // ── What the shelf can still make ───────────────────────────────────────────
@@ -1042,4 +1157,100 @@ export async function loadVariantCapacity(
     });
   }
   return capacity;
+}
+
+// ── What a bottle costs to make ─────────────────────────────────────────────
+
+export type BottleMaterialCost = {
+  /** What the materials in one bottle cost, or null while a price is missing. */
+  costCents: number | null;
+  /** Materials bought without a price, or never bought, by name. */
+  unpriced: string[];
+};
+
+/**
+ * What the oil, base, bottle and box in one bottle cost, at the average paid
+ * over every purchase with a price. Sizes that cannot be made are left out.
+ */
+export async function loadBottleMaterialCosts(
+  variantIds: readonly string[],
+): Promise<Map<string, BottleMaterialCost>> {
+  const costs = new Map<string, BottleMaterialCost>();
+  if (variantIds.length === 0) return costs;
+  const sizes = await db
+    .select({
+      variantId: productVariants.id,
+      productId: productVariants.productId,
+      sizeMl: productVariants.sizeMl,
+      concentrationPercent: productSeries.oilConcentrationPercent,
+      bottleSupplyId: seriesSizes.bottleSupplyId,
+      boxSupplyId: seriesSizes.boxSupplyId,
+    })
+    .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .innerJoin(productSeries, eq(productSeries.id, products.seriesId))
+    .innerJoin(
+      seriesSizes,
+      and(
+        eq(seriesSizes.seriesId, productSeries.id),
+        eq(seriesSizes.sizeMl, productVariants.sizeMl),
+      ),
+    )
+    .where(inArray(productVariants.id, [...variantIds]));
+  if (sizes.length === 0) return costs;
+
+  const [supplies, supplyPrices, oilPrices] = await Promise.all([
+    db
+      .select({ id: supplyItems.id, name: supplyItems.name, kind: supplyItems.kind, status: supplyItems.status })
+      .from(supplyItems),
+    db
+      .select({
+        supplyId: supplyMovements.supplyId,
+        each: sql<number>`sum(${supplyMovements.totalCostCents})::float8 / sum(${supplyMovements.quantityDelta})`,
+      })
+      .from(supplyMovements)
+      .where(and(eq(supplyMovements.type, "receive"), isNotNull(supplyMovements.totalCostCents)))
+      .groupBy(supplyMovements.supplyId),
+    db
+      .select({
+        productId: oilLots.productId,
+        eachMl: sql<number>`sum(${oilLots.totalCostCents})::float8 / sum(${oilLots.receivedQuantityMl})`,
+      })
+      .from(oilLots)
+      .where(
+        and(
+          inArray(oilLots.productId, [...new Set(sizes.map((size) => size.productId))]),
+          isNotNull(oilLots.totalCostCents),
+        ),
+      )
+      .groupBy(oilLots.productId),
+  ]);
+  const supplyById = new Map(supplies.map((supply) => [supply.id, supply]));
+  const base = supplies.find((supply) => supply.kind === "base" && supply.status === "active");
+  const supplyPrice = new Map(supplyPrices.map((row) => [row.supplyId, Number(row.each)]));
+  const oilPrice = new Map(oilPrices.map((row) => [row.productId, Number(row.eachMl)]));
+
+  for (const size of sizes) {
+    if (!size.bottleSupplyId) continue;
+    const recipe = recipeForBottles(size.sizeMl, 1, size.concentrationPercent);
+    const parts = [{ name: "Oil", quantity: recipe.oilMl, each: oilPrice.get(size.productId) }];
+    if (recipe.baseMl > 0) {
+      parts.push({
+        name: base?.name ?? "Base mixture",
+        quantity: recipe.baseMl,
+        each: base && supplyPrice.get(base.id),
+      });
+    }
+    for (const supplyId of [size.bottleSupplyId, size.boxSupplyId]) {
+      const supply = supplyId ? supplyById.get(supplyId) : undefined;
+      if (supply) parts.push({ name: supply.name, quantity: 1, each: supplyPrice.get(supply.id) });
+    }
+    const unpriced = parts.filter((part) => part.each === undefined).map((part) => part.name);
+    const total = parts.reduce((sum, part) => sum + part.quantity * (part.each ?? 0), 0);
+    costs.set(size.variantId, {
+      costCents: unpriced.length > 0 ? null : Math.round(total),
+      unpriced,
+    });
+  }
+  return costs;
 }

@@ -5,8 +5,10 @@ import {
   CustomerPhoneTakenError,
   customers,
   db,
+  DomainError,
   eq,
   findCustomersByPhone,
+  updateCustomer,
   type CustomerPhoneMatch,
 } from "@perfume-aura/db";
 import {
@@ -36,8 +38,10 @@ import {
 } from "@/lib/customer-reads";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { paginationHref, type PaginatedResult } from "@/lib/pagination";
+import { parseSort, type Sort } from "@/lib/table-sort";
 import { savePrivateSearch } from "@/lib/private-search";
 import { logError } from "@/lib/log-error";
+import { readWebsiteBuyers, type WebsiteBuyerRow } from "@/lib/website-buyers";
 
 export type CustomerDetail = CustomerListItem & {
   addressLine: string | null;
@@ -45,15 +49,10 @@ export type CustomerDetail = CustomerListItem & {
   updatedAt: Date;
 };
 
-function emptyToNull(value: string | undefined | null): string | null {
-  if (value === undefined || value === null) return null;
-  const t = value.trim();
-  return t.length === 0 ? null : t;
-}
-
 export async function listCustomers(opts?: {
   search?: string;
   status?: "active" | "archived" | "all";
+  sort?: Sort<"customers">;
   page?: number;
 }): Promise<PaginatedResult<CustomerListRow>> {
   const session = await requireCapability("customers.view");
@@ -63,12 +62,24 @@ export async function listCustomers(opts?: {
   });
 }
 
+/** People who paid on the website; they are not merged with the customers here. */
+export async function listWebsiteBuyers(opts?: {
+  search?: string;
+  sort?: Sort<"websiteBuyers">;
+  page?: number;
+}): Promise<PaginatedResult<WebsiteBuyerRow>> {
+  await requireCapability("customers.view");
+  await requireCapability("commerce.view");
+  return readWebsiteBuyers(opts ?? {});
+}
+
 /** Searches the list without putting a name or phone in the address. */
 export async function searchCustomersAction(formData: FormData): Promise<void> {
   await requireCapability("customers.view");
-  const status = String(formData.get("status") ?? "");
+  const status = ["archived", "all", "website"].find((value) => value === formData.get("status"));
   redirect(paginationHref("/customers", 1, {
-    status: status === "archived" || status === "all" ? status : undefined,
+    status,
+    sort: parseSort(status === "website" ? "websiteBuyers" : "customers", formData.get("sort")),
     search: await savePrivateSearch("customers", formData),
   }));
 }
@@ -165,7 +176,7 @@ export async function createCustomerAction(
 
 export async function updateCustomerAction(
   raw: unknown,
-): Promise<ActionResult> {
+): Promise<NewCustomerResult<undefined>> {
   try {
     await requireCapability("customers.update");
   } catch {
@@ -177,28 +188,19 @@ export async function updateCustomerAction(
     return actionError("Please fix the form errors", zodFieldErrors(parsed.error));
   }
 
+  const { customerId, ...details } = parsed.data;
   try {
-    const updated = await db
-      .update(customers)
-      .set({
-        name: parsed.data.name.trim(),
-        email: emptyToNull(parsed.data.email),
-        phone: emptyToNull(parsed.data.phone),
-        addressLine: emptyToNull(parsed.data.addressLine),
-        city: emptyToNull(parsed.data.city),
-        notes: emptyToNull(parsed.data.notes),
-        updatedAt: new Date(),
-      })
-      .where(eq(customers.id, parsed.data.customerId))
-      .returning({ id: customers.id });
-
-    if (updated.length === 0) return actionError("Customer not found");
+    await updateCustomer(customerId, details);
     revalidatePath("/customers");
-    revalidatePath(`/customers/${parsed.data.customerId}`);
-    return actionOk();
-  } catch (err) {
-    logError("[updateCustomer]", err);
-    return actionError("Could not update customer");
+    revalidatePath(`/customers/${customerId}`);
+    return actionOk(undefined);
+  } catch (error) {
+    if (error instanceof CustomerPhoneTakenError) {
+      return { ok: false, error: error.message, phoneMatches: error.matches };
+    }
+    if (error instanceof DomainError) return actionError(error.message);
+    logError("[updateCustomer]", error);
+    return actionError("Could not save the changes. Try again.");
   }
 }
 

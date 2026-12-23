@@ -6,14 +6,15 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { HStack } from "@astryxdesign/core/HStack";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useFormDialog, useSaveKeys } from "@/components/astryx/form-dialog";
 import { FormField, TextAreaField } from "@/components/form-field";
 import { formatQty } from "@/lib/money";
 import { formNumber } from "@/lib/price-change";
-import { receiveStockAction } from "@/lib/stock";
+import { fillBottlesAction, receiveStockAction } from "@/lib/stock";
 
-/** Adds ready-made bottles of one size. */
+/** Adds ready bottles of one size: filled here, or filled before they came. */
 export function ReceiveStockForm({ variantId }: { variantId: string }) {
   const router = useRouter();
   const showToast = useToast();
@@ -23,7 +24,9 @@ export function ReceiveStockForm({ variantId }: { variantId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const saveKeys = useSaveKeys();
-  const saveName = `add:${variantId}`;
+  const [source, setSource] = useState("fill");
+  const isFilledHere = source === "fill";
+  const saveName = `${source}:${variantId}`;
 
   function setSaving(saving: boolean) {
     setPending(saving);
@@ -44,7 +47,9 @@ export function ReceiveStockForm({ variantId }: { variantId: string }) {
       note: String(form.get("note") ?? "").trim(),
     };
     try {
-      const result = await receiveStockAction(payload);
+      const result = isFilledHere
+        ? await fillBottlesAction(payload)
+        : await receiveStockAction(payload);
       if (!result.ok) {
         setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
@@ -65,6 +70,20 @@ export function ReceiveStockForm({ variantId }: { variantId: string }) {
   return (
     <form onSubmit={onSubmit}>
       <FormLayout>
+        <SegmentedControl
+          label="Where the bottles come from"
+          value={source}
+          onChange={(value) => {
+            setSource(value);
+            setError(null);
+          }}
+          isDisabled={pending}
+          layout="fill"
+          size="lg"
+        >
+          <SegmentedControlItem value="fill" label="Filled here" />
+          <SegmentedControlItem value="ready" label="Already filled" />
+        </SegmentedControl>
         <FormField
           label="Bottles to add"
           name="quantity"
@@ -73,7 +92,11 @@ export function ReceiveStockForm({ variantId }: { variantId: string }) {
           required
           min={1}
           step={1}
-          hint="Filled bottles ready to sell. Oil and packaging are not taken off for these."
+          hint={
+            isFilledHere
+              ? "The oil, base, bottles and boxes they use come off your stock."
+              : "Nothing else changes: oil and packaging are not taken off for these."
+          }
           error={fieldErrors.quantity?.[0]}
           inputClassName="min-h-11"
         />

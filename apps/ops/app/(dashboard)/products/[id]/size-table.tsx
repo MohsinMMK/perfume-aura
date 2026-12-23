@@ -19,6 +19,7 @@ import { CanMake } from "@/components/stock/can-make";
 import { bottleStatus } from "@/lib/bottle-status";
 import { formatInr, formatQty } from "@/lib/money";
 import type { VariantCapacityRow } from "@/lib/production";
+import type { BottleMaterialCost } from "@perfume-aura/db";
 import type { ProductDetail, VariantRow } from "@/lib/products";
 
 export type SizeAccess = { canAdd: boolean; canCorrect: boolean; canManage: boolean };
@@ -26,10 +27,12 @@ export type SizeAccess = { canAdd: boolean; canCorrect: boolean; canManage: bool
 type Props = {
   product: ProductDetail;
   capacity: Record<string, VariantCapacityRow>;
+  /** Empty for people who may not see cost. */
+  materialCosts: Record<string, BottleMaterialCost>;
   access: SizeAccess;
 };
 
-export function SizeTable({ product, capacity, access }: Props) {
+export function SizeTable({ product, capacity, materialCosts, access }: Props) {
   const isActive = product.status === "active";
   // Held and free only say something while a website checkout holds a bottle.
   const hasHeld = product.variants.some((size) => size.qtyReserved > 0);
@@ -91,7 +94,7 @@ export function SizeTable({ product, capacity, access }: Props) {
                 <TableRow isHeaderRow>
                   <TableHeaderCell className="min-w-32">Size</TableHeaderCell>
                   {access.canManage ? (
-                    <TableHeaderCell className="w-28 text-right">Price</TableHeaderCell>
+                    <TableHeaderCell className="w-44 text-right">Price</TableHeaderCell>
                   ) : null}
                   <TableHeaderCell className="w-24 text-right">On hand</TableHeaderCell>
                   {hasHeld ? (
@@ -130,6 +133,7 @@ export function SizeTable({ product, capacity, access }: Props) {
                               Costs {formatInr(size.costCents)}
                             </Text>
                           ) : null}
+                          <MaterialCost cost={materialCosts[size.id]} />
                         </VStack>
                       </TableCell>
                     ) : null}
@@ -181,6 +185,7 @@ export function SizeTable({ product, capacity, access }: Props) {
                       <Text size="sm" color="secondary" hasTabularNumbers>
                         {sizeFacts(size, capacity[size.id])}
                       </Text>
+                      <MaterialCost cost={materialCosts[size.id]} />
                       <StatusText status={statusOf(size)} />
                       <Text size="sm" color="secondary">
                         {size.sku}
@@ -194,6 +199,18 @@ export function SizeTable({ product, capacity, access }: Props) {
         </>
       )}
     </SectionCard>
+  );
+}
+
+/** What the purchases say one bottle costs, next to the cost typed for it. */
+function MaterialCost({ cost }: { cost: BottleMaterialCost | undefined }) {
+  if (!cost) return null;
+  return (
+    <Text size="sm" color="secondary" hasTabularNumbers>
+      {cost.costCents === null
+        ? `Materials: no price for ${cost.unpriced.join(", ")}`
+        : `Materials ${formatInr(cost.costCents)}`}
+    </Text>
   );
 }
 

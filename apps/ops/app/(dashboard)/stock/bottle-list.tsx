@@ -16,6 +16,7 @@ import { SectionCard } from "@/components/astryx/section-card";
 import { StatusText } from "@/components/astryx/status-text";
 import { FilterTabs } from "@/components/navigation/filter-tabs";
 import { ListSearch } from "@/components/navigation/list-search";
+import { SortHeader, type SortLinks } from "@/components/navigation/sort-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import { CanMake } from "@/components/stock/can-make";
 import { BottleRowActions } from "@/components/stock/variant-stock-dialogs";
@@ -49,12 +50,13 @@ type Props = {
   capacity: Record<string, VariantCapacityRow>;
   show: BottleFilter;
   q: string;
+  sort: string | undefined;
   /** Held and free only say something while a website checkout holds a bottle. */
   hasHeld: boolean;
   access: RowAccess;
 };
 
-export function BottleList({ result, capacity, show, q, hasHeld, access }: Props) {
+export function BottleList({ result, capacity, show, q, sort, hasHeld, access }: Props) {
   const showParam = show === "all" ? undefined : show;
   const search = q || undefined;
   const parts = { rows: result.items, capacity, hasHeld, access };
@@ -73,6 +75,7 @@ export function BottleList({ result, capacity, show, q, hasHeld, access }: Props
             href: paginationHref(PATH, 1, {
               show: value === "all" ? undefined : value,
               q: search,
+              sort,
             }),
           }))}
         />
@@ -80,14 +83,14 @@ export function BottleList({ result, capacity, show, q, hasHeld, access }: Props
           pathname={PATH}
           label="Search by perfume"
           value={q}
-          filters={{ show: showParam }}
+          filters={{ show: showParam, sort }}
         />
       </VStack>
       {result.items.length === 0 ? (
         <NothingFound show={show} q={q} />
       ) : (
         <>
-          <BottleTable {...parts} />
+          <BottleTable {...parts} links={{ pathname: PATH, search: { show: showParam, q: search }, sort }} />
           <BottleCards {...parts} />
         </>
       )}
@@ -96,7 +99,7 @@ export function BottleList({ result, capacity, show, q, hasHeld, access }: Props
         page={result.page}
         totalPages={result.totalPages}
         total={result.total}
-        search={{ show: showParam, q: search }}
+        search={{ show: showParam, q: search, sort }}
       />
     </SectionCard>
   );
@@ -128,16 +131,22 @@ type RowsProps = {
   access: RowAccess;
 };
 
-function BottleTable({ rows, capacity, hasHeld, access }: RowsProps) {
+function BottleTable({ rows, capacity, hasHeld, access, links }: RowsProps & { links: SortLinks }) {
   const hasActions = access.canAdd || access.canCorrect;
   return (
     <div className="hidden md:block">
       <Table hasHover>
         <TableHeader>
           <TableRow isHeaderRow>
-            <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
-            <TableHeaderCell className="w-20 text-right">Size</TableHeaderCell>
-            <TableHeaderCell className="w-24 text-right">On hand</TableHeaderCell>
+            <SortHeader links={links} sortKey="name" className="min-w-40">
+              Perfume
+            </SortHeader>
+            <SortHeader links={links} sortKey="size" className="w-24 text-right">
+              Size
+            </SortHeader>
+            <SortHeader links={links} sortKey="stock" first="descending" className="w-28 text-right">
+              On hand
+            </SortHeader>
             {hasHeld ? (
               <>
                 <TableHeaderCell className="w-20 text-right">Held</TableHeaderCell>
@@ -145,7 +154,9 @@ function BottleTable({ rows, capacity, hasHeld, access }: RowsProps) {
               </>
             ) : null}
             <TableHeaderCell className="w-44 text-right">Can make</TableHeaderCell>
-            <TableHeaderCell className="w-32 text-right">Sold in 30 days</TableHeaderCell>
+            <SortHeader links={links} sortKey="sold" first="descending" className="w-36 text-right">
+              Sold in 30 days
+            </SortHeader>
             <TableHeaderCell className="w-40">Status</TableHeaderCell>
             {hasActions ? (
               <TableHeaderCell className="w-40 text-right">

@@ -16,6 +16,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { StatusText } from "@/components/astryx/status-text";
 import { CatalogEmptyState, DbUnavailableState } from "@/components/db-empty-state";
+import { SortHeader, type SortLinks } from "@/components/navigation/sort-header";
 import { PageHeader } from "@/components/page-header";
 import { PaginationNav } from "@/components/pagination-nav";
 import {
@@ -30,11 +31,12 @@ import { listActiveSeriesOptions } from "@/lib/production";
 import { listProducts, type ProductListItem } from "@/lib/products";
 import { requireCapability } from "@/lib/session";
 import { statusWord } from "@/lib/status-words";
+import { parseSort } from "@/lib/table-sort";
 import { formatVolume } from "@/lib/volume";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = { q?: string; status?: string; series?: string; page?: string };
+type SearchParams = { q?: string; status?: string; series?: string; sort?: string; page?: string };
 
 function parseStatus(raw: string | undefined): PerfumeStatusFilter {
   return raw === "archived" || raw === "all" ? raw : "active";
@@ -50,6 +52,7 @@ export default async function PerfumesPage({
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   const status = parseStatus(params.status);
+  const sort = parseSort("perfumes", params.sort);
 
   const loaded = await safeDbQuery(async () => {
     const seriesOptions = await listActiveSeriesOptions();
@@ -58,20 +61,21 @@ export default async function PerfumesPage({
       params.series === "none" || seriesOptions.some(({ id }) => id === params.series)
         ? (params.series ?? "")
         : "";
-    const result = await listProducts({ q, status, series, page: parsePage(params.page) });
+    const result = await listProducts({ q, status, series, sort, page: parsePage(params.page) });
     return { seriesOptions, series, result };
   });
-  const search = {
+  const filters = {
     q: q || undefined,
     status: status === "active" ? undefined : status,
     series: loaded.data?.series || undefined,
   };
+  const search = { ...filters, sort };
   if (loaded.data) {
     const { page, totalPages, total } = loaded.data.result;
     const lastPage = canonicalPage(page, totalPages, total);
     if (lastPage) redirect(paginationHref("/products", lastPage, search));
   }
-  const hasFilters = Object.values(search).some(Boolean);
+  const hasFilters = Object.values(filters).some(Boolean);
 
   return (
     <VStack gap={6} className="mx-auto w-full max-w-6xl">
@@ -93,11 +97,15 @@ export default async function PerfumesPage({
             q={q}
             status={status}
             series={loaded.data.series}
+            sort={sort}
             seriesOptions={loaded.data.seriesOptions}
           />
           {loaded.data.result.items.length > 0 ? (
             <Card padding={0} className="overflow-hidden">
-              <PerfumeTable rows={loaded.data.result.items} />
+              <PerfumeTable
+                rows={loaded.data.result.items}
+                links={{ pathname: "/products", search: filters, sort }}
+              />
               <PerfumeList rows={loaded.data.result.items} />
               <PaginationNav
                 pathname="/products"
@@ -126,16 +134,22 @@ export default async function PerfumesPage({
   );
 }
 
-function PerfumeTable({ rows }: { rows: ProductListItem[] }) {
+function PerfumeTable({ rows, links }: { rows: ProductListItem[]; links: SortLinks }) {
   return (
     <div className="hidden md:block">
       <Table hasHover>
         <TableHeader>
           <TableRow isHeaderRow>
-            <TableHeaderCell className="min-w-40">Perfume</TableHeaderCell>
+            <SortHeader links={links} sortKey="name" className="min-w-40">
+              Perfume
+            </SortHeader>
             <TableHeaderCell className="min-w-52">Sizes and prices</TableHeaderCell>
-            <TableHeaderCell className="w-28 text-right">Oil left</TableHeaderCell>
-            <TableHeaderCell className="w-32 text-right">Ready bottles</TableHeaderCell>
+            <SortHeader links={links} sortKey="oil" first="descending" className="w-28 text-right">
+              Oil left
+            </SortHeader>
+            <SortHeader links={links} sortKey="ready" first="descending" className="w-36 text-right">
+              Ready bottles
+            </SortHeader>
             <TableHeaderCell className="w-28">On website</TableHeaderCell>
             <TableHeaderCell className="w-28">Status</TableHeaderCell>
           </TableRow>

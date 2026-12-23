@@ -14,6 +14,7 @@ import {
   eq,
   ilike,
   isNull,
+  oilLots,
   or,
   postgresSqlState,
   products,
@@ -64,6 +65,8 @@ import {
   parsePage,
   type PaginatedResult,
 } from "@/lib/pagination";
+import { sortOrder } from "@/lib/sort-order";
+import type { Sort } from "@/lib/table-sort";
 import { lowBottle } from "@/lib/low-stock";
 import { shortId, slugify } from "@/lib/slug";
 import { logError } from "@/lib/log-error";
@@ -131,6 +134,7 @@ export type ListProductsFilter = {
   status?: "active" | "archived" | "all";
   /** A series id, or "none" for perfumes outside every series. */
   series?: string;
+  sort?: Sort<"perfumes">;
   page?: number;
   pageSize?: number;
 };
@@ -175,7 +179,24 @@ export async function listProducts(
       .from(products)
       .leftJoin(productSeries, eq(productSeries.id, products.seriesId))
       .where(where)
-      .orderBy(asc(products.name), desc(products.id))
+      .orderBy(
+        ...sortOrder(filter.sort, {
+          name: products.name,
+          // Without a series the oil column is empty, so it goes last.
+          oil: sql`case when ${products.seriesId} is not null then (
+            select coalesce(sum(${oilLots.remainingQuantityMl}), 0)
+            from ${oilLots} where ${oilLots.productId} = ${products.id}
+          ) end`,
+          ready: sql`(
+            select coalesce(sum(${productVariants.quantityOnHand}), 0)
+            from ${productVariants}
+            where ${productVariants.productId} = ${products.id}
+              and ${productVariants.status} = 'active'
+          )`,
+        }),
+        asc(products.name),
+        desc(products.id),
+      )
       .limit(pageSize)
       .offset(pageOffset(page, pageSize)),
     db.select({ total: count(products.id) }).from(products).where(where),

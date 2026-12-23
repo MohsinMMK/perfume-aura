@@ -25,7 +25,7 @@ const change = (ml: number) => `${ml > 0 ? "+" : ""}${formatVolume(ml)}`;
 function WhatHappened({ row }: { row: OilHistoryRow }) {
   return (
     <VStack gap={0.5}>
-      <StatusText status={statusWord("movement", row.type)} />
+      <StatusText status={statusWord("movement", row.isFillAhead ? "used" : row.type)} />
       {row.type === "adjust" && row.note ? (
         <Text size="sm" color="secondary">
           {row.note}

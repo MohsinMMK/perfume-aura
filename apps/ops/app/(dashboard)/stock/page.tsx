@@ -21,6 +21,7 @@ import {
 import { listVariantCapacity } from "@/lib/production";
 import { requireCapability } from "@/lib/session";
 import { statusWord } from "@/lib/status-words";
+import { parseSort } from "@/lib/table-sort";
 import {
   getBottleTotals,
   listBottleHistory,
@@ -32,7 +33,7 @@ import { BottleList } from "./bottle-list";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = { view?: string; show?: string; q?: string; page?: string };
+type SearchParams = { view?: string; show?: string; q?: string; sort?: string; page?: string };
 
 function parseShow(raw: string | undefined): BottleFilter {
   return raw === "in" || raw === "low" ? raw : "all";
@@ -44,7 +45,7 @@ async function loadView(params: SearchParams, show: BottleFilter, q: string) {
   if (params.view === "history") {
     return { view: "history" as const, result: await listBottleHistory({ page }) };
   }
-  const result = await listBottles({ q, show, page });
+  const result = await listBottles({ q, show, sort: parseSort("bottles", params.sort), page });
   const capacity = await listVariantCapacity(result.items.map((row) => row.variantId));
   return { view: "bottles" as const, result, capacity };
 }
@@ -80,6 +81,7 @@ export default async function BottlesPage({
         view: params.view,
         show: params.show,
         q: q || undefined,
+        sort: params.sort,
       }),
     );
   }
@@ -111,6 +113,7 @@ export default async function BottlesPage({
           capacity={shown.capacity}
           show={show}
           q={q}
+          sort={parseSort("bottles", params.sort)}
           hasHeld={totals.held > 0}
           access={{
             canAdd: hasOpsCapability(role, "stock.receive"),
@@ -174,7 +177,7 @@ function BottleHistory({
         what:
           row.refType === "fill"
             ? { label: "Made for a sale", tone: "neutral" }
-            : statusWord("movement", row.type),
+            : statusWord("movement", row.refType === "bottle_fill" ? "filled" : row.type),
         // Sales write their own note; the link already says it.
         detail: row.source ? null : row.note,
         change: signedQty(row.quantityDelta),

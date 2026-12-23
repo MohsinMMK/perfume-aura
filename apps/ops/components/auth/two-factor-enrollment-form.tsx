@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -14,6 +15,15 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useNativeConstraints } from "@/components/auth/native-input-constraints";
 import { authClient } from "@/lib/auth-client";
 
+/** Loaded only once setup starts; the page itself does not need it. */
+const AuthenticatorQrCode = dynamic(
+  () =>
+    import("@/components/auth/authenticator-qr-code").then(
+      (module) => module.AuthenticatorQrCode,
+    ),
+  { ssr: false, loading: () => <div className="size-48" /> },
+);
+
 type EnrollmentState = {
   backupCodes: string[];
   totpURI: string;
@@ -21,6 +31,12 @@ type EnrollmentState = {
 
 function errorMessage(error: { message?: string } | null): string {
   return error?.message || "That did not work. Check what you typed and try again.";
+}
+
+/** The key inside the setup link, in groups of four so it can be typed. */
+function setupKey(totpURI: string): string {
+  const secret = new URL(totpURI).searchParams.get("secret") ?? "";
+  return secret.match(/.{1,4}/g)?.join(" ") ?? "";
 }
 
 /**
@@ -119,16 +135,19 @@ export function TwoFactorEnrollmentForm({
               <VStack gap={1}>
                 <Heading level={3}>1. Add this account to your phone app</Heading>
                 <Text as="p" color="secondary">
-                  Install an authenticator app on your phone, such as Google
-                  Authenticator. In it, add an account by typing a setup key.
-                  The key is the letters and numbers below between
-                  “secret=” and the next “&”. It shows only while this page is
-                  open.
+                  Install an authenticator app, such as Google Authenticator, and
+                  scan this code with it. It shows only while this page is open.
                 </Text>
               </VStack>
-              <code className="block overflow-x-auto rounded-md border border-border bg-surface p-3 font-mono text-xs text-primary">
-                {enrollment.totpURI}
-              </code>
+              <AuthenticatorQrCode uri={enrollment.totpURI} />
+              <VStack gap={1}>
+                <Text as="p" color="secondary">
+                  Cannot scan it? Type this setup key in the app instead.
+                </Text>
+                <code className="block select-all break-words rounded-md border border-border bg-surface p-3 font-mono text-sm text-primary">
+                  {setupKey(enrollment.totpURI)}
+                </code>
+              </VStack>
             </VStack>
           </Card>
 

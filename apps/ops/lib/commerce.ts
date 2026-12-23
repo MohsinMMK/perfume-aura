@@ -130,6 +130,7 @@ import { cleanSearch } from "@/lib/commerce-search";
 import { savePrivateSearch } from "@/lib/private-search";
 import { hasOpsCapability } from "@/lib/ops-access";
 import { paginationHref, parsePage, type PaginatedResult } from "@/lib/pagination";
+import { parseSort } from "@/lib/table-sort";
 import {
   SERVICEABILITY_IMPORT_ERROR_LIMIT,
   SERVICEABILITY_IMPORT_MAX_CHARACTERS,
@@ -679,13 +680,14 @@ export async function updateCatalogPublicationAction(
 export type { CommerceOrderRow } from "@/lib/commerce-order-list";
 
 export async function listCommerceOrders(
-  filters: Readonly<{ stage?: string; payment?: string; search?: string; page?: string }> = {},
+  filters: Readonly<{ stage?: string; payment?: string; search?: string; sort?: string; page?: string }> = {},
 ): Promise<PaginatedResult<CommerceOrderRow>> {
   const session = await requireCapability("commerce.view");
   return readCommerceOrders({
     stage: parseOrderStage(filters.stage),
     payment: parseOrderPaymentFilter(filters.payment),
     search: filters.search,
+    sort: parseSort("orders", filters.sort),
     page: parsePage(filters.page),
     canManagePayments: hasOpsCapability(session.user.role, "commerce.refunds.manage"),
   });
@@ -698,6 +700,7 @@ export async function searchOrdersAction(formData: FormData): Promise<void> {
   redirect(paginationHref("/commerce/orders", 1, {
     stage: parseOrderStage(String(formData.get("stage") ?? "")),
     payment: parseOrderPaymentFilter(String(formData.get("payment") ?? "")),
+    sort: parseSort("orders", formData.get("sort")),
     search,
   }));
 }
