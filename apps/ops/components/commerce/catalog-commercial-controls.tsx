@@ -136,8 +136,8 @@ export function ProductPhotoForm({ productId, currentPath, currentAltText }: Rea
   const [preparing, setPreparing] = useState(false);
   const form = useDialogForm({
     action: (formData) => {
-      if (!photo) return setProductPhotoAction(formData);
-      formData.set("photo", photo.blob);
+      if (!photo && formData.get("path")) return setProductPhotoAction(formData);
+      if (photo) formData.set("photo", photo.blob);
       return uploadProductPhotoAction(formData);
     },
     successMessage: "Photo saved. Now approve it.",
@@ -172,7 +172,6 @@ export function ProductPhotoForm({ productId, currentPath, currentAltText }: Rea
           value={file}
           onChange={(next) => void onFile(next)}
           isDisabled={preparing || form.pending}
-          isOptional
           width="100%"
           {...(photoError ? { status: { type: "error" as const, message: photoError } } : {})}
         />
@@ -185,7 +184,6 @@ export function ProductPhotoForm({ productId, currentPath, currentAltText }: Rea
             label="Or the address of a photo already on the website"
             name="path"
             placeholder="/images/azure-tides-50ml.webp"
-            required
             defaultValue={currentPath?.startsWith(UPLOADED_PHOTO_PREFIX) ? "" : currentPath ?? ""}
             error={form.fieldError("path")}
           />
