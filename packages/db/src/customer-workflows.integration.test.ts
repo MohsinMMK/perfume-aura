@@ -134,6 +134,44 @@ describe("saving a new customer", { concurrency: false }, () => {
     assert.equal((await saved()).phone, null);
   });
 
+  it("refuses an edit from a form opened before someone else saved", async () => {
+    const id = await api.createCustomer({ name: "Two editors" });
+    const read = async () =>
+      (await db.select().from(customers).where(eq(customers.id, id)))[0]!;
+    const opened = (await read()).updatedAt.toISOString();
+    await api.updateCustomer(id, { name: "Two editors", city: "Pune", expectedUpdatedAt: opened });
+    await assert.rejects(
+      api.updateCustomer(id, { name: "Two editors", city: "Delhi", expectedUpdatedAt: opened }),
+      /Someone else changed this customer/,
+    );
+    assert.equal((await read()).city, "Pune");
+  });
+
+  it("brings an archived customer back, unless someone else now has the number", async () => {
+    const phone = newNumber();
+    const archived = async (name: string) => {
+      const id = await api.createCustomer({ name, phone });
+      await db.update(customers).set({ status: "archived" }).where(eq(customers.id, id));
+      return id;
+    };
+    const statusOf = async (id: string) =>
+      (await db.select({ status: customers.status }).from(customers).where(eq(customers.id, id)))[0]?.status;
+
+    const back = await archived("Came back");
+    const old = await archived("Older record");
+    await api.restoreCustomer(back);
+    assert.equal(await statusOf(back), "active");
+    await api.restoreCustomer(back);
+
+    await assert.rejects(
+      api.restoreCustomer(old),
+      (error: unknown) =>
+        error instanceof api.CustomerPhoneTakenError && error.matches[0]?.id === back,
+    );
+    assert.equal(await statusOf(old), "archived");
+    await assert.rejects(api.restoreCustomer(randomUUID()), /Customer not found/);
+  });
+
   it("refuses to edit a customer who does not exist", async () => {
     await assert.rejects(
       api.updateCustomer(randomUUID(), { name: "Nobody" }),

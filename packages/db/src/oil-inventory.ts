@@ -89,7 +89,7 @@ async function lockProduct(
     .for("update")
     .limit(1);
   if (!product) {
-    throw new OilInventoryError("NOT_FOUND", "Product not found");
+    throw new OilInventoryError("NOT_FOUND", "Perfume not found");
   }
   return product;
 }
@@ -158,7 +158,7 @@ export async function receiveOilLotInTransaction(
 
   const product = await lockProduct(tx, input.productId);
   if (product.status !== "active") {
-    throw new OilInventoryError("INVALID_STATE", "Product not found or inactive");
+    throw new OilInventoryError("INVALID_STATE", "This perfume is not in use any more. Reload the page and choose another.");
   }
 
   const [lot] = await tx
@@ -250,7 +250,7 @@ export async function consumeOilInTransaction(
     .orderBy(asc(products.id))
     .for("update");
   if (lockedProducts.length !== productIds.length) {
-    throw new OilInventoryError("NOT_FOUND", "One or more oil products no longer exist");
+    throw new OilInventoryError("NOT_FOUND", "One of these perfumes was not found. Reload the page.");
   }
 
   const prefix = `${input.idempotencyPrefix}:`;
@@ -329,7 +329,7 @@ export async function consumeOilInTransaction(
         productId;
       throw new OilInventoryError(
         "INSUFFICIENT_OIL",
-        `Insufficient oil for ${productName}: available ${availableMl} ml, needed ${remainingNeed} ml`,
+        `Not enough oil for ${productName}: ${availableMl} ml free, ${remainingNeed} ml needed`,
       );
     }
     for (const lot of availableLots) {

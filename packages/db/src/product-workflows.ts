@@ -186,7 +186,7 @@ export async function createProductVariant(
         .for("update")
         .limit(1);
 
-      if (!product) throw new DomainError("NOT_FOUND", "Product not found");
+      if (!product) throw new DomainError("NOT_FOUND", "Perfume not found");
       if (product.status !== "active") {
         throw new DomainError(
           "INVALID_STATE",
@@ -240,7 +240,7 @@ export async function updateProduct(
       .for("update")
       .limit(1);
 
-    if (!product) throw new DomainError("NOT_FOUND", "Product not found");
+    if (!product) throw new DomainError("NOT_FOUND", "Perfume not found");
     assertCurrentProduct(product.updatedAt, input.expectedUpdatedAt);
 
     const updatedAt = new Date();
@@ -272,7 +272,7 @@ export async function updateProductVariant(
         .for("update")
         .limit(1);
 
-      if (!product) throw new DomainError("NOT_FOUND", "Product not found");
+      if (!product) throw new DomainError("NOT_FOUND", "Perfume not found");
 
       const [variant] = await tx
         .select({
@@ -292,7 +292,7 @@ export async function updateProductVariant(
         .for("update")
         .limit(1);
 
-      if (!variant) throw new DomainError("NOT_FOUND", "Variant not found");
+      if (!variant) throw new DomainError("NOT_FOUND", "Size not found");
       assertCurrentVariant(variant.version, input.expectedVersion);
 
       const version = variant.version + 1;
@@ -336,7 +336,7 @@ export async function updateVariantPrice(
       .where(eq(products.id, input.productId))
       .for("update")
       .limit(1);
-    if (!product) throw new DomainError("NOT_FOUND", "Product not found");
+    if (!product) throw new DomainError("NOT_FOUND", "Perfume not found");
 
     const [variant] = await tx
       .select({
@@ -354,7 +354,7 @@ export async function updateVariantPrice(
       )
       .for("update")
       .limit(1);
-    if (!variant) throw new DomainError("NOT_FOUND", "Variant not found");
+    if (!variant) throw new DomainError("NOT_FOUND", "Size not found");
     assertCurrentVariant(variant.version, input.expectedVersion);
 
     const version = variant.version + 1;
@@ -398,7 +398,7 @@ export async function archiveProduct(
       .for("update")
       .limit(1);
 
-    if (!product) throw new DomainError("NOT_FOUND", "Product not found");
+    if (!product) throw new DomainError("NOT_FOUND", "Perfume not found");
     if (options?.expectedUpdatedAt) {
       assertCurrentProduct(product.updatedAt, options.expectedUpdatedAt);
     }
@@ -467,7 +467,7 @@ export async function reactivateProduct(
       .for("update")
       .limit(1);
 
-    if (!product) throw new DomainError("NOT_FOUND", "Product not found");
+    if (!product) throw new DomainError("NOT_FOUND", "Perfume not found");
     assertCurrentProduct(product.updatedAt, input.expectedUpdatedAt);
 
     if (product.status === "active") {
@@ -509,7 +509,7 @@ async function setVariantLifecycleStatus(
       .for("update")
       .limit(1);
 
-    if (!product) throw new DomainError("NOT_FOUND", "Product not found");
+    if (!product) throw new DomainError("NOT_FOUND", "Perfume not found");
     if (nextStatus === "active" && product.status !== "active") {
       throw new DomainError(
         "INVALID_STATE",
@@ -534,7 +534,7 @@ async function setVariantLifecycleStatus(
       .for("update")
       .limit(1);
 
-    if (!variant) throw new DomainError("NOT_FOUND", "Variant not found");
+    if (!variant) throw new DomainError("NOT_FOUND", "Size not found");
     assertCurrentVariant(variant.version, input.expectedVersion);
 
     if (variant.status === nextStatus) {

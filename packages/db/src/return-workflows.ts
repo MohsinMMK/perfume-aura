@@ -30,11 +30,11 @@ export async function receiveInvoiceLineReturn(
   input: ReceiveInvoiceLineReturnInput,
 ): Promise<ReceiveInvoiceLineReturnResult> {
   if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
-    throw new DomainError("INVALID_INPUT", "Return quantity must be a positive integer");
+    throw new DomainError("INVALID_INPUT", "Enter a quantity of 1 or more");
   }
   const reason = input.reason.trim();
   if (!reason) {
-    throw new DomainError("INVALID_INPUT", "Return reason is required");
+    throw new DomainError("INVALID_INPUT", "Say why the bottles came back");
   }
 
   return runDomainTransaction(async (tx) => {
@@ -60,10 +60,10 @@ export async function receiveInvoiceLineReturn(
       .limit(1);
 
     if (!line || !line.variantId) {
-      throw new DomainError("NOT_FOUND", "Invoice product line not found");
+      throw new DomainError("NOT_FOUND", "This item is not on the invoice any more. Reload the page.");
     }
     if (line.invoiceStatus !== "issued" && line.invoiceStatus !== "paid") {
-      throw new DomainError("INVALID_STATE", "Only issued or paid invoices can receive returns");
+      throw new DomainError("INVALID_STATE", "Bottles can come back only on an issued or paid invoice");
     }
 
     const movementNote = `${line.invoiceNumber ?? "Invoice"} · ${line.description} · ${reason}`;
@@ -120,7 +120,7 @@ export async function receiveInvoiceLineReturn(
     if (input.quantity > returnable) {
       throw new DomainError(
         "INVALID_INPUT",
-        `Only ${returnable} fulfilled bottle${returnable === 1 ? " is" : "s are"} available to return`,
+        `Only ${returnable} ${returnable === 1 ? "bottle" : "bottles"} on this item can come back`,
       );
     }
 

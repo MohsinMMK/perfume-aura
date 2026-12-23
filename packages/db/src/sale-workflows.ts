@@ -129,7 +129,7 @@ export async function completeOpsSale(
     throw new DomainError("INVALID_INPUT", "Sale idempotency key is required");
   }
   if (!input.lines.length) {
-    throw new DomainError("INVALID_INPUT", "Add at least one product");
+    throw new DomainError("INVALID_INPUT", "Add at least one bottle");
   }
 
   try {
@@ -144,7 +144,7 @@ export async function completeOpsSale(
       if (variantIds.length !== input.lines.length) {
         throw new DomainError(
           "INVALID_INPUT",
-          "Combine duplicate products into one line",
+          "The same size is listed twice. Put it on one line.",
         );
       }
 
@@ -163,7 +163,7 @@ export async function completeOpsSale(
         .where(inArray(productVariants.id, variantIds))
         .orderBy(asc(productVariants.id));
       if (variantRows.length !== variantIds.length) {
-        throw new DomainError("NOT_FOUND", "One or more products were not found");
+        throw new DomainError("NOT_FOUND", "One of these perfumes was not found. Reload the page and choose again.");
       }
 
       const productIds = [
@@ -180,7 +180,7 @@ export async function completeOpsSale(
         .orderBy(asc(products.id))
         .for("update");
       if (productRows.length !== productIds.length) {
-        throw new DomainError("NOT_FOUND", "One or more products were not found");
+        throw new DomainError("NOT_FOUND", "One of these perfumes was not found. Reload the page and choose again.");
       }
 
       const lockedVariants = await tx
@@ -208,28 +208,35 @@ export async function completeOpsSale(
 
       for (const line of input.lines) {
         if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
-          throw new DomainError("INVALID_INPUT", "Quantity must be a positive integer");
+          throw new DomainError("INVALID_INPUT", "Enter a quantity of 1 or more");
         }
         const variant = variantsById.get(line.variantId);
         if (!variant || variant.status !== "active") {
-          throw new DomainError("INVALID_STATE", "Variant not found or inactive");
+          throw new DomainError("INVALID_STATE", "This size is not in use any more. Reload the page and choose another.");
         }
         const product = productsById.get(variant.productId);
         if (!product || product.status !== "active") {
-          throw new DomainError("INVALID_STATE", "Product not found or inactive");
+          throw new DomainError("INVALID_STATE", "This perfume is not in use any more. Reload the page and choose another.");
         }
         const unitPriceCents =
           line.unitPriceCents === undefined
             ? variant.retailCents
             : line.unitPriceCents;
         if (!Number.isInteger(unitPriceCents) || unitPriceCents < 0) {
-          throw new DomainError("INVALID_INPUT", "Invalid unit price");
+          throw new DomainError("INVALID_INPUT", "Enter a price of ₹0 or more");
+        }
+        // A typed ₹0 is a gift; a size nobody priced must not go out as one.
+        if (line.unitPriceCents === undefined && unitPriceCents === 0) {
+          throw new DomainError(
+            "INVALID_INPUT",
+            `${product.name} ${variant.sizeMl} ml has no price yet. Set a price for this size first.`,
+          );
         }
         const lineTotalCents = line.quantity * unitPriceCents;
         subtotalCents += lineTotalCents;
         preparedLines.push({
           variantId: variant.id,
-          description: `${product.name} · ${variant.sizeMl}ml · ${variant.sku}`,
+          description: `${product.name} · ${variant.sizeMl} ml`,
           quantity: line.quantity,
           unitPriceCents,
           lineTotalCents,
@@ -291,7 +298,7 @@ export async function completeOpsSale(
         .where(and(eq(invoices.id, invoice.id), eq(invoices.status, "draft")))
         .returning({ id: invoices.id });
       if (!issued) {
-        throw new DomainError("CONFLICT", "Invoice state changed while issuing");
+        throw new DomainError("CONFLICT", "This invoice changed while it was being saved. Reload the page and check it.");
       }
 
       let amountPaidCents = 0;
@@ -300,12 +307,12 @@ export async function completeOpsSale(
           !Number.isInteger(input.payment.amountCents) ||
           input.payment.amountCents <= 0
         ) {
-          throw new DomainError("INVALID_INPUT", "Payment amount must be positive");
+          throw new DomainError("INVALID_INPUT", "Enter an amount more than ₹0");
         }
         if (input.payment.amountCents > subtotalCents) {
           throw new DomainError(
             "OVERPAYMENT",
-            "Payment exceeds the sale total",
+            "This is more than the sale total",
           );
         }
         const paymentNumber = await allocateDocumentNumberInTransaction(
@@ -363,7 +370,7 @@ export async function completeOpsSale(
 
       for (const line of insertedLines) {
         if (!line.variantId) {
-          throw new DomainError("INVALID_STATE", "Sale lines must be stocked products");
+          throw new DomainError("INVALID_STATE", "Only bottles can be sold here");
         }
         await applyMovementInTransaction(tx, {
           variantId: line.variantId,

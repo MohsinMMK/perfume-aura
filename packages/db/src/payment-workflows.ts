@@ -187,7 +187,7 @@ async function recordPaymentAgainstLockedInvoice(
     );
   }
   if (invoice.status === "void") {
-    throw new DomainError("INVALID_STATE", "Cannot pay a void invoice");
+    throw new DomainError("INVALID_STATE", "This invoice is cancelled, so it cannot be paid");
   }
 
   const alreadyPaidCents = sumPayments(lockedPayments);
@@ -205,13 +205,13 @@ async function recordPaymentAgainstLockedInvoice(
   if (!Number.isInteger(effectiveAmount) || effectiveAmount <= 0) {
     throw new DomainError(
       "INVALID_INPUT",
-      "Payment amount must be a positive integer number of cents",
+      "Enter an amount more than ₹0",
     );
   }
   if (effectiveAmount > remainingCents) {
     throw new DomainError(
       "OVERPAYMENT",
-      `Payment exceeds balance. Remaining: INR ${(remainingCents / 100).toFixed(2)}`,
+      `Only ₹${(remainingCents / 100).toFixed(2)} is left to pay`,
     );
   }
 
@@ -272,11 +272,11 @@ function mapPaymentConstraint(error: unknown): never {
     );
   }
   if (constraint === "payments_number_unique") {
-    throw new DomainError("CONFLICT", "Payment number collision", {
+    throw new DomainError("CONFLICT", "The payment was not saved. Try again.", {
       cause: error,
     });
   }
-  throw new DomainError("CONFLICT", "Payment conflicts with existing data", {
+  throw new DomainError("CONFLICT", "The payment was not saved. Reload the page and try again.", {
     cause: error,
   });
 }

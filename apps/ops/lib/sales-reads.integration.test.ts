@@ -174,7 +174,7 @@ describe("invoice and customer reads", { concurrency: false }, () => {
       .select({ description: api.invoiceLines.description })
       .from(api.invoiceLines)
       .where(eq(api.invoiceLines.id, lineId));
-    assert.match(saved!.description, new RegExp(`^Oud ${tag} · 50ml`));
+    assert.match(saved!.description, new RegExp(`^Oud ${tag} · 50 ml`));
     await assert.rejects(api.addInvoiceLine(line));
   });
 

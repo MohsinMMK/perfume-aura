@@ -215,7 +215,7 @@ describe("oil inventory integration", () => {
       (error: unknown) =>
         error instanceof OilInventoryError &&
         error.code === "INSUFFICIENT_OIL" &&
-        error.message.includes("available 25 ml, needed 50 ml"),
+        error.message.includes("25 ml free, 50 ml needed"),
     );
 
     const afterRejected = await db

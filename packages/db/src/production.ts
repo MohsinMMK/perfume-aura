@@ -361,7 +361,7 @@ export async function assignProductSeries(
       .set({ seriesId: input.seriesId, updatedAt: new Date() })
       .where(eq(products.id, input.productId))
       .returning({ id: products.id });
-    if (!updated) throw new DomainError("NOT_FOUND", "Product not found");
+    if (!updated) throw new DomainError("NOT_FOUND", "Perfume not found");
     await afterMove?.(tx);
   });
 }

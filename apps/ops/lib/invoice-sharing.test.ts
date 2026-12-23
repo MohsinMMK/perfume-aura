@@ -20,7 +20,7 @@ describe("invoice WhatsApp sharing", () => {
       customerPhone: "+91 98765 43210",
       total: "₹1,200",
       balance: "₹0",
-      items: ["Regent Noir · 50ml × 1"],
+      items: ["Regent Noir · 50 ml × 1"],
     })!);
     assert.equal(url.hostname, "wa.me");
     assert.equal(url.pathname, "/919876543210");
