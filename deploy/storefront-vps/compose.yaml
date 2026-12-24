@@ -15,7 +15,7 @@ services:
       EXPECTED_SOURCE_SHA: ${PERFUME_AURA_STOREFRONT_SOURCE_SHA:?exact source SHA is required}
       STOREFRONT_URL: https://perfumeaura.com
       CUSTOMER_AUTH_URL: https://perfumeaura.com
-      STOREFRONT_CUSTOMER_AUTH_ENABLED: "false"
+      STOREFRONT_CUSTOMER_AUTH_ENABLED: "true"
       STOREFRONT_INQUIRIES_ENABLED: "false"
       STOREFRONT_POLICIES_PUBLISHED: "true"
       STOREFRONT_PREVIEW_CATALOG: "false"

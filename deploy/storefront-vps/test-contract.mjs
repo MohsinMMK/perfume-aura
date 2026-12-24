@@ -19,7 +19,10 @@ assert.ok(compose.includes('STOREFRONT_OPS_PRICES: "true"'));
 // Published with owner approval; checkout stays closed below.
 assert.ok(compose.includes('STOREFRONT_POLICIES_PUBLISHED: "true"'));
 assert.ok(previewCompose.includes('STOREFRONT_POLICIES_PUBLISHED: "false"'));
-for (const flag of ["CUSTOMER_AUTH_ENABLED", "INQUIRIES_ENABLED", "PREVIEW_CATALOG", "PUBLIC_RELEASE", "CHECKOUT_RELEASE_APPROVED"])
+// Customer accounts are open with owner approval; nothing can be bought yet.
+assert.ok(compose.includes('STOREFRONT_CUSTOMER_AUTH_ENABLED: "true"'));
+assert.ok(previewCompose.includes('STOREFRONT_CUSTOMER_AUTH_ENABLED: "false"'));
+for (const flag of ["INQUIRIES_ENABLED", "PREVIEW_CATALOG", "PUBLIC_RELEASE", "CHECKOUT_RELEASE_APPROVED"])
   assert.ok(compose.includes(`STOREFRONT_${flag}: "false"`));
 
 const sshCommand = `${prefix}deploy-ssh.sh`;

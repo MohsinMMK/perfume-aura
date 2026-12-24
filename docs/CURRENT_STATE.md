@@ -90,9 +90,9 @@ outside it is still open.
   follows whether checkout is open, returns of chosen bottles; checkout that
   follows each series' recipe and refunds in parts; sending a refund Ops left
   unsent (the maintenance job that does it is still off);
-  the finished customer accounts (paged orders, name, password change and
-  reset, confirmed deletion), payment resume and the CSP rule that lets the
-  browser reach Cashfree, all closed; the PIN-first checkout, the address book
+  customer accounts, open (paged orders, name, password change and
+  reset, confirmed deletion); payment resume and the CSP rule that lets the
+  browser reach Cashfree, both closed; the PIN-first checkout, the address book
   of up to 10 addresses,
   Telangana-only per-PIN delivery (the public PIN check stays 404 while flags
   are closed), the cart drawer loading after the page, the public policy pages (`STOREFRONT_POLICIES_PUBLISHED`
@@ -122,13 +122,16 @@ production verifier run (see Operations).
 The project is in production and opening for real sales (owner decision,
 2026-12-24). [BLOCKERS](../BLOCKERS.md#5-opening-order) owns the opening order.
 Not switched on yet: `STOREFRONT_PUBLIC_RELEASE`,
-`STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
+`STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
 `STOREFRONT_INQUIRIES_ENABLED`,
 `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`,
 `STOREFRONT_INQUIRY_EMAIL_ENABLED`,
 `OPS_TWO_FACTOR_REQUIRED`, and
 `OPS_STAFF_INVITES_ENABLED`.
-Database checkout is also off and opens with checkout. `STOREFRONT_POLICIES_PUBLISHED` is
+Database checkout is also off and opens with checkout.
+`STOREFRONT_CUSTOMER_AUTH_ENABLED` is true since 2026-12-24: customers can create
+accounts, on the owner's explicit yes ahead of the other launch gates.
+`STOREFRONT_POLICIES_PUBLISHED` is
 true: the policy pages are public, with the operator's legal name from the
 root-owned env.
 
@@ -140,8 +143,7 @@ release lock. All 322 prices matched before and after the switch.
 
 Visitors see 114 discovery products (79 Inspired, 15 Unknown, 20 Signature),
 322 owner-priced variants. Until checkout opens, WhatsApp is the order/contact
-path, shop/products are noindex, and customer auth returns 404 before
-initializing auth/database. The sellable catalog is published from Ops.
+path, shop/products are noindex and `/checkout` is 404, signed in or not. The sellable catalog is published from Ops.
 
 Future migrations stay manual until the automated database release is installed
 and enabled; `block-runtime-deploy-on-database-migration` stops runtime deploys
@@ -151,8 +153,8 @@ of migration changes meanwhile.
 
 Both root-owned application env files point only at their VPS poolers with
 their own roles; no pre-cutover `*.pre-vps-postgres-*` copies remain. Storefront
-auth and maintenance secrets are independently generated; customer accounts and
-sessions are empty until accounts open. Ignored local env files may still
+auth and maintenance secrets are independently generated; the storefront
+database now holds real customer accounts and sessions. Ignored local env files may still
 reference Neon; local work must use disposable loopback PostgreSQL. The owner
 created the single Ops owner account with the VPS seed helper (see Operations).
 GitHub has no maintenance secret configured and its maintenance enablement is
@@ -169,8 +171,8 @@ client ID/secret are in the ignored local storefront
 env and the root-owned VPS storefront env, and the running container has them
 loaded; Google accepts them. Both VPS envs hold Resend SMTP settings
 with one sending-only key per app, loaded by the running containers. Customer
-accounts are the next part to open; the first real Google sign-in, account
-emails and account deletion are proven then.
+accounts are open; the first real Google sign-in, account emails and account
+deletion are still to be proven.
 
 ## Cleanup boundaries
 

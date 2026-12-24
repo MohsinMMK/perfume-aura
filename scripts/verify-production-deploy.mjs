@@ -288,6 +288,30 @@ export function assertAuthSessionOk(response) {
   return body;
 }
 
+/** The reviewed Compose file states whether customer accounts are open. */
+export function customerAccountsOpen(compose) {
+  const value = compose.match(/^\s*STOREFRONT_CUSTOMER_AUTH_ENABLED: "(true|false)"$/mu)?.[1];
+  if (!value) throw new Error("storefront Compose file does not state the accounts switch");
+  return value === "true";
+}
+
+export function assertCustomerAuth(response, open) {
+  if (!open) {
+    if (response.status !== 404) {
+      throw new Error(
+        `storefront disabled customer auth expected 404, got ${response.status}`,
+      );
+    }
+    return;
+  }
+  // Better Auth answers a signed-out visitor with exact JSON null.
+  if (response.status !== 200 || response.text.trim() !== "null") {
+    throw new Error(
+      `storefront open customer auth expected an empty session, got ${response.status}`,
+    );
+  }
+}
+
 export function assertReleaseLockedCart(response) {
   if (response.status !== 200) {
     throw new Error(`storefront /api/cart expected 200, got ${response.status}`);
@@ -333,6 +357,7 @@ export function assertReleaseLockedCart(response) {
  *   sleepImpl?: (ms: number) => Promise<void>,
  *   seoMode?: "discovery" | "public-catalog",
  *   approvedPublicPaths?: readonly string[],
+ *   customerAccountsOpen?: boolean,
  * }} options
  */
 export async function verifyProductionDeploy(options) {
@@ -522,10 +547,11 @@ export async function verifyProductionDeploy(options) {
     `${publicBase}/api/customer-auth/get-session`,
     { fetchImpl },
   );
-  if (customerAuth.status !== 404) {
-    throw new Error(
-      `storefront disabled customer auth expected 404, got ${customerAuth.status}`,
-    );
+  assertCustomerAuth(customerAuth, options.customerAccountsOpen ?? false);
+
+  const checkout = await fetchStatus(`${publicBase}/checkout`, { fetchImpl });
+  if (checkout.status !== 404) {
+    throw new Error(`storefront closed checkout expected 404, got ${checkout.status}`);
   }
 
   const cart = await fetchStatus(`${publicBase}/api/cart`, { fetchImpl });
@@ -799,6 +825,17 @@ async function selfTest() {
       `<html data-perfume-aura-release="${commit}">`,
     ),
     commit,
+  );
+  assert.equal(customerAccountsOpen('  STOREFRONT_CUSTOMER_AUTH_ENABLED: "true"\n'), true);
+  assert.equal(customerAccountsOpen('  STOREFRONT_CUSTOMER_AUTH_ENABLED: "false"\n'), false);
+  assert.throws(() => customerAccountsOpen("services:\n"), /accounts switch/);
+  assertCustomerAuth({ status: 404, text: "" }, false);
+  assertCustomerAuth({ status: 200, text: "null" }, true);
+  assert.throws(() => assertCustomerAuth({ status: 200, text: "null" }, false), /expected 404/);
+  assert.throws(() => assertCustomerAuth({ status: 404, text: "" }, true), /empty session/);
+  assert.throws(
+    () => assertCustomerAuth({ status: 200, text: '{"user":{}}' }, true),
+    /empty session/,
   );
   assertReleaseLockedCart({
     status: 200,
@@ -1289,6 +1326,12 @@ async function main(argv) {
     timeoutMs,
     seoMode,
     approvedPublicPaths,
+    customerAccountsOpen: customerAccountsOpen(
+      await readFile(
+        new URL("../deploy/storefront-vps/compose.yaml", import.meta.url),
+        "utf8",
+      ),
+    ),
   });
   console.log(
     `production-deploy ok target=${result.target} commit=${result.commit} surface=${result.publicSurface} seo_mode=${result.seoMode} seo_urls=${result.seoUrlCount} static=${result.staticPath}`,
