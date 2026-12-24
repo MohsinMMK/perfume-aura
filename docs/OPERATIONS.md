@@ -132,6 +132,14 @@ Public traffic reaches the VPS only through Cloudflare:
   must be verified from its inbox. Cloudflare manages the MX and DKIM records
   (locked); disabling Email Routing removes them. Check delivery in the
   Activity log.
+- Resend sends all app mail over SMTP (`smtp.resend.com`, port 465, user
+  `resend`; the password is an API key). The storefront uses `CUSTOMER_SMTP_*`
+  and `CUSTOMER_INQUIRY_NOTIFICATION_TO`, Ops uses `SMTP_*`. Each app has its
+  own key with sending access only, so one can be revoked alone. To replace a
+  key, the owner creates it and enters it on the VPS through a hidden prompt;
+  then recreate that container as in Credential rotation. Keep Resend's
+  "Enable receiving" off: it would compete with Email Routing. Delivery results
+  are in Resend, Emails.
 
 ## Ops deployment and recovery
 

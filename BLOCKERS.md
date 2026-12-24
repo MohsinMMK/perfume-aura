@@ -14,8 +14,8 @@ addresses, orders), checkout, Cashfree UPI with payment recovery, order
 tracking and Ops order handling from payment through delivery, cancellation,
 returns, sending again and refund are built, as are Shiprocket booking, photo
 upload and a launch check that lists what is still missing. Nobody can buy yet.
-That waits on owner KYC with the providers, the Telangana PIN list, the catalog
-and SMTP, then on launch approval.
+That waits on owner KYC with the providers, the Telangana PIN list and the
+catalog, then on launch approval.
 
 ## 1. Owner: do next, in this order
 
@@ -63,10 +63,6 @@ wallets or submit KYC. These steps are yours.
    origins for project `perfume-aura-signin` and publish the consent screen.
    Google Cloud blocks the business Google account until it turns on 2-step
    verification. No real Google sign-in has been tested.
-7. **Outgoing email:** Resend, chosen on 2026-12-24 (free plan: 100 emails a
-   day, 3 domains). Sign in, add `perfumeaura.com`, add its SPF and DKIM to
-   DNS without touching the Email Routing records, then set
-   `CUSTOMER_SMTP_*`, `CUSTOMER_INQUIRY_NOTIFICATION_TO` and the Ops `SMTP_*`.
 
 ## 2. Provider status (read in Chrome, 2026-12-21)
 
@@ -76,14 +72,14 @@ wallets or submit KYC. These steps are yours.
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
 | Google OAuth | Project exists; consent screen in testing | Origin and publishing (§1.6) |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
-| Mail send | None. DMARC is `p=reject`, SPF covers only Cloudflare routing | Resend sign-in, SPF and DKIM (§1.7) |
+| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | Nothing: one test from each app reached the business Gmail inbox on 2026-12-24. Real account, order and reset emails are proven when their flags open |
 
 ## 3. Engineering: next work
 
 Built, waiting on a provider or an account:
 
 - **Account sign-in extras (optional):** one-time email codes would use Better
-  Auth's bundled email-OTP plugin and need a mail provider first (§2).
+  Auth's bundled email-OTP plugin.
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
   the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
   `CASHFREE_CLIENT_SECRET`. Set them with the storefront's once Cashfree
