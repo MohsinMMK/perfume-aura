@@ -66,7 +66,7 @@ wallets or submit KYC. These steps are yours.
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, no API user, brand name and logo empty |
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
-| Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | First real sign-in, when accounts open (§5) |
+| Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | First real sign-in, when accounts open (§5). Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: prove the domain to Google Search Console from the business Google account (the existing `google-site-verification` record is another account's; keep it), wait 24 hours, then retry. It also asked for a home page that states the site's purpose clearly |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
 | Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | Nothing: one test from each app reached the business Gmail inbox on 2026-12-24. Real account, order and reset emails are proven when their flags open |
 

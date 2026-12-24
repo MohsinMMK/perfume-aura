@@ -162,7 +162,9 @@ for recovery: their credentials are stale; current VPS envs own recovery.
 Google OAuth project `perfume-aura-signin` has the `Perfume Aura Storefront`
 web client for apex origin and `/api/customer-auth/callback/google`. Google
 published it to production on 2026-12-24 with the home, privacy and terms links;
-it asks only for name, email and picture, so no permissions review applies. Its
+it asks for no sensitive permissions, so no permissions review applies. Its
+branding check failed that day because the business Google account has not proven
+the domain; sign-in still works and shows `perfumeaura.com` as the name. The
 client ID/secret are in the ignored local storefront
 env and the root-owned VPS storefront env, and the running container has them
 loaded; Google accepts them. Both VPS envs hold Resend SMTP settings
