@@ -7,7 +7,7 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `3541cf2034201f92134a7d1d2c0c310d81ddd82b` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `eec1354c0fa222a64fa3df144c73dd5281f2ad5b` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `0dfa47ce384b4ac67d90f4fe3825b6bec4f0e162` |
@@ -70,7 +70,7 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- The storefront runs `3541cf20`, Ops `0dfa47ce`. Ops: screens rebuilt around oil,
+- The storefront runs `eec1354c`, Ops `0dfa47ce`. Ops: screens rebuilt around oil,
   bottles, packaging and base, what to buy, online orders and money; sales by
   channel; stock never recorded twice after a lost answer; business days in
   India time (`BUSINESS_TIMEZONE=Asia/Kolkata` in the runtime env). Live oil,
@@ -165,14 +165,20 @@ Google OAuth project `perfume-aura-signin` has the `Perfume Aura Storefront`
 web client for apex origin and `/api/customer-auth/callback/google`. Google
 published it to production on 2026-12-24 with the home, privacy and terms links;
 it asks for no sensitive permissions, so no permissions review applies. Its
-branding check failed that day because the business Google account has not proven
-the domain; until then the sign-in page shows `perfumeaura.com` as the name. The
+branding check failed that day because the business Google account, which owns
+the project, had not proven the domain. It is now an owner of the existing
+`perfumeaura.com` Search Console property, beside the verified owner; until the
+check is retried and passes, the sign-in page shows `perfumeaura.com` as the
+name. DNS holds two `google-site-verification` TXT records: the older one proves
+the verified owner and must stay. The
 client ID/secret are in the ignored local storefront
 env and the root-owned VPS storefront env, and the running container has them
 loaded; Google accepts them. Both VPS envs hold Resend SMTP settings
 with one sending-only key per app, loaded by the running containers. Customer
-accounts are open; the first real Google sign-in, account emails and account
-deletion are still to be proven.
+accounts are open. Proven live on 2026-12-24: a real Google sign-up, the signed-in
+account pages, and a password email that reached the inbox; `/checkout` stays 404
+when signed in. Email sign-up with its verification email, and account deletion,
+are still to be proven.
 
 ## Cleanup boundaries
 

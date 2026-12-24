@@ -66,9 +66,9 @@ wallets or submit KYC. These steps are yours.
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, no API user, brand name and logo empty |
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
-| Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | First real sign-in (§5). Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: prove the domain to Google Search Console from the business Google account (the existing `google-site-verification` record is another account's; keep it), wait 24 hours, then retry. It also asked for a home page that states the site's purpose clearly |
+| Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
-| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | Nothing: one test from each app reached the business Gmail inbox on 2026-12-24. Real account emails are being proven now (§5); order emails with the first order |
+| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | Nothing: one test from each app reached the business Gmail inbox on 2026-12-24. A real password email reached the inbox too; the verification email is next (§5), order emails with the first order |
 
 ## 3. Engineering: next work
 
@@ -131,6 +131,11 @@ Prove or fix as each part opens:
   environment. The website's CSP still allows inline scripts: a nonce would make
   every prerendered page render on each request, so this is accepted for now.
   Ops uses a nonce.
+- **Website error to explain:** Sentry reported four `TypeError: Cannot read
+  properties of null (reading 'replace')` events (three issues, 0 users) from
+  the storefront at 15:36 UTC on 2026-12-24, before accounts opened. All public
+  pages answer without errors since. Sign in to Sentry to read the stack trace,
+  then fix it.
 - **One Tap notice:** Google's One Tap pop-up cannot show the Terms and Privacy
   line. Only the sign-in page and the fallback panel can.
 
@@ -160,9 +165,10 @@ Each step is switched on separately, on the owner's explicit yes, once the
 [Commerce launch gates](docs/COMMERCE.md#launch-gates) that apply to it pass.
 
 1. **Customer accounts: open since 2026-12-24**, ahead of gates B01–B06 on the
-   owner's explicit yes. Left: sign up once with Google and once with email on
-   the live site using our own accounts, and check the verification, password
-   reset and account deletion emails.
+   owner's explicit yes. Google sign-up and the password email are proven live.
+   Left: sign up once with email using our own address that has no account yet
+   (the owner types the password), follow the verification link, sign in, and
+   check the account deletion email.
 2. **Contact form: next.** Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random
    characters) and `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which
    Caddy sets from Cloudflare's address) in the root-owned storefront env;
