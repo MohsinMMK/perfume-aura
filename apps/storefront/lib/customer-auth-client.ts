@@ -1,5 +1,5 @@
 import { createAuthClient } from "better-auth/react";
-import { oneTapClient } from "better-auth/client/plugins";
+import { emailOTPClient, oneTapClient } from "better-auth/client/plugins";
 import {
   currentCustomerSilentSignInBrowser,
   signOutCustomerWith,
@@ -9,6 +9,7 @@ export { customerGoogleAuthFetchOptions } from "./customer-auth-google-errors";
 
 export const customerAuthClient = createAuthClient({
   basePath: "/api/customer-auth",
+  plugins: [emailOTPClient()],
 });
 
 export function createCustomerGoogleAuthClient(clientId: string) {

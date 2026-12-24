@@ -15,7 +15,7 @@ describe("customer account experience", () => {
     assert.match(passwordField, /visible \? "Hide" : "Show"\} \$\{label\.toLowerCase\(\)\}/u);
     assert.match(passwordField, /Use 12–256 characters/u);
     assert.match(accountForm, /Resend verification email/u);
-    assert.match(accountForm, /If an eligible account exists/u);
+    assert.match(accountForm, /If this email has an account/u);
     assert.doesNotMatch(accountForm, /production secret|callback domains|provider credentials/u);
     assert.doesNotMatch(accountForm, /^import .*customer-auth-client/mu);
   });
@@ -61,15 +61,15 @@ describe("customer account experience", () => {
     assert.match(shell, /<WhatsAppContactAction \/>/u);
   });
 
-  it("tells customers that continuing with Google creates an account", async () => {
+  it("tells customers that signing in with Google or a code creates an account", async () => {
     const [accountForm, oneTapPrompt] = await Promise.all([
       readFile(new URL("../components/account-form.tsx", import.meta.url), "utf8"),
       readFile(new URL("../components/google-one-tap-fallback.tsx", import.meta.url), "utf8"),
     ]);
 
-    // Only beside a live Google button, never the flags-off preview.
-    assert.match(accountForm, /mode === "sign-in" && showGoogle \? \(/u);
-    assert.match(accountForm, /Continuing with Google creates your account/u);
+    // Only where signing in can create one, never the flags-off preview.
+    assert.match(accountForm, /mode === "sign-in" && enabled && \(byCode \|\| showGoogle\) \? \(/u);
+    assert.match(accountForm, /Your account is created when you/u);
     for (const source of [accountForm, oneTapPrompt]) {
       assert.match(source, /href="\/terms"/u);
       assert.match(source, /href="\/privacy"/u);
@@ -98,8 +98,8 @@ describe("customer account experience", () => {
     assert.match(oneTapPrompt, /dynamic\(\(\) =>\s*import\("\.\/google-one-tap-fallback"\)/u);
     assert.doesNotMatch(oneTapPrompt, /^import .*(google-sign-in-button|customer-auth-google-errors|customer-auth-client)/mu);
     assert.match(signInPage, /singleSearchParam\(params\.google\) === customerGoogleLinkRequiredNotice/u);
-    // Also right for a password account that is not verified yet.
-    assert.match(signInPage, /Not verified yet\? Use the link in your verification email, or reset your password\./u);
+    // An email code also works for a password account that is not verified yet.
+    assert.match(signInPage, /Sign in with an email code or your password\./u);
     assert.match(signInPage, /choose Connect Google in Settings/u);
   });
 

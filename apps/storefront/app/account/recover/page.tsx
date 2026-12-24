@@ -25,14 +25,13 @@ export default async function RecoverPage({
   if (!enabled) notFound();
   const params = await searchParams;
   const token = singleSearchParam(params.token);
-  const footer = <p>Remembered your password? <Link href="/account/sign-in" className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Return to sign in</Link>.</p>;
+  const footer = <p><Link href="/account/sign-in" className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Back to sign in</Link></p>;
 
   if (token) {
     return (
       <AccountAuthShell
         title="Choose a new password"
-        description="Set the password you will use to sign in to your customer account."
-        supportingText="Saving it signs you out on every device. Sign in again with the new password."
+        description="Saving it signs you out on every device."
         footer={footer}
       >
         <ResetPasswordForm token={token} />
@@ -43,8 +42,7 @@ export default async function RecoverPage({
   return (
     <AccountAuthShell
       title="Reset your password"
-      description="Enter the email connected to your customer account. We will send a secure reset link if the account is eligible."
-      supportingText="For your privacy, the confirmation is the same whether or not an account exists for that email."
+      description="Enter your email. We will send you a reset link."
       footer={footer}
     >
       <AccountForm
@@ -53,7 +51,7 @@ export default async function RecoverPage({
         providers={customerAuthProviderReadiness()}
         googleClientId={null}
         notice={singleSearchParam(params.error)
-          ? "That reset link has expired or was already used. Enter your email to get a new one."
+          ? "That link no longer works. Enter your email to get a new one."
           : undefined}
       />
     </AccountAuthShell>

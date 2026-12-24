@@ -1,5 +1,6 @@
 import nodemailer, { type SendMailOptions } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
+import { renderEmail } from "@perfume-aura/db/email-layout";
 import { resolveSmtp, type SmtpProblem } from "@perfume-aura/db/smtp-policy";
 import {
   type AuthEnvironment,
@@ -74,20 +75,6 @@ export function resolveSmtpConfig(
   return { from: resolved.value.from, transport: resolved.value.options };
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>"']/g,
-    (character) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[character] ?? character,
-  );
-}
-
 function validatedResetUrl(
   value: string,
   environment: MailEnvironment,
@@ -106,15 +93,16 @@ function validatedResetUrl(
   return url;
 }
 
-/** Fixed text only: these go into the HTML unescaped. */
 const resetWords = {
   subject: "Reset your Perfume Aura Ops password",
+  heading: "Choose a new password",
   reason: "A password reset was requested for your Perfume Aura Ops account.",
   action: "Reset your password",
   unexpected: "If you did not request this, you can ignore this email.",
 };
 const inviteWords = {
   subject: "You are invited to Perfume Aura Ops",
+  heading: "Welcome to Perfume Aura Ops",
   reason: "The owner of Perfume Aura has given you an account in the shop's app.",
   action: "Choose your password",
   unexpected:
@@ -130,27 +118,23 @@ export function buildPasswordResetMessage(
   const expiryMinutes = Math.floor(
     RESET_PASSWORD_TOKEN_EXPIRES_IN_SECONDS / 60,
   );
-  const escapedResetUrl = escapeHtml(resetUrl);
   const words = mail.isInvite ? inviteWords : resetWords;
 
   return {
     from,
     to: mail.to,
     subject: words.subject,
-    text: [
-      words.reason,
-      "",
-      `${words.action}: ${resetUrl}`,
-      "",
-      `This link expires in ${expiryMinutes} minutes and can be used once.`,
-      words.unexpected,
-    ].join("\n"),
-    html: [
-      `<p>${words.reason}</p>`,
-      `<p><a href="${escapedResetUrl}">${words.action}</a></p>`,
-      `<p>This link expires in ${expiryMinutes} minutes and can be used once.</p>`,
-      `<p>${words.unexpected}</p>`,
-    ].join(""),
+    ...renderEmail({
+      audience: "team",
+      preview: words.reason,
+      heading: words.heading,
+      paragraphs: [words.reason],
+      actions: [{ label: words.action, url: resetUrl }],
+      notes: [
+        `This link expires in ${expiryMinutes} minutes and can be used once.`,
+        words.unexpected,
+      ],
+    }),
   };
 }
 

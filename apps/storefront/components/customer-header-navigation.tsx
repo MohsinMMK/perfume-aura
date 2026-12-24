@@ -13,7 +13,7 @@ import { NavWaveLabel } from "./nav-wave-label";
 const accountMenuLinks = [
   ["/account", "Account overview"],
   ["/account/orders", "Orders"],
-  ["/account/delivery", "Delivery addresses"],
+  ["/account/delivery", "Addresses"],
   ["/account/settings", "Settings"],
 ] as const;
 const signOutFailure = "You are still signed in. Please try again.";

@@ -38,14 +38,14 @@ export default async function OrdersPage({
     return (
       <div className="mx-auto max-w-5xl">
         <h1 className="font-display text-5xl leading-[0.95] sm:text-6xl">Orders</h1>
-        <p className={`mt-5 max-w-2xl text-base leading-7 ${accountMuted}`}>Sign in to see your orders and follow their delivery.</p>
+        <p className={`mt-5 max-w-2xl text-base leading-7 ${accountMuted}`}>Sign in to see your orders.</p>
         <Button render={<Link href="/account/sign-in?callbackURL=%2Faccount%2Forders" />} nativeButton={false} className={`mt-6 ${accountSolidAction}`}>Sign in</Button>
       </div>
     );
   }
 
   const requested = Number(singleSearchParam((await searchParams).page));
-  const { orders, page, pageCount, total } = await listCustomerOrders(
+  const { orders, page, pageCount } = await listCustomerOrders(
     session.user.id,
     Number.isInteger(requested) ? requested : 1,
   );
@@ -54,13 +54,11 @@ export default async function OrdersPage({
     <AccountPage
       section="/account/orders"
       title="Orders"
-      description={total > 0 ? "Open an order to follow its delivery, get help or ask for a return." : undefined}
     >
       {orders.length === 0 ? (
         <div className="mt-8 rounded-[var(--aura-radius)] border border-dashed border-black/30 px-6 py-14 text-center">
           <h2 className="font-display text-3xl">No orders yet</h2>
-          <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Your orders appear here once you check out.</p>
-          <Button render={<Link href="/shop" />} nativeButton={false} className={`mt-6 ${accountSolidAction}`}>Explore the collection</Button>
+          <Button render={<Link href="/shop" />} nativeButton={false} className={`mt-6 ${accountSolidAction}`}>Shop perfumes</Button>
         </div>
       ) : (
         <ul className="mt-8 divide-y divide-black/15 border-y border-black/20">

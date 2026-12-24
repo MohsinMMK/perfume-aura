@@ -86,7 +86,7 @@ export function CustomerReturnForm({
   }
 
   if (submitted) {
-    return <p ref={done} tabIndex={-1} className="text-sm outline-none" role="status">Return requested. We will check it and email you the answer. Please do not send anything back yet.</p>;
+    return <p ref={done} tabIndex={-1} className="text-sm outline-none" role="status">Return requested. We will email you the answer. Do not send anything back yet.</p>;
   }
   if (!open) {
     return <Button ref={opener} type="button" variant="outline" className="min-h-12 w-full rounded-[var(--aura-radius)] border-black/25 bg-transparent" onClick={() => setOpen(true)}>Request a return</Button>;
@@ -125,7 +125,7 @@ export function CustomerReturnForm({
         <Field data-disabled={pending || undefined}>
           <FieldLabel htmlFor="return-reason">Reason</FieldLabel>
           <Input id="return-reason" name="reason" minLength={5} maxLength={240} required disabled={pending} className="min-h-12 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
-          <FieldDescription>We check every request before approving it. For a damaged or wrong item, tell us within 48 hours of delivery and email photos of the product and packaging to support@perfumeaura.com with your order number.</FieldDescription>
+          <FieldDescription>Damaged or wrong item? Within 48 hours of delivery, email photos of the product and packaging, with your order number, to support@perfumeaura.com.</FieldDescription>
         </Field>
         <Field data-disabled={pending || undefined}>
           <FieldLabel htmlFor="return-notes">Details (optional)</FieldLabel>

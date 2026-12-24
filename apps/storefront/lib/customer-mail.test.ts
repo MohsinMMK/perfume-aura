@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildOrderMessage, sendCommerceOrderEmail } from "./customer-mail";
+import {
+  buildCustomerAuthMessage,
+  buildCustomerSignInCodeMessage,
+  buildOrderMessage,
+  sendCommerceOrderEmail,
+} from "./customer-mail";
 
 const environment = { NODE_ENV: "production", CUSTOMER_AUTH_URL: "https://perfumeaura.com" };
 const mail = {
@@ -19,7 +24,7 @@ describe("customer order emails", () => {
     }, "Perfume Aura <orders@perfumeaura.com>", environment);
     assert.equal(message.replyTo, "support@perfumeaura.com");
     assert.match(String(message.text), /Delhivery · Tracking AWB-1\n\nTrack parcel: https:\/\/www\.delhivery\.com/);
-    assert.match(String(message.html), /<a href="https:\/\/www\.delhivery\.com\/track\/package\/AWB-1">Track parcel<\/a>/);
+    assert.match(String(message.html), /<a href="https:\/\/www\.delhivery\.com\/track\/package\/AWB-1"[^>]*>Track parcel<\/a>/);
   });
 
   it("escapes text that staff or the catalog supplied", () => {
@@ -47,6 +52,36 @@ describe("customer order emails", () => {
         CUSTOMER_SMTP_FROM: "orders@perfumeaura.com",
       }),
       /not an approved mail provider/,
+    );
+  });
+});
+
+describe("customer account emails", () => {
+  it("shows the sign-in code in the message but not in the subject", () => {
+    const message = buildCustomerSignInCodeMessage({ to: "buyer@example.com", code: "048213" }, "orders@perfumeaura.com");
+    assert.doesNotMatch(String(message.subject), /048213/);
+    assert.match(String(message.text), /Your code: 048213/);
+    assert.match(String(message.html), />048213<\/p>/);
+    assert.match(String(message.text), /works for 10 minutes/);
+    assert.equal(message.replyTo, "support@perfumeaura.com");
+  });
+
+  it("carries the link as a button and as text, and refuses another site", () => {
+    const actionUrl = "https://perfumeaura.com/account/recover?token=a&next=b";
+    const message = buildCustomerAuthMessage(
+      { to: "buyer@example.com", actionUrl, purpose: "reset" },
+      "orders@perfumeaura.com",
+      environment,
+    );
+    assert.ok(String(message.text).includes(`Reset password: ${actionUrl}`));
+    assert.match(String(message.html), /<a href="https:\/\/perfumeaura\.com\/account\/recover\?token=a&amp;next=b"/);
+    assert.throws(
+      () => buildCustomerAuthMessage(
+        { to: "buyer@example.com", actionUrl: "https://evil.example/x", purpose: "verify" },
+        "orders@perfumeaura.com",
+        environment,
+      ),
+      /untrusted origin/,
     );
   });
 });

@@ -41,7 +41,7 @@ export default async function AccountSettingsPage({
   if (state.kind === "redirect") redirect(state.href);
 
   return (
-    <AccountPage section="/account/settings" title="Settings" description="Your details, password and where you are signed in.">
+    <AccountPage section="/account/settings" title="Settings">
       <div className="mt-8 grid max-w-xl gap-4">
         {enabled ? (
           <>
@@ -53,7 +53,6 @@ export default async function AccountSettingsPage({
           enabled={enabled}
           googleAvailable={customerAuthProviderReadiness().google}
           googleConnected={state.googleConnected}
-          hasPassword={state.hasPassword}
           linkError={state.linkError}
           linkedNotice={state.linkedNotice}
         />
