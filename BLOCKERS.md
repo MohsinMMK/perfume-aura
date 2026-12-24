@@ -9,11 +9,11 @@ owns the provider checklists.
 
 **Where things stand (2026-12-24):** the project is in production and opening
 for real buying and selling. Both sites are
-live, the policy pages are public, email sends and Google sign-in is published.
-Customer accounts, checkout, Cashfree UPI with payment recovery, order tracking,
+live, the policy pages are public, email sends, and customers can create an
+account with Google or email. Checkout, Cashfree UPI with payment recovery, order tracking,
 Ops order handling from payment through delivery, cancellation, returns, sending
 again and refund, Shiprocket booking and photo upload are all built and
-deployed. Customers cannot sign up or buy yet: each part is switched on in the
+deployed. Customers cannot buy yet: each part is switched on in the
 [opening order](#5-opening-order). The first sale waits on owner KYC with
 Cashfree and Shiprocket, the Telangana PIN list and the catalog.
 
@@ -66,9 +66,9 @@ wallets or submit KYC. These steps are yours.
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, no API user, brand name and logo empty |
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
-| Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | First real sign-in, when accounts open (§5). Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: prove the domain to Google Search Console from the business Google account (the existing `google-site-verification` record is another account's; keep it), wait 24 hours, then retry. It also asked for a home page that states the site's purpose clearly |
+| Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | First real sign-in (§5). Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: prove the domain to Google Search Console from the business Google account (the existing `google-site-verification` record is another account's; keep it), wait 24 hours, then retry. It also asked for a home page that states the site's purpose clearly |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
-| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | Nothing: one test from each app reached the business Gmail inbox on 2026-12-24. Real account, order and reset emails are proven when their flags open |
+| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | Nothing: one test from each app reached the business Gmail inbox on 2026-12-24. Real account emails are being proven now (§5); order emails with the first order |
 
 ## 3. Engineering: next work
 
@@ -159,13 +159,11 @@ Prove or fix as each part opens:
 Each step is switched on separately, on the owner's explicit yes, once the
 [Commerce launch gates](docs/COMMERCE.md#launch-gates) that apply to it pass.
 
-1. **Customer accounts: next.** Google sign-in and email are connected. Gate B07
-   asks for B01–B06 before any part opens, so opening accounts ahead of the
-   others needs the owner's yes to that order. Set
-   `STOREFRONT_CUSTOMER_AUTH_ENABLED`, then sign up once with Google and once
-   with email on the live site using our own accounts, and check the
-   verification, password reset and account deletion emails.
-2. **Contact form.** Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random
+1. **Customer accounts: open since 2026-12-24**, ahead of gates B01–B06 on the
+   owner's explicit yes. Left: sign up once with Google and once with email on
+   the live site using our own accounts, and check the verification, password
+   reset and account deletion emails.
+2. **Contact form: next.** Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random
    characters) and `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which
    Caddy sets from Cloudflare's address) in the root-owned storefront env;
    neither is set yet, so the cart has no limit per address. Record the approved

@@ -81,10 +81,11 @@ deployment, migration, and recovery procedures belong in
 
 ### Release behavior
 
-All public commerce flags are closed. `/api/customer-auth/*` returns 404
-without initializing Better Auth or the database. Other gated APIs may 404 after a
+Customer accounts are open; every other public commerce flag is closed. With
+accounts off, `/api/customer-auth/*` returns 404 without initializing Better Auth
+or the database. Other gated APIs may 404 after a
 static import; account HTML shells still render. Catalog publication,
-checkout, payments, customer auth, inquiries, and product/collection indexing
+checkout, payments, inquiries, and product/collection indexing
 open only through their separate owner-approved gates. Checkout requires both
 `commerce_settings.checkout_enabled` and
 `STOREFRONT_CHECKOUT_RELEASE_APPROVED`. Either plane false keeps checkout
@@ -517,7 +518,7 @@ actions belong in [`BLOCKERS.md`](../BLOCKERS.md). Commerce ADRs belong in
 
 | Surface | Audience | Auth |
 |---|---|---|
-| `perfumeaura.com` | Visitors | None required. Customer auth is a separate storefront boundary and is off. |
+| `perfumeaura.com` | Visitors | None required. Customer accounts are optional: a separate storefront boundary, open. |
 | `www.perfumeaura.com` | Same visitors | Permanent `308` to the matching apex path and query (`apps/storefront/next.config.ts` `redirects()`, not middleware). |
 | `app.perfumeaura.com` | Owner and invited staff | Independent Better Auth. Public sign-up is disabled. |
 
@@ -569,7 +570,7 @@ sellable products.
 |---|---|
 | `STOREFRONT_PUBLIC_RELEASE` | Workbook listing, not the database projection. Shop/product stay `noindex`. No Product JSON-LD; it gains an Offer per size only while checkout is open. |
 | `STOREFRONT_PREVIEW_CATALOG` | Add to cart disabled. Cart lines empty, subtotal zero, checkout unavailable. Also true automatically in local `development`. |
-| `STOREFRONT_CUSTOMER_AUTH_ENABLED` | `/api/customer-auth/*` returns `404` before Better Auth or the database. `/account` and `/account/sign-in` still render “not open yet”. Register/recover are `404`. |
+| `STOREFRONT_CUSTOMER_AUTH_ENABLED` (true in production) | `/api/customer-auth/*` returns `404` before Better Auth or the database. `/account` and `/account/sign-in` still render “not open yet”. Register/recover are `404`. |
 | `STOREFRONT_CHECKOUT_RELEASE_APPROVED` and DB `checkout_enabled` | `/checkout` is `404`. Either plane false keeps checkout locked. |
 | `STOREFRONT_INQUIRIES_ENABLED` | Contact and wholesale forms replaced by call and WhatsApp links. Posted inquiries return `503`. |
 | `OPS_TWO_FACTOR_REQUIRED` / `OPS_STAFF_INVITES_ENABLED` | Ops login works; mandatory 2FA and staff invites stay off. |
@@ -895,8 +896,8 @@ gate is owner/provider acceptance, not “apply `0010`”.
 
 ### Pending outcome
 
-Open customer authentication, inquiries, catalog publication and checkout in the
-[opening order](../BLOCKERS.md#5-opening-order), each once its
+Customer accounts are open. Open inquiries, catalog publication and checkout in
+the [opening order](../BLOCKERS.md#5-opening-order), each once its
 [launch gates](#launch-gates) pass and with its own authorized release decision.
 
 ## Launch gates
@@ -909,10 +910,10 @@ release flag. Record approval references, never privileged advice or secret valu
 | B01 Legal | Owner / India counsel | Exact 114 names, 79 Inspired references, disclaimer wording/placement, SEO/ads/social, separate label/packaging approval, privacy/retention and policies |
 | B02 Catalog | Owner | Reviewed SKU, cost, stock, reorder levels, copy, scent facts, media/rights/alt text; deterministic import digest; separate import/publication authorization |
 | B03 Operations | Owner / CA / counsel / logistics | GST/entity/HSN, inclusive prices and rounding, invoices/credit notes, fees/refunds, PIN serviceability, delivery estimates, shipping/returns/cancellations, support staffing and wholesale terms |
-| B04 Providers | Owner / providers | Production Google OAuth (published 2026-12-24; first real sign-in when accounts open) + One Tap fallback; SMTP delivery (done 2026-12-24); Cashfree KYC, UPI intent/QR, sandbox success/pending/failure/cancel/duplicate/reordered webhook/expiry/refund/reconciliation; 20-minute payment TTL |
+| B04 Providers | Owner / providers | Production Google OAuth (published 2026-12-24; first real sign-in still to be proven) + One Tap fallback; SMTP delivery (done 2026-12-24); Cashfree KYC, UPI intent/QR, sandbox success/pending/failure/cancel/duplicate/reordered webhook/expiry/refund/reconciliation; 20-minute payment TTL |
 | B05 Staff security | Owner | SMTP, owner TOTP and recovery, mandatory 2FA denial checks, then one invited staff journey and direct owner-only action denials |
 | B06 Telemetry/jobs | Engineering / owner | Correct Sentry release/readable stack and privacy-safe PostHog events for both apps; same maintenance secret on runtime/Actions; four order workers and the contact-mail worker accepted after B04 |
-| B07 Activation | Owner | B01–B06; separately authorize auth, catalog, inquiries, dual-plane checkout; desktop/mobile journeys; separately authorized low-value UPI purchase/refund and zero-drift reconciliation |
+| B07 Activation | Owner | B01–B06 (accounts opened ahead of them on the owner's yes, 2026-12-24); separately authorize catalog, inquiries, dual-plane checkout; desktop/mobile journeys; separately authorized low-value UPI purchase/refund and zero-drift reconciliation |
 
 Counsel input: [114-name review](review-packets/2026-08-29-b01-114-name-review.csv)
 and [legal surfaces](review-packets/2026-08-29-b01-114-name-legal-surface-inventory.md).

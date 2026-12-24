@@ -9,8 +9,8 @@ PostgreSQL database on the same VPS:
   container on a Hostinger VPS behind Caddy.
 
 Storefront customer auth and operations auth are separate. Sellable catalog
-publication, checkout, customer auth, inquiries, and staff 2FA/invites are built
-and deployed to production; each is switched on in the
+publication, checkout, inquiries, and staff 2FA/invites are built
+and deployed to production; customer accounts are open, and each other part is switched on in the
 [opening order](BLOCKERS.md#5-opening-order). Eight discovery URLs are already
 indexable; shop/product pages become indexable with the sellable catalog.
 

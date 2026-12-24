@@ -178,7 +178,8 @@ node scripts/verify-production-deploy.mjs <ops-40-character-sha> \
 
 Require exact public version, release-marked HTML, real static asset, all eight
 discovery sitemap URLs, canonical/indexability, genuine 404s, locked commerce,
-and www 308 preserving `/shop?probe=1`. Ops also needs live, ready, version,
+`/checkout` 404, customer accounts open or closed as the repository's Compose file
+says, and www 308 preserving `/shop?probe=1`. Ops also needs live, ready, version,
 unauthenticated session and a real static asset; login alone is insufficient.
 Check Ops container identity/start time stays unchanged during storefront work.
 Use current browser acceptance for desktop/mobile and relevant user journeys.
@@ -526,7 +527,7 @@ logs.
 
 The storefront release switches in the env file have no effect:
 `deploy/storefront-vps/compose.yaml` sets each of them, all `"false"` except
-`STOREFRONT_POLICIES_PUBLISHED`, and a CI deploy does not install a new Compose
+`STOREFRONT_POLICIES_PUBLISHED` and `STOREFRONT_CUSTOMER_AUTH_ENABLED`, and a CI deploy does not install a new Compose
 file. Changing one needs a reviewed change to that file (and `test-contract.mjs`), the
 file installed on the VPS, then a deploy. `STOREFRONT_OPS_PRICES` is not a release
 switch; it is `"true"` there and is changed the same way.
