@@ -19,13 +19,15 @@ Cloudflare. GoDaddy owns registration. Cloudflare nameservers
 the VPS; UFW admits web traffic only from Cloudflare ranges. www and checkout
 are CNAMEs to apex; there is no origin AAAA. Cloudflare Web Analytics injects its beacon,
 which both apps' CSPs allow. See Operations, Cloudflare edge.
-Mail is receive-only through Cloudflare Email Routing: the apex has
+Mail is received through Cloudflare Email Routing: the apex has
 Cloudflare's MX, DKIM (`cf2024-1._domainkey`) and SPF records, and
 `support@perfumeaura.com` forwards to the owner's business Gmail; every other
 address is dropped. `app` keeps its null MX and `v=spf1 -all`. DMARC is
-`p=reject` with strict alignment, so nothing can send as `@perfumeaura.com`
-yet; a future SMTP provider must be merged into the single apex SPF record and
-publish its own DKIM. Preserve these records and the verification TXT.
+`p=reject` with strict alignment. Both apps send through Resend (Tokyo) as
+`support@perfumeaura.com`; its DKIM (`resend._domainkey`) on the apex is what
+passes DMARC, and its bounce hosts are the DNS-only CNAMEs `send` and `rsend`,
+so the apex SPF record stays Cloudflare-only. Preserve these records and the
+verification TXT.
 Do not create `shop` or `www.app`.
 
 Both apps use the self-hosted VPS PostgreSQL; Neon is no longer used by any
@@ -159,9 +161,10 @@ Google OAuth project `perfume-aura-signin` has the `Perfume Aura Storefront`
 web client for apex origin and `/api/customer-auth/callback/google`. Google
 remains in testing mode. Its client ID/secret are in the ignored local storefront
 env and the root-owned VPS storefront env, and the running container has them
-loaded; customer auth stays off by flag. SMTP host/user/password/from are absent
-from that VPS env. Customer auth stays disabled pending provider testing, email
-delivery, privacy/deletion acceptance and the existing activation gates.
+loaded; customer auth stays off by flag. Both VPS envs hold Resend SMTP settings
+with one sending-only key per app, loaded by the running containers. Customer
+auth stays disabled pending Google testing, a real run of its emails,
+privacy/deletion acceptance and the existing activation gates.
 
 ## Cleanup boundaries
 
