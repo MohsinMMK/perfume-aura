@@ -10,7 +10,7 @@ import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
 import { deliveryAreaByAddress, isPinCheckAvailable } from "@/lib/delivery-serviceability";
 import { noIndexRobots } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Delivery addresses", robots: noIndexRobots };
+export const metadata: Metadata = { title: "Addresses", robots: noIndexRobots };
 export const dynamic = "force-dynamic";
 
 export default async function DeliveryPage() {
@@ -22,8 +22,7 @@ export default async function DeliveryPage() {
   return (
     <AccountPage
       section="/account/delivery"
-      title="Delivery addresses"
-      description={`Save up to ${storefrontCustomerAddressLimit} addresses and pick one at checkout. Past orders keep the address they were placed with.`}
+      title="Addresses"
     >
       <AddressBook
         addresses={addresses}

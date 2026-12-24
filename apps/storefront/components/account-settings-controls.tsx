@@ -38,14 +38,12 @@ export function AccountSettingsControls({
   enabled,
   googleAvailable,
   googleConnected,
-  hasPassword,
   linkError,
   linkedNotice,
 }: Readonly<{
   enabled: boolean;
   googleAvailable: boolean;
   googleConnected: boolean;
-  hasPassword: boolean;
   linkError: string | null;
   linkedNotice: string | null;
 }>) {
@@ -68,7 +66,7 @@ export function AccountSettingsControls({
   }, [customerUserId, enabled]);
 
   // The page redirects signed-out visitors before rendering these controls.
-  if (!enabled) return <p className={`mt-6 text-sm ${accountMuted}`}>Customer accounts are not open yet.</p>;
+  if (!enabled) return <p className={`mt-6 text-sm ${accountMuted}`}>Accounts are not open yet.</p>;
 
   async function run(panel: Panel, action: () => Promise<unknown>, success: string | null) {
     setPending(true);
@@ -121,12 +119,12 @@ export function AccountSettingsControls({
     <div className="grid gap-4">
       {googleAvailable ? (
         <div className={accountPanel}>
-          <h2 className={accountPanelTitle}>Connected sign-in</h2>
+          <h2 className={accountPanelTitle}>Google</h2>
           {googleConnected ? (
-            <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>{hasPassword ? "Google is connected. You can sign in with Google or with your email and password." : "Google is connected. It is how you sign in."}</p>
+            <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Connected.</p>
           ) : (
             <>
-              <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Connect Google to sign in with one tap. Choose the Google account that uses the same email as this account.</p>
+              <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Use the Google account with the same email.</p>
               <Button type="button" variant="outline" className={`mt-4 ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled={pending} onClick={connectGoogle}>Connect Google</Button>
             </>
           )}
@@ -136,8 +134,7 @@ export function AccountSettingsControls({
         </div>
       ) : null}
       <div className={accountPanel}>
-        <h2 className={accountPanelTitle}>Where you are signed in</h2>
-        <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Sign out every other phone or computer, or this one.</p>
+        <h2 className={accountPanelTitle}>Sign out</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button type="button" variant="outline" className={accountOutlineAction} disabled={pending} focusableWhenDisabled={pending} onClick={() => run("devices", () => customerAuthClient.revokeOtherSessions(), "Your other devices are signed out.")}>Sign out other devices</Button>
           <Button type="button" variant="outline" className={accountOutlineAction} disabled={pending} focusableWhenDisabled={pending} onClick={signOut}>Sign out</Button>
@@ -146,8 +143,8 @@ export function AccountSettingsControls({
       </div>
       <div className="rounded-[var(--aura-radius)] border border-red-900/25 p-5">
         <h2 className={accountPanelTitle}>Delete account</h2>
-        <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>We email you a link to confirm. Order records are kept where the law requires it.</p>
-        <Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-[var(--aura-radius)] px-4" disabled={pending} focusableWhenDisabled={pending} onClick={() => run("delete", () => customerAuthClient.deleteUser(), "Check your email for a link to confirm. It works once, for one hour.")}>Request account deletion</Button>
+        <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>We email you a link to confirm.</p>
+        <Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-[var(--aura-radius)] px-4" disabled={pending} focusableWhenDisabled={pending} onClick={() => run("delete", () => customerAuthClient.deleteUser(), "Check your email for a link to confirm. It works once, for one hour.")}>Delete account</Button>
         {outcome("delete")}
       </div>
     </div>

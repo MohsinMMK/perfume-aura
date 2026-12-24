@@ -51,7 +51,7 @@ export function ResetPasswordForm({ token }: Readonly<{ token: string }>) {
   if (expired) {
     return (
       <div role="alert" className="grid gap-5 text-sm leading-6">
-        <p>This reset link has expired or was already used. Links work once, for one hour.</p>
+        <p>This link no longer works.</p>
         <Button type="button" className={accountSolidAction} onClick={() => loadPage(recoverPath)}>
           Send a new link
         </Button>

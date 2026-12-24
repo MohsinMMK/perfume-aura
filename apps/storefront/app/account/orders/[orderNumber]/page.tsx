@@ -137,13 +137,13 @@ export default async function CustomerOrderPage({
             <h2 className={accountPanelTitle}>Need help?</h2>
             <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>
               {cancellable
-                ? "You can cancel until we hand the parcel to the courier. Email us, and we will confirm it."
-                : "Email us about this order. The order number is filled in for you."}
+                ? "You can cancel until the courier has the parcel."
+                : "Email us about this order."}
             </p>
             <ul className="mt-2 text-sm">
               {cancellable ? <li><a href={cancelHref} className={accountTextLink}>Ask to cancel this order</a></li> : null}
               <li><a href={helpHref} className={accountTextLink}>Email {supportEmail}</a></li>
-              <li><Link href="/contact" className={accountTextLink}>Other ways to reach us</Link></li>
+              <li><Link href="/contact" className={accountTextLink}>Other ways to contact us</Link></li>
             </ul>
           </section>
         </aside>

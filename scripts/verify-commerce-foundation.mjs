@@ -1040,10 +1040,10 @@ async function verifyCommerceFoundation() {
   const decisionIds = decisionRows.map(([id]) => id);
   assert.deepEqual(
     decisionIds,
-    Array.from({ length: 38 }, (_, index) =>
+    Array.from({ length: 39 }, (_, index) =>
       `COM-ADR-${String(index + 1).padStart(3, "0")}`,
     ),
-    "commerce decision IDs must be unique and sequential through COM-ADR-038",
+    "commerce decision IDs must be unique and sequential through COM-ADR-039",
   );
   for (const [id, date, status, decision, reason] of decisionRows) {
     assertCalendarDate(date, `${id} decision date`);
@@ -1093,6 +1093,7 @@ async function verifyCommerceFoundation() {
     ["COM-ADR-036", "Accepted"],
     ["COM-ADR-037", "Accepted"],
     ["COM-ADR-038", "Accepted"],
+    ["COM-ADR-039", "Accepted"],
   ]) {
     assert.equal(
       decisionStatuses.get(id),
@@ -1172,6 +1173,10 @@ async function verifyCommerceFoundation() {
     [
       "COM-ADR-038",
       "Keep delivery at ₹99 and make it free from ₹2,000 of products (was ₹999). An order of exactly ₹2,000 is free. The cart shows how much more to add for free delivery once checkout is open.",
+    ],
+    [
+      "COM-ADR-039",
+      "Let customers sign in or sign up with a one-time 6-digit code sent to their email, next to Google. A password stays optional. The code proves the email address, so an account opened with a code is verified.",
     ],
   ]);
   for (const [id, , , decision] of decisionRows) {

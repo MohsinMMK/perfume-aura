@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@perfume-aura/ui/components/button";
@@ -54,7 +55,7 @@ export function AccountProfileForm({ name, email }: Readonly<{ name: string; ema
         <dl className="text-sm leading-6">
           <dt className="font-semibold">Email address</dt>
           <dd className="break-all">{email}</dd>
-          <dd className={accountMuted}>Order updates go here. Contact support if you need to change it.</dd>
+          <dd className={accountMuted}>To change it, <Link href="/contact" className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">contact us</Link>.</dd>
         </dl>
         <div className="flex flex-wrap items-center gap-4">
           <Button type="submit" variant="outline" className={accountOutlineAction} disabled={pending} focusableWhenDisabled>{pending ? "Saving…" : "Save name"}</Button>

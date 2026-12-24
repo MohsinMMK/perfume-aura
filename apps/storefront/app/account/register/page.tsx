@@ -28,8 +28,7 @@ export default async function RegisterPage({
   return (
     <AccountAuthShell
       title="Create your account"
-      description="Create one customer account for verified checkout, saved delivery details, and order updates."
-      supportingText="You can browse and build your cart without an account. We only ask you to sign in when it protects your order."
+      description="Use Google or a code sent to your email."
       footer={<p>Already have an account? <Link href={signInHref} className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Sign in</Link>.</p>}
     >
       <AccountForm

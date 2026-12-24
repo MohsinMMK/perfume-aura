@@ -13,17 +13,17 @@ const accountDestinations = [
   {
     href: "/account/orders",
     title: "Orders",
-    description: "Track current purchases and review your order history.",
+    description: "Track an order, get help or ask for a return.",
   },
   {
     href: "/account/delivery",
-    title: "Delivery addresses",
-    description: "Save where your orders go for a faster verified checkout.",
+    title: "Addresses",
+    description: "Add or change where your orders go.",
   },
   {
     href: "/account/settings",
-    title: "Sign-in and security",
-    description: "Change your name or password, connect Google, and sign out other devices.",
+    title: "Settings",
+    description: "Change your name, password or sign-in.",
   },
 ] as const;
 
@@ -36,23 +36,13 @@ export default async function AccountPage() {
     : null;
 
   if (session?.user) {
-    const firstName = session.user.name.trim().split(/\s+/u)[0] || "there";
+    const firstName = session.user.name.trim().split(/\s+/u)[0];
     return (
       <AccountFrame
         section="/account"
-        title={`Welcome, ${firstName}`}
-        description="Your orders, delivery details, and account security are kept together here."
+        title={firstName ? `Welcome, ${firstName}` : "Your account"}
+        description={<span className="break-all">{session.user.email}</span>}
       >
-        <dl className="mt-8 grid max-w-2xl gap-4 border-y border-black/20 py-5 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="font-semibold text-[var(--aura-text-muted-on-ivory)]">Name</dt>
-            <dd className="mt-1 break-words text-base">{session.user.name.trim() || "Not provided"}</dd>
-          </div>
-          <div>
-            <dt className="font-semibold text-[var(--aura-text-muted-on-ivory)]">Email</dt>
-            <dd className="mt-1 break-all text-base">{session.user.email}</dd>
-          </div>
-        </dl>
         <nav aria-label="Customer account" className="mt-10 border-y border-black/20">
           {accountDestinations.map((destination) => (
             <Link
@@ -74,14 +64,13 @@ export default async function AccountPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <p className="text-sm font-semibold text-[var(--aura-text-muted-on-ivory)]">Customer account</p>
-      <h1 className="mt-4 max-w-[13ch] text-balance font-display text-5xl leading-[0.92] tracking-[-0.02em] sm:text-6xl">Your Perfume Aura account</h1>
+      <h1 className="max-w-[13ch] text-balance font-display text-5xl leading-[0.92] tracking-[-0.02em] sm:text-6xl">Your Perfume Aura account</h1>
       <p className="mt-6 max-w-2xl text-base leading-7 text-[var(--aura-text-muted-on-ivory)]">
-        Browse and build your cart without an account. Sign in only when you want to continue checkout, save delivery details, or view orders.
+        Sign in to check out, see your orders and save addresses.
       </p>
       {!enabled ? (
         <p className="mt-7 max-w-2xl rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6" role="status">
-          Customer accounts are not open yet. The storefront and cart remain available to browse.
+          Accounts are not open yet.
         </p>
       ) : null}
       <div className="mt-8 flex flex-wrap gap-3">
@@ -102,14 +91,6 @@ export default async function AccountPage() {
             Create account
           </Button>
         ) : null}
-      </div>
-      <div className="mt-12 grid gap-0 border-y border-black/20 sm:grid-cols-3">
-        {accountDestinations.map((destination) => (
-          <div key={destination.href} className="border-b border-black/15 py-5 last:border-b-0 sm:border-b-0 sm:border-r sm:px-5 sm:first:pl-0 sm:last:border-r-0">
-            <h2 className="font-semibold">{destination.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">{destination.description}</p>
-          </div>
-        ))}
       </div>
     </div>
   );

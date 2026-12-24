@@ -36,7 +36,7 @@ export function ClaimOrderForm() {
   return (
     <form onSubmit={onSubmit} aria-labelledby="claim-order-title" className="mt-12 grid max-w-xl gap-3 border-t border-black/20 pt-6">
       <h2 id="claim-order-title" className="font-display text-2xl">Add an earlier order</h2>
-      <p id="claim-order-hint" className={`text-sm leading-6 ${accountMuted}`}>Have a private order link from an order placed without signing in? It must use the same email as this account.</p>
+      <p id="claim-order-hint" className={`text-sm leading-6 ${accountMuted}`}>Ordered without signing in? Paste your order link. It must use the same email as this account.</p>
       <label htmlFor="claim-order-url" className="text-sm font-semibold">Private order link</label>
       <Input id="claim-order-url" name="orderUrl" type="url" aria-describedby="claim-order-hint" required disabled={pending} className={accountInput} />
       <Button type="submit" variant="outline" className={`justify-self-start ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled>{pending ? "Adding…" : "Add order"}</Button>

@@ -37,15 +37,15 @@ export default async function SignInPage({
   const checkoutIntent = callbackURL === "/checkout";
   const verification = singleSearchParam(params.verification);
   const notice = singleSearchParam(params.google) === customerGoogleLinkRequiredNotice
-    ? "This email already has a Perfume Aura account with a password. Sign in with that password to continue. Not verified yet? Use the link in your verification email, or reset your password. Once signed in, choose Connect Google in Settings to use Google next time."
+    ? "This email already has an account. Sign in with an email code or your password. Then choose Connect Google in Settings."
     : singleSearchParam(params.password) === "changed"
-    ? "Your new password is saved. Sign in with it to continue."
+    ? "New password saved. Sign in with it."
     : verification === "done"
     ? singleSearchParam(params.error)
-      ? "That verification link has expired or is no longer valid. Sign in with your email and password, and we will send a new one if you still need it."
-      : "Your email is verified. Sign in to continue."
+      ? "That link no longer works. Sign in with an email code instead."
+      : "Email verified. Sign in to continue."
     : verification === "required"
-    ? "Verify your email before continuing. We will return you to the page you requested after sign-in."
+    ? "Sign in with an email code to verify your email."
     : checkoutIntent
       ? "Sign in to continue checkout. Your cart is saved."
       : undefined;
@@ -53,8 +53,7 @@ export default async function SignInPage({
   return (
     <AccountAuthShell
       title="Sign in to Perfume Aura"
-      description="Use Google for the quickest return, or continue with the email and password connected to your customer account."
-      supportingText="One customer account keeps checkout, delivery details, and order history connected."
+      description="Use Google or a code sent to your email."
       // /account/register is a 404 while customer accounts are off.
       footer={enabled ? <p>New to Perfume Aura? <Link href={registerHref} className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Create an account</Link>.</p> : null}
     >

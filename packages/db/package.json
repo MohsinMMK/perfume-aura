@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./catalog-identity": "./src/catalog-identity.ts",
     "./delivery-charge": "./src/delivery-charge.ts",
+    "./email-layout": "./src/email-layout.ts",
     "./oil-math": "./src/oil-math.ts",
     "./refund-reference": "./src/refund-reference.ts",
     "./smtp-policy": "./src/smtp-policy.ts"

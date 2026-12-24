@@ -16,7 +16,7 @@ const tooManyAttempts = "Too many attempts. Wait a minute, then try again.";
 
 type Failure = Readonly<{ field: "current" | "new" | "confirm" | "form"; message: string }>;
 
-/** Changes a password, or emails a link that sets the first one for a Google-only customer. */
+/** Changes a password, or emails a link that sets the first one for a customer without one. */
 export function AccountPasswordForm({ email, hasPassword }: Readonly<{ email: string; hasPassword: boolean }>) {
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function AccountPasswordForm({ email, hasPassword }: Readonly<{ email: st
         </form>
       ) : (
         <>
-          <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>You sign in with Google and have no password yet. We can email you a link to add one.</p>
+          <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Optional. We email you a link to add one.</p>
           <Button type="button" variant="outline" className={`mt-4 ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled onClick={() => void emailLink()}>{pending ? "Sending…" : "Email me a link"}</Button>
         </>
       )}

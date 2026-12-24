@@ -12,11 +12,14 @@ import {
 } from "@perfume-aura/ui/components/field";
 import { Input } from "@perfume-aura/ui/components/input";
 import { Spinner } from "@perfume-aura/ui/components/spinner";
+import { customerSignInCodeFailureMessage } from "@/lib/customer-sign-in-code";
 import { loadPage } from "@/lib/load-page";
+import { AccountCodeStep } from "./account-code-step";
+import { accountTextLink } from "./account-styles";
 import { PasswordField } from "./password-field";
 
 const genericRecoveryMessage =
-  "If an eligible account exists, a recovery email will be sent.";
+  "If this email has an account, a reset link is on its way.";
 const GoogleSignInButton = dynamic(() =>
   import("./google-sign-in-button").then(
     (module) => module.GoogleSignInButton,
@@ -74,6 +77,10 @@ export function AccountForm({
   notice?: string;
 }>) {
   const register = mode === "register";
+  // A code proves the email and needs nothing remembered, so it comes first.
+  const [usesPassword, setUsesPassword] = useState(false);
+  const byCode = mode !== "recover" && !usesPassword;
+  const [codeSentTo, setCodeSentTo] = useState<Readonly<{ email: string; name: string }> | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -107,9 +114,17 @@ export function AccountForm({
         return;
       }
 
+      const name = String(formData.get("name") ?? "").trim();
+      if (byCode) {
+        const { error: refused } = await customerAuthClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
+        if (refused) setError(customerSignInCodeFailureMessage("send", refused));
+        else setCodeSentTo({ email, name });
+        return;
+      }
+
       const result = register
         ? await customerAuthClient.signUp.email({
-            name: String(formData.get("name") ?? "").trim(),
+            name,
             email,
             password: String(formData.get("password") ?? ""),
             callbackURL,
@@ -136,7 +151,7 @@ export function AccountForm({
         loadPage(callbackURL as `/${string}`);
       }
     } catch {
-      setError(failureMessages[mode]);
+      setError(byCode ? customerSignInCodeFailureMessage("send", { status: 0 }) : failureMessages[mode]);
     } finally {
       setPending(false);
     }
@@ -168,6 +183,17 @@ export function AccountForm({
     } finally {
       setPending(false);
     }
+  }
+
+  if (codeSentTo) {
+    return (
+      <AccountCodeStep
+        email={codeSentTo.email}
+        name={codeSentTo.name}
+        callbackURL={callbackURL}
+        onChangeEmail={() => setCodeSentTo(null)}
+      />
+    );
   }
 
   if (verificationEmail) {
@@ -244,7 +270,7 @@ export function AccountForm({
             id="auth-availability"
             className="rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6"
           >
-            Customer accounts are not open yet. You can still explore every scent, and order through WhatsApp.
+            Accounts are not open yet. You can order through WhatsApp.
           </p>
         ) : null}
 
@@ -254,12 +280,6 @@ export function AccountForm({
             clientId={googleClientId}
             callbackURL={callbackURL}
           />
-        ) : null}
-
-        {mode === "sign-in" && showGoogle ? (
-          <p className="text-xs leading-5 text-[var(--aura-text-muted-on-ivory)]">
-            New to Perfume Aura? Continuing with Google creates your account. By continuing, you agree to the <Link href="/terms" className="font-semibold underline underline-offset-4">Terms</Link> and acknowledge the <Link href="/privacy" className="font-semibold underline underline-offset-4">Privacy Policy</Link>.
-          </p>
         ) : null}
 
         {showGooglePreview || showGoogle ? (
@@ -302,7 +322,7 @@ export function AccountForm({
           />
         </Field>
 
-        {mode !== "recover" ? (
+        {mode !== "recover" && !byCode ? (
           <PasswordField
             id="account-password"
             autoComplete={register ? "new-password" : "current-password"}
@@ -317,6 +337,12 @@ export function AccountForm({
               </Link>
             ) : null}
           />
+        ) : null}
+
+        {mode === "sign-in" && enabled && (byCode || showGoogle) ? (
+          <p className="text-xs leading-5 text-[var(--aura-text-muted-on-ivory)]">
+            New here? Your account is created when you {byCode ? "sign in" : "continue with Google"}. By continuing, you agree to the <Link href="/terms" className="font-semibold underline underline-offset-4">Terms</Link> and acknowledge the <Link href="/privacy" className="font-semibold underline underline-offset-4">Privacy Policy</Link>.
+          </p>
         ) : null}
 
         {register ? (
@@ -334,12 +360,28 @@ export function AccountForm({
           {pending ? <Spinner data-icon="inline-start" /> : null}
           {pending
             ? "Please wait…"
+            : byCode
+              ? "Email me a code"
             : mode === "sign-in"
               ? "Sign in"
               : mode === "register"
                 ? "Create account"
                 : "Send reset link"}
         </Button>
+
+        {mode !== "recover" && enabled ? (
+          <button
+            type="button"
+            className={`${accountTextLink} justify-self-start text-sm`}
+            disabled={pending}
+            onClick={() => {
+              setUsesPassword((current) => !current);
+              setError(null);
+            }}
+          >
+            {byCode ? "Use a password instead" : "Email me a code instead"}
+          </button>
+        ) : null}
 
         {error ? <FieldError>{error}</FieldError> : null}
         {message ? (

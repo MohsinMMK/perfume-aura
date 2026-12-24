@@ -50,14 +50,14 @@ wallets or submit KYC. These steps are yours.
      check passes. No current account is needed.
    - Not answered: whether a "not affiliated" line is enough. Decide on a
      fallback (rename or hide the 79 inspired listings) in case they refuse.
-   - **To check, asked by the owners on 2026-12-23: one combined bank credit,
-     not one per order.** Cashfree's documents say it adds up the payments,
-     takes off charges and refunds, and sends each settlement under one bank
-     reference (UTR). The default is two working days after payment; one day or
-     the same day needs approval. They list no weekly or monthly schedule. Both
-     points were asked on the same ticket on 2026-12-23; waiting for the reply.
+   - **One combined bank credit, not one per order (asked by the owners):**
+     confirmed on 2026-12-24. All orders in a settlement cycle arrive as one
+     amount under one bank reference (UTR). The default cycle is two working
+     days after payment. Weekly or monthly is possible once the account is
+     active: ask the account manager, who approves it and states any charge.
      Confirm in the first live settlement.
-5. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
+5. **Cashfree KYC (the owner submits it on the dashboard; Cashfree reviews
+   after that and does not call first):** PAN, signatory, beneficial owner, place of business, two
    business proofs (Udyam is free), then the bank account and submit.
 
 ## 2. Provider status (read in Chrome, 2026-12-21)
@@ -68,14 +68,12 @@ wallets or submit KYC. These steps are yours.
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
-| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | Nothing: one test from each app reached the business Gmail inbox on 2026-12-24. A real password email reached the inbox too; the verification email is next (§5), order emails with the first order |
+| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | One test from each app and a real password email reached the business Gmail inbox on 2026-12-24. The sign-in code email is next (§5), order emails with the first order. Every email sign-in now uses one email, so move to a paid plan before 100 a day is near |
 
 ## 3. Engineering: next work
 
 Built, waiting on a provider or an account:
 
-- **Account sign-in extras (optional):** one-time email codes would use Better
-  Auth's bundled email-OTP plugin.
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
   the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
   `CASHFREE_CLIENT_SECRET`. Set them with the storefront's once Cashfree
@@ -166,9 +164,8 @@ Each step is switched on separately, on the owner's explicit yes, once the
 
 1. **Customer accounts: open since 2026-12-24**, ahead of gates B01–B06 on the
    owner's explicit yes. Google sign-up and the password email are proven live.
-   Left: sign up once with email using our own address that has no account yet
-   (the owner types the password), follow the verification link, sign in, and
-   check the account deletion email.
+   Left: sign up once with an email code using our own address that has no
+   account yet (the owner types the code), and check the account deletion email.
 2. **Contact form: next.** Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random
    characters) and `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which
    Caddy sets from Cloudflare's address) in the root-owned storefront env;

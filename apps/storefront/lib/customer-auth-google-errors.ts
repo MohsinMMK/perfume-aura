@@ -62,11 +62,11 @@ export function customerGoogleAuthFailureMessage(
 ): string {
   switch (failure) {
     case "email-not-verified":
-      return "Google has not verified this email address, so it cannot be used to sign in. Verify it with Google, or continue with email and password.";
+      return "Google has not verified this email address, so it cannot be used to sign in. Verify it with Google, or continue with your email.";
     case "rate-limited":
       return "Too many sign-in attempts. Wait a minute, then try again.";
     case "unavailable":
-      return "Google sign-in could not be completed. Please try again, or continue with email and password.";
+      return "Google sign-in could not be completed. Please try again, or continue with your email.";
   }
 }
 

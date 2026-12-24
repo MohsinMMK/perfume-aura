@@ -115,7 +115,7 @@ describe("Google sign-in failure handling", () => {
     assert.equal(classifyCustomerGoogleAuthError(null), "unavailable");
     assert.match(customerGoogleAuthFailureMessage("email-not-verified"), /Google has not verified/u);
     assert.doesNotMatch(customerGoogleAuthFailureMessage("email-not-verified"), /inbox/u);
-    assert.match(customerGoogleAuthFailureMessage("unavailable"), /email and password/u);
+    assert.match(customerGoogleAuthFailureMessage("unavailable"), /continue with your email/u);
   });
 });
 

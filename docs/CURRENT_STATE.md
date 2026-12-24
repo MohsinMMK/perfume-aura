@@ -90,8 +90,8 @@ outside it is still open.
   follows whether checkout is open, returns of chosen bottles; checkout that
   follows each series' recipe and refunds in parts; sending a refund Ops left
   unsent (the maintenance job that does it is still off);
-  customer accounts, open (paged orders, name, password change and
-  reset, confirmed deletion); payment resume and the CSP rule that lets the
+  customer accounts, open (Google or email-code sign-in, paged orders, name,
+  optional password, confirmed deletion); payment resume and the CSP rule that lets the
   browser reach Cashfree, both closed; the PIN-first checkout, the address book
   of up to 10 addresses,
   Telangana-only per-PIN delivery (the public PIN check stays 404 while flags
@@ -177,8 +177,7 @@ loaded; Google accepts them. Both VPS envs hold Resend SMTP settings
 with one sending-only key per app, loaded by the running containers. Customer
 accounts are open. Proven live on 2026-12-24: a real Google sign-up, the signed-in
 account pages, and a password email that reached the inbox; `/checkout` stays 404
-when signed in. Email sign-up with its verification email, and account deletion,
-are still to be proven.
+when signed in. Email-code sign-up and account deletion are still to be proven.
 
 ## Cleanup boundaries
 

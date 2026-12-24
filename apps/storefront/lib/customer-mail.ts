@@ -1,6 +1,8 @@
 import nodemailer, { type SendMailOptions } from "nodemailer";
+import { renderEmail } from "@perfume-aura/db/email-layout";
 import { resolveSmtp, type ResolvedSmtp, type SmtpProblem } from "@perfume-aura/db/smtp-policy";
 import { resolveCustomerAuthTrustedOrigins } from "./customer-auth-policy";
+import { customerSignInCodeMinutes } from "./customer-sign-in-code";
 
 /** Customers who reply reach support, whichever mailbox sends. */
 const SUPPORT_EMAIL = "support@perfumeaura.com";
@@ -25,16 +27,6 @@ function notificationRecipient(environment: CustomerMailEnvironment): string {
     throw new Error("Inquiry notification recipient is not configured");
   }
   return recipient;
-}
-
-function escaped(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[character] ?? character);
 }
 
 function verifiedActionUrl(
@@ -69,35 +61,110 @@ function resolveTransport(environment: CustomerMailEnvironment): ResolvedSmtp {
   return resolved.value;
 }
 
-export async function sendCustomerAuthEmail(
+const notYou = "If you did not ask for this, you can ignore this email.";
+const authMailWords = {
+  verify: {
+    subject: "Verify your Perfume Aura email",
+    preview: "One tap and your account is ready.",
+    heading: "Verify your email",
+    paragraph: "Thank you for creating a Perfume Aura account. Verify this email address to start using it.",
+    action: "Verify email",
+    notes: ["The link works for one hour.", notYou],
+  },
+  reset: {
+    subject: "Reset your Perfume Aura password",
+    preview: "Choose a new password for your account.",
+    heading: "Choose a new password",
+    paragraph: "Use this link to set a new password for your Perfume Aura account.",
+    action: "Reset password",
+    notes: ["The link works once, for one hour.", "If you did not ask for this, ignore this email. Your password stays the same."],
+  },
+  delete: {
+    subject: "Confirm Perfume Aura account deletion",
+    preview: "Your account stays open until you confirm.",
+    heading: "Delete your account?",
+    paragraph: "You asked us to delete your Perfume Aura account. This cannot be undone. We keep order records where the law requires it.",
+    action: "Confirm deletion",
+    notes: ["The link works once, for one hour.", "If you did not ask for this, ignore this email. Your account stays open."],
+  },
+} as const;
+
+export function buildCustomerAuthMessage(
   input: Readonly<{
     to: string;
     actionUrl: string;
-    purpose: "verify" | "reset" | "delete";
+    purpose: keyof typeof authMailWords;
   }>,
+  from: string,
   environment: CustomerMailEnvironment = process.env,
-): Promise<void> {
+): SendMailOptions {
   const actionUrl = verifiedActionUrl(input.actionUrl, environment).toString();
-  const transport = resolveTransport(environment);
-  const labels = {
-    verify: ["Verify your Perfume Aura email", "Verify email"],
-    reset: ["Reset your Perfume Aura password", "Reset password"],
-    delete: ["Confirm Perfume Aura account deletion", "Confirm deletion"],
-  } as const;
-  const [subject, actionLabel] = labels[input.purpose];
-  const message: SendMailOptions = {
-    from: transport.from,
+  const words = authMailWords[input.purpose];
+  return {
+    from,
     to: input.to,
     replyTo: SUPPORT_EMAIL,
-    subject,
-    text: `${actionLabel}: ${actionUrl}\n\nIf you did not request this, ignore this email.`,
-    html: `<p><a href="${escaped(actionUrl)}">${actionLabel}</a></p><p>If you did not request this, ignore this email.</p>`,
+    subject: words.subject,
+    ...renderEmail({
+      audience: "customer",
+      preview: words.preview,
+      heading: words.heading,
+      paragraphs: [words.paragraph],
+      actions: [{ label: words.action, url: actionUrl }],
+      notes: words.notes,
+    }),
   };
+}
+
+/** The code stays out of the subject, which mail providers log and phones show when locked. */
+export function buildCustomerSignInCodeMessage(
+  input: Readonly<{ to: string; code: string }>,
+  from: string,
+): SendMailOptions {
+  return {
+    from,
+    to: input.to,
+    replyTo: SUPPORT_EMAIL,
+    subject: "Your Perfume Aura sign-in code",
+    ...renderEmail({
+      audience: "customer",
+      preview: `Use it within ${customerSignInCodeMinutes} minutes.`,
+      heading: "Your sign-in code",
+      paragraphs: ["Enter this code on perfumeaura.com to sign in."],
+      code: input.code,
+      notes: [
+        `The code works for ${customerSignInCodeMinutes} minutes. Do not share it. We never ask for it by phone or WhatsApp.`,
+        notYou,
+      ],
+    }),
+  };
+}
+
+async function deliverCustomerAuthMessage(
+  build: (from: string) => SendMailOptions,
+  environment: CustomerMailEnvironment,
+): Promise<void> {
+  const transport = resolveTransport(environment);
+  const message = build(transport.from);
   try {
     await nodemailer.createTransport(transport.options).sendMail(message);
   } catch {
     throw new Error("Customer authentication email could not be delivered");
   }
+}
+
+export function sendCustomerAuthEmail(
+  input: Parameters<typeof buildCustomerAuthMessage>[0],
+  environment: CustomerMailEnvironment = process.env,
+): Promise<void> {
+  return deliverCustomerAuthMessage((from) => buildCustomerAuthMessage(input, from, environment), environment);
+}
+
+export function sendCustomerSignInCode(
+  input: Readonly<{ to: string; code: string }>,
+  environment: CustomerMailEnvironment = process.env,
+): Promise<void> {
+  return deliverCustomerAuthMessage((from) => buildCustomerSignInCodeMessage(input, from), environment);
 }
 
 const orderMailLabels = {
@@ -140,27 +207,23 @@ export function buildOrderMessage(
 ): SendMailOptions {
   const orderUrl = verifiedActionUrl(input.orderUrl, environment).toString();
   const [subject, summary] = orderMailLabels[input.kind];
-  const details = (input.details ?? []).map((line) => line.trim()).filter(Boolean);
-  const trackingUrl = input.trackingUrl;
   return {
     from,
     to: input.to,
     replyTo: SUPPORT_EMAIL,
     subject,
-    text: [
-      summary,
-      `Order: ${input.orderNumber}`,
-      details.join("\n"),
-      trackingUrl ? `Track parcel: ${trackingUrl}` : "",
-      `View order: ${orderUrl}`,
-    ].filter(Boolean).join("\n\n"),
-    html: [
-      `<p>${escaped(summary)}</p>`,
-      `<p>Order: ${escaped(input.orderNumber)}</p>`,
-      details.length > 0 ? `<p>${details.map((line) => escaped(line).replace(/\n/g, "<br>")).join("<br>")}</p>` : "",
-      trackingUrl ? `<p><a href="${escaped(trackingUrl)}">Track parcel</a></p>` : "",
-      `<p><a href="${escaped(orderUrl)}">View order</a></p>`,
-    ].join(""),
+    ...renderEmail({
+      audience: "customer",
+      preview: `Order ${input.orderNumber}`,
+      heading: subject,
+      paragraphs: [summary],
+      facts: [{ label: "Order", value: input.orderNumber }],
+      lines: input.details,
+      actions: [
+        ...(input.trackingUrl ? [{ label: "Track parcel", url: input.trackingUrl }] : []),
+        { label: "View order", url: orderUrl },
+      ],
+    }),
   };
 }
 
@@ -181,11 +244,17 @@ export async function sendCommerceOrderEmail(
 const staffAlerts = {
   staff_return_requested: {
     subject: "Return request for order",
-    text: (orderNumber: string) => `Order ${orderNumber} has a new return request. Review it in Ops: https://app.perfumeaura.com/commerce/support`,
+    heading: "New return request",
+    summary: "A customer asked to return this order. Check the request in Ops and answer it.",
+    action: "Review the return",
+    url: () => "https://app.perfumeaura.com/commerce/support",
   },
   staff_late_payment: {
     subject: "Refund needed for order",
-    text: (orderNumber: string) => `Order ${orderNumber} was already closed when its payment arrived. Nothing will be sent, so refund the customer in Ops: https://app.perfumeaura.com/commerce/orders/${encodeURIComponent(orderNumber)}`,
+    heading: "Refund this customer",
+    summary: "This order was already closed when its payment arrived. Nothing will be sent, so refund the customer in Ops.",
+    action: "Open the order",
+    url: (orderNumber: string) => `https://app.perfumeaura.com/commerce/orders/${encodeURIComponent(orderNumber)}`,
   },
 } as const;
 
@@ -203,14 +272,19 @@ export async function sendStaffOrderAlert(
   const transport = resolveTransport(environment);
   const recipient = notificationRecipient(environment);
   const alert = staffAlerts[input.kind];
-  const text = alert.text(input.orderNumber);
   try {
     await nodemailer.createTransport(transport.options).sendMail({
       from: transport.from,
       to: recipient,
       subject: `${alert.subject} ${input.orderNumber}`,
-      text,
-      html: `<p>${escaped(text)}</p>`,
+      ...renderEmail({
+        audience: "team",
+        preview: `Order ${input.orderNumber}`,
+        heading: alert.heading,
+        paragraphs: [alert.summary],
+        facts: [{ label: "Order", value: input.orderNumber }],
+        actions: [{ label: alert.action, url: alert.url(input.orderNumber) }],
+      }),
     });
   } catch {
     throw new Error("Staff order alert could not be delivered");
@@ -230,22 +304,24 @@ export async function sendInquiryNotification(
   const transport = resolveTransport(environment);
   const recipient = notificationRecipient(environment);
   const kindLabel = input.kind === "wholesale" ? "Wholesale" : "Contact";
-  const lines = [
-    `${kindLabel} inquiry received`,
-    `Name: ${input.name}`,
-    `Email: ${input.email}`,
-    input.businessName ? `Business: ${input.businessName}` : null,
-    "",
-    input.message,
-  ].filter((line): line is string => line !== null);
   try {
     await nodemailer.createTransport(transport.options).sendMail({
       from: transport.from,
       to: recipient,
       replyTo: input.email,
       subject: `Perfume Aura ${kindLabel.toLowerCase()} inquiry`,
-      text: lines.join("\n"),
-      html: lines.map((line) => line ? `<p>${escaped(line)}</p>` : "<br>").join(""),
+      ...renderEmail({
+        audience: "team",
+        preview: `From ${input.name}`,
+        heading: `${kindLabel} inquiry received`,
+        paragraphs: [input.message],
+        facts: [
+          { label: "Name", value: input.name },
+          { label: "Email", value: input.email },
+          ...(input.businessName ? [{ label: "Business", value: input.businessName }] : []),
+        ],
+        notes: ["Reply to this email to answer the customer."],
+      }),
     });
   } catch {
     throw new Error("Inquiry notification could not be delivered");

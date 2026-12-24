@@ -105,7 +105,7 @@ export function AddressBook({
 
       {addresses.length === 0 && panel?.kind !== "add" ? (
         <p className="mt-2 rounded-[var(--aura-radius)] border border-dashed border-black/30 p-6 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">
-          No saved addresses yet. Add one to choose it at checkout.
+          No saved addresses yet.
         </p>
       ) : null}
 
@@ -142,12 +142,12 @@ export function AddressBook({
                 <p className={`mt-1 ${area.deliverable ? "text-[var(--aura-text-muted-on-ivory)]" : "text-red-800"}`}>
                   {area.deliverable
                     ? `Delivered ${deliveryDaysLabel(area.minDays, area.maxDays)}`
-                    : "Outside our delivery area. We currently deliver within Telangana only."}
+                    : "We deliver only in Telangana."}
                 </p>
               ) : null}
               {isPanel("delete") ? (
                 <div role="group" aria-label={`Delete the address for ${address.recipientName}`} className="mt-4 border-t border-black/15 pt-4">
-                  <p>Delete this address? Past orders keep their own copy.</p>
+                  <p>Delete this address?</p>
                   <div className="mt-3 flex flex-wrap gap-3">
                     <Button type="button" autoFocus variant="outline" className={outlineClass} disabled={busy} focusableWhenDisabled onClick={() => close(deleteId)}>Keep address</Button>
                     <Button type="button" className={`${solidClass} min-h-11`} disabled={busy} focusableWhenDisabled onClick={() => void change(() => sendAddress("DELETE", address.id), "Address deleted.")}>{sending ? "Deleting…" : "Delete address"}</Button>
@@ -179,7 +179,7 @@ export function AddressBook({
           <AddressForm busy={busy} onCancel={() => close("address-add")} onSaved={() => finish("Address saved.")} />
         </section>
       ) : full ? (
-        <p className="mt-6 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">Your address book is full. Delete an address to add another.</p>
+        <p className="mt-6 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">You have no space left. Delete an address to add another.</p>
       ) : (
         <Button id="address-add" type="button" className={`mt-6 ${solidClass}`} disabled={busy} focusableWhenDisabled onClick={() => open({ kind: "add" })}>Add an address</Button>
       )}

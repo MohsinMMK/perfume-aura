@@ -56,8 +56,8 @@ export function DeleteAccountForm({ token }: Readonly<{ token: string }>) {
   if (expired) {
     return (
       <div role="alert" className="mt-8 max-w-xl text-sm leading-6">
-        <p>This link has expired, was already used, or belongs to a different account. Nothing was deleted.</p>
-        <Link href="/account/settings" className={accountTextLink}>Ask for a new link in Settings</Link>
+        <p>This link does not work. Nothing was deleted.</p>
+        <Link href="/account/settings" className={accountTextLink}>Get a new link in Settings</Link>
       </div>
     );
   }
@@ -65,7 +65,7 @@ export function DeleteAccountForm({ token }: Readonly<{ token: string }>) {
   return (
     <div className="mt-8 max-w-xl">
       <ul className={`list-disc space-y-2 pl-5 text-sm leading-6 ${accountMuted}`}>
-        <li>Your sign-in, name and saved addresses are deleted. This cannot be undone.</li>
+        <li>Your sign-in, name and addresses are deleted. This cannot be undone.</li>
         <li>Your orders leave this account. We keep their records where the law requires it.</li>
         <li>An order on its way still arrives.</li>
       </ul>
