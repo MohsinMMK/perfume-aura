@@ -119,14 +119,16 @@ and keep `pnpm check` and both audits green. Held: the `deploy/postgres-vps`
 production database images (`18.6` runs, `18.7` is out), which change only with a
 production verifier run (see Operations).
 
-All remain false: `STOREFRONT_PUBLIC_RELEASE`,
+The project is in production and opening for real sales (owner decision,
+2026-12-24). [BLOCKERS](../BLOCKERS.md#5-opening-order) owns the opening order.
+Not switched on yet: `STOREFRONT_PUBLIC_RELEASE`,
 `STOREFRONT_CUSTOMER_AUTH_ENABLED`, `STOREFRONT_CHECKOUT_RELEASE_APPROVED`,
 `STOREFRONT_INQUIRIES_ENABLED`,
 `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`,
 `STOREFRONT_INQUIRY_EMAIL_ENABLED`,
 `OPS_TWO_FACTOR_REQUIRED`, and
 `OPS_STAFF_INVITES_ENABLED`.
-Database checkout must also remain disabled. `STOREFRONT_POLICIES_PUBLISHED` is
+Database checkout is also off and opens with checkout. `STOREFRONT_POLICIES_PUBLISHED` is
 true: the policy pages are public, with the operator's legal name from the
 root-owned env.
 
@@ -137,9 +139,9 @@ The Compose file on the VPS matches the repository and sets
 release lock. All 322 prices matched before and after the switch.
 
 Visitors see 114 discovery products (79 Inspired, 15 Unknown, 20 Signature),
-322 owner-priced variants. WhatsApp is the order/contact path. This is not
-approved sellable catalog publication. Shop/products stay noindex; checkout
-is unavailable. Customer auth returns 404 before initializing auth/database.
+322 owner-priced variants. Until checkout opens, WhatsApp is the order/contact
+path, shop/products are noindex, and customer auth returns 404 before
+initializing auth/database. The sellable catalog is published from Ops.
 
 Future migrations stay manual until the automated database release is installed
 and enabled; `block-runtime-deploy-on-database-migration` stops runtime deploys
@@ -150,7 +152,7 @@ of migration changes meanwhile.
 Both root-owned application env files point only at their VPS poolers with
 their own roles; no pre-cutover `*.pre-vps-postgres-*` copies remain. Storefront
 auth and maintenance secrets are independently generated; customer accounts and
-sessions are empty and auth remains disabled. Ignored local env files may still
+sessions are empty until accounts open. Ignored local env files may still
 reference Neon; local work must use disposable loopback PostgreSQL. The owner
 created the single Ops owner account with the VPS seed helper (see Operations).
 GitHub has no maintenance secret configured and its maintenance enablement is
@@ -159,12 +161,16 @@ for recovery: their credentials are stale; current VPS envs own recovery.
 
 Google OAuth project `perfume-aura-signin` has the `Perfume Aura Storefront`
 web client for apex origin and `/api/customer-auth/callback/google`. Google
-remains in testing mode. Its client ID/secret are in the ignored local storefront
+published it to production on 2026-12-24 with the home, privacy and terms links;
+it asks for no sensitive permissions, so no permissions review applies. Its
+branding check failed that day because the business Google account has not proven
+the domain; until then the sign-in page shows `perfumeaura.com` as the name. The
+client ID/secret are in the ignored local storefront
 env and the root-owned VPS storefront env, and the running container has them
-loaded; customer auth stays off by flag. Both VPS envs hold Resend SMTP settings
+loaded; Google accepts them. Both VPS envs hold Resend SMTP settings
 with one sending-only key per app, loaded by the running containers. Customer
-auth stays disabled pending Google testing, a real run of its emails,
-privacy/deletion acceptance and the existing activation gates.
+accounts are the next part to open; the first real Google sign-in, account
+emails and account deletion are proven then.
 
 ## Cleanup boundaries
 

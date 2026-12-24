@@ -14,9 +14,10 @@ design/evidence records belong in [`REFERENCE.md`](REFERENCE.md).
 <!-- commerce:contract:start -->
 ## Contract
 
-The storefront and commerce schema are implemented and deployed fail-closed.
-Sellable catalog rows, checkout, payment, customer accounts, inquiries, and
-reviews stay closed until their release evidence passes. Brand/guide discovery
+The storefront and commerce schema are implemented, deployed to production and
+opening for real sales. Sellable catalog rows, checkout, payment, customer
+accounts, inquiries, and reviews each open once their release evidence passes,
+in the order [BLOCKERS](../BLOCKERS.md#5-opening-order) owns. Brand/guide discovery
 indexing of the eight sitemap URLs is already public and does not open those
 gates. The 114-product `/shop` listing is workbook discovery, not the database
 publication.
@@ -276,7 +277,7 @@ Accepted scope does not make catalog rows sale-ready. These facts remain require
 - **COM-ADR-016 / 018–021 / 032 / 033 mappings:** 79 main-list rows now have owner-approved title-reference strings and 15 are explicitly `not_applicable_unknown`. Exact rows, evidence metadata, and reasons are recorded in [`REFERENCE.md`](REFERENCE.md#main-list-mapping-register) and the [B03 reconciliation packet](review-packets/2026-08-29-b03-49-name-reconciliation.md). `main_list:37`, `main_list:74`, and `main_list:87` retain explicit evidence gaps; `main_list:35` retains Ulta only as labeled strongest-available retailer evidence. All 20 Signature names have mapping not applicable. No unsupported brand may silently replace an Unknown name.
 - **COM-ADR-022 bottle/packaging surface:** designer and inspired-reference names stay disabled on bottle labels and packaging until separate owner approval and India-counsel approval for that surface. This product policy is not legal clearance.
 - **COM-ADR-032 variant prices:** all 322 source variants have owner-supplied retail prices. SKU, cost, opening stock, reorder level, media, content, legal approval, import, and publication remain unresolved. No 10 ml row is sellable or publishable.
-- **COM-ADR-030 provider and policy inputs:** Cashfree merchant approval, Google credentials, SMTP, and dated professional/owner evidence remain required. The operating values are locked at ₹99 shipping below ₹2,000, free shipping from ₹2,000 (COM-ADR-038), active Telangana PIN codes with a Shiprocket or own-rider courier and a per-PIN 1–15 business-day range (COM-ADR-035), seven-day unopened returns, damaged/wrong-item support, cancellation only before dispatch, and `support@perfumeaura.com`; locking these values is not professional approval.
+- **COM-ADR-030 provider and policy inputs:** Cashfree merchant approval and dated professional/owner evidence remain required; Google sign-in is published and SMTP is connected (2026-12-24). The operating values are locked at ₹99 shipping below ₹2,000, free shipping from ₹2,000 (COM-ADR-038), active Telangana PIN codes with a Shiprocket or own-rider courier and a per-PIN 1–15 business-day range (COM-ADR-035), seven-day unopened returns, damaged/wrong-item support, cancellation only before dispatch, and `support@perfumeaura.com`; locking these values is not professional approval.
 - **COM-ADR-010 product/variant data:** INR retail price and cost, SKU, optional barcode, opening stock count, reorder level, audience, family, notes, occasion, season, intensity, concentration, longevity guidance, sillage, ingredients, usage, and approved images.
 - **COM-ADR-010 policy data:** courier, PIN-code/serviceability rules, delivery fee, free-shipping threshold, delivery estimate, returns, cancellations, tax treatment, and support channel.
 - **COM-ADR-030 provider gate:** Cashfree prepaid UPI is selected and COD is excluded. Cashfree merchant KYC, sandbox access, account-specific fees, approved UPI intent/QR methods, webhook credentials, refund operations, and production activation still require owner/provider evidence. Google Pay is presented only when supported inside the Cashfree UPI flow. Razorpay, direct Google Pay integration, manual bank transfer, and COD are not approved substitutes.
@@ -648,7 +649,7 @@ slides plus editorial studies.
   ([Operating policies](#operating-policies)). Publishing is not counsel or CA
   approval.
 
-Implemented flags-off, not live visitor behavior: verified checkout, Google
+Deployed and waiting to be switched on: verified checkout, Google
 One Tap, Cashfree UPI, an address book of up to 10 saved addresses, reviews,
 and 7-day returns. See [`COMMERCE.md`](COMMERCE.md).
 
@@ -887,22 +888,20 @@ refunds, costs, finance, promotions, publication, or staff.
 Cookie proxy covers dashboard routes; `/reports` and `/sales` still
 authenticate in the dashboard layout.
 
-Staff 2FA/invites stay false until SMTP delivery, owner TOTP/recovery, and the
-staff denial journey in
+Staff 2FA/invites open after owner TOTP/recovery and the staff denial journey in
 [`OPERATIONS.md`](OPERATIONS.md#staff-operations-release-procedure).
 Migrations and grants for that schema are already on production; the remaining
 gate is owner/provider acceptance, not “apply `0010`”.
 
 ### Pending outcome
 
-Keep catalog publication, checkout, customer authentication, inquiries, and
-every commerce flag disabled until the owning gates in
-[Launch gates](#launch-gates) and [`CURRENT_STATE.md`](CURRENT_STATE.md) pass.
-Use a separate authorized release decision for each public capability.
+Open customer authentication, inquiries, catalog publication and checkout in the
+[opening order](../BLOCKERS.md#5-opening-order), each once its
+[launch gates](#launch-gates) pass and with its own authorized release decision.
 
 ## Launch gates
 
-All gates remain incomplete. No prerequisite completion authorizes opening a
+No gate is complete yet. Completing one does not by itself authorize opening a
 release flag. Record approval references, never privileged advice or secret values.
 
 | Gate | Owner | Required acceptance |
@@ -910,7 +909,7 @@ release flag. Record approval references, never privileged advice or secret valu
 | B01 Legal | Owner / India counsel | Exact 114 names, 79 Inspired references, disclaimer wording/placement, SEO/ads/social, separate label/packaging approval, privacy/retention and policies |
 | B02 Catalog | Owner | Reviewed SKU, cost, stock, reorder levels, copy, scent facts, media/rights/alt text; deterministic import digest; separate import/publication authorization |
 | B03 Operations | Owner / CA / counsel / logistics | GST/entity/HSN, inclusive prices and rounding, invoices/credit notes, fees/refunds, PIN serviceability, delivery estimates, shipping/returns/cancellations, support staffing and wholesale terms |
-| B04 Providers | Owner / providers | Production Google OAuth + One Tap fallback; real SMTP delivery; Cashfree KYC, UPI intent/QR, sandbox success/pending/failure/cancel/duplicate/reordered webhook/expiry/refund/reconciliation; 20-minute payment TTL |
+| B04 Providers | Owner / providers | Production Google OAuth (published 2026-12-24; first real sign-in when accounts open) + One Tap fallback; SMTP delivery (done 2026-12-24); Cashfree KYC, UPI intent/QR, sandbox success/pending/failure/cancel/duplicate/reordered webhook/expiry/refund/reconciliation; 20-minute payment TTL |
 | B05 Staff security | Owner | SMTP, owner TOTP and recovery, mandatory 2FA denial checks, then one invited staff journey and direct owner-only action denials |
 | B06 Telemetry/jobs | Engineering / owner | Correct Sentry release/readable stack and privacy-safe PostHog events for both apps; same maintenance secret on runtime/Actions; four order workers and the contact-mail worker accepted after B04 |
 | B07 Activation | Owner | B01–B06; separately authorize auth, catalog, inquiries, dual-plane checkout; desktop/mobile journeys; separately authorized low-value UPI purchase/refund and zero-drift reconciliation |
@@ -996,7 +995,7 @@ unless the separate surface approvals in `docs/COMMERCE.md` are complete.
 | Returns policy | Pending | Locked |
 | Cancellation policy | Pending | Locked |
 | Refund support ownership | Pending | Locked |
-| Customer support mailbox and staffing | Pending | Locked |
+| Customer support mailbox and staffing | Mailbox receives and sends, tested 2026-12-24; staffing pending | Locked |
 | Wholesale minimums, territories, terms, and response ownership | Pending | Locked |
 
 The owner UI stores approved PIN codes and evidence-backed commerce settings.

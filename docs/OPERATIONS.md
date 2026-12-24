@@ -438,8 +438,8 @@ never takes secrets as arguments.
 
 ## Staff operations release procedure
 
-Keep both staff flags false until acceptance. Owner sequence: SMTP delivery →
-TOTP enrollment → authorized recovery-code login → mandatory 2FA and direct
+Open both staff flags after acceptance. SMTP delivery is done (2026-12-24).
+Owner sequence: TOTP enrollment → authorized recovery-code login → mandatory 2FA and direct
 disable/session denial checks → invitations → one real staff journey.
 Prove direct-action denials for staff management, costs, finance, refunds,
 promotions, publication, owner-only stock/invoice mutations and payment changes.
@@ -476,7 +476,7 @@ Acceptance needs controlled privacy-safe events in each correct project,
 release/readable stack, no query strings/email/name/IP retention/autocapture/
 session replay, and a fresh production check. SDK presence alone is not acceptance.
 
-Commerce maintenance stays off until provider and launch gates pass.
+Commerce maintenance is switched on in the release that opens checkout.
 `.github/workflows/storefront-commerce-maintenance.yml` uses the same 32+
 character `STOREFRONT_MAINTENANCE_SECRET` as storefront runtime. Four POST
 workers, switched on by the GitHub variable
