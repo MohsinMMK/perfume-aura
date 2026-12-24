@@ -656,8 +656,8 @@ Activation procedure:
   drawers, focus restoration, and reduced-motion-safe animation.
   Shared storefront controls set `outline-none`, so a class that drops their
   ring (`focus-visible:ring-0`) must add `focus-visible:outline-solid`.
-- Every public release flag remains false unless its owning acceptance evidence
-  is recorded.
+- Each public release flag opens only once its owning acceptance evidence is
+  recorded.
 
 ## Pending outcome
 

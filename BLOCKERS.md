@@ -7,15 +7,15 @@ outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
-**Where things stand (2026-12-24):** both sites are live with every commerce
-and staff flag off. The terms, shipping, returns and privacy pages are public.
-Customer accounts (sign-up, password reset, settings,
-addresses, orders), checkout, Cashfree UPI with payment recovery, order
-tracking and Ops order handling from payment through delivery, cancellation,
-returns, sending again and refund are built, as are Shiprocket booking, photo
-upload and a launch check that lists what is still missing. Nobody can buy yet.
-That waits on owner KYC with the providers, the Telangana PIN list and the
-catalog, then on launch approval.
+**Where things stand (2026-12-24):** the project is in production and opening
+for real buying and selling. Both sites are
+live, the policy pages are public, email sends and Google sign-in is published.
+Customer accounts, checkout, Cashfree UPI with payment recovery, order tracking,
+Ops order handling from payment through delivery, cancellation, returns, sending
+again and refund, Shiprocket booking and photo upload are all built and
+deployed. Customers cannot sign up or buy yet: each part is switched on in the
+[opening order](#5-opening-order). The first sale waits on owner KYC with
+Cashfree and Shiprocket, the Telangana PIN list and the catalog.
 
 ## 1. Owner: do next, in this order
 
@@ -59,10 +59,6 @@ wallets or submit KYC. These steps are yours.
      Confirm in the first live settlement.
 5. **Cashfree KYC:** PAN, signatory, beneficial owner, place of business, two
    business proofs (Udyam is free), then the bank account and submit.
-6. **Google sign-in:** add `https://perfumeaura.com` to Authorized JavaScript
-   origins for project `perfume-aura-signin` and publish the consent screen.
-   Google Cloud blocks the business Google account until it turns on 2-step
-   verification. No real Google sign-in has been tested.
 
 ## 2. Provider status (read in Chrome, 2026-12-21)
 
@@ -70,7 +66,7 @@ wallets or submit KYC. These steps are yours.
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, no API user, brand name and logo empty |
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
-| Google OAuth | Project exists; consent screen in testing | Origin and publishing (§1.6) |
+| Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | First real sign-in, when accounts open (§5) |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
 | Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | Nothing: one test from each app reached the business Gmail inbox on 2026-12-24. Real account, order and reset emails are proven when their flags open |
 
@@ -117,9 +113,9 @@ Owner decisions that block code:
   the SSH alias and env paths. Decide whether to make the repository private or
   remove those details.
 
-Defects to fix before accounts or checkout open:
+Prove or fix as each part opens:
 
-- **Checkout payment (untested):** the browser reaches Cashfree's sandbox page,
+- **First payment:** the browser reaches Cashfree's sandbox page,
   but no real payment session has run; tests use a stand-in for the Cashfree
   API. Run one sandbox payment, abandon one and resume one first, and watch the
   browser console for `form-action` violations. Confirm in the same run the
@@ -158,22 +154,31 @@ Defects to fix before accounts or checkout open:
   wearer, 43 no guide tags).
 - **Neon (optional):** delete the unused project.
 
-## 5. Launch
+## 5. Opening order
 
-Release flags open one at a time, only after explicit launch approval and the
-[Commerce launch gates](docs/COMMERCE.md#launch-gates). All of them stay false
-until then. Set the GitHub variable `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED`
-to `true` in the same release that opens checkout, and install the
-[VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation):
-those jobs close unpaid orders, release their stock and send the order emails. Set
-`STOREFRONT_INQUIRY_EMAIL_ENABLED` when the contact form opens.
+Each step is switched on separately, on the owner's explicit yes, once the
+[Commerce launch gates](docs/COMMERCE.md#launch-gates) that apply to it pass.
 
-Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random characters) and
-`STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which Caddy sets from
-Cloudflare's address) in the root-owned storefront env. Neither is set yet, so
-the cart has no limit per address.
-
-Before asking for approval, run the
-[launch check](docs/OPERATIONS.md#launch-check); `isReadyToOpen` must be `true`.
-Opening the public catalog replaces the 114 listed scents with only the products
-published in Ops, so publish those first.
+1. **Customer accounts: next.** Google sign-in and email are connected. Gate B07
+   asks for B01–B06 before any part opens, so opening accounts ahead of the
+   others needs the owner's yes to that order. Set
+   `STOREFRONT_CUSTOMER_AUTH_ENABLED`, then sign up once with Google and once
+   with email on the live site using our own accounts, and check the
+   verification, password reset and account deletion emails.
+2. **Contact form.** Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random
+   characters) and `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which
+   Caddy sets from Cloudflare's address) in the root-owned storefront env;
+   neither is set yet, so the cart has no limit per address. Record the approved
+   `STOREFRONT_INQUIRY_CONSENT_VERSION`, then set `STOREFRONT_INQUIRIES_ENABLED`
+   and `STOREFRONT_INQUIRY_EMAIL_ENABLED` together.
+3. **Sellable catalog.** Real stock, bottles and boxes in Ops, then publish.
+   Opening the public catalog replaces the 114 listed scents with only the
+   products published in Ops, so publish those first.
+4. **Payments and delivery.** After KYC: connect Cashfree and Shiprocket (§3),
+   approve and load the PIN list, save the delivery fee and the CA's answer.
+5. **Checkout.** The [launch check](docs/OPERATIONS.md#launch-check) must say
+   `isReadyToOpen` is `true`. In the same release set the GitHub variable
+   `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED` to `true` and install the
+   [VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation):
+   those jobs close unpaid orders, release their stock and send the order
+   emails. Finish with one small real purchase and refund.

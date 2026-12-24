@@ -58,7 +58,10 @@ truth. Do not rebuild the whole graph for a routine question.
 Read Current state + Operations before any provider action. Prefer Hostinger MCP,
 GitHub CLI and private SSH; use hPanel only for missing API capabilities.
 Do not infer authority for unrelated writes, production migrations, secrets,
-DNS, recovery or release flags. Commerce and staff flags stay closed.
+DNS, recovery or release flags. The project is in production and opening for
+real sales (owner, 2026-12-24): build, document and verify for real customers.
+Each release flag opens separately, on the owner's explicit yes, once its launch
+gate passes.
 
 Live SHAs come from each surface's `/api/health/version`, never Git HEAD.
 Verify exact SHA, real static asset, www redirect, storefront locks, and Ops

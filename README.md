@@ -4,14 +4,15 @@ Perfume Aura is a pnpm monorepo with two web applications backed by one self-hos
 PostgreSQL database on the same VPS:
 
 - `perfumeaura.com` — public brand and discovery storefront in a hardened
-  VPS container. Online catalog publication and checkout are not open.
+  VPS container, opening for online orders in Telangana.
 - `app.perfumeaura.com` — private owner/staff operations in a hardened
   container on a Hostinger VPS behind Caddy.
 
 Storefront customer auth and operations auth are separate. Sellable catalog
-publication, checkout, customer auth, inquiries, and staff 2FA/invites remain
-disabled until their release gates pass. Eight discovery URLs are already
-indexable; shop/product pages stay `noindex`.
+publication, checkout, customer auth, inquiries, and staff 2FA/invites are built
+and deployed to production; each is switched on in the
+[opening order](BLOCKERS.md#5-opening-order). Eight discovery URLs are already
+indexable; shop/product pages become indexable with the sellable catalog.
 
 ```mermaid
 flowchart LR
