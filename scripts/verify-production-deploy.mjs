@@ -81,7 +81,13 @@ export function parseApprovedPublicUrlManifest(value) {
   ) {
     throw new Error("invalid approved public URL manifest");
   }
-  const paths = value.paths.map((pathValue) => String(pathValue));
+  return assertCatalogPaths(
+    value.paths.map((pathValue) => String(pathValue)),
+    "approved public URL manifest",
+  );
+}
+
+function assertCatalogPaths(paths, source) {
   if (
     paths.some(
       (pathname) =>
@@ -96,12 +102,32 @@ export function parseApprovedPublicUrlManifest(value) {
     ) ||
     new Set(paths).size !== paths.length
   ) {
-    throw new Error("approved public URL manifest contains an unsafe or duplicate path");
+    throw new Error(`${source} contains an unsafe or duplicate path`);
   }
   if (paths[0] !== "/shop") {
-    throw new Error("approved public URL manifest must begin with /shop");
+    throw new Error(`${source} must begin with /shop`);
   }
   return paths;
+}
+
+/**
+ * What the live sitemap adds to the discovery pages once the catalog is open:
+ * nothing while no product is published, otherwise /shop, then collections and
+ * products.
+ */
+export function readLiveCatalogPaths(sitemap, publicBase) {
+  if (sitemap.status !== 200) {
+    throw new Error(`storefront sitemap.xml expected 200, got ${sitemap.status}`);
+  }
+  const paths = [...sitemap.text.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => {
+    if (url === publicBase) return "/";
+    if (!url.startsWith(`${publicBase}/`)) {
+      throw new Error("storefront sitemap.xml names another site");
+    }
+    return url.slice(publicBase.length);
+  });
+  const catalogPaths = paths.filter((pathname) => !STOREFRONT_DISCOVERY_PATHS.includes(pathname));
+  return catalogPaths.length ? assertCatalogPaths(catalogPaths, "storefront sitemap.xml") : [];
 }
 
 function sleep(ms) {
@@ -201,7 +227,7 @@ export function assertStorefrontDiscoveryFiles({
   }
 }
 
-export function assertStorefrontSeoPage({ response, publicBase, pathname, seoMode }) {
+export function assertStorefrontSeoPage({ response, publicBase, pathname, seoMode, checkoutEnabled = true }) {
   if (response.status !== 200) {
     throw new Error(`storefront SEO URL ${pathname} expected 200, got ${response.status}`);
   }
@@ -219,7 +245,11 @@ export function assertStorefrontSeoPage({ response, publicBase, pathname, seoMod
   if (/<meta\b[^>]*\bname=["']robots["'][^>]*\bcontent=["'][^"']*noindex/iu.test(response.text)) {
     throw new Error(`storefront SEO URL ${pathname} is noindexed`);
   }
-  if (seoMode === "public-catalog" && /details coming soon|not available yet|preview of the|collection is being prepared/iu.test(response.text)) {
+  // While checkout is closed, pages truthfully say that payment is not available yet.
+  const placeholder = checkoutEnabled
+    ? /details coming soon|not available yet|preview of the|collection is being prepared/iu
+    : /details coming soon|preview of the|collection is being prepared/iu;
+  if (seoMode === "public-catalog" && placeholder.test(response.text)) {
     throw new Error(`storefront SEO URL ${pathname} contains release placeholder content`);
   }
   if (pathname.startsWith("/products/") && !/"@type"\s*:\s*"Product"/u.test(response.text)) {
@@ -288,11 +318,21 @@ export function assertAuthSessionOk(response) {
   return body;
 }
 
-/** The reviewed Compose file states whether customer accounts are open. */
-export function customerAccountsOpen(compose) {
-  const value = compose.match(/^\s*STOREFRONT_CUSTOMER_AUTH_ENABLED: "(true|false)"$/mu)?.[1];
-  if (!value) throw new Error("storefront Compose file does not state the accounts switch");
-  return value === "true";
+/** The reviewed Compose file states which parts of the storefront are open. */
+export function storefrontRelease(compose) {
+  const isOn = (name) => {
+    const values = [...compose.matchAll(new RegExp(`^\\s*${name}: "(true|false)"$`, "gmu"))];
+    if (values.length !== 1) throw new Error(`storefront Compose file must state ${name} once`);
+    return values[0][1] === "true";
+  };
+  const accountsOpen = isOn("STOREFRONT_CUSTOMER_AUTH_ENABLED");
+  const catalogOpen = isOn("STOREFRONT_PUBLIC_RELEASE");
+  const checkoutApproved = isOn("STOREFRONT_CHECKOUT_RELEASE_APPROVED");
+  return {
+    accountsOpen,
+    catalogOpen,
+    checkoutReleased: accountsOpen && catalogOpen && checkoutApproved,
+  };
 }
 
 export function assertCustomerAuth(response, open) {
@@ -312,7 +352,11 @@ export function assertCustomerAuth(response, open) {
   }
 }
 
-export function assertReleaseLockedCart(response) {
+/**
+ * A new visitor's cart is empty. Checkout may only be on when it is released;
+ * the saved commerce settings can still hold it closed after that.
+ */
+export function assertEmptyCart(response, checkoutReleased) {
   if (response.status !== 200) {
     throw new Error(`storefront /api/cart expected 200, got ${response.status}`);
   }
@@ -332,14 +376,38 @@ export function assertReleaseLockedCart(response) {
     typeof body.subtotal !== "object" ||
     body.subtotal.currency !== "INR" ||
     body.subtotal.amountMinor !== 0 ||
-    body.checkoutEnabled !== false ||
+    typeof body.checkoutEnabled !== "boolean" ||
+    (body.checkoutEnabled && !checkoutReleased) ||
     !Array.isArray(body.lines) ||
     body.lines.length !== 0
   ) {
-    throw new Error("storefront /api/cart is not release locked");
+    throw new Error(
+      checkoutReleased
+        ? "storefront /api/cart is not an empty cart"
+        : "storefront /api/cart is not release locked",
+    );
   }
 
   return body;
+}
+
+/** Closed checkout does not exist; open checkout sends a signed-out visitor to sign in. */
+export function assertCheckoutPage(response, checkoutEnabled, publicBase) {
+  if (!checkoutEnabled) {
+    if (response.status !== 404) {
+      throw new Error(`storefront closed checkout expected 404, got ${response.status}`);
+    }
+    return;
+  }
+  const location = response.headers.get("location");
+  if (
+    response.status !== 307 ||
+    !location ||
+    new URL(location, publicBase).toString() !==
+      `${publicBase}/account/sign-in?callbackURL=/checkout`
+  ) {
+    throw new Error(`storefront open checkout expected the sign-in page, got ${response.status}`);
+  }
 }
 
 /**
@@ -357,22 +425,28 @@ export function assertReleaseLockedCart(response) {
  *   sleepImpl?: (ms: number) => Promise<void>,
  *   seoMode?: "discovery" | "public-catalog",
  *   approvedPublicPaths?: readonly string[],
- *   customerAccountsOpen?: boolean,
+ *   release?: { accountsOpen: boolean, catalogOpen: boolean, checkoutReleased: boolean },
  * }} options
  */
 export async function verifyProductionDeploy(options) {
   const expectedCommit = normalizeCommit(options.expectedCommit);
   const publicSurface = normalizePublicSurface(options.publicSurface);
   const target = normalizeDeployTarget(options.target);
-  const seoMode = normalizeSeoMode(options.seoMode);
+  const release = options.release ?? {
+    accountsOpen: false,
+    catalogOpen: false,
+    checkoutReleased: false,
+  };
+  const seoMode = normalizeSeoMode(
+    options.seoMode ?? (release.catalogOpen ? "public-catalog" : "discovery"),
+  );
   const approvedPublicPaths = options.approvedPublicPaths ?? [];
-  if (seoMode === "public-catalog" && approvedPublicPaths.length === 0) {
-    throw new Error("public-catalog SEO mode requires a non-empty approved URL manifest");
+  // An open catalog changes in Ops at any time, so its own sitemap names the pages.
+  const readsLiveCatalog =
+    seoMode === "public-catalog" && approvedPublicPaths.length === 0;
+  if (readsLiveCatalog && !release.catalogOpen) {
+    throw new Error("public-catalog SEO mode requires an open catalog or an approved URL manifest");
   }
-  const expectedSeoPaths = [
-    ...STOREFRONT_DISCOVERY_PATHS,
-    ...(seoMode === "public-catalog" ? approvedPublicPaths : []),
-  ];
   const opsBase = (options.opsBaseUrl ?? "https://app.perfumeaura.com").replace(
     /\/$/,
     "",
@@ -515,25 +589,46 @@ export async function verifyProductionDeploy(options) {
     }
   }
 
+  const cart = assertEmptyCart(
+    await fetchStatus(`${publicBase}/api/cart`, { fetchImpl }),
+    release.checkoutReleased,
+  );
+  assertCheckoutPage(
+    await fetchStatus(`${publicBase}/checkout`, { fetchImpl }),
+    cart.checkoutEnabled,
+    publicBase,
+  );
+
   const robots = await fetchStatus(`${publicBase}/robots.txt`, { fetchImpl });
   const sitemap = await fetchStatus(`${publicBase}/sitemap.xml`, { fetchImpl });
+  const expectedSeoPaths = [
+    ...STOREFRONT_DISCOVERY_PATHS,
+    ...(readsLiveCatalog ? readLiveCatalogPaths(sitemap, publicBase)
+      : seoMode === "public-catalog" ? approvedPublicPaths : []),
+  ];
   assertStorefrontDiscoveryFiles({
     robots,
     sitemap,
     publicBase,
     expectedPaths: expectedSeoPaths,
   });
-  const seoResponses = await Promise.all(
-    expectedSeoPaths.map(async (pathname) => ({
-      pathname,
-      response: await fetchStatus(
-        pathname === "/" ? `${publicBase}/` : `${publicBase}${pathname}`,
-        { fetchImpl },
-      ),
-    })),
-  );
-  for (const { pathname, response } of seoResponses) {
-    assertStorefrontSeoPage({ response, publicBase, pathname, seoMode });
+  // A few at a time: an open catalog can hold a hundred pages.
+  for (let start = 0; start < expectedSeoPaths.length; start += 8) {
+    await Promise.all(
+      expectedSeoPaths.slice(start, start + 8).map(async (pathname) => {
+        const response = await fetchStatus(
+          pathname === "/" ? `${publicBase}/` : `${publicBase}${pathname}`,
+          { fetchImpl },
+        );
+        assertStorefrontSeoPage({
+          response,
+          publicBase,
+          pathname,
+          seoMode,
+          checkoutEnabled: cart.checkoutEnabled,
+        });
+      }),
+    );
   }
   const unknownPage = await fetchStatus(
     `${publicBase}/__perfume_aura_seo_unknown__`,
@@ -547,15 +642,7 @@ export async function verifyProductionDeploy(options) {
     `${publicBase}/api/customer-auth/get-session`,
     { fetchImpl },
   );
-  assertCustomerAuth(customerAuth, options.customerAccountsOpen ?? false);
-
-  const checkout = await fetchStatus(`${publicBase}/checkout`, { fetchImpl });
-  if (checkout.status !== 404) {
-    throw new Error(`storefront closed checkout expected 404, got ${checkout.status}`);
-  }
-
-  const cart = await fetchStatus(`${publicBase}/api/cart`, { fetchImpl });
-  assertReleaseLockedCart(cart);
+  assertCustomerAuth(customerAuth, release.accountsOpen);
 
   if (target === "storefront" || target === "both") {
     const wwwRedirect = await fetchStatus(`${wwwBase}/shop?probe=1`, {
@@ -826,9 +913,22 @@ async function selfTest() {
     ),
     commit,
   );
-  assert.equal(customerAccountsOpen('  STOREFRONT_CUSTOMER_AUTH_ENABLED: "true"\n'), true);
-  assert.equal(customerAccountsOpen('  STOREFRONT_CUSTOMER_AUTH_ENABLED: "false"\n'), false);
-  assert.throws(() => customerAccountsOpen("services:\n"), /accounts switch/);
+  const compose = (accounts, catalog, checkout) =>
+    `  STOREFRONT_CUSTOMER_AUTH_ENABLED: "${accounts}"\n  STOREFRONT_PUBLIC_RELEASE: "${catalog}"\n  STOREFRONT_CHECKOUT_RELEASE_APPROVED: "${checkout}"\n`;
+  assert.deepEqual(storefrontRelease(compose(true, false, false)), {
+    accountsOpen: true, catalogOpen: false, checkoutReleased: false,
+  });
+  assert.deepEqual(storefrontRelease(compose(true, true, true)), {
+    accountsOpen: true, catalogOpen: true, checkoutReleased: true,
+  });
+  // Checkout needs the catalog and accounts as well as its own switch.
+  assert.equal(storefrontRelease(compose(true, false, true)).checkoutReleased, false);
+  assert.equal(storefrontRelease(compose(false, true, true)).checkoutReleased, false);
+  assert.throws(() => storefrontRelease("services:\n"), /must state STOREFRONT_CUSTOMER_AUTH_ENABLED once/);
+  assert.throws(
+    () => storefrontRelease(compose(true, true, true) + compose(true, false, false)),
+    /once/,
+  );
   assertCustomerAuth({ status: 404, text: "" }, false);
   assertCustomerAuth({ status: 200, text: "null" }, true);
   assert.throws(() => assertCustomerAuth({ status: 200, text: "null" }, false), /expected 404/);
@@ -837,25 +937,54 @@ async function selfTest() {
     () => assertCustomerAuth({ status: 200, text: '{"user":{}}' }, true),
     /empty session/,
   );
-  assertReleaseLockedCart({
+  const cartAnswer = (checkoutEnabled, lines = []) => ({
     status: 200,
     text: JSON.stringify({
       subtotal: { currency: "INR", amountMinor: 0 },
-      checkoutEnabled: false,
-      lines: [],
+      checkoutEnabled,
+      lines,
     }),
   });
+  assertEmptyCart(cartAnswer(false), false);
+  assert.throws(() => assertEmptyCart(cartAnswer(true), false), /not release locked/);
+  // Once released, the saved settings decide.
+  assert.equal(assertEmptyCart(cartAnswer(true), true).checkoutEnabled, true);
+  assert.equal(assertEmptyCart(cartAnswer(false), true).checkoutEnabled, false);
+  assert.throws(() => assertEmptyCart(cartAnswer(undefined), true), /not an empty cart/);
+  assert.throws(() => assertEmptyCart(cartAnswer(true, [{}]), true), /not an empty cart/);
+  const checkoutAnswer = (status, location) => ({ status, headers: new Headers(location ? { location } : {}) });
+  assertCheckoutPage(checkoutAnswer(404), false, discoveryBase);
+  assertCheckoutPage(
+    checkoutAnswer(307, "/account/sign-in?callbackURL=/checkout"), true, discoveryBase,
+  );
+  assert.throws(() => assertCheckoutPage(checkoutAnswer(200), false, discoveryBase), /expected 404/);
+  for (const answer of [
+    checkoutAnswer(404),
+    checkoutAnswer(200),
+    checkoutAnswer(307, "https://example.com/account/sign-in?callbackURL=/checkout"),
+  ]) {
+    assert.throws(() => assertCheckoutPage(answer, true, discoveryBase), /expected the sign-in page/);
+  }
+  const liveSitemap = (paths) => ({ status: 200, text: fixtureSitemap(discoveryBase, paths) });
+  assert.deepEqual(readLiveCatalogPaths(liveSitemap(STOREFRONT_DISCOVERY_PATHS), discoveryBase), []);
+  assert.deepEqual(
+    readLiveCatalogPaths(
+      liveSitemap([...STOREFRONT_DISCOVERY_PATHS, "/shop", "/collections/one", "/products/two"]),
+      discoveryBase,
+    ),
+    ["/shop", "/collections/one", "/products/two"],
+  );
   assert.throws(
-    () =>
-      assertReleaseLockedCart({
-        status: 200,
-        text: JSON.stringify({
-          subtotal: { currency: "INR", amountMinor: 0 },
-          checkoutEnabled: true,
-          lines: [],
-        }),
-      }),
-    /not release locked/,
+    () => readLiveCatalogPaths(liveSitemap([...STOREFRONT_DISCOVERY_PATHS, "/shop", "/account"]), discoveryBase),
+    /unsafe or duplicate/,
+  );
+  assert.throws(
+    () => readLiveCatalogPaths(liveSitemap([...STOREFRONT_DISCOVERY_PATHS, "/products/two"]), discoveryBase),
+    /must begin with \/shop/,
+  );
+  assert.throws(
+    () => readLiveCatalogPaths({ status: 200, text: fixtureSitemap("https://example.com") }, discoveryBase),
+    /another site/,
   );
 
   await assert.rejects(
@@ -896,6 +1025,48 @@ async function selfTest() {
     assert.equal(result.staticPath, staticPath);
   } finally {
     success.server.close();
+  }
+
+  // Everything open: pages come from the live sitemap, checkout asks for sign-in.
+  const openRoutes = successRoutes(commit, staticPath);
+  const catalogPaths = ["/shop", "/collections/one", "/products/two"];
+  for (const pathname of catalogPaths) {
+    openRoutes[pathname] = {
+      status: 200,
+      body: `<link rel="canonical" href="pending${pathname}">{"@type":"${pathname.startsWith("/products/") ? "Product" : "BreadcrumbList"}"}`,
+    };
+  }
+  openRoutes["/sitemap.xml"].body =
+    fixtureSitemap("pending", [...STOREFRONT_DISCOVERY_PATHS, ...catalogPaths]);
+  openRoutes["/api/customer-auth/get-session"] = { status: 200, body: "null" };
+  openRoutes["/api/cart"].body = cartAnswer(true).text;
+  openRoutes["/checkout"] = {
+    status: 307,
+    headers: { location: "/account/sign-in?callbackURL=/checkout" },
+  };
+  const open = await createFixtureServer(openRoutes);
+  const verifyOpen = () => verifyProductionDeploy({
+    expectedCommit: commit,
+    opsBaseUrl: open.baseUrl,
+    publicBaseUrl: open.baseUrl,
+    timeoutMs: 1_000,
+    pollIntervalMs: 10,
+    release: { accountsOpen: true, catalogOpen: true, checkoutReleased: true },
+  });
+  try {
+    const result = await verifyOpen();
+    assert.equal(result.seoMode, "public-catalog");
+    assert.equal(result.seoUrlCount, STOREFRONT_DISCOVERY_PATHS.length + catalogPaths.length);
+    // Pages may say payment is not available yet only while checkout is closed.
+    openRoutes["/faq"].body += "Payment is not available yet.";
+    await assert.rejects(verifyOpen, /release placeholder/);
+    openRoutes["/api/cart"].body = cartAnswer(false).text;
+    openRoutes["/checkout"] = { status: 404 };
+    await verifyOpen();
+    openRoutes["/products/two"].status = 404;
+    await assert.rejects(verifyOpen, /products\/two expected 200, got 404/);
+  } finally {
+    open.server.close();
   }
 
   const storefrontRoutes = successRoutes(commit, staticPath, "pending");
@@ -1326,7 +1497,7 @@ async function main(argv) {
     timeoutMs,
     seoMode,
     approvedPublicPaths,
-    customerAccountsOpen: customerAccountsOpen(
+    release: storefrontRelease(
       await readFile(
         new URL("../deploy/storefront-vps/compose.yaml", import.meta.url),
         "utf8",

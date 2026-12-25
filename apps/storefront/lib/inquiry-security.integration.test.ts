@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
+import { NextRequest } from "next/server";
 import {
+  and,
   commerceInquiries,
   db,
   eq,
   inquiryNotificationOutbox,
+  lt,
   sql,
   storefrontRateLimit,
 } from "@perfume-aura/db";
+import { POST } from "../app/api/inquiries/route";
 import { inquiryRateLimitDigest } from "./inquiry-security";
 import * as websiteInquirySecurity from "./inquiry-security";
 import * as websiteInquiryNotificationOutbox from "./inquiry-notification-outbox";
@@ -56,10 +60,26 @@ describe("inquiry throttling and notification delivery", () => {
     assert.equal(await claim(61), true);
     const [stored] = await db.select({ count: storefrontRateLimit.count, lastRequest: storefrontRateLimit.lastRequest })
       .from(storefrontRateLimit).where(eq(storefrontRateLimit.key, key));
-    assert.deepEqual(stored, { count: 1, lastRequest: start + 61 * 60_000 });
+    assert.deepEqual(stored, { count: 1, lastRequest: start + 61 * 60_000 + windowMilliseconds });
   });
 
-  it("forgets a counter a day after its window began", async () => {
+  it("keeps an open window when Better Auth clears its own old counters", async () => {
+    const key = `inquiry:email:cleared-${randomUUID()}`;
+    const start = Date.now();
+    const claim = (minutes: number) => claimInquiryRateLimit({
+      key, limit: 1, windowMilliseconds: 3_600_000, now: new Date(start + minutes * 60_000),
+    });
+    assert.equal(await claim(0), true);
+    // Better Auth shares the table and drops rows older than its longest limit, ten minutes.
+    await db.delete(storefrontRateLimit).where(and(
+      eq(storefrontRateLimit.key, key),
+      lt(storefrontRateLimit.lastRequest, start + 50 * 60_000 - 600_000),
+    ));
+    assert.equal(await claim(50), false);
+    assert.equal(await claim(61), true);
+  });
+
+  it("forgets a counter a day after its window ended", async () => {
     const now = new Date();
     const claim = (key: string, hoursAgo: number) => claimInquiryRateLimit({
       key, limit: 3, windowMilliseconds: 60_000, now: new Date(now.getTime() - hoursAgo * 3_600_000),
@@ -142,5 +162,43 @@ describe("inquiry throttling and notification delivery", () => {
       status: inquiryNotificationOutbox.status,
     }).from(inquiryNotificationOutbox).where(eq(inquiryNotificationOutbox.id, outbox.id));
     assert.deepEqual(stored, { attemptCount: 2, status: "processing" });
+  });
+
+  it("says a message over the limit was not sent, instead of thanking for it", async () => {
+    const settings = {
+      STOREFRONT_INQUIRIES_ENABLED: "true",
+      STOREFRONT_INQUIRY_CONSENT_VERSION: "test-v1",
+      STOREFRONT_INQUIRY_RATE_LIMIT_SECRET: "inquiry-test-secret-that-is-long-enough-1234",
+      STOREFRONT_INQUIRY_TRUSTED_IP_HEADER: "x-real-ip",
+      STOREFRONT_URL: "https://perfumeaura.com",
+    };
+    const previous = Object.fromEntries(Object.keys(settings).map((name) => [name, process.env[name]]));
+    Object.assign(process.env, settings);
+    const email = `limit-${randomUUID()}@example.invalid`;
+    const send = () => POST(new NextRequest("https://perfumeaura.com/api/inquiries", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://perfumeaura.com", "x-real-ip": "203.0.113.77" },
+      body: JSON.stringify({
+        kind: "contact", name: "Limit", email, message: "A message that is long enough.", consentAccepted: true,
+      }),
+    }));
+    const saved = () => db.select({ id: commerceInquiries.id }).from(commerceInquiries)
+      .where(eq(commerceInquiries.email, email));
+    try {
+      for (let message = 0; message < 3; message += 1) assert.equal((await send()).status, 202);
+      const refused = await send();
+      assert.equal(refused.status, 429);
+      assert.match((await refused.json()).error, /was not sent.*Call or WhatsApp us on \+91/);
+      assert.equal((await saved()).length, 3);
+    } finally {
+      for (const [name, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      for (const { id } of await saved()) {
+        await db.delete(inquiryNotificationOutbox).where(eq(inquiryNotificationOutbox.inquiryId, id));
+        await db.delete(commerceInquiries).where(eq(commerceInquiries.id, id));
+      }
+    }
   });
 });

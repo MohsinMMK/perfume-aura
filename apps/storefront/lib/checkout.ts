@@ -52,6 +52,7 @@ import {
   findServiceablePin,
   outsideDeliveryAreaCustomerMessage,
 } from "./delivery-serviceability";
+import { isCheckoutReleaseApproved } from "./catalog-policy";
 import { isCustomerAuthEnabled } from "./customer-auth-policy";
 import { isApprovedDeliveryCharge, orderTotals } from "./order-totals";
 
@@ -217,7 +218,7 @@ export async function placeCheckoutOrder(
   if (!isCustomerAuthEnabled()) {
     throw new Error("Customer authentication is not available yet");
   }
-  if (process.env.STOREFRONT_CHECKOUT_RELEASE_APPROVED !== "true") {
+  if (!isCheckoutReleaseApproved()) {
     throw new Error("Online checkout is not available yet");
   }
   if (Number(process.env.CASHFREE_PAYMENT_TTL_MINUTES) !== 20) {

@@ -164,7 +164,7 @@ export function SiteHeader({ customerAuthEnabled }: Readonly<{ customerAuthEnabl
                 prefetch={item.href === "/shop" ? null : false}
                 aria-label={item.label}
                 aria-current={item.showCurrent && (pathname === item.href || pathname.startsWith(`${item.href}/`)) ? "page" : undefined}
-                className="aura-nav-action font-display inline-flex min-h-20 items-center border-b border-transparent text-[clamp(1.6rem,2vw,2rem)] tracking-[0.01em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)] aria-[current=page]:border-[var(--aura-ivory)]"
+                className="aura-nav-action font-display inline-flex min-h-20 min-w-11 items-center justify-center border-b border-transparent text-[clamp(1.6rem,2vw,2rem)] tracking-[0.01em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ivory)] aria-[current=page]:border-[var(--aura-ivory)]"
               >
                 <NavWaveLabel label={item.label} />
               </Link>

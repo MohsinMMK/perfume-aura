@@ -94,7 +94,7 @@ export function CheckoutForm({
       <div className="mx-auto min-h-[50svh] max-w-[35rem] px-4 py-10 text-center">
         <h1 className={headingClass}>Checkout</h1>
         <p role="status" className="mt-3 text-sm leading-6 text-muted-foreground">
-          {loading ? "Loading your cart…" : cart ? "Your cart is empty." : "Your cart could not be loaded. Reload the page to try again."}
+          {loading ? "Loading your cart…" : cart?.unavailable?.length ? "Nothing in your cart can be bought now." : cart ? "Your cart is empty." : "Your cart could not be loaded. Reload the page to try again."}
         </p>
         {!loading && cart ? (
           <Button render={<Link href="/shop" />} nativeButton={false} className={`mt-6 max-w-72 ${payClass}`}>Shop the collection</Button>
@@ -110,9 +110,11 @@ export function CheckoutForm({
   const area: PinCheckResult | null = chosen
     ? readPinCheck(chosen.postalCode, 200, deliveryAreas[chosen.id])
     : entry.result;
-  const blocked = cart.checkoutEnabled
-    ? deliveryBlock(area, !chosen && entry.checking)
-    : cart.checkoutBlockReason;
+  const blocked = !cart.checkoutEnabled
+    ? cart.checkoutBlockReason
+    : cart.unavailable?.length
+      ? "Something in your cart can no longer be bought. Edit your cart to remove it."
+      : deliveryBlock(area, !chosen && entry.checking);
   const totals = orderTotals(cart.subtotal.amountMinor, deliveryCharge);
   const estimate = area?.kind === "deliverable"
     ? `Estimated delivery ${deliveryDaysLabel(area.minDays, area.maxDays)}.`

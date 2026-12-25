@@ -174,13 +174,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
       const {
         DurableCartClosedError,
+        DurableCartUnavailableError,
         durableCartReference,
         readDurableCart,
         setDurableCartLine,
       } = await import("@/lib/durable-cart");
       const refuse = async (
         durable: Readonly<{ token: string; created: boolean }>,
-        code: "CART_RENEWED" | "CART_STALE" | "CART_CHECKOUT_OPEN",
+        code: "CART_RENEWED" | "CART_STALE" | "CART_CHECKOUT_OPEN" | "CART_ITEM_UNAVAILABLE",
         error: string,
       ): Promise<NextResponse> =>
         withCartCookie(
@@ -217,6 +218,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
         return withCartCookie(NextResponse.json(cart), durable.token, durable.created);
       } catch (error: unknown) {
+        if (error instanceof DurableCartUnavailableError) {
+          return refuse(durable, "CART_ITEM_UNAVAILABLE", error.message);
+        }
         if (!(error instanceof DurableCartClosedError)) throw error;
         // Checkout holds this cart. If its payment settled meanwhile, move on.
         const settled = await unsettledDurableCartToken(token, created);
@@ -262,6 +266,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     console.error("[storefront cart] failed to update cart", {
       name: error instanceof Error ? error.name : "UnknownError",
     });
-    return NextResponse.json({ error: "This cart change could not be completed." }, { status: 409 });
+    return NextResponse.json(
+      { error: "Your cart could not be changed just now. Try again in a moment." },
+      { status: 503 },
+    );
   }
 }

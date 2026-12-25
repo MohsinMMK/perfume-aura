@@ -1,4 +1,4 @@
-/** Emailed verification, password and deletion links, end to end, against a guarded disposable loopback PostgreSQL database. */
+/** Emailed password and deletion links, end to end, against a guarded disposable loopback PostgreSQL database. */
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it, mock } from "node:test";
@@ -12,6 +12,7 @@ import {
   db,
   eq,
   like,
+  or,
   storefrontRateLimit,
   storefrontUser,
 } from "@perfume-aura/db";
@@ -73,7 +74,7 @@ async function seedGuestOrder(): Promise<{ orderId: string; orderToken: string }
   return { orderId: order.id, orderToken };
 }
 
-describe("customer verification, password and deletion links", () => {
+describe("customer password and deletion links", () => {
   before(async () => {
     Object.assign(process.env, {
       CUSTOMER_AUTH_URL: origin,
@@ -98,7 +99,10 @@ describe("customer verification, password and deletion links", () => {
   });
 
   // Without a trusted client IP every request shares one bucket per path.
-  const clearRateLimits = () => db.delete(storefrontRateLimit).where(like(storefrontRateLimit.key, "no-trusted-ip|%"));
+  const clearRateLimits = () => db.delete(storefrontRateLimit).where(or(
+    like(storefrontRateLimit.key, "no-trusted-ip|%"),
+    like(storefrontRateLimit.key, "account-email:%"),
+  ));
   beforeEach(clearRateLimits);
 
   after(async () => {
@@ -108,23 +112,19 @@ describe("customer verification, password and deletion links", () => {
     await db.delete(storefrontUser).where(eq(storefrontUser.email, email));
   });
 
-  it("brings a verified customer back to sign-in, and reports a dead link there", async () => {
-    const created = await call("/sign-up/email", {
-      email, password: passwords[0], name: "Password Test", callbackURL: "/checkout",
-    });
-    assert.equal(created.status, 200);
-    const link = lastEmailedLink();
-    const broken = new URL(link);
-    broken.searchParams.set("token", "not-a-token");
-    const refused = new URL((await call(broken.toString())).headers.get("location") ?? "", origin);
-    assert.equal(refused.pathname, "/account/sign-in");
-    assert.equal(refused.searchParams.get("verification"), "done");
-    assert.equal(refused.searchParams.get("callbackURL"), "/checkout");
-    assert.equal(refused.searchParams.get("error"), "INVALID_TOKEN");
-    assert.equal((await signIn(passwords[0]!)).status, 403);
+  it("sets a first password on an account opened with a code", async () => {
+    const send = () => call("/email-otp/send-verification-otp", { email, type: "sign-in" });
+    assert.equal((await send()).status, 200);
+    const otp = /Your code: (\d{6})\n/u.exec(sentMail.at(-1) ?? "")?.[1];
+    assert.equal((await call("/sign-in/email-otp", { email, otp, name: "Password Test" })).status, 200);
+    assert.equal((await signIn(passwords[0]!)).status, 401);
 
-    const verified = new URL((await call(link)).headers.get("location") ?? "", origin);
-    assert.equal(verified.pathname + verified.search, "/account/sign-in?verification=done&callbackURL=%2Fcheckout");
+    assert.equal((await call("/request-password-reset", {
+      email, redirectTo: `${origin}/account/recover`,
+    })).status, 200);
+    const landing = new URL((await call(lastEmailedLink())).headers.get("location") ?? "", origin);
+    const token = landing.searchParams.get("token");
+    assert.equal((await call("/reset-password", { newPassword: passwords[0], token })).status, 200);
     assert.equal((await signIn(passwords[0]!)).status, 200);
   });
 

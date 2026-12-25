@@ -63,14 +63,6 @@ function resolveTransport(environment: CustomerMailEnvironment): ResolvedSmtp {
 
 const notYou = "If you did not ask for this, you can ignore this email.";
 const authMailWords = {
-  verify: {
-    subject: "Verify your Perfume Aura email",
-    preview: "One tap and your account is ready.",
-    heading: "Verify your email",
-    paragraph: "Thank you for creating a Perfume Aura account. Verify this email address to start using it.",
-    action: "Verify email",
-    notes: ["The link works for one hour.", notYou],
-  },
   reset: {
     subject: "Reset your Perfume Aura password",
     preview: "Choose a new password for your account.",

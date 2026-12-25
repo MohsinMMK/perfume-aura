@@ -32,10 +32,12 @@ describe("next step of an order", () => {
     assert.equal(next({ status: "delivered", shipmentStatus: "delivered" }), null);
   });
 
-  it("never sends an order that is unpaid, cancelled or fully refunded", () => {
+  it("never sends an order that is unpaid, cancelled or being refunded in full", () => {
     assert.equal(next({ status: "pending", canSend: false }), null);
     assert.equal(next({ status: "cancelled", canSend: false }), null);
-    assert.equal(next({ canSend: false }), null);
+    assert.equal(next({ canSend: false }, null), null);
+    assert.deepEqual(next({ canSend: false }), { kind: "order", task: "cancel", label: "Cancel order" });
+    assert.deepEqual(next({ canSend: false }, true), { kind: "order", task: "refund", label: "Send refund" });
     assert.equal(orderStatusWord(order({ canSend: false })).label, "Do not send");
   });
 

@@ -18,6 +18,7 @@ import { formatMoney } from "@/lib/money";
 import { CartDelivery } from "./cart-delivery";
 import { CartLineImage } from "./cart-line-image";
 import { CartQuantity } from "./cart-quantity";
+import { CartUnavailable } from "./cart-unavailable";
 import { CartUnread } from "./cart-unread";
 import { FormError } from "./form-field";
 import { mainActionClass } from "./link-styles";
@@ -71,9 +72,10 @@ function CartDrawerLines() {
   return (
     <div ref={itemsRef} tabIndex={-1} role="group" aria-label="Cart items" className="flex-1 overflow-y-auto px-5 py-5 outline-none sm:px-7">
       {quantityError ? <div className="mb-4"><FormError>{quantityError}</FormError></div> : null}
+      <CartUnavailable lines={cart?.unavailable} loading={loading} onRemove={(variantId) => changeQuantity(variantId, 0)} />
       {!cart ? <CartUnread onLoaded={() => itemsRef.current?.focus()} /> : !cart.lines.length ? (
         <Empty className="border">
-          <p className="text-lg font-semibold">Your cart is empty</p>
+          <p className="text-lg font-semibold">{cart.unavailable?.length ? "Nothing in your cart can be bought now" : "Your cart is empty"}</p>
           <Button render={<Link href="/shop" />} nativeButton={false} className={mainActionClass} onClick={() => setDrawerOpen(false)}>Shop perfumes</Button>
         </Empty>
       ) : (

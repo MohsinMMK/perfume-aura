@@ -148,6 +148,20 @@ export function classifyDeploymentImpact(
   };
 }
 
+/**
+ * The commit of the last main push whose run finished before this one, or "".
+ * A cancelled run released nothing: GitHub cancels a waiting run when a newer
+ * push replaces it, so its changes still have to be released.
+ */
+export function lastFinishedRunCommit(runs, runNumber) {
+  assert.ok(Array.isArray(runs), "GitHub must answer with a list of workflow runs");
+  assert.ok(Number.isSafeInteger(runNumber) && runNumber > 0, "this run's number is required");
+  const [last] = runs
+    .filter((run) => run.run_number < runNumber && ["success", "failure", "timed_out"].includes(run.conclusion))
+    .sort((left, right) => right.run_number - left.run_number);
+  return last?.head_sha ?? "";
+}
+
 function rootPackageRuntimeChangedBetweenRefs(baseRef, headRef) {
   const fullCommit = /^[0-9a-f]{40}$/;
   if (!fullCommit.test(baseRef) || !fullCommit.test(headRef)) {
@@ -367,6 +381,13 @@ function runSelfTests() {
       opsMigrationBlocked: false,
     },
   );
+  const run = (runNumber, conclusion) => ({ run_number: runNumber, conclusion, head_sha: `sha-${runNumber}` });
+  const runs = [run(9, "success"), run(8, "cancelled"), run(6, "success"), run(7, "cancelled"), run(5, "failure")];
+  assert.equal(lastFinishedRunCommit(runs, 9), "sha-6", "a replaced run's changes are still to be released");
+  assert.equal(lastFinishedRunCommit(runs, 6), "sha-5", "a failed run is run again, not released by the next push");
+  assert.equal(lastFinishedRunCommit(runs, 5), "");
+  assert.throws(() => lastFinishedRunCommit(undefined, 5), /list of workflow runs/);
+  assert.throws(() => lastFinishedRunCommit(runs, Number.NaN), /number is required/);
   process.stdout.write("deployment-impact self-test ok\n");
 }
 
@@ -390,6 +411,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const command = process.argv[2];
   if (command === "self-test") {
     runSelfTests();
+  } else if (command === "--last-finished-run") {
+    const { workflow_runs: runs } = JSON.parse(readFileSync(0, "utf8"));
+    process.stdout.write(lastFinishedRunCommit(runs, Number(process.argv[3])));
   } else if (command === "--stdin0") {
     const baseRef = readRefArgument("--base");
     const headRef = readRefArgument("--head");
@@ -410,6 +434,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ].join("\n") + "\n",
     );
   } else {
-    throw new Error("Usage: classify-deployment-impact.mjs self-test|--stdin0 [--base <sha> --head <sha>]");
+    throw new Error("Usage: classify-deployment-impact.mjs self-test|--last-finished-run <run number>|--stdin0 [--base <sha> --head <sha>]");
   }
 }

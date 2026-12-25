@@ -32,6 +32,12 @@ assert.match(scope, /validate_storefront:/);
 assert.match(scope, /should_validate:/);
 assert.match(scope, /PULL_REQUEST_BASE_SHA/);
 assert.match(scope, /--base "\$BASE_SHA" --head "\$GITHUB_SHA"/);
+// A push compares with the last run that finished, so a replaced run is never lost.
+assert.match(scope, /permissions:\n\s+actions: read\n\s+contents: read\n/);
+assert.match(scope, /branch=main&event=push&status=completed/);
+assert.match(scope, /--last-finished-run "\$GITHUB_RUN_NUMBER"/);
+assert.match(scope, /git merge-base --is-ancestor "\$BASE_SHA" "\$GITHUB_SHA"/);
+assert.doesNotMatch(workflow, /github\.event\.before/);
 
 const storefront = jobBody("storefront-quality", "ops-quality");
 assert.match(storefront, /needs\.scope\.outputs\.validate_storefront == 'true'/);

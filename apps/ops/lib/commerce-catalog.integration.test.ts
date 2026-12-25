@@ -133,6 +133,10 @@ describe("Ops catalog steps", { concurrency: false }, () => {
     assert.deepEqual(await blockers(content, false), [], "a product on sale may sell out");
     await db.update(productVariants).set({ quantityOnHand: 3 }).where(eq(productVariants.id, variantId));
     assert.deepEqual(await blockers(), []);
+    // The website would hide a perfume that only has other sizes.
+    await db.update(productVariants).set({ sizeMl: 12 }).where(eq(productVariants.id, variantId));
+    assert.deepEqual(await blockers(), ["it needs a 30, 50, 100 or 105 ml size"]);
+    await db.update(productVariants).set({ sizeMl: 50 }).where(eq(productVariants.id, variantId));
   });
 
   it("says when another perfume already has the website address", async () => {

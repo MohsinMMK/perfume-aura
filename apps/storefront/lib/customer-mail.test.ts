@@ -77,7 +77,7 @@ describe("customer account emails", () => {
     assert.match(String(message.html), /<a href="https:\/\/perfumeaura\.com\/account\/recover\?token=a&amp;next=b"/);
     assert.throws(
       () => buildCustomerAuthMessage(
-        { to: "buyer@example.com", actionUrl: "https://evil.example/x", purpose: "verify" },
+        { to: "buyer@example.com", actionUrl: "https://evil.example/x", purpose: "reset" },
         "orders@perfumeaura.com",
         environment,
       ),

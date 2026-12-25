@@ -348,24 +348,32 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   (client-JS budgets). Sign-out goes through `signOutCustomer()`, which calls
   `preventSilentAccess()` so FedCM cannot silently sign back in.
 - Customer email codes: the bundled `emailOTP` plugin is the main email path on
-  sign-in and register; a password is optional. A code has 6 digits, lasts 10
+  sign-in and register. Accounts open with Google or a code only (COM-ADR-041):
+  `closedCustomerPasswordPaths` turns off password sign-up and email links, and a
+  password is added later in Settings. A code has 6 digits, lasts 10
   minutes, allows 3 tries, is stored hashed in the existing verification table
   and works once; a new code replaces the old one. A code creates the account
   if there is none and proves the email. Used on an unverified account, it
   removes any password set before. Only type `sign-in` sends mail, and
-  `closedCustomerCodePaths` turns off the plugin's other endpoints; recheck that
-  list on a Better Auth upgrade. Limits per visitor IP: 6 codes in 10 minutes, 5
+  `closedCustomerCodePaths` turns off the plugin's other endpoints; recheck both
+  lists on a Better Auth upgrade. Limits per visitor IP: 6 codes in 10 minutes, 5
   tries a minute. A failed send is only logged, so the page points to spam and
   "Send a new code".
+- Account emails (codes, reset and deletion links) take from one daily allowance,
+  60 in all and 20 per visitor (`customer-email-allowance.ts`), so order emails
+  always fit the mail plan. Raise both numbers with the plan. Over it, a code
+  says so; reset and deletion pages answer as usual.
+- `claimInquiryRateLimit` stores the time its window **ends** in
+  `storefront_rate_limit.last_request`: Better Auth shares the table and deletes
+  rows whose time is older than about 10 minutes.
 - `/account/settings` (`resolveCustomerSettingsState`) redirects signed-out
   visitors to sign-in with `callbackURL`; sign-in links keep the requested
   destination. Auth pages ignore repeated query parameters.
 - `/account/recover` both requests a reset link and, with the `?token=` that
   link carries, sets the new password (it sends no referrer and removes the
   token from the address bar). A reset signs out every device; a change in
-  Settings signs out the others. Verification links return to sign-in through
-  `customerVerificationEmailUrl`, so an expired link explains itself. Change
-  password, name and account deletion have their own rate limits.
+  Settings signs out the others. Change password, name and account deletion have
+  their own rate limits.
 - Account pages say only what to do: short labels, no introductions, and no
   sentence that repeats its heading or button.
 - Email layout: every email from both apps is built by `renderEmail` in
@@ -588,6 +596,11 @@ Owner seeding is atomic and idempotent. Normal recovery uses
 | `quality` | Stable required-check aggregator; succeeds for Markdown-only changes after repository contract tests and rejects missing/extra surface work |
 | `publish-and-deploy-vps-ops` / `publish-and-deploy-vps-storefront` | independent, gated releases only after `quality`; migrations block both |
 | `block-runtime-deploy-on-database-migration` | fails closed |
+
+On main, `deployment-impact` compares with the commit of the last run that
+finished, not with the push before it: GitHub cancels a waiting run when a newer
+push replaces it, and its changes must still be released. A failed run counts as
+finished, so re-run it; the next push does not release what it held back.
 
 CodeQL is a separate workflow. Commerce maintenance cron is flags-off unless
 `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED=true`.

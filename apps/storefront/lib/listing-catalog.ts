@@ -6,25 +6,25 @@ export const listingCollections = {
   signature: {
     title: "Signature Series",
     description:
-      "In-house Perfume Aura names with owner-supplied size pricing. Composition details will appear when each edition is complete.",
+      "Our own Perfume Aura fragrances, with a price for each size. Scent details will appear when each edition is complete.",
     seoTitle: "Signature Series",
-    seoDescription: "Perfume Aura Signature Series preview.",
+    seoDescription: "Perfume Aura Signature Series: our own fragrances, with sizes and prices.",
     updatedAt: null,
   },
   inspired: {
     title: "Inspired collection",
     description:
-      "Owner-supplied size pricing is shown for each fragrance. Composition details will appear when each edition is complete.",
+      "Perfume Aura fragrances named after the scent that inspired them, with a price for each size. Scent details will appear when each edition is complete.",
     seoTitle: "Inspired collection",
-    seoDescription: "Perfume Aura inspired fragrance listing preview.",
+    seoDescription: "Perfume Aura inspired fragrances, with sizes and prices.",
     updatedAt: null,
   },
   unknown: {
     title: "Unknown",
     description:
-      "Temporary catalog names for fragrances without one defensible brand reference. Owner-supplied size pricing is unchanged while permanent naming is reviewed.",
+      "Perfume Aura fragrances listed without a brand reference, with a price for each size. Scent details will appear when each edition is complete.",
     seoTitle: "Unknown fragrance collection",
-    seoDescription: "Perfume Aura temporary fragrance-name listing preview.",
+    seoDescription: "Perfume Aura fragrances listed without a brand reference, with sizes and prices.",
     updatedAt: null,
   },
 } as const;
@@ -81,14 +81,14 @@ function toStorefrontProduct(
     ingredients: "Details coming soon",
     usage: "Details coming soon",
     summary: isSignature
-      ? "A Perfume Aura Signature scent. Composition details will appear when this edition is complete."
+      ? "A Perfume Aura Signature scent. Scent details will appear when this edition is complete."
       : isUnknown
-        ? "A temporary literal catalog name with owner-supplied pricing. Brand and composition details remain under review."
-        : "A Perfume Aura fragrance listed with its approved Inspired by reference. Composition details will appear when this edition is complete.",
+        ? "A Perfume Aura fragrance. Scent details will appear when this edition is complete."
+        : "A Perfume Aura fragrance, named after the scent that inspired it. Scent details will appear when this edition is complete.",
     story: isSignature
       ? `${product.name} is part of the Signature Series. Notes and intensity are not published yet.`
       : isUnknown
-        ? `${product.name} is temporarily grouped in Unknown because no single brand or fragrance reference could be mapped reliably.`
+        ? `${product.name} is a Perfume Aura fragrance listed without a brand reference. Notes and intensity are not published yet.`
         : `${product.name} is a Perfume Aura fragrance. The reference name identifies the scent it is inspired by and does not mean designer affiliation.`,
     notes: { top: [], heart: [], base: [] },
     image: product.image,

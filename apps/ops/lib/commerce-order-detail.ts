@@ -75,7 +75,7 @@ export type CommerceOrderDetail = {
       canResend: boolean;
     }>;
   } | null;
-  /** Paid, still in the shop and not fully refunded: it may be packed and sent. */
+  /** Paid, still in the shop and not being refunded in full: it may be packed and sent. */
   canSend: boolean;
   /** A refund somebody must send; null unless the viewer manages payments. */
   isRefundDue: boolean | null;

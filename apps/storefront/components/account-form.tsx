@@ -24,24 +24,16 @@ const GoogleSignInButton = dynamic(() =>
 
 type AccountFormMode = "sign-in" | "register" | "recover";
 
-const failureMessages: Readonly<Record<AccountFormMode, string>> = {
+const failureMessages = {
   "sign-in": "Sign-in could not be completed. Please try again.",
-  register: "Account creation could not be completed. Check your details and try again.",
   recover: "The reset link could not be requested. Please try again.",
-};
+} as const;
 
 /** Only a refused password is a password problem; the rest must not blame it. */
-function failureMessage(mode: AccountFormMode, status: number) {
+function failureMessage(mode: keyof typeof failureMessages, status: number) {
   if (status === 429) return "Too many attempts. Wait a minute, then try again.";
   if (mode === "sign-in" && status === 401) return "Email or password is incorrect.";
   return failureMessages[mode];
-}
-
-function maskEmail(email: string) {
-  const [localPart, domain] = email.split("@");
-  if (!localPart || !domain) return email;
-  const visible = localPart.slice(0, Math.min(2, localPart.length));
-  return `${visible}${"•".repeat(Math.max(2, localPart.length - visible.length))}@${domain}`;
 }
 
 function LegalLinks() {
@@ -69,20 +61,20 @@ export function AccountForm({
 }>) {
   const register = mode === "register";
   // A code proves the email and needs nothing remembered, so it comes first.
+  // It is also the only way to open an account; a password is added in Settings.
   const [usesPassword, setUsesPassword] = useState(false);
   const byCode = mode !== "recover" && !usesPassword;
-  const [codeSentTo, setCodeSentTo] = useState<Readonly<{ email: string; name: string }> | null>(null);
+  const [typed, setTyped] = useState<Readonly<{ email: string; name: string }> | null>(null);
+  const [isCodeSent, setIsCodeSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [verificationEmail, setVerificationEmail] = useState<string | null>(
-    null,
-  );
-  const verificationPanelRef = useRef<HTMLDivElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
 
+  // Back from the code step, "Use a different email" is gone: go to the email.
   useEffect(() => {
-    if (verificationEmail) verificationPanelRef.current?.focus();
-  }, [verificationEmail]);
+    if (typed && !isCodeSent) emailRef.current?.focus();
+  }, [typed, isCodeSent]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,126 +101,46 @@ export function AccountForm({
       if (byCode) {
         const { error: refused } = await customerAuthClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
         if (refused) setError(customerSignInCodeFailureMessage("send", refused));
-        else setCodeSentTo({ email, name });
-        return;
-      }
-
-      const result = register
-        ? await customerAuthClient.signUp.email({
-            name,
-            email,
-            password: String(formData.get("password") ?? ""),
-            callbackURL,
-          })
-        : await customerAuthClient.signIn.email({
-            email,
-            password: String(formData.get("password") ?? ""),
-            callbackURL,
-          });
-
-      if (result.error) {
-        if (!register && result.error.code === "EMAIL_NOT_VERIFIED") {
-          setVerificationEmail(email);
-          return;
+        else {
+          setTyped({ email, name });
+          setIsCodeSent(true);
         }
-        setError(failureMessage(mode, result.error.status));
         return;
       }
 
-      if (register) {
-        setVerificationEmail(email);
-      } else {
-        // The header reads the session once, so it needs a full load.
-        loadPage(callbackURL as `/${string}`);
-      }
-    } catch {
-      setError(byCode ? customerSignInCodeFailureMessage("send", { status: 0 }) : failureMessages[mode]);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function resendVerificationEmail() {
-    if (!enabled || !verificationEmail) return;
-    setPending(true);
-    setError(null);
-    setMessage(null);
-
-    try {
-      const { customerAuthClient } = await import("@/lib/customer-auth-client");
-      const result = await customerAuthClient.sendVerificationEmail({
-        email: verificationEmail,
+      const { error: refused } = await customerAuthClient.signIn.email({
+        email,
+        password: String(formData.get("password") ?? ""),
         callbackURL,
       });
-      if (result.error) {
-        setError(
-          result.error.status === 429
-            ? failureMessage("register", 429)
-            : "The verification email could not be sent. Please try again.",
-        );
-        return;
+      if (!refused) {
+        // The header reads the session once, so it needs a full load.
+        loadPage(callbackURL as `/${string}`);
+      } else if (refused.code === "EMAIL_NOT_VERIFIED") {
+        setUsesPassword(false);
+        setError("Sign in with an email code to verify your email.");
+      } else {
+        setError(failureMessage("sign-in", refused.status));
       }
-      setMessage("If this email still needs verifying, a new link is on its way.");
     } catch {
-      setError("The verification email could not be sent. Please try again.");
+      setError(
+        byCode
+          ? customerSignInCodeFailureMessage("send", { status: 0 })
+          : failureMessages[mode === "recover" ? "recover" : "sign-in"],
+      );
     } finally {
       setPending(false);
     }
   }
 
-  if (codeSentTo) {
+  if (typed && isCodeSent) {
     return (
       <AccountCodeStep
-        email={codeSentTo.email}
-        name={codeSentTo.name}
+        email={typed.email}
+        name={typed.name}
         callbackURL={callbackURL}
-        onChangeEmail={() => setCodeSentTo(null)}
+        onChangeEmail={() => setIsCodeSent(false)}
       />
-    );
-  }
-
-  if (verificationEmail) {
-    return (
-      <div ref={verificationPanelRef} tabIndex={-1} className="grid gap-4 outline-none">
-        <div role="status" className="grid gap-2 text-sm leading-6 text-muted-foreground">
-          <h2 className="text-lg font-semibold text-foreground">Check your email</h2>
-          <p>
-            {register ? "If this email is new to us, we sent a verification link to " : "We sent a verification link to "}
-            <strong className="break-words text-foreground">{maskEmail(verificationEmail)}</strong>. Open it, then sign in.
-          </p>
-          {register ? (
-            // The server never says that an email is taken, and sends it nothing.
-            <p>
-              Already have an account? <Link href="/account/sign-in" className={textLinkClass}>Sign in</Link> or <Link href="/account/recover" className={textLinkClass}>reset your password</Link>.
-            </p>
-          ) : null}
-        </div>
-        <FormError>{error}</FormError>
-        <FormStatus>{message}</FormStatus>
-        <Button
-          type="button"
-          variant="outline"
-          className={mainActionClass}
-          disabled={pending}
-          focusableWhenDisabled={pending}
-          onClick={resendVerificationEmail}
-        >
-          {pending ? <Spinner data-icon="inline-start" /> : null}
-          {pending ? "Sending…" : "Resend verification email"}
-        </Button>
-        <Button
-          type="button"
-          variant="link"
-          className={linkActionClass}
-          onClick={() => {
-            setVerificationEmail(null);
-            setError(null);
-            setMessage(null);
-          }}
-        >
-          Use a different email
-        </Button>
-      </div>
     );
   }
 
@@ -268,20 +180,20 @@ export function AccountForm({
         ) : null}
 
         {register ? (
-          <FormField id="account-name" name="name" label="Full name" autoComplete="name" maxLength={120} required disabled={!enabled || pending} />
+          <FormField id="account-name" name="name" label="Full name" autoComplete="name" maxLength={120} defaultValue={typed?.name} required disabled={!enabled || pending} />
         ) : null}
 
-        <FormField id="account-email" name="email" label="Email address" type="email" autoComplete="email" inputMode="email" required disabled={!enabled || pending} />
+        <FormField ref={emailRef} id="account-email" name="email" label="Email address" type="email" autoComplete="email" inputMode="email" defaultValue={typed?.email} required disabled={!enabled || pending} />
 
         {mode !== "recover" && !byCode ? (
           <div className="grid justify-items-start gap-1">
             <PasswordField
               id="account-password"
-              autoComplete={register ? "new-password" : "current-password"}
+              autoComplete="current-password"
               disabled={!enabled || pending}
             />
             {/* /account/recover is a 404 while customer accounts are off. */}
-            {mode === "sign-in" && enabled ? (
+            {enabled ? (
               <Link href="/account/recover" className={`inline-flex min-h-11 items-center text-sm ${textLinkClass}`}>Forgot password?</Link>
             ) : null}
           </div>
@@ -303,12 +215,10 @@ export function AccountForm({
               ? "Email me a code"
               : mode === "sign-in"
                 ? "Sign in"
-                : mode === "register"
-                  ? "Create account"
-                  : "Send reset link"}
+                : "Send reset link"}
         </Button>
 
-        {mode !== "recover" && enabled ? (
+        {mode === "sign-in" && enabled ? (
           <Button
             type="button"
             variant="link"

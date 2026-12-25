@@ -275,6 +275,56 @@ describe("Shiprocket booking", { concurrency: false }, () => {
     assert.deepEqual([...remote.orders.values()].map((order) => order.reference), [orderNumber, `${orderNumber}-2`]);
   });
 
+  it("does not send an order whose money is going back, but keeps what the courier did", async () => {
+    const refund = async (orderId: string) => {
+      const [payment] = await api.db.insert(api.paymentAttempts).values({
+        orderId, provider: "cashfree", status: "succeeded", providerOrderId: `cf-order-${orderId}`,
+        providerPaymentId: `cf-payment-${orderId}`, idempotencyKey: randomUUID(), amountMinor: 100_000, verifiedAt: new Date(),
+      }).returning({ id: api.paymentAttempts.id });
+      assert.ok(payment);
+      await api.db.insert(api.commerceRefunds).values({
+        paymentAttemptId: payment.id, idempotencyKey: randomUUID(), amountMinor: 100_000, reason: "Asked for the money back",
+      });
+    };
+    const doNotSend = refuses(/Do not send this order/);
+
+    const packed = await packedOrder();
+    await refund(packed.orderId);
+    await assert.rejects(book(packed.orderId), doNotSend);
+    assert.deepEqual(remote.calls.filter((call) => call.includes("/orders/create")), []);
+
+    const booked = await packedOrder();
+    await book(booked.orderId);
+    await refund(booked.orderId);
+    await assert.rejects(booking.schedulePickup(booked.orderId, userId), doNotSend);
+    const expectedUpdatedAt = (await shipment(booked.orderId)).updatedAt.toISOString();
+    await assert.rejects(shipmentsModule.applyShipmentUpdate({ orderId: booked.orderId, status: "shipped", expectedUpdatedAt }, userId), doNotSend);
+
+    // The courier collected it all the same, and Cashfree has paid the refund.
+    await api.db.update(api.commerceOrders).set({ paymentState: "refunded" }).where(api.eq(api.commerceOrders.id, booked.orderId));
+    remote.tracking = { shipment_status: 18, date: "2027-01-02 09:00:00" };
+    await booking.refreshTracking(booked.orderId);
+    assert.equal((await shipment(booked.orderId)).status, "shipped");
+
+    // Refunded while Shiprocket was answering: the AWB it gave is still saved.
+    const during = await packedOrder();
+    let isRefunded = false;
+    mock.restoreAll();
+    mock.method(globalThis, "fetch", async (...input: Parameters<typeof fetch>) => {
+      if (!isRefunded && String(input[0]).includes("/courier/assign/awb")) {
+        isRefunded = true;
+        await refund(during.orderId);
+      }
+      return remote.fetch(...input as Parameters<typeof remote.fetch>);
+    });
+    await book(during.orderId);
+    assert.ok(isRefunded);
+    const saved = await shipment(during.orderId);
+    assert.equal(saved.status, "booked");
+    assert.ok(saved.trackingNumber);
+    await cancel(during.orderId);
+  });
+
   it("catches up on a parcel whose webhook never came, at most once per half hour", async () => {
     const { orderId } = await packedOrder();
     await book(orderId);

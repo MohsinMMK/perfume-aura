@@ -273,11 +273,14 @@ describe("Ops shipment updates", { concurrency: false }, () => {
       refusal(["status"], "Shipment cannot move from delivered to delivery_failed."),
     );
 
-    // A packed step needs a paid order.
-    const unpaid = await seedPaidOrder(undefined, { paymentState: "refunded" });
+    // A packed step needs a paid order whose money stays here.
+    const unpaid = await seedPaidOrder();
+    await api.db.update(api.commerceOrders).set({ paymentState: "prepaid_pending" }).where(api.eq(api.commerceOrders.id, unpaid.orderId));
     await assert.rejects(step(unpaid.orderId, { status: "packed" }), refusal(["status"], "Only a paid order can enter fulfilment."));
+    const refunded = await seedPaidOrder(undefined, { paymentState: "refunded" });
+    await assert.rejects(step(refunded.orderId, { status: "packed" }), refusal(["status"], "Do not send this order. It has to be cancelled, which puts its bottles back in stock."));
 
-    for (const orderId of [fresh.orderId, unpaid.orderId]) {
+    for (const orderId of [fresh.orderId, unpaid.orderId, refunded.orderId]) {
       assert.equal((await shipmentEventRows(orderId)).length, 0);
       assert.equal((await orderEventRows(orderId)).length, 0);
     }
@@ -646,7 +649,7 @@ describe("Ops shipment updates", { concurrency: false }, () => {
         { orderId: unshipped.orderId, status: "booked", expectedUpdatedAt: await version(unshipped.orderId) },
         actorUserId,
       ),
-      (error: unknown) => error instanceof shipmentsModule.ShipmentUpdateError && error.message === "Only a paid order can enter fulfilment.",
+      (error: unknown) => error instanceof shipmentsModule.ShipmentUpdateError && /^Do not send this order/.test(error.message),
     );
   });
 

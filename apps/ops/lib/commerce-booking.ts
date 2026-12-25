@@ -27,6 +27,7 @@ import {
 import { z } from "zod";
 import { businessDate } from "./business-date";
 import { readShippingAddressSnapshot, type ShipmentStatus } from "./commerce-fulfilment";
+import { DO_NOT_SEND_MESSAGE, isOrderRefundCovered } from "./commerce-refund-cover";
 import { CommerceRefusal } from "./commerce-refusal";
 import {
   applyShipmentChange,
@@ -143,6 +144,7 @@ async function readBookableOrder(reader: Reader, orderId: string) {
   if (order.status !== "confirmed" && order.status !== "processing") {
     throw new CommerceRefusal("Only a paid order that has not shipped can be booked.");
   }
+  if (await isOrderRefundCovered(reader, order.id)) throw new CommerceRefusal(DO_NOT_SEND_MESSAGE);
   if (order.paymentState !== "paid" && order.paymentState !== "partially_refunded") {
     throw new CommerceRefusal("Only a paid order can be booked.");
   }
@@ -372,6 +374,9 @@ export async function schedulePickup(orderId: string, userId: string): Promise<v
   const { shipment, active, remoteShipmentId } = await readBookedParcel(orderId);
   if (shipment.status !== "booked") throw new CommerceRefusal("The courier already has this parcel.");
   if (active.isPickupRequested) throw new CommerceRefusal("The pickup is already requested.");
+  if (await isOrderRefundCovered(db, orderId)) {
+    throw new CommerceRefusal("Do not send this order. Use Cancel booking, then the order can be cancelled.");
+  }
   const scheduledFor = await requestPickup(remoteShipmentId);
   await insertStep(db, {
     shipment,

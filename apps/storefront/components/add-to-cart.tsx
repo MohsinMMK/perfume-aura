@@ -22,6 +22,7 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
   const [variantId, setVariantId] = useState(firstVariant?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const { addItem, loading } = useCart();
   const variant = useMemo(
     () => product.variants.find((candidate) => candidate.id === variantId),
@@ -39,12 +40,15 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
   async function submit() {
     if (!variant || !purchasable) return;
     setError(null);
+    setAdding(true);
     try {
       await addItem(variant.id, quantity);
     } catch (caughtError: unknown) {
       const message =
         caughtError instanceof Error ? caughtError.message : "Unable to add this item.";
       setError(message);
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -71,7 +75,10 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
                 key={option.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setVariantId(option.id)}
+                onClick={() => {
+                  setVariantId(option.id);
+                  setError(null);
+                }}
                 className={`min-h-11 min-w-0 flex-1 rounded-[var(--aura-radius)] border px-2 font-display text-base tracking-[0.03em] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ivory)] sm:min-h-12 sm:min-w-[5.5rem] sm:px-3 ${
                   selected
                     ? "border-[var(--aura-ivory)] bg-[var(--aura-ivory)] text-[var(--aura-ink)]"
@@ -131,7 +138,7 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
         onClick={submit}
         data-floating-action-avoid
       >
-        <span>{purchasable ? loading ? "Updating cart…" : "Add to cart" : unavailableLabel}</span>
+        <span>{purchasable ? adding ? "Updating cart…" : "Add to cart" : unavailableLabel}</span>
         <span aria-live="polite">
           {addToCartTotal ? formatMoney(addToCartTotal) : "Unpriced"}
         </span>
@@ -167,6 +174,10 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
         data-product-sticky-bottom
         className="invisible fixed inset-x-0 bottom-0 z-40 bg-transparent px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 opacity-0 sm:hidden"
       >
+        {/* The message above is off screen here. It is already read out from there. */}
+        {error && (
+          <p aria-hidden="true" className="mb-2 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-4 py-3 text-sm text-red-300">{error}</p>
+        )}
         {purchasable ? (
           <Button
             type="button"
@@ -176,7 +187,7 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
             focusableWhenDisabled
             onClick={submit}
           >
-            <span>{loading ? "Updating cart…" : "Add to cart"}</span>
+            <span>{adding ? "Updating cart…" : "Add to cart"}</span>
             <span aria-live="polite">
               {addToCartTotal ? formatMoney(addToCartTotal) : "Unpriced"}
             </span>

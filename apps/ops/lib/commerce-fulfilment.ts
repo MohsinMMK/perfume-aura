@@ -186,7 +186,7 @@ export type OrderProgress = Readonly<{
   /** The order's own status. */
   status: string;
   shipmentStatus: ShipmentStatus | null;
-  /** Paid, still in the shop and not fully refunded. */
+  /** Paid, still in the shop and not being refunded in full. */
   canSend: boolean;
   /** Coming back to the shop and not received yet. */
   awaitsParcel: boolean;
@@ -211,7 +211,7 @@ export function orderItemsText(
 export function orderStatusWord(order: OrderProgress): StatusWord {
   const { status, shipmentStatus } = order;
   if (isInShop(order)) {
-    // Fully refunded before it left. Staff are told what to do, not why.
+    // All its money is going back before it left. Staff are told what to do, not why.
     if (!order.canSend) return { label: "Do not send", tone: "warning" };
     return shipmentStatus && isPackedParcel(order) ? statusWord("shipment", shipmentStatus) : statusWord("order", "confirmed");
   }
@@ -224,7 +224,7 @@ export type OrderNextStep =
   /** Saved straight from the list or the order page. */
   | { kind: "shipment"; step: ShipmentStepStatus }
   /** Done on the order page. */
-  | { kind: "order"; task: "refund" | "book" | "receive" | "problem"; label: string };
+  | { kind: "order"; task: "refund" | "book" | "receive" | "problem" | "cancel"; label: string };
 
 /** What the payment column says to viewers who manage payments. */
 export function orderPaymentWord(order: Readonly<{
@@ -239,7 +239,11 @@ export function orderPaymentWord(order: Readonly<{
 
 /** The one thing to do next, or null when there is nothing to do. The parcel comes before the money. */
 export function nextOrderStep(order: OrderProgress & Readonly<{ isRefundDue: boolean | null }>): OrderNextStep | null {
-  return nextParcelStep(order) ?? (order.isRefundDue ? { kind: "order", task: "refund", label: "Send refund" } : null);
+  const parcelStep = nextParcelStep(order);
+  if (parcelStep) return parcelStep;
+  if (order.isRefundDue) return { kind: "order", task: "refund", label: "Send refund" };
+  // Only someone who manages payments can cancel; `isRefundDue` is null for everyone else.
+  return isInShop(order) && order.isRefundDue !== null ? { kind: "order", task: "cancel", label: "Cancel order" } : null;
 }
 
 function nextParcelStep(order: OrderProgress): OrderNextStep | null {

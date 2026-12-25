@@ -27,6 +27,7 @@ import { z } from "zod";
 import type { ReviewedPublicationContent } from "./catalog-approval-policy";
 import { CommerceRefusal } from "./commerce-refusal";
 import { safeAuditMetadata } from "./ops-audit";
+import { WEBSITE_SIZE_NEEDED, WEBSITE_SIZES_ML } from "./commerce-website-state";
 import { readJpegSize, readWebpSize } from "./photo-size";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SIDE, UPLOADED_PHOTO_PREFIX } from "./photo-upload";
 
@@ -180,6 +181,7 @@ export async function findPublicationBlockers(
   if (emptyFields.length > 0) blockers.push(`fill in ${emptyFields.join(", ")}`);
   if (product?.status !== "active") blockers.push("the perfume is archived");
   if (variants.length === 0) blockers.push("it has no active size");
+  else if (!variants.some((variant) => WEBSITE_SIZES_ML.includes(variant.sizeMl))) blockers.push(`it needs ${WEBSITE_SIZE_NEEDED}`);
   for (const variant of variants) {
     const size = `${variant.sizeMl} ml`;
     if (variant.retailMinor <= 0) blockers.push(`${size} has no price`);

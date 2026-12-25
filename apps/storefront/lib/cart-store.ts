@@ -13,10 +13,21 @@ export type CartLine = Readonly<{
   unitPrice: Money;
 }>;
 
+/** An item saved in the cart that cannot be bought now. It never says how many are left. */
+export type UnavailableCartLine = Readonly<{
+  variantId: string;
+  productName: string;
+  sizeMl: number;
+  quantity: number;
+  reason: "sold_out" | "fewer_left" | "not_sold";
+}>;
+
 export type CartSnapshot = Readonly<{
   /** Durable carts only: see durableCartReference. */
   cartRef?: string;
   lines: readonly CartLine[];
+  /** Durable carts only. */
+  unavailable?: readonly UnavailableCartLine[];
   subtotal: Money;
   quantity: number;
   checkoutEnabled: boolean;

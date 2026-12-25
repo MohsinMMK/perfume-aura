@@ -111,6 +111,9 @@ function NextAction({
       </HStack>
     );
   }
+  if (next?.kind === "order" && next.task === "cancel") {
+    return <Text as="p">Do not send this order: the customer is getting all of the money back. Press Cancel order at the top of the page to put its bottles back in stock.</Text>;
+  }
   if (canShip && detail.canSendAgain && detail.shipment) {
     return (
       <HStack gap={4} align="center" wrap="wrap">
@@ -232,10 +235,10 @@ function DeliverySection({ detail, next, canShip }: Readonly<{
   const shownAbove = next?.kind === "shipment"
     ? [next.step]
     : shipment?.status === "delivery_failed" ? nextShipmentSteps("delivery_failed") : detail.booking ? [] : ["booked"];
-  const otherSteps = canChange
+  const isBeforeDispatch = canCancelOrder(order.status, shipment?.status ?? null);
+  const otherSteps = canChange && (detail.canSend || !isBeforeDispatch)
     ? nextShipmentSteps(shipment?.status ?? null).filter((step) => !(shownAbove as readonly string[]).includes(step))
     : [];
-  const isBeforeDispatch = canCancelOrder(order.status, shipment?.status ?? null);
   return (
     <div id="delivery" className="scroll-mt-24">
       <SectionCard

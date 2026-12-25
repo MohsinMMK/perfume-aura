@@ -32,6 +32,10 @@ export type WebsitePerfumeRow = WebsiteState & {
   sizes: number[];
 };
 
+/** The sizes the website sells, as `isSellableSize` in apps/storefront/lib/public-catalog.ts. */
+export const WEBSITE_SIZES_ML: readonly number[] = [30, 50, 100, 105];
+export const WEBSITE_SIZE_NEEDED = "a 30, 50, 100 or 105 ml size";
+
 /** What the website asks for, in the order the form asks for it. */
 const websiteTexts = [
   ["public_name", "name"], ["public_slug", "web address"], ["short_description", "short description"],
@@ -139,7 +143,7 @@ function websiteFacts(where: SQL): SQL {
             count(*) FILTER (WHERE cost_cents <= 0)::int AS no_cost
           FROM (
             SELECT variant.size_ml, variant.cost_cents,
-              variant.size_ml IN (30, 50, 100, 105) AS is_sellable,
+              variant.size_ml IN (${sql.raw(WEBSITE_SIZES_ML.join(", "))}) AS is_sellable,
               coalesce(price.amount_minor > 0 AND price.currency = 'INR' AND price.approved_at IS NOT NULL
                 AND price.approval_reference IS NOT NULL, false) AS has_price,
               coalesce(price.amount_minor <> variant.retail_cents, false) OR variant.retail_cents <= 0 AS is_changed,
@@ -175,7 +179,7 @@ const missingWords: Readonly<Record<string, (row: Facts) => string>> = {
   photo_path: () => "The photo cannot be shown; choose it again",
   photo_approval: () => "The photo needs your approval",
   no_size: () => "Needs a size",
-  other_size: () => "Needs a 30, 50, 100 or 105 ml size",
+  other_size: () => `Needs ${WEBSITE_SIZE_NEEDED}`,
   price_or_stock: priceOrStock,
   turned_off: (row) => sizes(row.turned_off, "is not for sale", "are not for sale"),
   cost: (row) => sizes(row.no_cost, "needs a cost", "need a cost"),

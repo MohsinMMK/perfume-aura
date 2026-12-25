@@ -26,7 +26,7 @@ assert.doesNotMatch(integrationDatabaseUrl.pathname, /(?:^|[_-])prod(?:uction)?(
 
 const origin = "http://localhost:3000";
 const googleClientId = `phase-test-${randomUUID()}.apps.googleusercontent.com`;
-const rateLimitKeys = ["no-trusted-ip|/one-tap/callback", "no-trusted-ip|/sign-up/email"];
+const rateLimitKeys = ["no-trusted-ip|/one-tap/callback"];
 const googleCertsUrl = "https://www.googleapis.com/oauth2/v3/certs";
 const keyId = `test-${randomUUID()}`;
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -97,7 +97,7 @@ describe("unverified Google identity cannot take over an email", () => {
       CUSTOMER_AUTH_SECRET: randomBytes(32).toString("base64"),
       CUSTOMER_GOOGLE_CLIENT_ID: googleClientId,
       CUSTOMER_GOOGLE_CLIENT_SECRET: randomBytes(16).toString("hex"),
-      // Valid-looking SMTP settings so a verification email would be attempted;
+      // Valid-looking SMTP settings so any email would be attempted;
       // the transport below records it instead of sending.
       CUSTOMER_SMTP_HOST: "smtp.hostinger.com",
       CUSTOMER_SMTP_PORT: "465",
@@ -220,7 +220,7 @@ describe("unverified Google identity cannot take over an email", () => {
     assert.deepEqual(sentMail, []);
   });
 
-  it("leaves email sign-up working: unverified user, verification email, no session", async () => {
+  it("opens no account with a password: no user, no email, no session", async () => {
     sentMail.length = 0;
     const email = `email-signup-${randomUUID()}@example.test`;
     createdEmails.push(email);
@@ -235,14 +235,9 @@ describe("unverified Google identity cannot take over an email", () => {
         callbackURL: "/account",
       }),
     }));
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 404);
     assert.equal(issuedSessionCookie(response), false);
-    const [user] = await db
-      .select({ emailVerified: storefrontUser.emailVerified })
-      .from(storefrontUser)
-      .where(eq(storefrontUser.email, email));
-    assert.deepEqual(user, { emailVerified: false });
-    assert.equal(sentMail.length, 1);
-    assert.equal((sentMail[0] as { to?: string }).to, email);
+    assert.deepEqual((await rowsFor(email, "none")).users, []);
+    assert.deepEqual(sentMail, []);
   });
 });

@@ -656,6 +656,53 @@ describe("Ops order handling", { concurrency: false }, () => {
     });
   });
 
+  describe("a full refund on its way", () => {
+    it("stops the parcel at once, and lets it go again when the refund fails", async () => {
+      const seeded = await seedOrder();
+      const staffRow = async (canManagePayments: boolean) => {
+        const row = (await listModule.readCommerceOrders({ page: 1, canManagePayments, search: seeded.orderNumber })).items[0];
+        assert.ok(row);
+        return row;
+      };
+      const isToPack = async () => (await listModule.readCommerceOrders({
+        page: 1, canManagePayments: false, search: seeded.orderNumber, stage: "to_pack",
+      })).items.length === 1;
+      const pack = async () => shipmentsModule.applyShipmentUpdate({
+        orderId: seeded.orderId, status: "packed", expectedUpdatedAt: await shipmentVersion(seeded.orderId),
+      }, staffId);
+
+      const part = await refundModule.prepareRefund(refundInput(seeded.orderId, 100), ownerId);
+      assert.deepEqual([await isToPack(), (await staffRow(false)).canSend], [true, true], "part of the money back does not stop it");
+      const rest = await refundModule.prepareRefund(refundInput(seeded.orderId, seeded.total - 100), ownerId);
+      assert.deepEqual([await isToPack(), (await staffRow(false)).canSend], [false, false]);
+      assert.equal((await staffRow(false)).isRefundDue, null);
+      await assert.rejects(pack(), isRefusal(/^Do not send this order/));
+
+      await api.db.update(api.commerceRefunds).set({ status: "failed" }).where(api.eq(api.commerceRefunds.id, rest.refundId));
+      assert.deepEqual([await isToPack(), (await staffRow(false)).canSend], [true, true]);
+      await pack();
+
+      // The whole amount is asked for again: the packed order can only be cancelled.
+      await refundModule.prepareRefund(refundInput(seeded.orderId, seeded.total - 100), ownerId);
+      assert.equal((await staffRow(true)).canSend, false);
+      assert.equal(await cancel(seeded.orderId), null, "nothing is left to refund");
+      assert.deepEqual(await onHand(seeded.variantIds), [5, 4]);
+      assert.ok(part.refundId);
+    });
+
+    it("never both ships an order and refunds all of it unseen", async () => {
+      const seeded = await seedOrder({ shipment: "booked" });
+      const expectedUpdatedAt = await shipmentVersion(seeded.orderId);
+      const outcome = await race(
+        () => refundModule.prepareRefund(refundInput(seeded.orderId, seeded.total), ownerId),
+        () => shipmentsModule.applyShipmentUpdate({ orderId: seeded.orderId, status: "shipped", expectedUpdatedAt }, staffId),
+      );
+      if (outcome.fulfilled === 1) assert.ok(isRefusal(/^Do not send this order/)(outcome.rejected[0]));
+      // Shipping first is honest: the refund is then a choice made about a parcel on its way.
+      else assert.equal((await orderRow(seeded.orderId)).status, "shipped");
+    });
+  });
+
   describe("bottles coming back", () => {
     async function seedReturn(status: "requested" | "approved" = "approved") {
       const seeded = await seedOrder({ status: "delivered", shipment: "delivered" });
@@ -730,6 +777,17 @@ describe("Ops order handling", { concurrency: false }, () => {
         .innerJoin(api.commerceOrderEvents, api.eq(api.commerceOrderEvents.id, api.notificationOutbox.orderEventId))
         .where(api.eq(api.commerceOrderEvents.orderId, seeded.orderId));
       assert.deepEqual(mail.map((row) => row.kind).filter((kind) => kind.startsWith("return_")).sort(), ["return_approved", "return_received"]);
+    });
+
+    it("refuses the money for a bottle that came back unfit, and tells the customer why", async () => {
+      const seeded = await seedReturn();
+      await receive(seeded.returnId, { [seeded.itemId]: 0 });
+      await returnsModule.updateReturnStatus({
+        returnId: seeded.returnId, expectedStatus: "received", status: "rejected", sellable: {}, resolutionNotes: "The bottle was used.",
+      }, staffId);
+      const [saved] = await api.db.select().from(api.commerceReturns).where(api.eq(api.commerceReturns.id, seeded.returnId));
+      assert.deepEqual([saved?.status, saved?.resolutionNotes, saved?.resolvedAt !== null], ["rejected", "The bottle was used.", true]);
+      assert.deepEqual(await onHand(seeded.variantIds), [3, 3]);
     });
 
     it("receives an RTO parcel once and never restocks more than was sold", async () => {
