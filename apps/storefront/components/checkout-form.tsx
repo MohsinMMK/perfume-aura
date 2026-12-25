@@ -250,7 +250,8 @@ export function CheckoutForm({
               {pending ? "Opening UPI…" : `Pay ${formatMoney({ currency: "INR", amountMinor: totals.totalAmountMinor })} by UPI`}
             </Button>
             <p id="checkout-block" className="mt-3 min-h-5 text-sm leading-5 text-muted-foreground">{blocked}</p>
-            <FormError>{error}</FormError>
+            {/* A field error is shown and read out at its own field. */}
+            <FormError>{fieldError && !chosen ? null : error}</FormError>
             {paymentOpen ? (
               <Button render={<Link href="/account/orders" prefetch={false} />} nativeButton={false} variant="link" className={`mt-1 ${linkActionClass}`}>Go to your orders</Button>
             ) : null}

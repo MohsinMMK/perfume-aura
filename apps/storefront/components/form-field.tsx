@@ -76,7 +76,7 @@ export function FormError({ children }: Readonly<{ children: ReactNode }>) {
 /** What worked. The status element stays in the page, so the change is read out. */
 export function FormStatus({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <div role="status" className="empty:hidden">
+    <div role="status" className="empty:sr-only">
       {children ? (
         <Alert role="presentation"><AlertDescription className="text-foreground">{children}</AlertDescription></Alert>
       ) : null}

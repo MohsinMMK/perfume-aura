@@ -61,6 +61,7 @@ export function GoogleOneTapPrompt({ clientId }: Readonly<{ clientId: string }>)
       const session = await response.json() as { user?: unknown } | null;
       if (session?.user || controller.signal.aborted) return;
       const { closeGoogleIdentity, openGoogleIdentity, showGoogleCard } = await import("@/lib/google-identity");
+      if (controller.signal.aborted) return;
       const handlers = {
         callbackURL: currentPage,
         onLinkRequired: (href: string) => router.push(href),
@@ -87,7 +88,7 @@ export function GoogleOneTapPrompt({ clientId }: Readonly<{ clientId: string }>)
   if (!offered) return null;
   return (
     <>
-      <div id="google-card" className="fixed right-[var(--aura-gutter)] top-24 z-[45] lg:right-[var(--aura-gutter-lg)]" />
+      <div id="google-card" className="[color-scheme:light] fixed right-[var(--aura-gutter)] top-24 z-[45] lg:right-[var(--aura-gutter-lg)]" />
       {fallback ? (
         <GoogleOneTapFallback
           clientId={clientId}

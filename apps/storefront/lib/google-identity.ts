@@ -102,7 +102,8 @@ export function closeGoogleIdentity(handlers: GoogleSignInHandlers): void {
   if (current === handlers) current = null;
 }
 
-export const googleCardContainerId = "google-card";
+/** The same id is on the empty element in `google-one-tap-prompt.tsx`. */
+const googleCardContainerId = "google-card";
 
 /**
  * Chrome draws the card itself and never says whether it is on screen, so
@@ -121,7 +122,7 @@ export function browserDrawsGoogleCard(browser: Readonly<{
 
 function googleCardIsOnScreen(): boolean {
   const frame = document.querySelector<HTMLElement>("#credential_picker_container iframe, #credential_picker_iframe");
-  return frame !== null && frame.style.display !== "none";
+  return frame !== null && frame.getBoundingClientRect().height > 0;
 }
 
 const cardCheckEveryMs = 500;

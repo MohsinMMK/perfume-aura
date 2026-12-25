@@ -37,7 +37,7 @@ export default async function OrderStatusPage({
       <HeaderBand />
       <div className="mx-auto max-w-3xl">
         <h1 className={pageTitleClass}>{headings[order.status] ?? "Thank you."}</h1>
-        <p className="mt-3 leading-7 text-muted-foreground">Order <span className="break-all">{order.orderNumber}</span> · {formatOrderTime(order.placedAt)}</p>
+        <p className="mt-3 leading-7 text-muted-foreground">Order <span className="break-all">{order.orderNumber}</span> · {formatOrderTime(order.placedAt)} · {order.statusLabel}</p>
         <div className="mt-8 grid gap-4">
           <SectionCard title="Tracking">
             {order.shipment ? <ShipmentTracking shipment={order.shipment} /> : null}

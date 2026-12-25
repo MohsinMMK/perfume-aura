@@ -57,7 +57,8 @@ export function GoogleSignInButton({
 
   return (
     <div className="grid gap-3">
-      <div ref={containerRef} className="min-h-11" />
+      {/* Google's frame is a light document: a dark scheme would paint white behind it. */}
+      <div ref={containerRef} className="min-h-11 [color-scheme:light]" />
       {error ? (
         <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
       ) : null}

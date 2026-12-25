@@ -1338,6 +1338,11 @@ textarea {
   outline-offset: 2px;
 }
 
+/* A summary bar runs edge to edge, so its ring sits inside. */
+.dark summary:focus-visible:not([tabindex="-1"]) {
+  outline-offset: -2px;
+}
+
 .shop-listing-rail {
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
