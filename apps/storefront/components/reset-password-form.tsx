@@ -2,10 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
-import { FieldError, FieldGroup } from "@perfume-aura/ui/components/field";
+import { FieldGroup } from "@perfume-aura/ui/components/field";
 import { Spinner } from "@perfume-aura/ui/components/spinner";
 import { loadPage } from "@/lib/load-page";
-import { accountSolidAction } from "./account-styles";
+import { FormError } from "./form-field";
+import { mainActionClass } from "./link-styles";
 import { PasswordField } from "./password-field";
 
 const recoverPath = "/account/recover";
@@ -50,9 +51,9 @@ export function ResetPasswordForm({ token }: Readonly<{ token: string }>) {
 
   if (expired) {
     return (
-      <div role="alert" className="grid gap-5 text-sm leading-6">
-        <p>This link no longer works.</p>
-        <Button type="button" className={accountSolidAction} onClick={() => loadPage(recoverPath)}>
+      <div className="grid gap-4">
+        <FormError>This link no longer works.</FormError>
+        <Button type="button" className={mainActionClass} onClick={() => loadPage(recoverPath)}>
           Send a new link
         </Button>
       </div>
@@ -61,7 +62,7 @@ export function ResetPasswordForm({ token }: Readonly<{ token: string }>) {
 
   return (
     <form onSubmit={onSubmit}>
-      <FieldGroup className="gap-5">
+      <FieldGroup className="gap-4">
         <PasswordField id="new-password" name="newPassword" label="New password" autoComplete="new-password" disabled={pending} />
         <PasswordField
           id="confirm-password"
@@ -72,11 +73,11 @@ export function ResetPasswordForm({ token }: Readonly<{ token: string }>) {
           disabled={pending}
           error={mismatch ? "The two passwords do not match." : null}
         />
-        <Button type="submit" className={accountSolidAction} disabled={pending} focusableWhenDisabled={pending}>
+        <FormError>{error}</FormError>
+        <Button type="submit" className={mainActionClass} disabled={pending} focusableWhenDisabled={pending}>
           {pending ? <Spinner data-icon="inline-start" /> : null}
           {pending ? "Saving…" : "Save new password"}
         </Button>
-        {error ? <FieldError>{error}</FieldError> : null}
       </FieldGroup>
     </form>
   );

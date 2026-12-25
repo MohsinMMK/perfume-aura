@@ -42,7 +42,7 @@ export default async function AccountSettingsPage({
 
   return (
     <AccountPage section="/account/settings" title="Settings">
-      <div className="mt-8 grid max-w-xl gap-4">
+      <div className="grid max-w-xl gap-4">
         {enabled ? (
           <>
             <AccountProfileForm name={state.name} email={state.email} />

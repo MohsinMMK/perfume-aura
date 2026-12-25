@@ -1,97 +1,89 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Alert, AlertDescription } from "@perfume-aura/ui/components/alert";
 import { Button } from "@perfume-aura/ui/components/button";
 import { AccountPage as AccountFrame } from "@/components/account-page";
+import { linkActionClass, mainActionClass, pageTitleClass } from "@/components/link-styles";
+import { OrderList } from "@/components/order-list";
+import { SectionCard } from "@/components/section-card";
 import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
+import { addressLines } from "@/lib/delivery-address";
 import { noIndexRobots } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Account", robots: noIndexRobots };
 export const dynamic = "force-dynamic";
 
-const accountDestinations = [
-  {
-    href: "/account/orders",
-    title: "Orders",
-    description: "Track an order, get help or ask for a return.",
-  },
-  {
-    href: "/account/delivery",
-    title: "Addresses",
-    description: "Add or change where your orders go.",
-  },
-  {
-    href: "/account/settings",
-    title: "Settings",
-    description: "Change your name, password or sign-in.",
-  },
-] as const;
+const recentOrders = 3;
+
+/** Better Auth and the database load only when accounts are on. */
+async function loadOverview() {
+  const [{ createCustomerAuth }, { listCustomerOrders }, { listCustomerAddresses }] = await Promise.all([
+    import("@/lib/customer-auth"),
+    import("@/lib/customer-orders"),
+    import("@/lib/customer-addresses"),
+  ]);
+  const session = await createCustomerAuth().api.getSession({ headers: await headers() });
+  if (!session?.user) return null;
+  const [{ orders, total }, addresses] = await Promise.all([
+    listCustomerOrders(session.user.id),
+    listCustomerAddresses(session.user.id),
+  ]);
+  return { session, orders: orders.slice(0, recentOrders), total, address: addresses[0] };
+}
+
+const sectionLink = (href: string, label: string) => (
+  <Button render={<Link href={href} prefetch={false} />} nativeButton={false} variant="link" className={linkActionClass}>{label}</Button>
+);
 
 export default async function AccountPage() {
   const enabled = isCustomerAuthEnabled();
-  const session = enabled
-    ? await import("@/lib/customer-auth").then(async ({ createCustomerAuth }) =>
-        createCustomerAuth().api.getSession({ headers: await headers() }),
-      )
-    : null;
+  const overview = enabled ? await loadOverview() : null;
 
-  if (session?.user) {
+  if (overview) {
+    const { session, orders, total, address } = overview;
     const firstName = session.user.name.trim().split(/\s+/u)[0];
     return (
-      <AccountFrame
-        section="/account"
-        title={firstName ? `Welcome, ${firstName}` : "Your account"}
-        description={<span className="break-all">{session.user.email}</span>}
-      >
-        <nav aria-label="Customer account" className="mt-10 border-y border-black/20">
-          {accountDestinations.map((destination) => (
-            <Link
-              key={destination.href}
-              href={destination.href}
-              className="group flex min-h-24 items-center justify-between gap-6 border-b border-black/15 py-5 last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ink)]"
-            >
-              <span>
-                <strong className="block text-lg">{destination.title}</strong>
-                <span className="mt-1 block text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">{destination.description}</span>
-              </span>
-              <span aria-hidden="true" className="text-xl transition-transform duration-200 ease-out group-hover:translate-x-1 motion-reduce:transition-none">→</span>
-            </Link>
-          ))}
-        </nav>
+      <AccountFrame section="/account" title={firstName ? `Welcome, ${firstName}` : "Your account"}>
+        <SectionCard title="Recent orders" action={total > orders.length ? sectionLink("/account/orders", "All orders") : null}>
+          <OrderList orders={orders} />
+        </SectionCard>
+        <div className="grid gap-4 md:grid-cols-2">
+          <SectionCard title={address ? "Default address" : "Addresses"} action={sectionLink("/account/delivery", address ? "Change" : "Add")}>
+            {address ? (
+              <address className="break-words text-sm not-italic leading-6">
+                <strong className="block font-semibold">{address.recipientName}</strong>
+                {addressLines(address).map((line) => <span key={line} className="block">{line}</span>)}
+                <span className="block">{address.phone}</span>
+              </address>
+            ) : (
+              <p className="text-sm leading-6 text-muted-foreground">No saved address yet.</p>
+            )}
+          </SectionCard>
+          <SectionCard title="Your details" action={sectionLink("/account/settings", "Settings")}>
+            <p className="break-words text-sm leading-6">
+              <strong className="block font-semibold">{session.user.name}</strong>
+              <span className="break-all">{session.user.email}</span>
+            </p>
+          </SectionCard>
+        </div>
       </AccountFrame>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="max-w-[13ch] text-balance font-display text-5xl leading-[0.92] tracking-[-0.02em] sm:text-6xl">Your Perfume Aura account</h1>
-      <p className="mt-6 max-w-2xl text-base leading-7 text-[var(--aura-text-muted-on-ivory)]">
-        Sign in to check out, see your orders and save addresses.
-      </p>
+    <>
+      <h1 className={pageTitleClass}>Your account</h1>
+      <p className="mt-4 leading-7 text-muted-foreground">Sign in to check out, see your orders and save addresses.</p>
       {!enabled ? (
-        <p className="mt-7 max-w-2xl rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6" role="status">
-          Accounts are not open yet.
-        </p>
+        <Alert role="status" className="mt-6 max-w-xl"><AlertDescription>Accounts are not open yet.</AlertDescription></Alert>
       ) : null}
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Button
-          render={<Link href="/account/sign-in" />}
-          nativeButton={false}
-          className="min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-8 text-[var(--aura-ivory)] hover:bg-black"
-        >
-          Sign in
-        </Button>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button render={<Link href="/account/sign-in" />} nativeButton={false} className={mainActionClass}>Sign in</Button>
         {enabled ? (
-          <Button
-            render={<Link href="/account/register" />}
-            nativeButton={false}
-            variant="outline"
-            className="min-h-12 rounded-[var(--aura-radius)] border-black/25 bg-transparent px-8 text-[var(--aura-ink)] hover:bg-black/5"
-          >
-            Create account
-          </Button>
+          <Button render={<Link href="/account/register" />} nativeButton={false} variant="outline" className={mainActionClass}>Create account</Button>
         ) : null}
       </div>
-    </div>
+    </>
   );
 }

@@ -14,12 +14,8 @@ import {
 } from "@/lib/posthog-client";
 import { loadPage } from "@/lib/load-page";
 import { reportStorefrontHandledError } from "@/lib/observability-log";
-import {
-  accountMuted,
-  accountOutlineAction,
-  accountPanel,
-  accountPanelTitle,
-} from "./account-styles";
+import { FormError, FormStatus } from "./form-field";
+import { SectionCard } from "./section-card";
 
 type Panel = "google" | "devices" | "delete";
 
@@ -66,7 +62,7 @@ export function AccountSettingsControls({
   }, [customerUserId, enabled]);
 
   // The page redirects signed-out visitors before rendering these controls.
-  if (!enabled) return <p className={`mt-6 text-sm ${accountMuted}`}>Accounts are not open yet.</p>;
+  if (!enabled) return <p className="text-sm text-muted-foreground">Accounts are not open yet.</p>;
 
   async function run(panel: Panel, action: () => Promise<unknown>, success: string | null) {
     setPending(true);
@@ -84,10 +80,15 @@ export function AccountSettingsControls({
   }
 
   /** The result, beside the button that asked for it. */
-  const outcome = (panel: Panel) =>
-    message?.panel === panel ? (
-      <p role={message.failed ? "alert" : "status"} className={`mt-3 text-sm ${message.failed ? "text-red-800" : ""}`}>{message.text}</p>
-    ) : null;
+  const outcome = (panel: Panel) => {
+    const shown = message?.panel === panel ? message : null;
+    return (
+      <>
+        <FormStatus>{shown && !shown.failed ? shown.text : null}</FormStatus>
+        <FormError>{shown?.failed ? shown.text : null}</FormError>
+      </>
+    );
+  };
 
   const connectGoogle = () =>
     run(
@@ -118,35 +119,38 @@ export function AccountSettingsControls({
   return (
     <div className="grid gap-4">
       {googleAvailable ? (
-        <div className={accountPanel}>
-          <h2 className={accountPanelTitle}>Google</h2>
-          {googleConnected ? (
-            <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Connected.</p>
-          ) : (
-            <>
-              <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Use the Google account with the same email.</p>
-              <Button type="button" variant="outline" className={`mt-4 ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled={pending} onClick={connectGoogle}>Connect Google</Button>
-            </>
-          )}
-          {outcome("google")}
-          {linkError ? <p role="alert" className="mt-3 text-sm text-red-800">{linkError}</p> : null}
-          {linkedNotice ? <p role="status" className="mt-3 text-sm text-emerald-900">{linkedNotice}</p> : null}
-        </div>
+        <SectionCard title="Google">
+          <div className="grid gap-4">
+            {googleConnected ? (
+              <p className="text-sm leading-6 text-muted-foreground">Connected.</p>
+            ) : (
+              <>
+                <p className="text-sm leading-6 text-muted-foreground">Use the Google account with the same email.</p>
+                <Button type="button" variant="outline" className="justify-self-start" disabled={pending} focusableWhenDisabled={pending} onClick={connectGoogle}>Connect Google</Button>
+              </>
+            )}
+            {outcome("google")}
+            <FormError>{linkError}</FormError>
+            <FormStatus>{linkedNotice}</FormStatus>
+          </div>
+        </SectionCard>
       ) : null}
-      <div className={accountPanel}>
-        <h2 className={accountPanelTitle}>Sign out</h2>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Button type="button" variant="outline" className={accountOutlineAction} disabled={pending} focusableWhenDisabled={pending} onClick={() => run("devices", () => customerAuthClient.revokeOtherSessions(), "Your other devices are signed out.")}>Sign out other devices</Button>
-          <Button type="button" variant="outline" className={accountOutlineAction} disabled={pending} focusableWhenDisabled={pending} onClick={signOut}>Sign out</Button>
+      <SectionCard title="Sign out">
+        <div className="grid gap-4">
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" variant="outline" disabled={pending} focusableWhenDisabled={pending} onClick={signOut}>Sign out</Button>
+            <Button type="button" variant="outline" disabled={pending} focusableWhenDisabled={pending} onClick={() => run("devices", () => customerAuthClient.revokeOtherSessions(), "Your other devices are signed out.")}>Sign out other devices</Button>
+          </div>
+          {outcome("devices")}
         </div>
-        {outcome("devices")}
-      </div>
-      <div className="rounded-[var(--aura-radius)] border border-red-900/25 p-5">
-        <h2 className={accountPanelTitle}>Delete account</h2>
-        <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>We email you a link to confirm.</p>
-        <Button type="button" variant="destructive" className="mt-4 min-h-11 rounded-[var(--aura-radius)] px-4" disabled={pending} focusableWhenDisabled={pending} onClick={() => run("delete", () => customerAuthClient.deleteUser(), "Check your email for a link to confirm. It works once, for one hour.")}>Delete account</Button>
-        {outcome("delete")}
-      </div>
+      </SectionCard>
+      <SectionCard title="Delete account">
+        <div className="grid gap-4">
+          <p className="text-sm leading-6 text-muted-foreground">We email you a link to confirm.</p>
+          <Button type="button" variant="destructive" className="justify-self-start" disabled={pending} focusableWhenDisabled={pending} onClick={() => run("delete", () => customerAuthClient.deleteUser(), "Check your email for a link to confirm. It works once, for one hour.")}>Delete account</Button>
+          {outcome("delete")}
+        </div>
+      </SectionCard>
     </div>
   );
 }

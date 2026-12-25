@@ -3,19 +3,15 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Alert, AlertDescription } from "@perfume-aura/ui/components/alert";
 import { Button } from "@perfume-aura/ui/components/button";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@perfume-aura/ui/components/field";
-import { Input } from "@perfume-aura/ui/components/input";
+import { FieldGroup, FieldSeparator } from "@perfume-aura/ui/components/field";
 import { Spinner } from "@perfume-aura/ui/components/spinner";
 import { customerSignInCodeFailureMessage } from "@/lib/customer-sign-in-code";
 import { loadPage } from "@/lib/load-page";
 import { AccountCodeStep } from "./account-code-step";
-import { accountTextLink } from "./account-styles";
+import { FormError, FormField, FormStatus } from "./form-field";
+import { linkActionClass, mainActionClass, textLinkClass } from "./link-styles";
 import { PasswordField } from "./password-field";
 
 const genericRecoveryMessage =
@@ -48,16 +44,11 @@ function maskEmail(email: string) {
   return `${visible}${"•".repeat(Math.max(2, localPart.length - visible.length))}@${domain}`;
 }
 
-function PreviewGoogleButton() {
+function LegalLinks() {
   return (
-    <button
-      type="button"
-      disabled
-      className="flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-[var(--aura-radius)] border border-black/25 bg-transparent px-4 text-sm font-semibold text-[var(--aura-text-muted-on-ivory)]"
-    >
-      <span aria-hidden="true" className="text-base font-bold">G</span>
-      Continue with Google
-    </button>
+    <>
+      you agree to the <Link href="/terms" className={textLinkClass}>Terms</Link> and acknowledge the <Link href="/privacy" className={textLinkClass}>Privacy Policy</Link>.
+    </>
   );
 }
 
@@ -198,30 +189,26 @@ export function AccountForm({
 
   if (verificationEmail) {
     return (
-      <div
-        ref={verificationPanelRef}
-        tabIndex={-1}
-        className="grid gap-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ink)]"
-        role="status"
-        aria-live="polite"
-      >
-        <div className="border-y border-black/20 py-5">
-          <h2 className="text-xl font-semibold">Check your email</h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">
+      <div ref={verificationPanelRef} tabIndex={-1} className="grid gap-4 outline-none">
+        <div role="status" className="grid gap-2 text-sm leading-6 text-muted-foreground">
+          <h2 className="text-lg font-semibold text-foreground">Check your email</h2>
+          <p>
             {register ? "If this email is new to us, we sent a verification link to " : "We sent a verification link to "}
-            <strong className="text-[var(--aura-ink)]">{maskEmail(verificationEmail)}</strong>. Verify your email, then return to sign in.
+            <strong className="break-words text-foreground">{maskEmail(verificationEmail)}</strong>. Open it, then sign in.
           </p>
           {register ? (
             // The server never says that an email is taken, and sends it nothing.
-            <p className="mt-2 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">
-              Already have an account? <Link href="/account/sign-in" className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Sign in</Link> or <Link href="/account/recover" className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">reset your password</Link>.
+            <p>
+              Already have an account? <Link href="/account/sign-in" className={textLinkClass}>Sign in</Link> or <Link href="/account/recover" className={textLinkClass}>reset your password</Link>.
             </p>
           ) : null}
         </div>
+        <FormError>{error}</FormError>
+        <FormStatus>{message}</FormStatus>
         <Button
           type="button"
           variant="outline"
-          className="min-h-12 rounded-[var(--aura-radius)] border-black/25 bg-transparent text-[var(--aura-ink)] hover:bg-black/5"
+          className={mainActionClass}
           disabled={pending}
           focusableWhenDisabled={pending}
           onClick={resendVerificationEmail}
@@ -229,9 +216,10 @@ export function AccountForm({
           {pending ? <Spinner data-icon="inline-start" /> : null}
           {pending ? "Sending…" : "Resend verification email"}
         </Button>
-        <button
+        <Button
           type="button"
-          className="min-h-11 justify-self-start text-sm font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ink)]"
+          variant="link"
+          className={linkActionClass}
           onClick={() => {
             setVerificationEmail(null);
             setError(null);
@@ -239,9 +227,7 @@ export function AccountForm({
           }}
         >
           Use a different email
-        </button>
-        {error ? <FieldError>{error}</FieldError> : null}
-        {message ? <p className="text-sm text-emerald-900">{message}</p> : null}
+        </Button>
       </div>
     );
   }
@@ -258,23 +244,18 @@ export function AccountForm({
       onSubmit={onSubmit}
       aria-describedby={!enabled ? "auth-availability" : undefined}
     >
-      <FieldGroup className="gap-5">
-        {notice ? (
-          <p className="rounded-[var(--aura-radius)] border border-[var(--aura-brass)]/55 bg-black/[0.025] px-4 py-3 text-sm leading-6">
-            {notice}
-          </p>
-        ) : null}
+      <FieldGroup className="gap-4">
+        {notice ? <Alert role="note"><AlertDescription className="text-foreground">{notice}</AlertDescription></Alert> : null}
 
         {!enabled ? (
-          <p
-            id="auth-availability"
-            className="rounded-[var(--aura-radius)] bg-black/[0.055] px-4 py-3 text-sm leading-6"
-          >
-            Accounts are not open yet. You can order through WhatsApp.
-          </p>
+          <Alert role="note" id="auth-availability">
+            <AlertDescription className="text-foreground">Accounts are not open yet. You can order through WhatsApp.</AlertDescription>
+          </Alert>
         ) : null}
 
-        {showGooglePreview ? <PreviewGoogleButton /> : null}
+        {showGooglePreview ? (
+          <Button type="button" variant="outline" disabled className={mainActionClass}>Continue with Google</Button>
+        ) : null}
         {showGoogle && googleClientId ? (
           <GoogleSignInButton
             clientId={googleClientId}
@@ -283,77 +264,35 @@ export function AccountForm({
         ) : null}
 
         {showGooglePreview || showGoogle ? (
-          <div className="flex items-center gap-3 text-xs font-semibold text-[var(--aura-text-muted-on-ivory)]">
-            <span className="h-px flex-1 bg-black/20" />
-            <span>or continue with email</span>
-            <span className="h-px flex-1 bg-black/20" />
+          <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">or continue with email</FieldSeparator>
+        ) : null}
+
+        {register ? (
+          <FormField id="account-name" name="name" label="Full name" autoComplete="name" maxLength={120} required disabled={!enabled || pending} />
+        ) : null}
+
+        <FormField id="account-email" name="email" label="Email address" type="email" autoComplete="email" inputMode="email" required disabled={!enabled || pending} />
+
+        {mode !== "recover" && !byCode ? (
+          <div className="grid justify-items-start gap-1">
+            <PasswordField
+              id="account-password"
+              autoComplete={register ? "new-password" : "current-password"}
+              disabled={!enabled || pending}
+            />
+            {/* /account/recover is a 404 while customer accounts are off. */}
+            {mode === "sign-in" && enabled ? (
+              <Link href="/account/recover" className={`inline-flex min-h-11 items-center text-sm ${textLinkClass}`}>Forgot password?</Link>
+            ) : null}
           </div>
         ) : null}
 
-        {register ? (
-          <Field>
-            <FieldLabel htmlFor="account-name" className="text-sm font-semibold">
-              Full name
-            </FieldLabel>
-            <Input
-              id="account-name"
-              name="name"
-              autoComplete="name"
-              className="min-h-13 rounded-[var(--aura-radius)] border-black/25 bg-transparent px-4 text-[var(--aura-ink)] placeholder:text-[#6f675d] focus-visible:border-[var(--aura-ink)] focus-visible:ring-black/15"
-              required
-              disabled={!enabled || pending}
-            />
-          </Field>
-        ) : null}
-
-        <Field>
-          <FieldLabel htmlFor="account-email" className="text-sm font-semibold">
-            Email address
-          </FieldLabel>
-          <Input
-            id="account-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            className="min-h-13 rounded-[var(--aura-radius)] border-black/25 bg-transparent px-4 text-[var(--aura-ink)] placeholder:text-[#6f675d] focus-visible:border-[var(--aura-ink)] focus-visible:ring-black/15"
-            required
-            disabled={!enabled || pending}
-          />
-        </Field>
-
-        {mode !== "recover" && !byCode ? (
-          <PasswordField
-            id="account-password"
-            autoComplete={register ? "new-password" : "current-password"}
-            disabled={!enabled || pending}
-            // /account/recover is a 404 while customer accounts are off.
-            labelAction={mode === "sign-in" && enabled ? (
-              <Link
-                href="/account/recover"
-                className="-my-2.5 inline-flex min-h-11 items-center text-sm font-medium text-[var(--aura-text-muted-on-ivory)] underline-offset-4 hover:text-[var(--aura-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--aura-ink)]"
-              >
-                Forgot password?
-              </Link>
-            ) : null}
-          />
-        ) : null}
-
-        {mode === "sign-in" && enabled && (byCode || showGoogle) ? (
-          <p className="text-xs leading-5 text-[var(--aura-text-muted-on-ivory)]">
-            New here? Your account is created when you {byCode ? "sign in" : "continue with Google"}. By continuing, you agree to the <Link href="/terms" className="font-semibold underline underline-offset-4">Terms</Link> and acknowledge the <Link href="/privacy" className="font-semibold underline underline-offset-4">Privacy Policy</Link>.
-          </p>
-        ) : null}
-
-        {register ? (
-          <p className="text-xs leading-5 text-[var(--aura-text-muted-on-ivory)]">
-            By creating an account, you agree to the <Link href="/terms" className="font-semibold underline underline-offset-4">Terms</Link> and acknowledge the <Link href="/privacy" className="font-semibold underline underline-offset-4">Privacy Policy</Link>.
-          </p>
-        ) : null}
+        <FormError>{error}</FormError>
+        <FormStatus>{message}</FormStatus>
 
         <Button
           type="submit"
-          className="min-h-13 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-5 text-[var(--aura-ivory)] hover:bg-black focus-visible:border-[var(--aura-ink)] focus-visible:ring-black/25"
+          className={mainActionClass}
           disabled={!enabled || pending}
           focusableWhenDisabled={pending}
         >
@@ -362,17 +301,18 @@ export function AccountForm({
             ? "Please wait…"
             : byCode
               ? "Email me a code"
-            : mode === "sign-in"
-              ? "Sign in"
-              : mode === "register"
-                ? "Create account"
-                : "Send reset link"}
+              : mode === "sign-in"
+                ? "Sign in"
+                : mode === "register"
+                  ? "Create account"
+                  : "Send reset link"}
         </Button>
 
         {mode !== "recover" && enabled ? (
-          <button
+          <Button
             type="button"
-            className={`${accountTextLink} justify-self-start text-sm`}
+            variant="link"
+            className={linkActionClass}
             disabled={pending}
             onClick={() => {
               setUsesPassword((current) => !current);
@@ -380,14 +320,16 @@ export function AccountForm({
             }}
           >
             {byCode ? "Use a password instead" : "Email me a code instead"}
-          </button>
+          </Button>
         ) : null}
 
-        {error ? <FieldError>{error}</FieldError> : null}
-        {message ? (
-          <p className="rounded-[var(--aura-radius)] bg-emerald-900/10 px-4 py-3 text-sm leading-6 text-emerald-950" role="status">
-            {message}
+        {mode === "sign-in" && enabled && (byCode || showGoogle) ? (
+          <p className="text-xs leading-5 text-muted-foreground">
+            New here? Your account is created when you {byCode ? "sign in" : "continue with Google"}. By continuing, <LegalLinks />
           </p>
+        ) : null}
+        {register ? (
+          <p className="text-xs leading-5 text-muted-foreground">By creating an account, <LegalLinks /></p>
         ) : null}
       </FieldGroup>
     </form>

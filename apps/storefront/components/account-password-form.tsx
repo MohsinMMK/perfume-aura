@@ -2,15 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
-import { FieldError } from "@perfume-aura/ui/components/field";
 import { customerAuthClient } from "@/lib/customer-auth-client";
-import {
-  accountMuted,
-  accountOutlineAction,
-  accountPanel,
-  accountPanelTitle,
-} from "./account-styles";
+import { FormError, FormStatus } from "./form-field";
 import { PasswordField } from "./password-field";
+import { SectionCard } from "./section-card";
 
 const tooManyAttempts = "Too many attempts. Wait a minute, then try again.";
 
@@ -77,23 +72,24 @@ export function AccountPasswordForm({ email, hasPassword }: Readonly<{ email: st
   }, "Check your email for the link. It works once, for one hour.");
 
   return (
-    <section aria-labelledby="settings-password" className={accountPanel}>
-      <h2 id="settings-password" className={accountPanelTitle}>Password</h2>
-      {hasPassword ? (
-        <form onSubmit={changePassword} className="mt-4 grid gap-4">
-          <PasswordField id="current-password" name="currentPassword" label="Current password" autoComplete="current-password" disabled={pending} error={errorFor("current")} />
-          <PasswordField id="settings-new-password" name="newPassword" label="New password" autoComplete="new-password" disabled={pending} error={errorFor("new")} />
-          <PasswordField id="settings-confirm-password" name="confirmPassword" label="Confirm new password" confirms autoComplete="new-password" disabled={pending} error={errorFor("confirm")} />
-          <Button type="submit" variant="outline" className={`justify-self-start ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled>{pending ? "Saving…" : "Change password"}</Button>
-        </form>
-      ) : (
-        <>
-          <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>Optional. We email you a link to add one.</p>
-          <Button type="button" variant="outline" className={`mt-4 ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled onClick={() => void emailLink()}>{pending ? "Sending…" : "Email me a link"}</Button>
-        </>
-      )}
-      <p role="status" className="mt-3 text-sm text-emerald-900 empty:hidden">{done}</p>
-      {errorFor("form") ? <FieldError className="mt-3">{errorFor("form")}</FieldError> : null}
-    </section>
+    <SectionCard title="Password">
+      <div className="grid gap-4">
+        {hasPassword ? (
+          <form onSubmit={changePassword} className="grid gap-4">
+            <PasswordField id="current-password" name="currentPassword" label="Current password" autoComplete="current-password" disabled={pending} error={errorFor("current")} />
+            <PasswordField id="settings-new-password" name="newPassword" label="New password" autoComplete="new-password" disabled={pending} error={errorFor("new")} />
+            <PasswordField id="settings-confirm-password" name="confirmPassword" label="Confirm new password" confirms autoComplete="new-password" disabled={pending} error={errorFor("confirm")} />
+            <Button type="submit" variant="outline" className="justify-self-start" disabled={pending} focusableWhenDisabled>{pending ? "Saving…" : "Change password"}</Button>
+          </form>
+        ) : (
+          <>
+            <p className="text-sm leading-6 text-muted-foreground">Optional. We email you a link to add one.</p>
+            <Button type="button" variant="outline" className="justify-self-start" disabled={pending} focusableWhenDisabled onClick={() => void emailLink()}>{pending ? "Sending…" : "Email me a link"}</Button>
+          </>
+        )}
+        <FormStatus>{done}</FormStatus>
+        <FormError>{errorFor("form")}</FormError>
+      </div>
+    </SectionCard>
   );
 }

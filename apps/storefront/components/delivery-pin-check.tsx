@@ -5,7 +5,7 @@ import { Button } from "@perfume-aura/ui/components/button";
 import { Input } from "@perfume-aura/ui/components/input";
 import { pinCheckMessage, readPinCheck, type PinCheckResult } from "@/lib/pin-check-result";
 
-const fieldFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:outline-solid focus-visible:ring-0";
+const fieldFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current focus-visible:outline-solid focus-visible:ring-0";
 
 /**
  * "We deliver within Telangana" with a PIN-code check (COM-ADR-035). The
@@ -45,10 +45,10 @@ export function DeliveryPinCheck({ className = "" }: Readonly<{ className?: stri
 
   const invalid = result?.kind === "invalid";
   return (
-    <section aria-label="Delivery area" className={`border border-black/20 p-4 text-[var(--aura-ink)] ${className}`}>
-      <p className="text-xs font-semibold uppercase tracking-[0.16em]">We deliver within Telangana</p>
+    <section aria-label="Delivery area" className={`border border-current/25 p-4 dark:rounded-3xl ${className}`}>
+      <p className="text-sm font-semibold">We deliver within Telangana</p>
       <form className="mt-3" onSubmit={onSubmit} noValidate>
-        <label htmlFor={inputId} className="mb-2 block text-xs text-[var(--aura-text-muted-on-ivory)]">Check your PIN code</label>
+        <label htmlFor={inputId} className="mb-2 block text-sm opacity-80">Check your PIN code</label>
         <div className="flex gap-2">
           <Input
             id={inputId}
@@ -63,13 +63,13 @@ export function DeliveryPinCheck({ className = "" }: Readonly<{ className?: stri
             }}
             aria-invalid={invalid || undefined}
             aria-describedby={result ? messageId : undefined}
-            className={`min-h-11 flex-1 rounded-none border-black/25 bg-transparent ${fieldFocus}`}
+            className={`min-h-11 flex-1 rounded-none dark:min-h-14 border-current/60 bg-transparent ${fieldFocus}`}
           />
-          <Button type="submit" variant="outline" className={`min-h-11 min-w-11 rounded-none border-black/25 bg-transparent px-4 hover:bg-black/5 ${fieldFocus}`} disabled={pending} focusableWhenDisabled>
+          <Button type="submit" variant="outline" className={`min-h-11 min-w-11 rounded-none border-current/60 bg-transparent px-4 text-current hover:bg-current/10 hover:text-current dark:min-h-14 dark:rounded-3xl ${fieldFocus}`} disabled={pending} focusableWhenDisabled>
             {pending ? "Checking…" : "Check"}
           </Button>
         </div>
-        <p id={messageId} role="status" aria-live="polite" className={`mt-2 min-h-5 text-sm ${result?.kind === "deliverable" ? "" : "text-[var(--aura-text-muted-on-ivory)]"}`}>
+        <p id={messageId} role="status" aria-live="polite" className={`mt-2 min-h-5 text-sm ${result?.kind === "deliverable" ? "" : "opacity-80"}`}>
           {result ? pinCheckMessage(result) : ""}
         </p>
       </form>

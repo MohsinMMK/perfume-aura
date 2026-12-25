@@ -2,14 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@perfume-aura/ui/components/field";
-import { Input } from "@perfume-aura/ui/components/input";
+import { FieldGroup } from "@perfume-aura/ui/components/field";
 import { Spinner } from "@perfume-aura/ui/components/spinner";
 import {
   customerSignInCodeFailureMessage,
@@ -17,7 +10,8 @@ import {
   customerSignInCodeMinutes,
 } from "@/lib/customer-sign-in-code";
 import { loadPage } from "@/lib/load-page";
-import { accountInput, accountMuted, accountSolidAction, accountTextLink } from "./account-styles";
+import { FormField, FormStatus } from "./form-field";
+import { linkActionClass, mainActionClass } from "./link-styles";
 
 const connectionMessage = "That did not work. Check your connection and try again.";
 
@@ -94,50 +88,44 @@ export function AccountCodeStep({
 
   return (
     <form onSubmit={signIn}>
-      <FieldGroup className="gap-5">
+      <FieldGroup className="gap-4">
         <div>
-          <h2 className="text-xl font-semibold">Check your email</h2>
-          <p className={`mt-2 text-sm leading-6 ${accountMuted}`}>
-            We sent a {customerSignInCodeLength}-digit code to <strong className="break-words text-[var(--aura-ink)]">{email}</strong>. It works for {customerSignInCodeMinutes} minutes.
+          <h2 className="text-lg font-semibold">Check your email</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            We sent a {customerSignInCodeLength}-digit code to <strong className="break-words text-foreground">{email}</strong>. It works for {customerSignInCodeMinutes} minutes.
           </p>
         </div>
-        <Field data-invalid={Boolean(error) || undefined}>
-          <FieldLabel htmlFor="account-code" className="text-sm font-semibold">Sign-in code</FieldLabel>
-          <Input
-            ref={codeRef}
-            id="account-code"
-            name="code"
-            value={code}
-            // A pasted code may carry spaces, so the length is not left to maxLength.
-            onChange={(event) => setCode(event.target.value.replace(/\D/gu, "").slice(0, customerSignInCodeLength))}
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            pattern={`[0-9]{${customerSignInCodeLength}}`}
-            title={`${customerSignInCodeLength} digits`}
-            aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? "account-code-error account-code-hint" : "account-code-hint"}
-            className={`${accountInput} min-h-14 text-center text-2xl font-semibold tracking-[0.35em] md:text-2xl`}
-            required
-            readOnly={pending !== null}
-          />
-          {error ? <FieldError id="account-code-error">{error}</FieldError> : null}
-          <FieldDescription id="account-code-hint" className={accountMuted}>
-            No email? Check spam or send a new code.
-          </FieldDescription>
-        </Field>
-        <Button type="submit" className={`min-h-13 ${accountSolidAction}`} disabled={pending !== null} focusableWhenDisabled>
+        <FormField
+          ref={codeRef}
+          id="account-code"
+          name="code"
+          label="Sign-in code"
+          value={code}
+          // A pasted code may carry spaces, so the length is not left to maxLength.
+          onChange={(event) => setCode(event.target.value.replace(/\D/gu, "").slice(0, customerSignInCodeLength))}
+          autoComplete="one-time-code"
+          inputMode="numeric"
+          pattern={`[0-9]{${customerSignInCodeLength}}`}
+          title={`${customerSignInCodeLength} digits`}
+          error={error}
+          hint="No email? Check spam or send a new code."
+          inputClassName="h-16 text-2xl font-semibold tracking-[0.35em]"
+          required
+          readOnly={pending !== null}
+        />
+        <FormStatus>{message}</FormStatus>
+        <Button type="submit" className={mainActionClass} disabled={pending !== null} focusableWhenDisabled>
           {pending === "check" ? <Spinner data-icon="inline-start" /> : null}
           {pending === "check" ? "Signing in…" : "Sign in"}
         </Button>
-        <div className="flex flex-wrap gap-x-6 text-sm">
-          <button type="button" className={accountTextLink} disabled={pending !== null} onClick={resend}>
+        <div className="flex flex-wrap gap-x-6">
+          <Button type="button" variant="link" className={linkActionClass} disabled={pending !== null} focusableWhenDisabled onClick={resend}>
             {pending === "resend" ? "Sending…" : "Send a new code"}
-          </button>
-          <button type="button" className={accountTextLink} disabled={pending !== null} onClick={onChangeEmail}>
+          </Button>
+          <Button type="button" variant="link" className={linkActionClass} disabled={pending !== null} onClick={onChangeEmail}>
             Use a different email
-          </button>
+          </Button>
         </div>
-        <p role="status" className="text-sm text-emerald-900 empty:hidden">{message}</p>
       </FieldGroup>
     </form>
   );

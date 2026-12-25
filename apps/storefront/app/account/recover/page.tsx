@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccountAuthShell } from "@/components/account-auth-shell";
 import { AccountForm } from "@/components/account-form";
+import { textLinkClass } from "@/components/link-styles";
 import { ResetPasswordForm } from "@/components/reset-password-form";
 import { customerAuthProviderReadiness, isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
 import { singleSearchParam, type CustomerSearchParamValue } from "@/lib/customer-auth-settings";
@@ -25,7 +26,7 @@ export default async function RecoverPage({
   if (!enabled) notFound();
   const params = await searchParams;
   const token = singleSearchParam(params.token);
-  const footer = <p><Link href="/account/sign-in" className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Back to sign in</Link></p>;
+  const footer = <p><Link href="/account/sign-in" className={textLinkClass}>Back to sign in</Link></p>;
 
   if (token) {
     return (

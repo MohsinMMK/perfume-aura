@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountAuthShell } from "@/components/account-auth-shell";
 import { AccountForm } from "@/components/account-form";
+import { textLinkClass } from "@/components/link-styles";
 import {
   customerAuthProviderReadiness,
   normalizeCustomerCallbackURL,
@@ -55,7 +56,7 @@ export default async function SignInPage({
       title="Sign in to Perfume Aura"
       description="Use Google or a code sent to your email."
       // /account/register is a 404 while customer accounts are off.
-      footer={enabled ? <p>New to Perfume Aura? <Link href={registerHref} className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Create an account</Link>.</p> : null}
+      footer={enabled ? <p>New to Perfume Aura? <Link href={registerHref} className={textLinkClass}>Create an account</Link>.</p> : null}
     >
       <AccountForm
         mode="sign-in"

@@ -1,16 +1,9 @@
-const exactPromptPaths = new Set([
-  "/",
-  "/shop",
-  "/cart",
-  "/search",
-  "/find-your-scent",
-]);
+/** Accounts have their own Google button, and nothing may cover a payment or a private order. */
+const pagesWithoutGoogleCard = /^\/(?:account|checkout|order)(?:\/|$)/u;
 
-const promptPathPrefixes = ["/collections/", "/products/"] as const;
-
+/** Every public page offers Google's account card to a signed-out visitor. */
 export function shouldOfferGoogleOneTap(pathname: string): boolean {
-  if (exactPromptPaths.has(pathname)) return true;
-  return promptPathPrefixes.some((prefix) => pathname.startsWith(prefix));
+  return !pagesWithoutGoogleCard.test(pathname);
 }
 
 export function googleOneTapCallbackURL(

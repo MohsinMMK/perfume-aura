@@ -14,8 +14,7 @@ export function currentCustomerSilentSignInBrowser(): CustomerSilentSignInBrowse
 
 /**
  * Stops the browser and Google Identity Services from silently signing the
- * customer back in after sign-out (the FedCM step `oneTapClient` performs,
- * which the shared client without a Google client ID cannot run).
+ * customer back in after sign-out.
  */
 export async function preventCustomerSilentSignIn(
   browser: CustomerSilentSignInBrowser | null,

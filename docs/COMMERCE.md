@@ -244,6 +244,7 @@ reading. Do not silently rewrite a frozen decision cell.
 | COM-ADR-037 | 2026-12-23 | Accepted | Make Ops the one place to change a bottle's price. An owner's confirmed save sets one amount for the website, shop sales and new invoices, and counts as the price approval; staff cannot change prices. `launch-variants.csv` gives only the starting prices, and no import or load may overwrite a price already in Ops. | The project owner asked for the client to change prices without an engineer and for Ops and the website always to match. The website follows Ops only once `STOREFRONT_OPS_PRICES` is on, which needs its own approval; legal, media, content, publication, checkout and release gates are unchanged. |
 | COM-ADR-038 | 2026-12-23 | Accepted | Keep delivery at ₹99 and make it free from ₹2,000 of products (was ₹999). An order of exactly ₹2,000 is free. The cart shows how much more to add for free delivery once checkout is open. | The project owner accepted the ₹99 charge and set the new limit after the owners saw the cost per order. Both amounts live in one shared file, `packages/db/src/delivery-charge.ts`, read by Ops and the website; changing them needs a release. Policy, checkout and release gates are unchanged. |
 | COM-ADR-039 | 2026-12-24 | Accepted | Let customers sign in or sign up with a one-time 6-digit code sent to their email, next to Google. A password stays optional. The code proves the email address, so an account opened with a code is verified. | The project owner asked for codes because they are more reliable for customers. This replaces only COM-ADR-030's email/password fallback; the verified account at checkout, Google first, payment, delivery and release gates are unchanged. Each code uses one email of the provider's daily limit. |
+| COM-ADR-040 | 2026-12-25 | Accepted | Make the account, cart, order and checkout pages and the cart panel one dark brown surface with cream text, and offer Google's account card to signed-out visitors on every public page. The visitor always chooses the account. | The project owner found the cream account and cart pages hard on the eyes and asked for one look across them, and for a one-click Google sign-in on opening the website. Colours and where the card appears change; Google's own waiting period, takeover protections, the verified account at checkout, payment, delivery and release gates are unchanged. The card stays off account, checkout and order pages. |
 
 Field-level supersession rules: COM-ADR-027 replaces only COM-ADR-023's
 temporary `shop.perfumeaura.com` staging-domain field. COM-ADR-023's separate
@@ -267,6 +268,7 @@ COM-ADR-037 changes where prices are edited, not any amount in COM-ADR-032 or
 COM-ADR-036.
 COM-ADR-038 replaces only COM-ADR-030's ₹999 free-delivery limit.
 COM-ADR-039 replaces only COM-ADR-030's email/password fallback.
+COM-ADR-040 replaces no earlier decision field.
 COM-ADR-035 replaces only COM-ADR-010's India-wide delivery reach for launch,
 and COM-ADR-030's Delhivery/India Post couriers and fixed 3–7 business-day
 estimate. COM-ADR-010's INR market and planning facts, and COM-ADR-030's

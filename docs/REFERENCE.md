@@ -366,8 +366,8 @@ The reusable source pattern is:
 
 Desktop begins with a complete inline navigation. Scrolling condenses it into a
 small identity, primary CTA, cart, and menu cluster. The menu becomes an ivory
-right-hand panel approximately six columns wide; the cart is a separate ivory
-panel. On mobile each becomes an almost full-viewport sheet inset from the
+right-hand panel approximately six columns wide; the cart is a separate dark
+brown panel (COM-ADR-040). On mobile each becomes an almost full-viewport sheet inset from the
 edges. Perfume Aura keeps its existing inert modal primitive, focus trap,
 labelled controls, focus restoration, and route-aware menu closing.
 
@@ -414,7 +414,7 @@ failsafe removes it after five seconds if hydration fails.
 | Dark cream/gold/orange/red palette | Exact relationship using Perfume Aura tokens | Perfume Aura imagery and content only |
 | Product-led hero and manual slider | Perfume Aura bottle compositions and labelled controls | No automatic carousel or copied fruit/media |
 | Compact scrolled header | Supplied full mark transitions to the supplied wordmark beside the route-aware CTA, cart, and menu cluster | Existing release locks remain authoritative |
-| Cream menu/cart sheets | Accessible controlled sheets with focus management | Do not copy non-inert closed panels |
+| Cream menu/cart sheets | Accessible controlled sheets with focus management; the menu stays cream, the cart is dark brown | Do not copy non-inert closed panels |
 | Opening intro | Perfume Aura rings, mark and ingredient cutouts, once per session | Skippable, no-JS and reduced-motion safe |
 | Stacking claim cards | Sticky CSS stack with GSAP tilt and bar shading | Static list on short landscape screens |
 | Arc narrative | Pinned GSAP arc wheel on every breakpoint | Static readable list without motion |
@@ -457,13 +457,11 @@ Perfume Aura adapts the structure, not the platform:
 
 - **Checkout:** its own focused layout, in the reference checkout's colours and
   style (owner request, 2026-12-21; the wordmark, wording and code stay ours):
-  - ink page, white text at 100% and 66%, `#403932` one-pixel outlines, `12px`
-    corners, `20px` semibold sans headings, and an ivory pay button and links.
-    The tokens are the `--aura-form-*` overrides in `.aura-checkout`
-    (`app/globals.css`); the same address fields stay ivory in the account.
+  - the shared dark surface below, `20px` semibold sans headings, and a cream
+    pay button and links.
   - the wordmark only, no site navigation, and a policies-only footer;
   - labels sit inside their field and stay visible; the chosen address row and
-    its radio are outlined in ivory.
+    its radio are outlined in cream.
   - a 55/45 split with one vertical rule. The right column holds lines with
     quantity badges, delivery charge, total and the PIN's estimate. On phones
     it is an "Order summary" bar with the total, which opens the lines.
@@ -475,8 +473,12 @@ Perfume Aura adapts the structure, not the platform:
   (COM-ADR-035).
 - **Cart sheet and page:** show "Delivery: calculated at checkout from your
   PIN" above the total, because the charge and estimate appear at checkout.
-- **Account:** orders with the shipment timeline (`0021` events), an address
-  book and settings.
+- **Account:** Overview (latest orders, default address, details), Orders,
+  Addresses and Settings, with one section menu on every page. An order shows
+  its shipment timeline (`0021` events), items, address, return and help.
+- **Dark surface:** account, cart, order and checkout pages, the cart sheet and
+  the Google sign-in panel share one dark brown surface with cream text
+  (COM-ADR-040). Cream fills only the main button and small marks.
 - **Opt-ins:** offers opt-ins stay unticked, and labels stay persistent.
 
 ### Defects that must not be copied

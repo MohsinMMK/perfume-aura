@@ -2,7 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
-import { Input } from "@perfume-aura/ui/components/input";
+import { FieldLegend, FieldSet } from "@perfume-aura/ui/components/field";
+import { Label } from "@perfume-aura/ui/components/label";
+import { NativeRadio } from "@perfume-aura/ui/components/native-choice";
 import {
   addressTypeLabels,
   addressTypes,
@@ -11,12 +13,7 @@ import {
   type DeliveryAddress,
 } from "@/lib/delivery-address";
 import { isPinCode, pinCheckMessage, readPinCheck, type PinCheckResult } from "@/lib/pin-check-result";
-
-// `checkout:` applies inside the dark checkout, where the label sits inside its field.
-const headingClass = "mb-2 block text-xs font-semibold uppercase tracking-[0.16em] checkout:text-sm checkout:font-normal checkout:normal-case checkout:tracking-normal checkout:text-[var(--aura-form-muted)]";
-const labelClass = `${headingClass} checkout:pointer-events-none checkout:absolute checkout:left-3 checkout:top-2 checkout:z-10 checkout:mb-0 checkout:text-xs checkout:leading-4`;
-const focusClass = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-form-accent)] focus-visible:ring-0";
-const inputClass = `min-h-12 rounded-[var(--aura-radius)] border-[var(--aura-form-rule)] bg-transparent checkout:min-h-14 checkout:rounded-xl checkout:pb-1.5 checkout:pt-6 ${focusClass}`;
+import { FormField } from "./form-field";
 
 export type AddressFieldError = Readonly<{ field: string; message: string }>;
 
@@ -153,47 +150,34 @@ export function AddressFields({
     : newAddressStateCode;
   const pinStatusId = `${id}-pin-status`;
 
-  function describe(name: string, ...others: string[]) {
-    const ids = [...others, ...(error?.field === name ? [`${id}-${name}-error`] : [])];
-    return {
-      "aria-invalid": error?.field === name || undefined,
-      "aria-describedby": ids.join(" ") || undefined,
-    };
-  }
-  function fieldError(name: string) {
-    return error?.field === name
-      ? <p id={`${id}-${name}-error`} className="mt-2 text-sm text-[var(--aura-form-error)]">{error.message}</p>
-      : null;
-  }
+  const errorFor = (name: string) => error?.field === name ? error.message : null;
   function textField({ name, label, autoComplete, type, min, max, wide }: TextField) {
     return (
-      <div key={name} className={wide ? "relative sm:col-span-2" : "relative"}>
-        <label htmlFor={`${id}-${name}`} className={labelClass}>{label}</label>
-        <Input
-          id={`${id}-${name}`}
-          name={name}
-          type={type ?? "text"}
-          autoComplete={autoComplete}
-          defaultValue={initial?.[name] ?? ""}
-          required={min !== undefined}
-          minLength={min}
-          maxLength={max}
-          disabled={disabled}
-          className={inputClass}
-          {...describe(name)}
-        />
-        {fieldError(name)}
-      </div>
+      <FormField
+        key={name}
+        id={`${id}-${name}`}
+        name={name}
+        label={label}
+        type={type ?? "text"}
+        autoComplete={autoComplete}
+        defaultValue={initial?.[name] ?? ""}
+        required={min !== undefined}
+        minLength={min}
+        maxLength={max}
+        disabled={disabled}
+        error={errorFor(name)}
+        className={wide ? "sm:col-span-2" : ""}
+      />
     );
   }
 
   return (
-    <div ref={container} className="grid gap-5 checkout:gap-3 sm:grid-cols-2">
-      <div className="relative sm:col-span-2">
-        <label htmlFor={`${id}-pin`} className={labelClass}>PIN code</label>
-        <Input
+    <div ref={container} className="grid gap-3 sm:grid-cols-2">
+      <div className="sm:col-span-2">
+        <FormField
           id={`${id}-pin`}
           name="postalCode"
+          label="PIN code"
           inputMode="numeric"
           autoComplete="postal-code"
           pattern="[1-9][0-9]{5}"
@@ -202,10 +186,10 @@ export function AddressFields({
           value={entry.postalCode}
           onChange={(event) => entry.changePostalCode(event.currentTarget.value)}
           disabled={disabled}
-          className={`${inputClass} sm:max-w-56 checkout:max-w-none`}
-          {...describe("postalCode", pinStatusId)}
+          error={errorFor("postalCode")}
+          aria-describedby={pinStatusId}
         />
-        <p id={pinStatusId} role="status" className={`mt-2 min-h-5 text-sm leading-5 ${result?.kind === "outside" ? "text-[var(--aura-form-error)]" : "text-[var(--aura-form-muted)]"}`}>
+        <p id={pinStatusId} role="status" className={`mt-2 min-h-5 text-sm leading-5 ${result?.kind === "outside" ? "text-destructive" : "text-muted-foreground"}`}>
           {entry.checking
             ? "Checking delivery…"
             : result
@@ -213,52 +197,36 @@ export function AddressFields({
               : "We deliver within Telangana. Your PIN fills in the district."}
         </p>
         {result?.kind === "error" ? (
-          <Button type="button" variant="outline" onClick={entry.checkAgain} className={`mt-2 min-h-11 rounded-[var(--aura-radius)] border-[var(--aura-form-rule)] bg-transparent px-4 checkout:rounded-xl checkout:text-white checkout:hover:bg-white/10 ${focusClass}`}>
-            Check again
-          </Button>
+          <Button type="button" variant="outline" onClick={entry.checkAgain} className="mt-2 px-4">Check again</Button>
         ) : null}
-        {fieldError("postalCode")}
       </div>
-      <div className="relative">
-        <label htmlFor={`${id}-city`} className={labelClass}>City or district</label>
-        <Input
-          id={`${id}-city`}
-          name="city"
-          autoComplete="address-level2"
-          required
-          minLength={2}
-          maxLength={120}
-          value={entry.city}
-          onChange={(event) => entry.changeCity(event.currentTarget.value)}
-          disabled={disabled}
-          className={inputClass}
-          {...describe("city")}
-        />
-        {fieldError("city")}
-      </div>
-      <div className="relative">
-        <label htmlFor={`${id}-state`} className={labelClass}>State</label>
-        <Input id={`${id}-state`} value={indianStateNames[stateCode]} readOnly disabled={disabled} className={`${inputClass} bg-black/5 checkout:bg-white/5`} />
-      </div>
+      <FormField
+        id={`${id}-city`}
+        name="city"
+        label="City or district"
+        autoComplete="address-level2"
+        required
+        minLength={2}
+        maxLength={120}
+        value={entry.city}
+        onChange={(event) => entry.changeCity(event.currentTarget.value)}
+        disabled={disabled}
+        error={errorFor("city")}
+      />
+      <FormField id={`${id}-state`} label="State" value={indianStateNames[stateCode]} readOnly disabled={disabled} inputClassName="text-muted-foreground" />
       {lineFields.map(textField)}
       {recipientFields.map(textField)}
-      <fieldset className="sm:col-span-2" disabled={disabled}>
-        <legend className={headingClass}>Address type</legend>
+      <FieldSet className="gap-0 sm:col-span-2" disabled={disabled}>
+        <FieldLegend variant="label" className="mb-1 font-normal text-muted-foreground">Address type</FieldLegend>
         <div className="flex flex-wrap gap-x-6">
           {addressTypes.map((type) => (
-            <label key={type} className="flex min-h-11 min-w-11 items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="addressType"
-                value={type}
-                defaultChecked={type === (initial?.addressType ?? "home")}
-                className={`size-4 accent-[var(--aura-form-accent)] ${focusClass}`}
-              />
+            <Label key={type} className="min-h-11 min-w-11 font-normal">
+              <NativeRadio name="addressType" value={type} defaultChecked={type === (initial?.addressType ?? "home")} />
               {addressTypeLabels[type]}
-            </label>
+            </Label>
           ))}
         </div>
-      </fieldset>
+      </FieldSet>
     </div>
   );
 }

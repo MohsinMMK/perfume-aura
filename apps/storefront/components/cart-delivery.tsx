@@ -5,20 +5,19 @@ import { cartDeliveryNote, deliveryFeeText, freeDeliveryProgress } from "@/lib/o
  * How close the cart is to free delivery. While checkout is closed no delivery
  * charge may be promised, so only the plain note shows.
  */
-export function CartDelivery({ cart, className = "" }: Readonly<{
+export function CartDelivery({ cart }: Readonly<{
   cart: Pick<CartSnapshot, "checkoutEnabled" | "subtotal">;
-  className?: string;
 }>) {
-  const muted = "text-sm leading-5 text-[var(--aura-text-muted-on-ivory)]";
-  if (!cart.checkoutEnabled) return <p className={`${muted} ${className}`}>{cartDeliveryNote}</p>;
+  const muted = "text-sm leading-5 text-muted-foreground";
+  if (!cart.checkoutEnabled) return <p className={muted}>{cartDeliveryNote}</p>;
 
   const { isFree, progress, message } = freeDeliveryProgress(cart.subtotal.amountMinor);
   return (
-    <div className={className}>
-      <p aria-live="polite" className="text-sm font-medium leading-5 text-[var(--aura-ink)]">{message}</p>
-      <div aria-hidden="true" className="my-2 h-1.5 overflow-hidden rounded-full bg-black/15">
+    <div>
+      <p aria-live="polite" className="text-sm font-medium leading-5">{message}</p>
+      <div aria-hidden="true" className="my-2 h-1.5 overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full origin-left rounded-full bg-[var(--aura-ink)] transition-transform duration-300 ease-out motion-reduce:transition-none"
+          className="h-full origin-left rounded-full bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none"
           style={{ transform: `scaleX(${progress})` }}
         />
       </div>

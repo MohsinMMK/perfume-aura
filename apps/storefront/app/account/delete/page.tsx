@@ -33,7 +33,7 @@ export default async function DeleteAccountPage({
     <AccountPage
       section="/account/settings"
       title="Delete your account?"
-      description={<>This closes the account for <span className="break-words font-semibold text-[var(--aura-ink)]">{session.user.email}</span>.</>}
+      description={<>This closes the account for <span className="break-words font-semibold text-foreground">{session.user.email}</span>.</>}
     >
       <DeleteAccountForm token={token} />
     </AccountPage>

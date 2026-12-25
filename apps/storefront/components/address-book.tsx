@@ -3,7 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { Badge } from "@perfume-aura/ui/components/badge";
 import { Button } from "@perfume-aura/ui/components/button";
+import { Card, CardContent } from "@perfume-aura/ui/components/card";
+import { Empty } from "@perfume-aura/ui/components/empty";
+import { Label } from "@perfume-aura/ui/components/label";
+import { NativeCheckbox } from "@perfume-aura/ui/components/native-choice";
 import {
   addressLines,
   addressTypeLabels,
@@ -17,10 +22,8 @@ import {
   useAddressEntry,
   type AddressFieldError,
 } from "./address-fields";
-
-const focusClass = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)] focus-visible:ring-0";
-const outlineClass = `min-h-11 rounded-[var(--aura-radius)] border-black/25 bg-transparent px-4 hover:bg-black/5 ${focusClass}`;
-const solidClass = `min-h-12 rounded-[var(--aura-radius)] bg-[var(--aura-ink)] px-6 text-[var(--aura-ivory)] hover:bg-black ${focusClass}`;
+import { FormError, FormStatus } from "./form-field";
+import { mainActionClass } from "./link-styles";
 
 type Failure = Readonly<{ message: string; field: string | null }>;
 
@@ -95,93 +98,104 @@ export function AddressBook({
     else finish(done);
   }
 
+  const nameFor = (address: SavedAddress) => `${address.recipientName}, ${address.addressLine1}`;
+
   return (
-    <div className="mt-10 max-w-3xl">
-      <h2 ref={heading} tabIndex={-1} className="font-display text-3xl outline-none">
-        Saved addresses <span className="text-lg text-[var(--aura-text-muted-on-ivory)]">({addresses.length} of {limit})</span>
+    <div className="grid gap-4">
+      <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
+        Saved addresses <span className="font-normal text-muted-foreground">({addresses.length} of {limit})</span>
       </h2>
-      <p role="status" className="mt-2 min-h-6 text-sm leading-6">{notice}</p>
-      {error ? <p role="alert" className="mt-2 text-sm text-red-800">{error}</p> : null}
+      <FormStatus>{notice}</FormStatus>
+      <FormError>{error}</FormError>
 
       {addresses.length === 0 && panel?.kind !== "add" ? (
-        <p className="mt-2 rounded-[var(--aura-radius)] border border-dashed border-black/30 p-6 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">
-          No saved addresses yet.
-        </p>
+        <Empty className="border"><p className="text-lg font-semibold">No saved addresses yet</p></Empty>
       ) : null}
 
-      <ul className="mt-4 grid gap-4">
+      <ul className="grid items-start gap-4 md:grid-cols-2">
         {addresses.map((address) => {
           const editId = `address-edit-${address.id}`;
           const deleteId = `address-delete-${address.id}`;
           const isPanel = (kind: "edit" | "delete") => panel?.kind === kind && panel.id === address.id;
           if (isPanel("edit")) {
             return (
-              <li key={address.id} className="rounded-[var(--aura-radius)] border border-black/20 p-5">
-                <h3 className="mb-5 font-display text-2xl">Edit address</h3>
-                <AddressForm
-                  address={address}
-                  busy={busy}
-                  onCancel={() => close(editId)}
-                  onSaved={() => finish("Address updated.")}
-                />
+              <li key={address.id} className="md:col-span-2">
+                <Card className="shadow-none">
+                  <CardContent>
+                    <h3 className="mb-5 text-lg font-semibold">Edit address</h3>
+                    <AddressForm
+                      address={address}
+                      busy={busy}
+                      onCancel={() => close(editId)}
+                      onSaved={() => finish("Address updated.")}
+                    />
+                  </CardContent>
+                </Card>
               </li>
             );
           }
           const area = deliveryAreas?.[address.id];
           return (
-            <li key={address.id} className="rounded-[var(--aura-radius)] border border-black/20 p-5 text-sm leading-6">
-              <h3 className="break-words text-base font-semibold">
-                {address.recipientName}
-                <span className="font-normal text-[var(--aura-text-muted-on-ivory)]"> · {addressTypeLabels[address.addressType]}{address.isDefault ? " · Default" : ""}</span>
-              </h3>
-              <address className="mt-1 not-italic">
-                {addressLines(address).map((line) => <span key={line} className="block break-words">{line}</span>)}
-                <span className="block">{address.phone}{address.alternatePhone ? `, ${address.alternatePhone}` : ""}</span>
-              </address>
-              {area ? (
-                <p className={`mt-1 ${area.deliverable ? "text-[var(--aura-text-muted-on-ivory)]" : "text-red-800"}`}>
-                  {area.deliverable
-                    ? `Delivered ${deliveryDaysLabel(area.minDays, area.maxDays)}`
-                    : "We deliver only in Telangana."}
-                </p>
-              ) : null}
-              {isPanel("delete") ? (
-                <div role="group" aria-label={`Delete the address for ${address.recipientName}`} className="mt-4 border-t border-black/15 pt-4">
-                  <p>Delete this address?</p>
-                  <div className="mt-3 flex flex-wrap gap-3">
-                    <Button type="button" autoFocus variant="outline" className={outlineClass} disabled={busy} focusableWhenDisabled onClick={() => close(deleteId)}>Keep address</Button>
-                    <Button type="button" className={`${solidClass} min-h-11`} disabled={busy} focusableWhenDisabled onClick={() => void change(() => sendAddress("DELETE", address.id), "Address deleted.")}>{sending ? "Deleting…" : "Delete address"}</Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <Button id={editId} type="button" variant="outline" className={outlineClass} disabled={busy} focusableWhenDisabled onClick={() => open({ kind: "edit", id: address.id })}>
-                    Edit<span className="sr-only"> address for {address.recipientName}, {address.addressLine1}</span>
-                  </Button>
-                  <Button id={deleteId} type="button" variant="outline" className={outlineClass} disabled={busy} focusableWhenDisabled onClick={() => open({ kind: "delete", id: address.id })}>
-                    Delete<span className="sr-only"> address for {address.recipientName}, {address.addressLine1}</span>
-                  </Button>
-                  {!address.isDefault ? (
-                    <Button type="button" variant="outline" className={outlineClass} disabled={busy} focusableWhenDisabled onClick={() => void change(() => sendAddress("PUT", address.id, { ...address, isDefault: true }), "Default address changed.")}>
-                      Make default<span className="sr-only">: {address.recipientName}, {address.addressLine1}</span>
-                    </Button>
+            <li key={address.id}>
+              <Card className="shadow-none">
+                <CardContent className="leading-6">
+                  <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                    <span className="min-w-0 break-words">{address.recipientName}</span>
+                    <Badge variant="outline">{addressTypeLabels[address.addressType]}</Badge>
+                    {address.isDefault ? <Badge variant="secondary">Default</Badge> : null}
+                  </h3>
+                  <address className="mt-2 not-italic">
+                    {addressLines(address).map((line) => <span key={line} className="block break-words">{line}</span>)}
+                    <span className="block">{address.phone}{address.alternatePhone ? `, ${address.alternatePhone}` : ""}</span>
+                  </address>
+                  {area ? (
+                    <p className={`mt-2 ${area.deliverable ? "text-muted-foreground" : "text-destructive"}`}>
+                      {area.deliverable
+                        ? `Delivered ${deliveryDaysLabel(area.minDays, area.maxDays)}`
+                        : "We deliver only in Telangana."}
+                    </p>
                   ) : null}
-                </div>
-              )}
+                  {isPanel("delete") ? (
+                    <div role="group" aria-label={`Delete the address for ${address.recipientName}`} className="mt-4 border-t border-border pt-4">
+                      <p>Delete this address?</p>
+                      <div className="mt-3 flex flex-wrap gap-3">
+                        <Button type="button" autoFocus variant="outline" disabled={busy} focusableWhenDisabled onClick={() => close(deleteId)}>Keep address</Button>
+                        <Button type="button" variant="destructive" disabled={busy} focusableWhenDisabled onClick={() => void change(() => sendAddress("DELETE", address.id), "Address deleted.")}>{sending ? "Deleting…" : "Delete address"}</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Button id={editId} type="button" variant="outline" disabled={busy} focusableWhenDisabled onClick={() => open({ kind: "edit", id: address.id })}>
+                        Edit<span className="sr-only"> address for {nameFor(address)}</span>
+                      </Button>
+                      <Button id={deleteId} type="button" variant="outline" disabled={busy} focusableWhenDisabled onClick={() => open({ kind: "delete", id: address.id })}>
+                        Delete<span className="sr-only"> address for {nameFor(address)}</span>
+                      </Button>
+                      {!address.isDefault ? (
+                        <Button type="button" variant="outline" disabled={busy} focusableWhenDisabled onClick={() => void change(() => sendAddress("PUT", address.id, { ...address, isDefault: true }), "Default address changed.")}>
+                          Make default<span className="sr-only">: {nameFor(address)}</span>
+                        </Button>
+                      ) : null}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </li>
           );
         })}
       </ul>
 
       {panel?.kind === "add" ? (
-        <section aria-labelledby="address-add-title" className="mt-6 rounded-[var(--aura-radius)] border border-black/20 p-5">
-          <h3 id="address-add-title" className="mb-5 font-display text-2xl">New address</h3>
-          <AddressForm busy={busy} onCancel={() => close("address-add")} onSaved={() => finish("Address saved.")} />
-        </section>
+        <Card role="region" aria-labelledby="address-add-title" className="shadow-none">
+          <CardContent>
+            <h3 id="address-add-title" className="mb-5 text-lg font-semibold">New address</h3>
+            <AddressForm busy={busy} onCancel={() => close("address-add")} onSaved={() => finish("Address saved.")} />
+          </CardContent>
+        </Card>
       ) : full ? (
-        <p className="mt-6 text-sm leading-6 text-[var(--aura-text-muted-on-ivory)]">You have no space left. Delete an address to add another.</p>
+        <p className="text-sm leading-6 text-muted-foreground">You have no space left. Delete an address to add another.</p>
       ) : (
-        <Button id="address-add" type="button" className={`mt-6 ${solidClass}`} disabled={busy} focusableWhenDisabled onClick={() => open({ kind: "add" })}>Add an address</Button>
+        <Button id="address-add" type="button" className={`w-fit ${mainActionClass}`} disabled={busy} focusableWhenDisabled onClick={() => open({ kind: "add" })}>Add an address</Button>
       )}
     </div>
   );
@@ -233,15 +247,17 @@ function AddressForm({
         disabled={saving}
       />
       {!address?.isDefault ? (
-        <label className="mt-4 flex min-h-12 items-center gap-3 text-sm">
-          <input type="checkbox" name="isDefault" disabled={saving} className="size-4 accent-[var(--aura-ink)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-ink)]" />
+        <Label className="mt-2 min-h-12 gap-3 font-normal">
+          <NativeCheckbox name="isDefault" disabled={saving} />
           Use as my default address
-        </label>
+        </Label>
       ) : null}
-      {failure ? <p role="alert" className="mt-4 text-sm text-red-800">{failure}</p> : null}
-      <div className="mt-5 flex flex-wrap gap-3">
-        <Button type="submit" className={solidClass} disabled={saving} focusableWhenDisabled>{saving ? "Saving…" : "Save address"}</Button>
-        <Button type="button" variant="outline" className={`${outlineClass} min-h-12`} disabled={saving} focusableWhenDisabled onClick={onCancel}>Cancel</Button>
+      <div className="mt-4 grid gap-4">
+        <FormError>{failure}</FormError>
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" className={mainActionClass} disabled={saving} focusableWhenDisabled>{saving ? "Saving…" : "Save address"}</Button>
+          <Button type="button" variant="outline" className={mainActionClass} disabled={saving} focusableWhenDisabled onClick={onCancel}>Cancel</Button>
+        </div>
       </div>
     </form>
   );

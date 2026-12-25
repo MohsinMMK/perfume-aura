@@ -118,6 +118,14 @@ pnpm dlx shadcn@latest preset resolve -c apps/storefront
 
 Preset resolve must return `b23PPibQOI` without fallback.
 
+- Account, cart, order and checkout pages, the cart sheet and the Google panel
+  sit in a `dark` element and take every colour from the `.dark` tokens in
+  `app/globals.css`. They use only `packages/ui` controls, through `SectionCard`,
+  `FormField` and `link-styles.ts`; `lib/header-band-style.test.ts` rejects
+  one-off colours and hand-made controls there.
+- A product page and the cart share `DeliveryPinCheck`, so it draws in
+  `current` colour and works on cream and dark.
+
 Ops (Astryx):
 
 - Ops renders Meta's Astryx design system with per-component imports
@@ -326,6 +334,14 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   `errorCallbackURL` back to Settings; error codes map to fixed copy). Every
   Google button and prompt passes `fetchOptions.onError`, which treats only the
   `EMAIL_NOT_VERIFIED` / `google_email_not_verified` codes as an email problem.
+  The One Tap card is offered on every public page except `/account`,
+  `/checkout` and `/order` (`lib/google-one-tap-policy.ts`), and `autoSelect`
+  stays off. `lib/google-identity.ts` calls Google's `initialize` once per tab
+  and passes no listener to `prompt()`, since both raise console warnings.
+  Chrome draws the card itself (FedCM). Elsewhere, when Google has drawn
+  nothing, our own panel with the Google button shows; closing it rests it for
+  7 days in `localStorage`. Google's waiting period after a closed card cannot
+  be bypassed.
   The shell's One Tap prompt loads its fallback and error copy on demand
   (client-JS budgets). Sign-out goes through `signOutCustomer()`, which calls
   `preventSilentAccess()` so FedCM cannot silently sign back in.

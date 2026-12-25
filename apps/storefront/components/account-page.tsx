@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { accountFocus, accountMuted } from "./account-styles";
+import { pageTitleClass } from "./link-styles";
 
 const accountSections = [
   ["/account", "Overview"],
@@ -24,8 +24,8 @@ export function AccountPage({
   children: ReactNode;
 }>) {
   return (
-    <div className="mx-auto max-w-5xl">
-      <nav aria-label="Account sections" className="border-b border-black/20">
+    <>
+      <nav aria-label="Account sections" className="border-b border-border">
         <ul className="-mb-px flex flex-wrap gap-x-6">
           {accountSections.map(([href, label]) => (
             <li key={href}>
@@ -33,7 +33,7 @@ export function AccountPage({
                 href={href}
                 prefetch={false}
                 aria-current={section === href ? "page" : undefined}
-                className={`inline-flex min-h-11 min-w-11 items-center border-b-2 text-sm font-semibold ${accountFocus} ${section === href ? "border-[var(--aura-ink)]" : `border-transparent hover:text-[var(--aura-ink)] ${accountMuted}`}`}
+                className="inline-flex min-h-11 min-w-11 items-center border-b-2 border-transparent text-sm font-semibold text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
               >
                 {label}
               </Link>
@@ -41,9 +41,9 @@ export function AccountPage({
           ))}
         </ul>
       </nav>
-      <h1 className="mt-9 text-balance break-words font-display text-5xl leading-[0.95] sm:text-6xl">{title}</h1>
-      {description ? <p className={`mt-4 max-w-2xl text-base leading-7 ${accountMuted}`}>{description}</p> : null}
-      {children}
-    </div>
+      <h1 className={`mt-8 ${pageTitleClass}`}>{title}</h1>
+      {description ? <p className="mt-3 max-w-2xl leading-7 text-muted-foreground">{description}</p> : null}
+      <div className="mt-8 grid gap-4">{children}</div>
+    </>
   );
 }
