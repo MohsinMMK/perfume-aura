@@ -48,6 +48,7 @@ const orderSentences: Readonly<Record<string, readonly [text: string, by: string
   payment_confirmed: ["Payment received", "Cashfree"],
   payment_failed: ["Payment did not go through", "Cashfree"],
   late_payment_received: ["Payment arrived after the order was closed", "Cashfree"],
+  second_payment_received: ["Customer paid a second time", "Cashfree"],
   checkout_expired: ["Closed because it was not paid in time", "Automatic"],
   cancelled: ["Order cancelled", "Automatic"],
   refund_requested: ["Refund asked for", "Automatic"],

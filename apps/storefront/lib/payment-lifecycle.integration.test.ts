@@ -247,10 +247,25 @@ describe("Cashfree payment and refund lifecycle", () => {
     });
     assert.deepEqual(emailResult, { sent: 1, failed: 0 });
     assert.equal(delivered.length, 1);
-    await assert.rejects(
-      () => finalizeCashfreePayment({ paymentAttemptId: seeded.attemptId, paymentId: `different-${paymentId}` }),
-      /already bound to another payment/,
-    );
+    const orderBefore = await db.select().from(commerceOrders).where(eq(commerceOrders.id, seeded.orderId));
+    const attemptBefore = await db.select().from(paymentAttempts).where(eq(paymentAttempts.id, seeded.attemptId));
+    const secondPayment = (idempotencyKey: string) => processCashfreeWebhook(JSON.stringify({
+      type: "PAYMENT_SUCCESS_WEBHOOK",
+      event_time: "2026-12-26T10:00:00+05:30",
+      data: {
+        order: { order_id: seeded.providerOrderId, order_amount: 100, order_currency: "INR" },
+        payment: {
+          cf_payment_id: `different-${paymentId}`, payment_status: "SUCCESS", payment_amount: 100, payment_currency: "INR",
+        },
+      },
+    }), { idempotencyKey, version: "2025-01-01" });
+    assert.deepEqual(await secondPayment(`second-${randomUUID()}`), { duplicate: false, paid: false });
+    assert.deepEqual(await secondPayment(`second-${randomUUID()}`), { duplicate: false, paid: false });
+    const noted = await db.select({ id: commerceOrderEvents.id }).from(commerceOrderEvents)
+      .where(and(eq(commerceOrderEvents.orderId, seeded.orderId), eq(commerceOrderEvents.eventType, "second_payment_received")));
+    assert.equal(noted.length, 1, "a second payment is noted once");
+    assert.deepEqual(await db.select().from(commerceOrders).where(eq(commerceOrders.id, seeded.orderId)), orderBefore);
+    assert.deepEqual(await db.select().from(paymentAttempts).where(eq(paymentAttempts.id, seeded.attemptId)), attemptBefore);
   });
 
   it("does not let a stale order-email worker overwrite a newer claim", async () => {
@@ -479,10 +494,12 @@ describe("Cashfree payment and refund lifecycle", () => {
         assert.deepEqual(await db.select({ id: stockMovements.id }).from(stockMovements)
           .where(eq(stockMovements.refId, seeded.orderId)), []);
         assert.deepEqual(await lateKinds(seeded.orderId), ["late_payment_received", "staff_late_payment"]);
-        await assert.rejects(
-          () => finalizeCashfreePayment({ paymentAttemptId: seeded.attemptId, paymentId: "another-payment" }),
-          /already bound to another payment/,
+        const settled = await stateOf(seeded);
+        assert.deepEqual(
+          await finalizeCashfreePayment({ paymentAttemptId: seeded.attemptId, paymentId: `another-${seeded.paymentId}` }),
+          { paid: false, orderId: seeded.orderId },
         );
+        assert.deepEqual(await stateOf(seeded), settled, "a second payment changes nothing that is recorded");
       });
     }
 

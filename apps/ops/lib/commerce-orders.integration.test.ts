@@ -497,6 +497,32 @@ describe("Ops order handling", { concurrency: false }, () => {
       assert.equal(await isListed(seeded.orderNumber), true);
       assert.equal(await flag(), true);
     });
+
+    it("shows a second payment only to people who manage payments", async () => {
+      const seeded = await seedOrder();
+      const read = async (canManagePayments: boolean) => {
+        const detail = await detailModule.readCommerceOrderDetail(seeded.orderNumber, { canManagePayments });
+        assert.ok(detail);
+        return detail;
+      };
+      assert.equal((await read(true)).payment?.hasSecondPayment, false);
+      const before = await read(true);
+      const [attempt] = await api.db.select({ id: api.paymentAttempts.id }).from(api.paymentAttempts)
+        .where(api.eq(api.paymentAttempts.orderId, seeded.orderId));
+      await api.db.insert(api.commerceOrderEvents).values({
+        orderId: seeded.orderId,
+        eventType: "second_payment_received",
+        idempotencyKey: `second-payment-received:${attempt?.id}:cf-second`,
+      });
+      const after = await read(true);
+      assert.equal(after.payment?.hasSecondPayment, true);
+      assert.equal(after.payment?.refundableAmountMinor, before.payment?.refundableAmountMinor, "Ops cannot refund it");
+      assert.equal(after.history.filter((line) => line.text === "Customer paid a second time").length, 1);
+      const staff = await read(false);
+      assert.equal(staff.payment, null);
+      assert.doesNotMatch(JSON.stringify([staff.history, staff.events]), /second/);
+      assert.equal(await isListed(seeded.orderNumber), false);
+    });
   });
 
   describe("refunds", () => {

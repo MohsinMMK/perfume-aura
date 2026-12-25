@@ -125,6 +125,10 @@ Prove or fix as each part opens:
   whether Cashfree marks an expired order `PAID` when a payment lands late, or
   returns the money itself. Ops records and refunds only the first kind, and
   flags the second for a manual check.
+- **Second payment on a paid order:** built: Ops shows it on the order page, and
+  Cashfree documents that it refunds such a payment itself. Not proven with a
+  real one. In the sandbox run, try to pay one order twice and confirm that both
+  the payment webhook and the automatic refund arrive.
 - **Hardening:** deploy secrets are repository secrets, not a `production`
   environment. The website's CSP still allows inline scripts: a nonce would make
   every prerendered page render on each request, so this is accepted for now.
@@ -138,14 +142,6 @@ Prove or fix as each part opens:
 - **One Tap notice:** Google's own account card, now offered on every public
   page, cannot show the Terms and Privacy line. Only the sign-in page and our
   own panel can.
-
-Left from the whole-application review of 2026-12-25:
-
-- **Second payment on a paid order:** kept and refundable at Cashfree, but not
-  shown in Ops. Learn in the first sandbox run whether Cashfree can produce one,
-  then show it on the order page.
-- **When the catalog opens:** `public/llms.txt` describes a closed shop; rewrite it
-  in the same release.
 
 ## 4. Owner, not launch-critical
 

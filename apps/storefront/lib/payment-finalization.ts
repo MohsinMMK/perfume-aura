@@ -1,5 +1,6 @@
 import {
   and,
+  commerceOrderEvents,
   commerceOrders,
   db,
   eq,
@@ -19,10 +20,31 @@ import {
  */
 export const LATE_PAYMENT_UNCONFIRMED = "late_payment_unconfirmed";
 
+/** The order event Ops reads to say the customer paid twice. */
+const SECOND_PAYMENT_RECEIVED = "second_payment_received";
+
+/**
+ * Notes that Cashfree took a second payment for an order already paid. Cashfree
+ * detects those and refunds them itself, so nothing is refunded from here; Ops
+ * shows it so a person can check that the money went back.
+ */
+async function recordSecondCashfreePayment(input: Readonly<{
+  orderId: string;
+  paymentAttemptId: string;
+  paymentId: string;
+}>): Promise<void> {
+  await db.insert(commerceOrderEvents).values({
+    orderId: input.orderId,
+    eventType: SECOND_PAYMENT_RECEIVED,
+    idempotencyKey: `second-payment-received:${input.paymentAttemptId}:${input.paymentId}`,
+  }).onConflictDoNothing({ target: commerceOrderEvents.idempotencyKey });
+}
+
 /**
  * Settles a payment Cashfree says succeeded. `paid` means the order is now a
  * live paid order. Money that arrives after the order was closed is `late`: it
- * is recorded for a refund, and the order stays cancelled.
+ * is recorded for a refund, and the order stays cancelled. A second payment for
+ * an order already paid is only noted on it.
  */
 export async function finalizeCashfreePayment(input: Readonly<{
   paymentAttemptId: string;
@@ -45,7 +67,9 @@ export async function finalizeCashfreePayment(input: Readonly<{
   if (!payment?.providerOrderId) throw new Error("Cashfree payment attempt was not found");
   if (payment.attemptStatus === "succeeded") {
     if (payment.providerPaymentId !== input.paymentId) {
-      throw new Error("Cashfree payment attempt is already bound to another payment");
+      await recordSecondCashfreePayment({
+        orderId: payment.orderId, paymentAttemptId: payment.attemptId, paymentId: input.paymentId,
+      });
     }
     return { paid: false, orderId: payment.orderId };
   }
