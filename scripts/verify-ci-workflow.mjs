@@ -36,6 +36,9 @@ assert.match(scope, /--base "\$BASE_SHA" --head "\$GITHUB_SHA"/);
 assert.match(scope, /permissions:\n\s+actions: read\n\s+contents: read\n/);
 assert.match(scope, /branch=main&event=push&status=completed/);
 assert.match(scope, /--last-finished-run "\$GITHUB_RUN_NUMBER"/);
+// Node 24 on the runner crashes on a large piped answer; read it from a file.
+assert.doesNotMatch(scope, /gh api[^\n]*\|\s*(\n|node)/);
+assert.match(scope, /--last-finished-run "\$GITHUB_RUN_NUMBER" < "\$RUNNER_TEMP\/runs\.json"/);
 assert.match(scope, /git merge-base --is-ancestor "\$BASE_SHA" "\$GITHUB_SHA"/);
 assert.doesNotMatch(workflow, /github\.event\.before/);
 
