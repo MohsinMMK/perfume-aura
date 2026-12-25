@@ -870,6 +870,8 @@ export function StorefrontMotion() {
 
         refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
       },
+      // Without the motion library the page stays still and works as usual.
+      () => undefined,
     );
 
     return () => {

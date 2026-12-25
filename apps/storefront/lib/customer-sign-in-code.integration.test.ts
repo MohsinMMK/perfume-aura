@@ -1,18 +1,23 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it, mock } from "node:test";
+import { hashPassword } from "better-auth/crypto";
 import nodemailer from "nodemailer";
 import {
   db,
   eq,
   inArray,
+  like,
+  or,
   storefrontAccount,
   storefrontRateLimit,
   storefrontSession,
   storefrontUser,
   storefrontVerification,
 } from "@perfume-aura/db";
-import { closedCustomerCodePaths } from "./customer-sign-in-code";
+import { lockAccountEmailsForTest } from "./commerce-test-lock";
+import { dailyAccountEmails, dailyAccountEmailsPerVisitor } from "./customer-email-allowance";
+import { closedCustomerCodePaths, closedCustomerPasswordPaths, customerEmailLimitCode } from "./customer-sign-in-code";
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["postgres:", "postgresql:"].includes(integrationDatabaseUrl.protocol));
@@ -28,10 +33,13 @@ const origin = "http://localhost:3000";
 const sendPath = "/email-otp/send-verification-otp";
 const signInPath = "/sign-in/email-otp";
 // Without a trusted client IP, Better Auth keeps one shared bucket per path.
-const rateLimitKeys = [sendPath, signInPath, "/sign-up/email", "/sign-in/email"]
+const rateLimitKeys = [sendPath, signInPath, "/sign-in/email", "/request-password-reset"]
   .map((path) => `no-trusted-ip|${path}`);
 const clearRateLimits = () =>
-  db.delete(storefrontRateLimit).where(inArray(storefrontRateLimit.key, rateLimitKeys));
+  db.delete(storefrontRateLimit).where(or(
+    inArray(storefrontRateLimit.key, rateLimitKeys),
+    like(storefrontRateLimit.key, "account-email:%"),
+  ));
 
 const sentMail: { to: string; text: string }[] = [];
 const createdEmails: string[] = [];
@@ -83,7 +91,10 @@ async function rowsFor(email: string) {
 }
 
 describe("signing in with an email code", () => {
+  let unlockAccountEmails: () => Promise<void>;
+
   before(async () => {
+    unlockAccountEmails = await lockAccountEmailsForTest();
     Object.assign(process.env, {
       CUSTOMER_AUTH_URL: origin,
       STOREFRONT_URL: origin,
@@ -118,6 +129,7 @@ describe("signing in with an email code", () => {
       await db.delete(storefrontUser).where(eq(storefrontUser.email, email));
       await db.delete(storefrontVerification).where(eq(storefrontVerification.identifier, `sign-in-otp-${email}`));
     }
+    await unlockAccountEmails();
   });
 
   it("creates a verified account for a new email, and the code works once", async () => {
@@ -170,8 +182,12 @@ describe("signing in with an email code", () => {
   it("drops the password a stranger set on an email they never verified", async () => {
     const email = newEmail("claimed");
     const strangerPassword = randomBytes(18).toString("base64url");
-    const signUp = await post("/sign-up/email", { name: "Stranger", email, password: strangerPassword });
-    assert.equal(signUp.status, 200);
+    // Accounts opened with a password before that was closed can still look like this.
+    const userId = `claimed-${randomUUID()}`;
+    await db.insert(storefrontUser).values({ id: userId, name: "Stranger", email, emailVerified: false });
+    await db.insert(storefrontAccount).values({
+      id: randomUUID(), userId, accountId: userId, providerId: "credential", password: await hashPassword(strangerPassword),
+    });
     assert.deepEqual((await rowsFor(email)).accounts, [{ providerId: "credential" }]);
 
     const code = await requestCode(email);
@@ -193,6 +209,56 @@ describe("signing in with an email code", () => {
     }
     assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 429]);
     assert.equal(sentMail.length, 6);
+  });
+
+  it("stops account emails at the visitor's and the shop's daily limit", async () => {
+    const clearShortLimit = () => db.delete(storefrontRateLimit).where(inArray(storefrontRateLimit.key, rateLimitKeys));
+    const setUsed = (pattern: string, count: number) =>
+      db.update(storefrontRateLimit).set({ count }).where(like(storefrontRateLimit.key, pattern));
+    const ask = async () => {
+      await clearShortLimit();
+      return post(sendPath, { email: newEmail("daily"), type: "sign-in" });
+    };
+    assert.equal((await ask()).status, 200);
+    await setUsed("account-email:visitor:%", dailyAccountEmailsPerVisitor - 1);
+    assert.equal((await ask()).status, 200);
+    const overShare = await ask();
+    assert.equal(overShare.status, 429);
+    assert.equal((await overShare.json()).code, customerEmailLimitCode);
+    const [all] = await db.select({ count: storefrontRateLimit.count }).from(storefrontRateLimit)
+      .where(eq(storefrontRateLimit.key, "account-email:all"));
+    assert.equal(all?.count, 2, "a visitor over their share uses none of the rest");
+
+    await setUsed("account-email:visitor:%", 0);
+    await setUsed("account-email:all", dailyAccountEmails);
+    assert.equal((await ask()).status, 429);
+    assert.equal(sentMail.length, 2);
+  });
+
+  it("answers a password reset the same over the daily limit, and sends nothing", async () => {
+    const email = newEmail("reset");
+    await db.insert(storefrontUser).values({ id: `reset-${randomUUID()}`, name: "Reset", email, emailVerified: true });
+    const ask = async (to: string) => {
+      const response = await post("/request-password-reset", { email: to, redirectTo: `${origin}/account/recover` });
+      return { status: response.status, body: await response.json() };
+    };
+    const sent = await ask(email);
+    assert.equal(sent.status, 200);
+    assert.equal(sentMail.length, 1);
+    await db.update(storefrontRateLimit).set({ count: dailyAccountEmails })
+      .where(eq(storefrontRateLimit.key, "account-email:all"));
+    assert.deepEqual(await ask(email), sent);
+    assert.equal(sentMail.length, 1);
+  });
+
+  it("keeps password sign-up and email links closed", async () => {
+    const email = newEmail("closed");
+    for (const path of closedCustomerPasswordPaths) {
+      const response = await post(path, { name: "Closed", email, password: randomBytes(18).toString("base64url") });
+      assert.equal(response.status, 404, path);
+    }
+    assert.deepEqual((await rowsFor(email)).users, []);
+    assert.deepEqual(sentMail, []);
   });
 
   it("sends no other kind of code and keeps the unused code routes closed", async () => {

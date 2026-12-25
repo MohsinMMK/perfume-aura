@@ -26,7 +26,6 @@ export default async function SignInPage({
     google?: CustomerSearchParamValue;
     verification?: CustomerSearchParamValue;
     password?: CustomerSearchParamValue;
-    error?: CustomerSearchParamValue;
   }>;
 }>) {
   const enabled = isCustomerAuthEnabled();
@@ -36,16 +35,11 @@ export default async function SignInPage({
     ? "/account/register"
     : `/account/register?callbackURL=${encodeURIComponent(callbackURL)}`;
   const checkoutIntent = callbackURL === "/checkout";
-  const verification = singleSearchParam(params.verification);
   const notice = singleSearchParam(params.google) === customerGoogleLinkRequiredNotice
     ? "This email already has an account. Sign in with an email code or your password. Then choose Connect Google in Settings."
     : singleSearchParam(params.password) === "changed"
     ? "New password saved. Sign in with it."
-    : verification === "done"
-    ? singleSearchParam(params.error)
-      ? "That link no longer works. Sign in with an email code instead."
-      : "Email verified. Sign in to continue."
-    : verification === "required"
+    : singleSearchParam(params.verification) === "required"
     ? "Sign in with an email code to verify your email."
     : checkoutIntent
       ? "Sign in to continue checkout. Your cart is saved."

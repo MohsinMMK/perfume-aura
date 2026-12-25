@@ -24,6 +24,7 @@ import {
   shareImageFor,
 } from "@/lib/seo";
 import { isPublicCatalogEnabled } from "@/lib/catalog-policy";
+import { resolvePolicyOperator } from "@/lib/policy-publication";
 
 export const dynamic = "force-dynamic";
 
@@ -194,7 +195,7 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
         </div>
         <div className="relative z-10 mx-auto max-w-[94rem]">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--aura-text-muted-on-ink)]">Behind the bottle</p>
-          <h2 data-motion-copy className="font-display mt-8 max-w-[8ch] text-[clamp(5.2rem,13vw,13rem)] leading-[0.72]">The scent you did not know the room remembered</h2>
+          <h2 data-motion-copy className="font-display mt-8 max-w-[8ch] text-[clamp(3.6rem,18.5vw,5.2rem)] leading-[0.72] sm:text-[clamp(5.2rem,13vw,13rem)]">The scent you did not know the room remembered</h2>
           <p className="ml-auto mt-16 max-w-xl text-lg leading-8 text-[color:rgb(245_228_199_/_65%)]">{product.story}</p>
         </div>
       </section>
@@ -214,7 +215,9 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
             </AccordionItem>
             <AccordionItem value="delivery" className="data-open:bg-black/5">
               <AccordionTrigger className={accordionTriggerClass}>Delivery and returns</AccordionTrigger>
-              <AccordionContent className="px-5 text-black/62">{commercePolicy ? `${commercePolicy.deliveryArea} ${commercePolicy.deliveryEstimate} ${commercePolicy.cancellationSummary} ${commercePolicy.returnsSummary}` : "Shipping, cancellation, and return details are not available yet."}</AccordionContent>
+              <AccordionContent className="px-5 text-black/62">{commercePolicy ? `${commercePolicy.deliveryArea} ${commercePolicy.deliveryEstimate} ${commercePolicy.cancellationSummary} ${commercePolicy.returnsSummary}` : resolvePolicyOperator() ? (
+                <>Online checkout is not open yet. Read how <Link href="/shipping" className="underline underline-offset-4">delivery</Link> and <Link href="/returns" className="underline underline-offset-4">returns</Link> will work.</>
+              ) : "Shipping, cancellation, and return details are not available yet."}</AccordionContent>
             </AccordionItem>
           </Accordion>
           {commercePolicy ? <DeliveryPinCheck className="mx-auto mt-8 max-w-4xl" /> : null}

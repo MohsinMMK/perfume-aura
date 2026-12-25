@@ -63,6 +63,7 @@ export function ProductCard({
   const TitleHeading = titleHeadingLevel;
   const { addItem, loading } = useCart();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
   const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
   const [sizeMenuPosition, setSizeMenuPosition] =
@@ -313,6 +314,7 @@ export function ProductCard({
   async function handleAddToCart() {
     if (!canPurchase || !selectedVariant) return;
     setActionError(null);
+    setAdding(true);
     try {
       await addItem(selectedVariant.id);
       setAdded(true);
@@ -322,6 +324,8 @@ export function ProductCard({
       setActionError(
         error instanceof Error ? error.message : "Unable to update the cart.",
       );
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -443,7 +447,7 @@ export function ProductCard({
               <span>
                 {added
                   ? "Added"
-                  : loading
+                  : adding
                     ? "Adding…"
                     : canPurchase
                       ? "Add to cart"

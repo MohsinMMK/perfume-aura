@@ -245,6 +245,7 @@ reading. Do not silently rewrite a frozen decision cell.
 | COM-ADR-038 | 2026-12-23 | Accepted | Keep delivery at ₹99 and make it free from ₹2,000 of products (was ₹999). An order of exactly ₹2,000 is free. The cart shows how much more to add for free delivery once checkout is open. | The project owner accepted the ₹99 charge and set the new limit after the owners saw the cost per order. Both amounts live in one shared file, `packages/db/src/delivery-charge.ts`, read by Ops and the website; changing them needs a release. Policy, checkout and release gates are unchanged. |
 | COM-ADR-039 | 2026-12-24 | Accepted | Let customers sign in or sign up with a one-time 6-digit code sent to their email, next to Google. A password stays optional. The code proves the email address, so an account opened with a code is verified. | The project owner asked for codes because they are more reliable for customers. This replaces only COM-ADR-030's email/password fallback; the verified account at checkout, Google first, payment, delivery and release gates are unchanged. Each code uses one email of the provider's daily limit. |
 | COM-ADR-040 | 2026-12-25 | Accepted | Make the account, cart, order and checkout pages and the cart panel one dark brown surface with cream text, and offer Google's account card to signed-out visitors on every public page. The visitor always chooses the account. | The project owner found the cream account and cart pages hard on the eyes and asked for one look across them, and for a one-click Google sign-in on opening the website. Colours and where the card appears change; Google's own waiting period, takeover protections, the verified account at checkout, payment, delivery and release gates are unchanged. The card stays off account, checkout and order pages. |
+| COM-ADR-041 | 2026-12-25 | Accepted | Open customer accounts with Google or an emailed code only. A password can be added later in Settings. | The project owner asked for the findings of the 2026-12-25 review to be fixed, and this was the recommended fix. An email address is always proven before its account opens, and account emails stay inside a daily allowance so order emails always go out. Existing passwords, password reset, the verified account at checkout and every release gate are unchanged. |
 
 Field-level supersession rules: COM-ADR-027 replaces only COM-ADR-023's
 temporary `shop.perfumeaura.com` staging-domain field. COM-ADR-023's separate
@@ -269,6 +270,7 @@ COM-ADR-036.
 COM-ADR-038 replaces only COM-ADR-030's ₹999 free-delivery limit.
 COM-ADR-039 replaces only COM-ADR-030's email/password fallback.
 COM-ADR-040 replaces no earlier decision field.
+COM-ADR-041 replaces only password sign-up in COM-ADR-030 and COM-ADR-039.
 COM-ADR-035 replaces only COM-ADR-010's India-wide delivery reach for launch,
 and COM-ADR-030's Delhivery/India Post couriers and fixed 3–7 business-day
 estimate. COM-ADR-010's INR market and planning facts, and COM-ADR-030's
@@ -581,7 +583,9 @@ sellable products.
 
 Customer wording follows the same check as checkout (`loadApprovedCommercePolicy`):
 the home, About and FAQ text switches by itself when checkout opens. A published
-size that cannot be bought reads "Sold out". A page that fails keeps the header
+size that cannot be bought reads "Sold out". A saved cart item that can no longer
+be bought (sold out, fewer left, not sold any more) stays listed with its reason
+and a Remove button, and checkout waits until it is gone. A page that fails keeps the header
 and cart, and tells a customer who was paying to check their orders first.
 
 WhatsApp is the live order/contact path while checkout is closed. Product pages
@@ -742,7 +746,8 @@ the bottle or its stock is refused and asks for a reload.
 Website perfumes (`/commerce/catalog`): search and the tabs On website, Ready to
 publish, Needs work and All. `lib/commerce-website-state.ts` decides the state
 and names what is missing, by the same rules as the storefront's
-`loadPublishedProducts`; change both together. While catalog publication is off
+`loadPublishedProducts`; change both together. Publishing refuses a perfume with
+no 30, 50, 100 or 105 ml size, because the site would not show it. While catalog publication is off
 the public site shows its fixed list of 114 perfumes, and the page says so.
 
 Publishing a product (`catalog.manage-commercials`): staff choose a
@@ -783,6 +788,13 @@ refused while Ops has no Cashfree keys and money is due. A promotion use is not
 given back, and oil and packaging already used to make a bottle stay used.
 Unpaid checkouts still close only by themselves.
 
+Refunded before it left: from the moment staff ask for a refund of everything
+that was paid, the order leaves To pack, reads "Do not send", and packing,
+booking, pickup and shipping are refused (`commerce-refund-cover.ts`). If the
+refund fails, it can be sent again. Whoever manages payments sees "Cancel order"
+as the next step, which puts the bottles back in stock. A courier's own report is
+always saved, because the parcel has then already left.
+
 Refunds (`commerce.refunds.manage`): full or partial, up to what is left of the
 captured payment. Each is saved with its actor before Cashfree is called and
 keeps one key and one reference (`cashfreeRefundReference`) for life, so a
@@ -817,9 +829,10 @@ Returns: the customer picks which bottles and how many, once per order, within
 seven days of delivery. The request emails the customer and alerts
 `CUSTOMER_INQUIRY_NOTIFICATION_TO`; each answer (approved, received, not
 approved, cancelled) emails the customer with staff's "Message to the
-customer", which the order page also shows. Staff can mark a return refunded
-once Cashfree confirms the full refund, or a partial refund made after the
-request.
+customer", which the order page also shows. A return already received can still be
+refused, for a bottle that came back used, unless its refund was already sent.
+Staff can mark a return refunded once Cashfree confirms the full refund, or a
+partial refund made after the request.
 
 Messages, returns and reviews filter by status and page through every row.
 Website settings has three tabs: checkout rules, delivery areas (`?tab=areas`)

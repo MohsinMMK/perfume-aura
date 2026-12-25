@@ -22,6 +22,7 @@ import {
   type OrderStage,
   type ShipmentStatus,
 } from "./commerce-fulfilment";
+import { isRefundCovered } from "./commerce-refund-cover";
 import { cleanSearch, likePattern } from "./commerce-search";
 import {
   DEFAULT_PAGE_SIZE,
@@ -41,7 +42,7 @@ export type CommerceOrderRow = {
   customerName: string | null;
   city: string | null;
   items: OrderListItem[];
-  /** Paid, still in the shop and not fully refunded: it may be packed and sent. */
+  /** Paid, still in the shop and not being refunded in full: it may be packed and sent. */
   canSend: boolean;
   /** Coming back to the shop and not received yet. */
   awaitsParcel: boolean;
@@ -64,10 +65,10 @@ const isOpenOrder = sql`${commerceOrders.status} IN ('confirmed', 'processing')`
 const hasNoParcel = sql`(${shipments.status} IS NULL OR ${shipments.status} IN ('pending', 'cancelled'))`;
 
 /**
- * An order nobody has packed. A fully refunded one no longer ships, so it is
- * left out; it still shows under All.
+ * An order nobody has packed. One whose money is all going back no longer
+ * ships, so it is left out; it still shows under All.
  */
-const isToPack = and(isOpenOrder, hasNoParcel, sql`${commerceOrders.paymentState} <> 'refunded'`);
+const isToPack = and(isOpenOrder, hasNoParcel, sql`NOT ${isRefundCovered}`);
 
 /** A parcel coming back that staff have not marked as received since it was last sent. */
 const awaitsParcel = sql`(coalesce(${shipments.status} = 'rto', false) AND NOT EXISTS (
@@ -145,7 +146,7 @@ const paymentConditions: Readonly<Record<OrderPaymentFilter, ReturnType<typeof a
 /** What `orderStatusWord` and `nextOrderStep` need, for a query joined to `shipments`. */
 export function orderProgressColumns(canManagePayments: boolean) {
   return {
-    canSend: sql<boolean>`(${isOpenOrder} AND ${commerceOrders.paymentState} <> 'refunded')`,
+    canSend: sql<boolean>`(${isOpenOrder} AND NOT ${isRefundCovered})`,
     awaitsParcel: sql<boolean>`${awaitsParcel}`,
     isRefundDue: canManagePayments ? sql<boolean | null>`${isRefundDue}` : sql<boolean | null>`null::boolean`,
     isRefundOnItsWay: canManagePayments ? sql<boolean | null>`${hasRefund(true)}` : sql<boolean | null>`null::boolean`,

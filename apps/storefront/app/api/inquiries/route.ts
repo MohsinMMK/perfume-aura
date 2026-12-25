@@ -8,6 +8,7 @@ import {
   resolveInquiryRateLimitSecret,
 } from "@/lib/inquiry-security";
 import { readBoundedJson } from "@/lib/bounded-body";
+import { whatsappContactDisplayNumber } from "@/lib/whatsapp-contact";
 
 const inquirySchema = z.object({
   kind: z.enum(["contact", "wholesale"]),
@@ -69,7 +70,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }),
   ]);
   if (!emailAllowed || !ipHourlyAllowed || !ipDailyAllowed) {
-    return acceptedResponse();
+    // This message is not saved, so say so instead of thanking the sender for it.
+    return NextResponse.json(
+      { error: `This message was not sent, because we already have several from you. Call or WhatsApp us on ${whatsappContactDisplayNumber}, or try again tomorrow.` },
+      { status: 429, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   await db.transaction(async (transaction) => {

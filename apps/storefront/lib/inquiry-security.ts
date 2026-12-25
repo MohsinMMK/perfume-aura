@@ -52,6 +52,11 @@ export function requireTrustedInquiryIp(
   return trustedIp;
 }
 
+/**
+ * Counts one use of a fixed window. The row keeps the time its window ends, not
+ * the time of the request: Better Auth shares this table and deletes rows whose
+ * time is older than its own ten-minute limit, which would restart a longer one.
+ */
 export async function claimInquiryRateLimit(input: Readonly<{
   key: string;
   limit: number;
@@ -69,26 +74,26 @@ export async function claimInquiryRateLimit(input: Readonly<{
   ) {
     throw new Error("Inquiry rate-limit configuration is invalid");
   }
-  const windowStart = nowMilliseconds - input.windowMilliseconds;
+  const windowEnd = nowMilliseconds + input.windowMilliseconds;
   const [claimed] = await db
     .insert(storefrontRateLimit)
     .values({
       id: input.key,
       key: input.key,
       count: 1,
-      lastRequest: nowMilliseconds,
+      lastRequest: windowEnd,
     })
     .onConflictDoUpdate({
       target: storefrontRateLimit.key,
       set: {
         count: sql<number>`CASE
-          WHEN ${storefrontRateLimit.lastRequest} < ${windowStart} THEN 1
+          WHEN ${storefrontRateLimit.lastRequest} < ${nowMilliseconds} THEN 1
           ELSE ${storefrontRateLimit.count} + 1
         END`,
-        // last_request marks the start of the current fixed window. Moving it on
-        // every claim would let steady traffic keep a key locked forever.
+        // Moving the end on every claim would let steady traffic keep a key
+        // locked forever.
         lastRequest: sql<number>`CASE
-          WHEN ${storefrontRateLimit.lastRequest} < ${windowStart} THEN ${nowMilliseconds}
+          WHEN ${storefrontRateLimit.lastRequest} < ${nowMilliseconds} THEN ${windowEnd}
           ELSE ${storefrontRateLimit.lastRequest}
         END`,
       },

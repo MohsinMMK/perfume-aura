@@ -34,6 +34,7 @@ import {
   TRACKING_URL_MAX_LENGTH,
   type ShipmentStatus,
 } from "./commerce-fulfilment";
+import { DO_NOT_SEND_MESSAGE, isOrderRefundCovered } from "./commerce-refund-cover";
 import { CommerceRefusal } from "./commerce-refusal";
 import { assertNoShiprocketBooking } from "./shiprocket-booking-state";
 import { safeAuditMetadata } from "./ops-audit";
@@ -130,19 +131,14 @@ export function nextShipmentUpdateTime(shipment: { updatedAt: Date } | undefined
   return new Date(Math.max(Date.now(), shipment ? shipment.updatedAt.getTime() + 1 : 0));
 }
 
-/** Payment states that allow a shipment to enter each status. */
-const paymentStatesForShipment = {
-  // A partial refund (one item, a goodwill credit) must not strand an order.
-  // A fully refunded one no longer ships.
-  packed: ["paid", "partially_refunded"],
-  booked: ["paid", "partially_refunded"],
-  shipped: ["paid", "partially_refunded"],
-  // A parcel already with the courier still arrives or comes back, refunded or not.
-  out_for_delivery: ["paid", "partially_refunded", "refunded"],
-  delivery_failed: ["paid", "partially_refunded", "refunded"],
-  delivered: ["paid", "partially_refunded", "refunded"],
-  rto: ["paid", "partially_refunded", "refunded"],
-} as const;
+/**
+ * A parcel already with the courier still arrives or comes back, refunded or
+ * not. Whether one may still leave is `isOrderRefundCovered`.
+ */
+const PAID_STATES: readonly string[] = ["paid", "partially_refunded", "refunded"];
+
+/** The steps by which staff send a parcel out. */
+const SENDING_STATUSES: readonly ShipmentStatus[] = ["packed", "booked", "shipped"];
 
 const orderTransitionSources = {
   packed: ["confirmed", "processing"],
@@ -296,14 +292,20 @@ export async function applyShipmentChange(
   // Payment and order-status rules guard a status change only: correcting the
   // courier or AWB of a shipment already in a status stays possible.
   if (statusChanged && hasKey(orderTransitionSources, input.status)) {
-    const allowedPaymentStates: readonly string[] = paymentStatesForShipment[input.status];
-    if (!allowedPaymentStates.includes(order.paymentState)) {
+    const isSending = SENDING_STATUSES.includes(input.status);
+    if (!PAID_STATES.includes(order.paymentState)) {
       throw new ShipmentUpdateError(
-        input.status === "packed" || input.status === "booked" || input.status === "shipped"
+        isSending
           ? "Only a paid order can enter fulfilment."
           : `Payment state ${order.paymentState} does not permit a ${input.status} shipment.`,
         ["status"],
       );
+    }
+    // Staff may not send a refunded order. A courier's report, and the AWB of a
+    // booking Shiprocket has already made, are facts and are always saved.
+    const isStaffChoice = actor.source === "manual" && !actor.booking;
+    if (isSending && isStaffChoice && await isOrderRefundCovered(transaction, order.id)) {
+      throw new ShipmentUpdateError(DO_NOT_SEND_MESSAGE, ["status"], "Do not send this order.");
     }
     const allowedSources: readonly string[] = orderTransitionSources[input.status];
     if (!allowedSources.includes(order.status)) {

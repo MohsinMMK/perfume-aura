@@ -6,7 +6,6 @@ import {
   customerAccountLinkingPolicy,
   customerDeletionEmailUrl,
   customerSignInHref,
-  customerVerificationEmailUrl,
   normalizeCustomerCallbackURL,
   resolveCustomerGoogleProviderOptions,
   validateCustomerUserInfo,
@@ -125,7 +124,7 @@ describe("unverified Google identity gate", () => {
   it("allows verified Google identities and leaves other methods alone", () => {
     assert.equal(validateCustomerUserInfo({ user: { emailVerified: true }, source: google }), undefined);
     assert.equal(validateCustomerUserInfo({ user: { emailVerified: "true" }, source: google }), undefined);
-    // Email sign-up creates an unverified user by design; its own verification gate applies.
+    // Only Google identities pass this gate; a code proves the email itself.
     assert.equal(
       validateCustomerUserInfo({ user: { emailVerified: false }, source: { method: "email-password" } }),
       undefined,
@@ -142,27 +141,6 @@ describe("unverified Google identity gate", () => {
   it("is wired into Better Auth's user validation", async () => {
     const configuration = await readFile(new URL("./customer-auth.ts", import.meta.url), "utf8");
     assert.match(configuration, /validateUserInfo: validateCustomerUserInfo/u);
-  });
-});
-
-describe("emailed verification link", () => {
-  const rewrite = (callbackURL: string) => {
-    const url = new URL("https://perfumeaura.com/api/customer-auth/verify-email");
-    url.searchParams.set("token", "signed.token");
-    url.searchParams.set("callbackURL", callbackURL);
-    const result = new URL(customerVerificationEmailUrl(url.toString()));
-    assert.equal(result.origin + result.pathname, url.origin + url.pathname);
-    assert.equal(result.searchParams.get("token"), "signed.token");
-    return result.searchParams.get("callbackURL");
-  };
-
-  it("returns to sign-in and carries the page the customer wanted", () => {
-    assert.equal(rewrite("/account"), "/account/sign-in?verification=done");
-    assert.equal(rewrite("/checkout"), "/account/sign-in?verification=done&callbackURL=%2Fcheckout");
-  });
-
-  it("drops a destination on another site", () => {
-    assert.equal(rewrite("https://evil.example/x"), "/account/sign-in?verification=done");
   });
 });
 

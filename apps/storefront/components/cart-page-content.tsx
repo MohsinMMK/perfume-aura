@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { CartDelivery } from "./cart-delivery";
 import { CartLineImage } from "./cart-line-image";
 import { CartQuantity } from "./cart-quantity";
+import { CartUnavailable } from "./cart-unavailable";
 import { CartUnread } from "./cart-unread";
 import { DeliveryPinCheck } from "./delivery-pin-check";
 import { FormError } from "./form-field";
@@ -18,9 +19,12 @@ export function CartPageContent() {
   const { cart, loading } = useCart();
   const { itemsRef, changeQuantity, quantityError } = useCartQuantityControl();
   // A renewed cart is usually empty, so the notice must show with the empty state too.
-  const quantityAlert = quantityError ? (
-    <div className="mb-4"><FormError>{quantityError}</FormError></div>
-  ) : null;
+  const notices = (
+    <>
+      {quantityError ? <div className="mb-4"><FormError>{quantityError}</FormError></div> : null}
+      <CartUnavailable lines={cart?.unavailable} loading={loading} onRemove={(variantId) => changeQuantity(variantId, 0)} />
+    </>
+  );
 
   // Every state shares this outer element, so it can hold focus while they swap.
   const holder = { ref: itemsRef, tabIndex: -1, role: "group", "aria-label": "Cart items" } as const;
@@ -36,9 +40,9 @@ export function CartPageContent() {
   if (!cart.lines.length) {
     return (
       <div {...holder} className="outline-none">
-        {quantityAlert}
+        {notices}
         <Empty className="border">
-          <h2 className="text-lg font-semibold">Your cart is empty</h2>
+          <h2 className="text-lg font-semibold">{cart.unavailable?.length ? "Nothing in your cart can be bought now" : "Your cart is empty"}</h2>
           <Button render={<Link href="/shop" />} nativeButton={false} className={mainActionClass}>Shop perfumes</Button>
         </Empty>
       </div>
@@ -48,7 +52,7 @@ export function CartPageContent() {
   return (
     <div {...holder} className="grid gap-8 outline-none lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
       <div>
-        {quantityAlert}
+        {notices}
         <ul className="divide-y divide-border border-y border-border">
           {cart.lines.map((line) => (
             <li key={line.variantId} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[8rem_minmax(0,1fr)]">

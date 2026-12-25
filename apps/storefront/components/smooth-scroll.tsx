@@ -76,6 +76,8 @@ export function SmoothScroll() {
           gsap.ticker.lagSmoothing(500, 33);
           lenis.destroy();
         };
+      }, () => {
+        // Scrolling stays native without the library.
       });
     };
 

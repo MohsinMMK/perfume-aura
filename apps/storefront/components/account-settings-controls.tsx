@@ -12,6 +12,7 @@ import {
   getStorefrontPostHog,
   resetStorefrontPostHog,
 } from "@/lib/posthog-client";
+import { customerEmailLimitCode } from "@/lib/customer-sign-in-code";
 import { loadPage } from "@/lib/load-page";
 import { reportStorefrontHandledError } from "@/lib/observability-log";
 import { FormError, FormStatus } from "./form-field";
@@ -28,6 +29,11 @@ function assertCustomerAuthActionSucceeded(result: unknown): void {
   ) {
     throw new Error("Customer authentication action was rejected");
   }
+}
+
+function isEmailLimitReached(result: unknown): boolean {
+  const { error } = (result ?? {}) as { error?: { code?: string } | null };
+  return error?.code === customerEmailLimitCode;
 }
 
 export function AccountSettingsControls({
@@ -69,6 +75,10 @@ export function AccountSettingsControls({
     setMessage(null);
     try {
       const result = await action();
+      if (isEmailLimitReached(result)) {
+        setMessage({ panel, text: "We cannot send this email today. Please try again tomorrow.", failed: true });
+        return;
+      }
       assertCustomerAuthActionSucceeded(result);
       if (success) setMessage({ panel, text: success, failed: false });
     } catch (error: unknown) {

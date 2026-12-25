@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import {
   checkoutSessions,
   commerceCarts,
@@ -16,6 +16,7 @@ import {
   shipments,
   storefrontUser,
 } from "@perfume-aura/db";
+import { lockCommerceForTest } from "./commerce-test-lock";
 import * as websiteCustomerReviews from "./customer-reviews";
 import * as websiteCustomerReturns from "./customer-returns";
 import * as websiteOrderEmailOutbox from "./order-email-outbox";
@@ -95,6 +96,14 @@ async function seedDeliveredOrder() {
 }
 
 describe("customer return requests", () => {
+  let unlockCommerce: () => Promise<void>;
+  before(async () => {
+    unlockCommerce = await lockCommerceForTest();
+    // Emails left by another suite would fill the batch this file sends.
+    await db.update(notificationOutbox).set({ status: "sent", sentAt: new Date() });
+  });
+  after(() => unlockCommerce());
+
   it("creates one request for the chosen bottles and rejects concurrent duplicates", async () => {
     const seeded = await seedDeliveredOrder();
     const attempts = await Promise.allSettled([

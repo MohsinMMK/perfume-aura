@@ -30,6 +30,8 @@ import {
   upsertSeriesSize,
   variantPrices,
 } from "@perfume-aura/db";
+import { NextRequest } from "next/server";
+import { POST as changeCart } from "../app/api/cart/route";
 import * as websiteCheckout from "./checkout";
 import { lockCommerceForTest } from "./commerce-test-lock";
 import * as websiteCustomerAddresses from "./customer-addresses";
@@ -42,7 +44,7 @@ import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
 actAsStorefrontRole();
 const { placeCheckoutOrder } = asStorefrontRole(websiteCheckout);
 const { createCustomerAddress, listCustomerAddresses, updateCustomerAddress } = asStorefrontRole(websiteCustomerAddresses);
-const { setDurableCartLine } = asStorefrontRole(websiteDurableCart);
+const { readDurableCart, setDurableCartLine } = asStorefrontRole(websiteDurableCart);
 const { getCustomerOrder, listCustomerOrders } = asStorefrontRole(websiteCustomerOrders);
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
@@ -52,6 +54,7 @@ assert.doesNotMatch(integrationDatabaseUrl.pathname, /(?:^|[_-])prod(?:uction)?(
 
 const testEnvironment = {
   STOREFRONT_CUSTOMER_AUTH_ENABLED: "true",
+  STOREFRONT_PUBLIC_RELEASE: "true",
   STOREFRONT_CHECKOUT_RELEASE_APPROVED: "true",
   CASHFREE_PAYMENT_TTL_MINUTES: "20",
   CASHFREE_ENV: "sandbox",
@@ -407,7 +410,68 @@ describe("checkout delivery address", () => {
     await placeCheckoutOrder(request(1, delivery, [variantIds[0]!]), token, shopper);
     assert.equal(cashfreeAmounts.length, paymentsBefore + 1);
     assert.equal(await heldBottles(), 1);
-    await assert.rejects(setDurableCartLine(randomUUID(), variantIds[1]!, 1), /unavailable in the requested quantity/);
+    await assert.rejects(setDurableCartLine(randomUUID(), variantIds[1]!, 1), /This size is sold out/);
+  });
+
+  it("tells the shopper which saved items cannot be bought, and never how many are left", async () => {
+    const [few, none, withdrawn] = [
+      await sellableVariant(null, 2), await sellableVariant(null, 0), await sellableVariant(),
+    ];
+    const token = await cart(3, [variantId, few.variantId, none.variantId, withdrawn.variantId]);
+    await db.update(productPublications).set({ status: "withdrawn" })
+      .where(eq(productPublications.productId, withdrawn.productId));
+
+    const read = await readDurableCart(token);
+    assert.deepEqual(read.lines.map((line) => line.variantId), [variantId]);
+    assert.equal(read.quantity, 3);
+    assert.equal(read.subtotal.amountMinor, price * 3);
+    assert.deepEqual(
+      new Map(read.unavailable?.map((line) => [line.variantId, line])),
+      new Map([
+        [few.variantId, { variantId: few.variantId, productName: "Checkout test", sizeMl: 50, quantity: 3, reason: "fewer_left" }],
+        [none.variantId, { variantId: none.variantId, productName: "Checkout test", sizeMl: 50, quantity: 3, reason: "sold_out" }],
+        // The name of a product taken off the site is private again.
+        [withdrawn.variantId, { variantId: withdrawn.variantId, productName: "Perfume", sizeMl: 50, quantity: 3, reason: "not_sold" }],
+      ]),
+    );
+
+    for (const [id, message] of [
+      [few.variantId, "We do not have that many of this size left. Choose fewer."],
+      [none.variantId, "This size is sold out."],
+      [withdrawn.variantId, "This size is no longer sold."],
+    ] as const) {
+      await assert.rejects(setDurableCartLine(token, id, 4), { name: "DurableCartUnavailableError", message });
+    }
+
+    // Choosing fewer brings one back; removing works for the rest.
+    assert.equal((await setDurableCartLine(token, few.variantId, 2)).lines.length, 2);
+    await setDurableCartLine(token, none.variantId, 0);
+    assert.deepEqual((await setDurableCartLine(token, withdrawn.variantId, 0)).unavailable, []);
+  });
+
+  it("does not call an item sold out while the shopper's own payment holds the last bottle", async () => {
+    const last = await sellableVariant(null, 1);
+    const token = await cart(1, [last.variantId]);
+    await placeCheckoutOrder(
+      request(1, { kind: "new", address: typedAddress() }, [last.variantId]), token, await customer(),
+    );
+    const read = await readDurableCart(token);
+    assert.deepEqual([read.lines, read.unavailable], [[], []]);
+  });
+
+  it("answers a refused cart change with the reason and the cart as it is", async () => {
+    const none = await sellableVariant(null, 0);
+    const post = (id: string) => changeCart(new NextRequest("http://localhost/api/cart", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost", host: "localhost", "sec-fetch-site": "same-origin" },
+      body: JSON.stringify({ variantId: id, quantity: 1 }),
+    }));
+    const refused = await post(none.variantId);
+    assert.equal(refused.status, 409);
+    const body = await refused.json();
+    assert.equal(body.code, "CART_ITEM_UNAVAILABLE");
+    assert.equal(body.error, "This size is sold out.");
+    assert.deepEqual(body.cart.lines, []);
   });
 
   it("pages a long order history without repeating or losing an order", async () => {

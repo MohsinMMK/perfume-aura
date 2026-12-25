@@ -302,6 +302,8 @@ export function ShopFilterPopovers({
 
   function closeMenus(): void {
     setOpenMenu(null);
+    // The chosen option is hidden with its menu, so focus goes back to the button.
+    activeTriggerRef.current?.focus({ preventScroll: true });
   }
 
   return (

@@ -68,7 +68,7 @@ wallets or submit KYC. These steps are yours.
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
-| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | One test from each app and a real password email reached the business Gmail inbox on 2026-12-24. The sign-in code email is next (§5), order emails with the first order. Every email sign-in now uses one email, so move to a paid plan before 100 a day is near |
+| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | One test from each app and a real password email reached the business Gmail inbox on 2026-12-24. The sign-in code email is next (§5), order emails with the first order. Account emails stop at 40 a day (20 per visitor) so order emails always fit; move to a paid plan before either is near |
 
 ## 3. Engineering: next work
 
@@ -139,50 +139,16 @@ Prove or fix as each part opens:
   page, cannot show the Terms and Privacy line. Only the sign-in page and our
   own panel can.
 
-Found in the whole-application review of 2026-12-25, not fixed yet:
+Left from the whole-application review of 2026-12-25:
 
-- **Before checkout opens: refunded orders can still be sent.** After the owner
-  sends a full refund, the order stays in "To pack" until Cashfree confirms it,
-  so staff can pack, book and ship it (`commerce-shipments.ts`,
-  `commerce-booking.ts`, `commerce-order-list.ts`). Refuse all three while
-  refunds cover the captured amount.
-- **Before Shiprocket connects:** a booked parcel whose order is fully refunded
-  before pickup never moves past `booked`, because courier reports are refused
-  at `shipped`. Accept courier reports there, as the later steps do.
-- **Before the public catalog or checkout opens: the release check.**
-  `verify-production-deploy.mjs` expects checkout closed and the eight-URL
-  sitemap, so every deploy fails once either opens. Read both switches from the
-  Compose file, as it does for customer accounts.
-- **Releases can be skipped:** when a merge waits behind a running release and a
-  later merge replaces it, only the later merge's files are compared, so the
-  replaced one is never deployed and nothing reports it. Until `ops-pack.yml`
-  compares with the live SHA, merge one change at a time and check the live SHA.
-- **Before the contact form opens:** its hourly and daily limits do not last,
-  because Better Auth clears the shared `storefront_rate_limit` rows after about
-  10 minutes. Give the form its own table (a migration). Past the limit the form
-  says "received" but drops the message: show an error with the phone number.
-- **Customer accounts, live now:** tighten the sign-up and email-code limits and
-  cap account emails per day, so sign-in and order emails always fit the mail
-  plan. Prefer turning off password sign-up; a password can be added later in
-  Settings.
-- **Before the public catalog opens, cart messages:** a refused "Add to cart" on
-  a phone shows its error off screen; low stock gives only a general error; every
-  product card says "Adding…" while the cart loads; a line whose stock falls
-  short disappears without a word; an old error stays after changing size.
-- **Website, live now:** 15 product pages say "A temporary literal catalog name
-  with owner-supplied pricing" (`listing-catalog.ts`): write customer wording.
-  Choosing a shop filter by keyboard loses focus. "Use a different email" loses
-  focus and the typed address. The product breadcrumb is 36px tall on short
-  phones and the header FAQ link 35px wide, under 44px. The home page's search
-  data says the area served is India; delivery is Telangana only.
-- **Smaller:** `placeCheckoutOrder` checks only one of the two release flags; a
-  received return cannot be rejected; a refunded order that never shipped does
-  not say to cancel it so its bottles return to stock; publishing accepts a
-  perfume with no size the website shows; the storefront's deploy check does not
-  test its database; a second payment on a paid order is not shown in Ops;
-  `public/llms.txt` must change when the catalog opens;
-  `scripts/catalog-workbook-artifact.mjs` and several `packages/ui` components
-  are unused.
+- **Storefront health check:** the container check only proves that the app
+  answers, not that it reaches its database. Changing it touches the live server,
+  so it needs the owner's yes.
+- **Second payment on a paid order:** kept and refundable at Cashfree, but not
+  shown in Ops. Learn in the first sandbox run whether Cashfree can produce one,
+  then show it on the order page.
+- **When the catalog opens:** `public/llms.txt` describes a closed shop; rewrite it
+  in the same release.
 
 ## 4. Owner, not launch-critical
 

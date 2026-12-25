@@ -7,6 +7,7 @@ describe("commerce return lifecycle", () => {
     assert.equal(canTransitionCommerceReturn("requested", "approved"), true);
     assert.equal(canTransitionCommerceReturn("approved", "received"), true);
     assert.equal(canTransitionCommerceReturn("received", "refunded"), true);
+    assert.equal(canTransitionCommerceReturn("received", "rejected"), true);
     assert.equal(canTransitionCommerceReturn("refunded", "refunded"), true);
     assert.equal(canTransitionCommerceReturn("rejected", "approved"), false);
     assert.equal(canTransitionCommerceReturn("received", "cancelled"), false);

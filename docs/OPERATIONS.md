@@ -176,17 +176,25 @@ node scripts/verify-production-deploy.mjs <ops-40-character-sha> \
   --public-base https://perfumeaura.com --timeout-ms 1200000
 ```
 
-Require exact public version, release-marked HTML, real static asset, all eight
-discovery sitemap URLs, canonical/indexability, genuine 404s, locked commerce,
-`/checkout` 404, customer accounts open or closed as the repository's Compose file
-says, and www 308 preserving `/shop?probe=1`. Ops also needs live, ready, version,
+The release check reads what is open from the repository's Compose file: customer
+accounts, the public catalog and checkout. Require exact public version,
+release-marked HTML, real static asset, canonical/indexability, genuine 404s and:
+
+- catalog closed: exactly the eight discovery sitemap URLs. Open: every listed
+  product and collection page answers and has its own canonical address.
+- checkout closed: an empty cart that cannot check out and `/checkout` 404. All
+  three switches on: `/checkout` sends a signed-out visitor to sign-in once the
+  cart says checkout is enabled, and still 404 while a launch gate holds it.
+- customer accounts open or closed as the file says, and www 308 preserving `/shop?probe=1`. Ops also needs live, ready, version,
 unauthenticated session and a real static asset; login alone is insufficient.
 Check Ops container identity/start time stays unchanged during storefront work.
 Use current browser acceptance for desktop/mobile and relevant user journeys.
 
 After an accepted storefront release, `pnpm storefront:indexnow` submits the
-deployed sitemap. Receipt does not guarantee indexing. Public-catalog releases
-also require `--seo-mode public-catalog --expected-sitemap-manifest <reviewed-json>`.
+deployed sitemap. Receipt does not guarantee indexing. The first public-catalog
+release also needs a reviewed list of pages: add
+`--seo-mode public-catalog --expected-sitemap-manifest <reviewed-json>`. Without
+the list the check follows the live sitemap, so it cannot notice a missing perfume.
 
 ## Migrations and runtime grants
 

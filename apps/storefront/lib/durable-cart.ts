@@ -19,7 +19,8 @@ import {
   sql,
   variantPrices,
 } from "@perfume-aura/db";
-import type { CartLine, CartSnapshot } from "./cart-store";
+import type { CartLine, CartSnapshot, UnavailableCartLine } from "./cart-store";
+import { isCheckoutReleaseApproved } from "./catalog-policy";
 import { isApprovedDeliveryCharge } from "./order-totals";
 
 const cartLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1_000;
@@ -55,6 +56,20 @@ export class DurableCartClosedError extends Error {
   }
 }
 
+/** The size cannot be bought in that quantity. Its message is for the shopper. */
+export class DurableCartUnavailableError extends Error {
+  constructor(reason: UnavailableCartLine["reason"]) {
+    super(
+      reason === "fewer_left"
+        ? "We do not have that many of this size left. Choose fewer."
+        : reason === "sold_out"
+          ? "This size is sold out."
+          : "This size is no longer sold.",
+    );
+    this.name = "DurableCartUnavailableError";
+  }
+}
+
 /**
  * A cart converts when checkout starts and returns to active if that payment is
  * cancelled. Only a checkout that payment settlement completed retires the cart
@@ -74,9 +89,15 @@ export async function isDurableCartSettled(token: string): Promise<boolean> {
   return Boolean(settled);
 }
 
+/** `available` is undefined for a size that is not on sale at all. */
+function unavailableReason(available: number | undefined): UnavailableCartLine["reason"] {
+  if (available === undefined) return "not_sold";
+  return available > 0 ? "fewer_left" : "sold_out";
+}
+
 /** Reading never saves a cart: crawlers and one-page visits would fill the table. */
 export async function readDurableCart(token: string): Promise<CartSnapshot> {
-  const [rows, settingsRows] = await Promise.all([
+  const [rows, savedRows, settingsRows] = await Promise.all([
     db
       .select({
         variantId: productVariants.id,
@@ -86,6 +107,7 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
         sizeMl: productVariants.sizeMl,
         quantity: commerceCartItems.quantity,
         amountMinor: variantPrices.amountMinor,
+        available: availableToOrder(productVariants.id),
       })
       .from(commerceCarts)
       .innerJoin(commerceCartItems, eq(commerceCartItems.cartId, commerceCarts.id))
@@ -119,9 +141,28 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
           sql`${productPublications.contentApprovalReference} IS NOT NULL`,
           sql`${productPublications.mediaApprovedAt} IS NOT NULL`,
           sql`${productPublications.mediaApprovalReference} IS NOT NULL`,
-          sql`${availableToOrder(productVariants.id)} >= ${commerceCartItems.quantity}`,
         ),
       ),
+    // Every saved item, to tell the shopper about those that cannot be bought. A
+    // cart held by an open checkout is left out: its own order holds the bottles.
+    db
+      .select({
+        variantId: commerceCartItems.variantId,
+        quantity: commerceCartItems.quantity,
+        sizeMl: productVariants.sizeMl,
+        publicName: productPublications.publicName,
+      })
+      .from(commerceCarts)
+      .innerJoin(commerceCartItems, eq(commerceCartItems.cartId, commerceCarts.id))
+      .innerJoin(productVariants, eq(productVariants.id, commerceCartItems.variantId))
+      .leftJoin(productPublications, and(
+        eq(productPublications.productId, productVariants.productId),
+        eq(productPublications.status, "published"),
+      ))
+      .where(and(
+        eq(commerceCarts.tokenDigest, tokenDigest(token)),
+        eq(commerceCarts.status, "active"),
+      )),
     db
       .select({
         checkoutEnabled: commerceSettings.checkoutEnabled,
@@ -143,8 +184,9 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
       .limit(1),
   ]);
 
+  const availableByVariant = new Map(rows.map((row) => [row.variantId, Number(row.available)]));
   const lines: CartLine[] = rows.flatMap((row) =>
-    row.productSlug && row.productName
+    row.productSlug && row.productName && Number(row.available) >= row.quantity
       ? [{
           variantId: row.variantId,
           productSlug: row.productSlug,
@@ -156,6 +198,16 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
         }]
       : [],
   );
+  const shown = new Set(lines.map((line) => line.variantId));
+  const unavailable: UnavailableCartLine[] = savedRows
+    .filter((row) => !shown.has(row.variantId))
+    .map((row) => ({
+      variantId: row.variantId,
+      productName: row.publicName ?? "Perfume",
+      sizeMl: row.sizeMl,
+      quantity: row.quantity,
+      reason: unavailableReason(availableByVariant.get(row.variantId)),
+    }));
   const settings = settingsRows[0];
   const checkoutEnabled =
     settings?.checkoutEnabled === true &&
@@ -166,11 +218,12 @@ export async function readDurableCart(token: string): Promise<CartSnapshot> {
     Boolean(settings.supportChannel) && settings.supportOperationsApproved &&
     settings.shippingPolicyApproved && settings.returnsPolicyApproved &&
     settings.cancellationPolicyApproved &&
-    process.env.STOREFRONT_CHECKOUT_RELEASE_APPROVED === "true";
+    isCheckoutReleaseApproved();
 
   return {
     cartRef: durableCartReference(token),
     lines,
+    unavailable,
     subtotal: {
       currency: "INR",
       amountMinor: lines.reduce((sum, line) => sum + line.unitPrice.amountMinor * line.quantity, 0),
@@ -261,7 +314,9 @@ export async function setDurableCartLine(
         )
         .limit(1);
       if (!variant || Number(variant.available) < quantity) {
-        throw new Error("This item is unavailable in the requested quantity");
+        throw new DurableCartUnavailableError(
+          unavailableReason(variant ? Number(variant.available) : undefined),
+        );
       }
       await transaction
         .insert(commerceCartItems)

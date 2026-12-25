@@ -9,7 +9,8 @@ export type CommerceReturnStatus =
 export const returnStatusTransitions: Readonly<Record<CommerceReturnStatus, readonly CommerceReturnStatus[]>> = {
   requested: ["requested", "approved", "rejected", "cancelled"],
   approved: ["approved", "received", "cancelled"],
-  received: ["received", "refunded"],
+  // A bottle that comes back used or broken by the customer is not refunded.
+  received: ["received", "refunded", "rejected"],
   refunded: ["refunded"],
   rejected: ["rejected"],
   cancelled: ["cancelled"],

@@ -11,10 +11,9 @@ describe("customer account experience", () => {
 
     assert.match(accountForm, /Continue with Google/u);
     assert.match(accountForm, /Forgot password\?/u);
-    assert.match(accountForm, /mode === "sign-in" && enabled \? \(\s*<Link\s+href="\/account\/recover"/u);
+    assert.match(accountForm, /enabled \? \(\s*<Link\s+href="\/account\/recover"/u);
     assert.match(passwordField, /visible \? "Hide" : "Show"\} \$\{label\.toLowerCase\(\)\}/u);
     assert.match(passwordField, /Use 12–256 characters/u);
-    assert.match(accountForm, /Resend verification email/u);
     assert.match(accountForm, /If this email has an account/u);
     assert.doesNotMatch(accountForm, /production secret|callback domains|provider credentials/u);
     assert.doesNotMatch(accountForm, /^import .*customer-auth-client/mu);

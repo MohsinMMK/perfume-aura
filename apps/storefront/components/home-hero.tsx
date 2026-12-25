@@ -161,6 +161,8 @@ export function HomeHero() {
 
         cleanup = () => motionMedia.revert();
       },
+      // Without the motion library the page stays still and works as usual.
+      () => undefined,
     );
 
     return () => {
