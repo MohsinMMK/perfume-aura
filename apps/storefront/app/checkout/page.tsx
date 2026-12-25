@@ -24,7 +24,7 @@ export default async function CheckoutPage() {
   if (!session.user.emailVerified) redirect("/account/sign-in?callbackURL=/checkout&verification=required");
   const addresses = await listCustomerAddresses(session.user.id);
   return (
-    <section className="aura-checkout bg-[var(--aura-ink)]">
+    <section className="dark bg-background">
       <CheckoutForm
         email={session.user.email}
         addresses={addresses}

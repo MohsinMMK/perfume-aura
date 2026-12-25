@@ -3,19 +3,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@perfume-aura/ui/components/button";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@perfume-aura/ui/components/field";
-import { Input } from "@perfume-aura/ui/components/input";
+import { Field, FieldLabel } from "@perfume-aura/ui/components/field";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@perfume-aura/ui/components/native-select";
-import { Textarea } from "@perfume-aura/ui/components/textarea";
-import { accountOutlineAction, accountSolidAction } from "./account-styles";
+import { fieldLabelClass, FormError, FormField, FormTextarea } from "./form-field";
+import { mainActionClass } from "./link-styles";
 
 export function CustomerReviewForm({
   orderItemId,
@@ -77,36 +71,27 @@ export function CustomerReviewForm({
   }
 
   if (submitted) {
-    return <p ref={done} tabIndex={-1} className="mt-3 text-sm outline-none" role="status">Thank you. Your review is awaiting moderation.</p>;
+    return <p ref={done} tabIndex={-1} className="mt-3 outline-none" role="status">Thank you. We check reviews before they appear.</p>;
   }
 
   if (!open) {
-    return <Button ref={opener} type="button" variant="outline" size="sm" className="mt-3 min-h-11 rounded-[var(--aura-radius)] border-black/25 bg-transparent" onClick={() => setOpen(true)}>Review this item</Button>;
+    return <Button ref={opener} type="button" variant="outline" className="mt-3" onClick={() => setOpen(true)}>Review<span className="sr-only"> {productName}</span></Button>;
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 rounded-[var(--aura-radius)] border border-black/20 p-4">
-      <p className="font-semibold">Review {productName}</p>
-      <FieldGroup className="mt-4 gap-4">
-        <Field data-disabled={pending || undefined}>
-          <FieldLabel htmlFor={`review-rating-${orderItemId}`}>Rating</FieldLabel>
-          <NativeSelect ref={rating} id={`review-rating-${orderItemId}`} name="rating" defaultValue="5" disabled={pending} className="w-full [&>select]:min-h-12 [&>select]:text-base">
-            {[5, 4, 3, 2, 1].map((rating) => <NativeSelectOption key={rating} value={rating}>{rating} out of 5</NativeSelectOption>)}
-          </NativeSelect>
-        </Field>
-        <Field data-disabled={pending || undefined}>
-          <FieldLabel htmlFor={`review-title-${orderItemId}`}>Title (optional)</FieldLabel>
-          <Input id={`review-title-${orderItemId}`} name="title" maxLength={160} disabled={pending} className="min-h-12 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
-        </Field>
-        <Field data-disabled={pending || undefined}>
-          <FieldLabel htmlFor={`review-body-${orderItemId}`}>Your review</FieldLabel>
-          <Textarea id={`review-body-${orderItemId}`} name="body" minLength={10} maxLength={2000} required disabled={pending} className="min-h-28 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
-        </Field>
-        {error ? <FieldError>{error}</FieldError> : null}
-      </FieldGroup>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button type="submit" className={accountSolidAction} disabled={pending} focusableWhenDisabled={pending}>{pending ? "Submitting…" : "Submit review"}</Button>
-        <Button type="button" variant="outline" className={`${accountOutlineAction} min-h-12`} disabled={pending} onClick={cancel}>Cancel</Button>
+    <form onSubmit={submit} aria-label={`Review ${productName}`} className="mt-4 grid gap-4">
+      <Field className="relative" data-disabled={pending || undefined}>
+        <FieldLabel htmlFor={`review-rating-${orderItemId}`} className={fieldLabelClass}>Rating</FieldLabel>
+        <NativeSelect ref={rating} id={`review-rating-${orderItemId}`} name="rating" defaultValue="5" disabled={pending} className="w-full [&>select]:pb-1.5 [&>select]:pt-6">
+          {[5, 4, 3, 2, 1].map((rating) => <NativeSelectOption key={rating} value={rating}>{rating} out of 5</NativeSelectOption>)}
+        </NativeSelect>
+      </Field>
+      <FormField id={`review-title-${orderItemId}`} name="title" label="Title (optional)" maxLength={160} disabled={pending} />
+      <FormTextarea id={`review-body-${orderItemId}`} name="body" label="Your review" minLength={10} maxLength={2000} required disabled={pending} />
+      <FormError>{error}</FormError>
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" className={mainActionClass} disabled={pending} focusableWhenDisabled={pending}>{pending ? "Sending…" : "Send review"}</Button>
+        <Button type="button" variant="outline" className={mainActionClass} disabled={pending} onClick={cancel}>Cancel</Button>
       </div>
     </form>
   );

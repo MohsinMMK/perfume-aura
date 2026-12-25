@@ -78,7 +78,8 @@ describe("customer account experience", () => {
   });
 
   it("handles Google sign-in errors instead of failing silently", async () => {
-    const [button, oneTapPrompt, fallback, client, signInPage] = await Promise.all([
+    const [google, button, oneTapPrompt, fallback, client, signInPage] = await Promise.all([
+      readFile(new URL("./google-identity.ts", import.meta.url), "utf8"),
       readFile(new URL("../components/google-sign-in-button.tsx", import.meta.url), "utf8"),
       readFile(new URL("../components/google-one-tap-prompt.tsx", import.meta.url), "utf8"),
       readFile(new URL("../components/google-one-tap-fallback.tsx", import.meta.url), "utf8"),
@@ -86,17 +87,20 @@ describe("customer account experience", () => {
       readFile(new URL("../app/account/sign-in/page.tsx", import.meta.url), "utf8"),
     ]);
 
+    // One module signs in for both; each hands it what to do with a refusal.
+    assert.match(google, /\.\.\.customerGoogleAuthFetchOptions\(\{\s*isActive: \(\) => current === handlers,/u);
     for (const source of [button, oneTapPrompt]) {
-      assert.match(source, /fetchOptions: customerGoogleAuthFetchOptions\(\{/u);
-      assert.match(source, /onLinkRequired: \(href\) => router\.push\(href\)/u);
-      assert.match(source, /isActive: \(\) => active,\s*callbackURL,/u);
+      assert.match(source, /openGoogleIdentity\(clientId, handlers\)/u);
+      assert.match(source, /onLinkRequired: \(href: string\) => router\.push\(href\)/u);
+      assert.match(source, /closeGoogleIdentity\(handlers\)/u);
     }
-    assert.match(button, /role="alert"/u);
-    assert.match(fallback, /role="alert"/u);
+    assert.match(button, /onFailure: setError/u);
+    assert.match(oneTapPrompt, /onFailure: showFallback/u);
+    for (const source of [button, fallback]) assert.match(source, /<Alert variant="destructive">/u);
     assert.match(client, /export \{ customerGoogleAuthFetchOptions \} from "\.\/customer-auth-google-errors"/u);
     // The shell imports the prompt statically; its fallback and error copy load on demand.
     assert.match(oneTapPrompt, /dynamic\(\(\) =>\s*import\("\.\/google-one-tap-fallback"\)/u);
-    assert.doesNotMatch(oneTapPrompt, /^import .*(google-sign-in-button|customer-auth-google-errors|customer-auth-client)/mu);
+    assert.doesNotMatch(oneTapPrompt, /^import .*(google-identity|google-sign-in-button|customer-auth-google-errors|customer-auth-client)/mu);
     assert.match(signInPage, /singleSearchParam\(params\.google\) === customerGoogleLinkRequiredNotice/u);
     // An email code also works for a password account that is not verified yet.
     assert.match(signInPage, /Sign in with an email code or your password\./u);
@@ -169,9 +173,10 @@ describe("customer account experience", () => {
     assert.match(header, /\}, \[pathname\]\);/u);
   });
 
-  it("shows the account owner and links to orders, addresses and settings", async () => {
-    const [accountPage, ordersPage, header] = await Promise.all([
+  it("opens on the owner's orders and links to addresses and settings", async () => {
+    const [accountPage, sections, ordersPage, header] = await Promise.all([
       readFile(new URL("../app/account/page.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../components/account-page.tsx", import.meta.url), "utf8"),
       readFile(new URL("../app/account/orders/page.tsx", import.meta.url), "utf8"),
       readFile(new URL("../components/customer-header-navigation.tsx", import.meta.url), "utf8"),
     ]);
@@ -179,10 +184,13 @@ describe("customer account experience", () => {
     assert.match(accountPage, /session\.user\.name/u);
     assert.match(accountPage, /\{session\.user\.email\}/u);
     for (const href of ["/account/orders", "/account/delivery", "/account/settings"]) {
-      assert.match(accountPage, new RegExp(`href: "${href}"`, "u"));
+      assert.match(accountPage, new RegExp(`sectionLink\\("${href}"`, "u"));
+      assert.match(sections, new RegExp(`\\["${href}", "`, "u"));
     }
-    assert.match(accountPage, /min-h-24/u);
-    assert.match(accountPage, /motion-reduce:transition-none/u);
+    assert.match(sections, /aria-current=\{section === href \? "page" : undefined\}/u);
+    assert.ok(accountPage.indexOf("<OrderList") < accountPage.indexOf("<address"));
+    // Better Auth and the database stay unloaded while accounts are off.
+    assert.doesNotMatch(accountPage, /^import .*@\/lib\/(?:customer-auth|customer-orders|customer-addresses)["'];?$/mu);
     assert.match(ordersPage, /href="\/account\/sign-in\?callbackURL=%2Faccount%2Forders"/u);
     assert.match(header, /href=\{signInHref\}/u);
     assert.doesNotMatch(header, /href="\/account\/sign-in"/u);

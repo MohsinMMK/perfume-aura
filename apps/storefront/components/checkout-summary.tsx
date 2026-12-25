@@ -5,7 +5,6 @@ import { freeDeliveryProgress, type OrderTotals } from "@/lib/order-totals";
 import { CartLineImage } from "./cart-line-image";
 
 const rupees = (amountMinor: number) => formatMoney({ currency: "INR", amountMinor });
-const focusClass = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aura-form-accent)]";
 
 type SummaryProps = Readonly<{ cart: CartSnapshot; totals: OrderTotals; estimate: string }>;
 
@@ -17,14 +16,14 @@ function SummaryDetails({ cart, totals, estimate }: SummaryProps) {
         {cart.lines.map((line) => (
           <li key={line.variantId} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-4">
             <span className="relative">
-              <span className="block overflow-hidden rounded-2xl border-2 border-white">
+              <span className="block overflow-hidden rounded-2xl border border-border">
                 <CartLineImage line={line} sizes="64px" />
               </span>
-              <span aria-hidden="true" className="absolute -right-2 -top-2 grid h-6 min-w-6 place-items-center rounded-lg border-2 border-white bg-[#6b655e] px-1 text-xs font-semibold leading-none text-white">{line.quantity}</span>
+              <span aria-hidden="true" className="absolute -right-2 -top-2 grid h-6 min-w-6 place-items-center rounded-lg bg-primary px-1 text-xs font-semibold leading-none text-primary-foreground">{line.quantity}</span>
             </span>
             <span className="min-w-0">
               <strong className="block break-words font-medium">{line.productName}</strong>
-              <span className="text-xs text-[var(--aura-form-muted)]">{line.sizeMl} ml<span className="sr-only">, quantity {line.quantity}</span></span>
+              <span className="text-xs text-muted-foreground">{line.sizeMl} ml<span className="sr-only">, quantity {line.quantity}</span></span>
             </span>
             <span className="whitespace-nowrap font-medium">{rupees(line.unitPrice.amountMinor * line.quantity)}</span>
           </li>
@@ -38,8 +37,8 @@ function SummaryDetails({ cart, totals, estimate }: SummaryProps) {
       {totals.shippingAmountMinor > 0 ? (
         <p className="mt-4 leading-6">{freeDeliveryProgress(totals.subtotalAmountMinor).message}</p>
       ) : null}
-      <p className="mt-4 leading-6 text-[var(--aura-form-muted)]">{estimate}</p>
-      <Link href="/cart" className={`mt-1 inline-flex min-h-11 min-w-11 items-center text-[var(--aura-form-accent)] underline underline-offset-4 ${focusClass}`}>Edit cart</Link>
+      <p className="mt-4 leading-6 text-muted-foreground">{estimate}</p>
+      <Link href="/cart" className="mt-1 inline-flex min-h-11 min-w-11 items-center underline underline-offset-4">Edit cart</Link>
     </div>
   );
 }
@@ -47,9 +46,9 @@ function SummaryDetails({ cart, totals, estimate }: SummaryProps) {
 /** Phones: a bar under the wordmark that keeps the total in view and opens the lines. */
 export function CheckoutSummaryBar(props: SummaryProps) {
   return (
-    <details className="group bg-[var(--aura-elevated)] lg:hidden">
-      <summary className={`flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-4 -outline-offset-2 [&::-webkit-details-marker]:hidden ${focusClass}`}>
-        <span className="flex items-center gap-2 text-sm text-[var(--aura-form-accent)]">
+    <details className="group bg-card lg:hidden">
+      <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-4 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2 text-sm">
           Order summary
           <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 fill-none stroke-current stroke-[1.5] group-open:rotate-180"><path d="m2 4 4 4 4-4" /></svg>
         </span>

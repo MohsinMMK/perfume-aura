@@ -4,13 +4,13 @@ import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
-import { FieldError } from "@perfume-aura/ui/components/field";
 import { Spinner } from "@perfume-aura/ui/components/spinner";
 import { deleteCustomer } from "@/lib/customer-auth-client";
 import { loadPage } from "@/lib/load-page";
 import { reportStorefrontHandledError } from "@/lib/observability-log";
 import { resetStorefrontPostHog } from "@/lib/posthog-client";
-import { accountMuted, accountTextLink } from "./account-styles";
+import { FormError } from "./form-field";
+import { linkActionClass, mainActionClass } from "./link-styles";
 
 function errorField(error: unknown, field: "code" | "status"): unknown {
   return typeof error === "object" && error !== null && field in error
@@ -55,28 +55,28 @@ export function DeleteAccountForm({ token }: Readonly<{ token: string }>) {
 
   if (expired) {
     return (
-      <div role="alert" className="mt-8 max-w-xl text-sm leading-6">
-        <p>This link does not work. Nothing was deleted.</p>
-        <Link href="/account/settings" className={accountTextLink}>Get a new link in Settings</Link>
+      <div className="grid max-w-xl justify-items-start gap-2">
+        <FormError>This link does not work. Nothing was deleted.</FormError>
+        <Button render={<Link href="/account/settings" />} nativeButton={false} variant="link" className={linkActionClass}>Get a new link in Settings</Button>
       </div>
     );
   }
 
   return (
-    <div className="mt-8 max-w-xl">
-      <ul className={`list-disc space-y-2 pl-5 text-sm leading-6 ${accountMuted}`}>
+    <div className="grid max-w-xl gap-6">
+      <ul className="list-disc space-y-2 pl-5 leading-7 text-muted-foreground">
         <li>Your sign-in, name and addresses are deleted. This cannot be undone.</li>
         <li>Your orders leave this account. We keep their records where the law requires it.</li>
         <li>An order on its way still arrives.</li>
       </ul>
-      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Button type="button" variant="destructive" className="min-h-12 rounded-[var(--aura-radius)] px-6" disabled={pending} focusableWhenDisabled={pending} onClick={confirm}>
+      <FormError>{error}</FormError>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Button type="button" variant="destructive" className={mainActionClass} disabled={pending} focusableWhenDisabled={pending} onClick={confirm}>
           {pending ? <Spinner data-icon="inline-start" /> : null}
           {pending ? "Deleting…" : "Delete my account"}
         </Button>
-        <Link href="/account/settings" className={accountTextLink}>Keep my account</Link>
+        <Button render={<Link href="/account/settings" />} nativeButton={false} variant="link" className={linkActionClass}>Keep my account</Button>
       </div>
-      {error ? <FieldError className="mt-3">{error}</FieldError> : null}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import {
   classifyCustomerGoogleAuthError,
@@ -12,6 +13,7 @@ import {
   customerGoogleLinkErrorCallbackURL,
   customerGoogleLinkErrorMessage,
 } from "./customer-auth-link-policy";
+import { browserDrawsGoogleCard } from "./google-identity";
 import {
   customerSignInHrefFromPath,
   googleOneTapCallbackURL,
@@ -19,7 +21,7 @@ import {
 } from "./google-one-tap-policy";
 
 describe("Google One Tap route policy", () => {
-  it("offers sign-in only on discovery and shopping routes", () => {
+  it("offers sign-in on every public page", () => {
     for (const pathname of [
       "/",
       "/shop",
@@ -28,19 +30,22 @@ describe("Google One Tap route policy", () => {
       "/cart",
       "/search",
       "/find-your-scent",
+      "/about",
+      "/contact",
+      "/privacy",
+      "/terms",
     ]) {
       assert.equal(shouldOfferGoogleOneTap(pathname), true, pathname);
     }
   });
 
-  it("does not interrupt account, checkout, order, or policy flows", () => {
+  it("stays away from account, checkout and private order pages", () => {
     for (const pathname of [
+      "/account",
       "/account/sign-in",
       "/account/settings",
       "/checkout",
       "/order/private-token",
-      "/privacy",
-      "/terms",
     ]) {
       assert.equal(shouldOfferGoogleOneTap(pathname), false, pathname);
     }
@@ -61,6 +66,32 @@ describe("Google One Tap route policy", () => {
     assert.equal(googleOneTapCallbackURL("//example.com", ""), "/account");
     assert.equal(googleOneTapCallbackURL("https://example.com", ""), "/account");
     assert.equal(googleOneTapCallbackURL("/shop\\example", ""), "/account");
+  });
+});
+
+describe("Google card", () => {
+  const chrome = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+  const draws = (over: Partial<Parameters<typeof browserDrawsGoogleCard>[0]>) =>
+    browserDrawsGoogleCard({ hasIdentityCredential: true, isBrave: false, userAgent: chrome, ...over });
+
+  it("puts nothing of ours behind the card Chrome draws itself", () => {
+    assert.equal(draws({}), true);
+  });
+
+  it("checks for Google's own card in every other browser", () => {
+    assert.equal(draws({ hasIdentityCredential: false }), false, "Dia, Safari and Firefox");
+    assert.equal(draws({ isBrave: true }), false, "Brave");
+    for (const brand of ["Edg/143.0.0.0", "OPR/120.0.0.0", "SamsungBrowser/29.0"]) {
+      assert.equal(draws({ userAgent: `${chrome} ${brand}` }), false, brand);
+    }
+  });
+
+  it("starts Google once, never signs anyone in without a click, and gives prompt() no listener", async () => {
+    const source = await readFile(new URL("./google-identity.ts", import.meta.url), "utf8");
+    assert.equal(source.match(/\.initialize\(\{/gu)?.length, 1);
+    assert.match(source, /auto_select: false/u);
+    // Google warns about any listener: the display moments are being retired.
+    assert.equal(source.match(/google\.prompt\(([^)]*)\)/u)?.[1], "");
   });
 });
 

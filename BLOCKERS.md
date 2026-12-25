@@ -134,8 +134,9 @@ Prove or fix as each part opens:
   the storefront at 15:36 UTC on 2026-12-24, before accounts opened. All public
   pages answer without errors since. Sign in to Sentry to read the stack trace,
   then fix it.
-- **One Tap notice:** Google's One Tap pop-up cannot show the Terms and Privacy
-  line. Only the sign-in page and the fallback panel can.
+- **One Tap notice:** Google's own account card, now offered on every public
+  page, cannot show the Terms and Privacy line. Only the sign-in page and our
+  own panel can.
 
 ## 4. Owner, not launch-critical
 

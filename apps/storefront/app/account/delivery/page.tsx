@@ -20,10 +20,7 @@ export default async function DeliveryPage() {
   if (!session?.user) redirect("/account/sign-in?callbackURL=/account/delivery");
   const addresses = await listCustomerAddresses(session.user.id);
   return (
-    <AccountPage
-      section="/account/delivery"
-      title="Addresses"
-    >
+    <AccountPage section="/account/delivery" title="Addresses">
       <AddressBook
         addresses={addresses}
         deliveryAreas={isPinCheckAvailable() ? await deliveryAreaByAddress(db, addresses) : null}

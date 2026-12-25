@@ -3,8 +3,6 @@
 
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
 
-@custom-variant checkout (.aura-checkout &);
-
 :root {
   --font-sans: var(--font-inter-tight);
   --font-heading: var(--font-londrina-solid);
@@ -35,11 +33,6 @@
   --aura-wine: #4f1e25;
   --aura-text-muted-on-ink: rgb(245 228 199 / 55%);
   --aura-text-muted-on-ivory: #655f57;
-  /* Form colours for the ivory pages; `.aura-checkout` below replaces them. */
-  --aura-form-rule: rgb(0 0 0 / 25%);
-  --aura-form-muted: var(--aura-text-muted-on-ivory);
-  --aura-form-accent: var(--aura-ink);
-  --aura-form-error: #991b1b;
   --background: #100b06;
   --foreground: #f5e4c7;
   --card: #f5e4c7;
@@ -59,12 +52,33 @@
   --ring: #be8d3f;
 }
 
-.aura-checkout {
-  --aura-form-rule: #403932;
-  --aura-form-muted: rgb(255 255 255 / 66%);
-  --aura-form-accent: var(--aura-ivory);
-  --aura-form-error: #ffb4a8;
-  color: #fff;
+/*
+ * Account, cart, order and checkout: one dark brown surface. Pages set `dark`
+ * once on their outer element (and on anything portalled out of it) and then
+ * use only the semantic colours below.
+ */
+.dark {
+  --radius: 0.3rem;
+  --background: var(--aura-ink);
+  --foreground: var(--aura-ivory);
+  --card: #1c150e;
+  --card-foreground: var(--aura-ivory);
+  --popover: var(--aura-elevated);
+  --popover-foreground: var(--aura-ivory);
+  --primary: var(--aura-ivory);
+  --primary-foreground: var(--aura-ink);
+  --secondary: var(--aura-menu);
+  --secondary-foreground: var(--aura-ivory);
+  --muted: var(--aura-menu);
+  --muted-foreground: #c8b89f;
+  --accent: var(--aura-menu);
+  --accent-foreground: var(--aura-ivory);
+  --destructive: #ffb4a8;
+  --border: rgb(245 228 199 / 18%);
+  /* Field borders keep 3:1 on the page and on a card. */
+  --input: #7d705d;
+  --ring: var(--aura-ivory);
+  color: var(--foreground);
   color-scheme: dark;
 }
 
@@ -1283,6 +1297,45 @@ textarea {
   border-color: rgb(245 228 199 / 34%);
   background: transparent;
   color: inherit;
+}
+
+/* Shared controls on the dark surface. Sizes sit in a layer, so a utility can raise them. */
+@layer components {
+  .dark [data-slot="button"] {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* A blocked button stays focusable, so it needs its own disabled look. */
+  .dark [data-slot="button"][aria-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .dark :is([data-slot="input"], [data-slot="textarea"]) {
+    min-height: 3.5rem;
+  }
+}
+
+.dark [data-slot="native-select"] {
+  min-height: 3.5rem;
+}
+
+.dark :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]) {
+  border-color: var(--input);
+  border-radius: calc(var(--radius) * 2.2);
+  background: transparent;
+  font-size: 1rem;
+}
+
+.dark :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"])[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+/* One focus ring for links, buttons and fields; the controls' own glow is off. */
+.dark :focus-visible:not([tabindex="-1"]) {
+  --tw-ring-shadow: 0 0 #0000;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .shop-listing-rail {

@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@perfume-aura/ui/components/button";
-import { OrderTimeline, ShipmentTracking } from "@/components/order-tracking";
+import { linkActionClass, pageTitleClass, textLinkClass } from "@/components/link-styles";
+import { OrderItems, OrderTimeline, OrderTotals, ShipmentTracking } from "@/components/order-tracking";
+import { SectionCard } from "@/components/section-card";
+import { isCustomerAuthEnabled } from "@/lib/customer-auth-policy";
 import { getOrderStatusByAccessToken } from "@/lib/customer-orders";
 import { formatMoney } from "@/lib/money";
 import { HeaderBand } from "@/components/header-band";
@@ -27,35 +30,35 @@ export default async function OrderStatusPage({
   if (!process.env.DATABASE_URL) notFound();
   const order = await getOrderStatusByAccessToken(token);
   if (!order) notFound();
+  const accounts = isCustomerAuthEnabled();
 
   return (
-    <section className="min-h-[75svh] bg-[var(--aura-ivory)] px-5 pb-20 pt-28 text-[var(--aura-ink)] sm:px-8 lg:px-10 lg:pt-32">
+    <section className="dark min-h-[75svh] bg-background px-5 pb-20 pt-28 sm:px-8 lg:px-12 lg:pt-32">
       <HeaderBand />
       <div className="mx-auto max-w-3xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#79633e]">Private order status</p>
-        <h1 className="mt-3 font-display text-5xl sm:text-7xl">{headings[order.status] ?? "Thank you."}</h1>
-        <p className="mt-5 text-sm leading-6 text-[#5f584f]">Order {order.orderNumber} · placed {formatOrderTime(order.placedAt)}</p>
-        <div className="mt-8 grid gap-4 border-y border-black/20 py-6 sm:grid-cols-3">
-          <div><span className="text-xs uppercase tracking-[0.15em] text-[#6b6259]">Order</span><strong className="mt-1 block">{order.statusLabel}</strong></div>
-          <div><span className="text-xs uppercase tracking-[0.15em] text-[#6b6259]">Payment</span><strong className="mt-1 block">{order.paymentLabel}</strong></div>
-          <div><span className="text-xs uppercase tracking-[0.15em] text-[#6b6259]">Delivery</span><strong className="mt-1 block">{order.shipment?.statusLabel ?? "Not booked yet"}</strong></div>
+        <h1 className={pageTitleClass}>{headings[order.status] ?? "Thank you."}</h1>
+        <p className="mt-3 leading-7 text-muted-foreground">Order <span className="break-all">{order.orderNumber}</span> · {formatOrderTime(order.placedAt)}</p>
+        <div className="mt-8 grid gap-4">
+          <SectionCard title="Tracking">
+            {order.shipment ? <ShipmentTracking shipment={order.shipment} /> : null}
+            <OrderTimeline timeline={order.timeline} />
+          </SectionCard>
+          <SectionCard title="Items">
+            <OrderItems items={order.lines} />
+            <OrderTotals
+              total={formatMoney({ currency: "INR", amountMinor: order.totalAmountMinor })}
+              payment={["Payment", order.paymentLabel]}
+            />
+          </SectionCard>
+          <SectionCard title="Help">
+            <Button render={<a href={`mailto:support@perfumeaura.com?subject=${encodeURIComponent(`Order ${order.orderNumber}`)}`} />} nativeButton={false} variant="link" className={linkActionClass}>Email us about this order</Button>
+            {accounts ? (
+              <p className="text-sm leading-6 text-muted-foreground">
+                To see it with your other orders, copy this page&apos;s address into <Link href="/account/orders" prefetch={false} className={textLinkClass}>Orders in your account</Link>.
+              </p>
+            ) : null}
+          </SectionCard>
         </div>
-        <ul className="mt-7 divide-y divide-black/15 border-b border-black/15">
-          {order.lines.map((line) => <li key={line.id} className="flex justify-between gap-4 py-4 text-sm"><span>{line.productName} · {line.sizeMl} ml × {line.quantity}</span><strong>{formatMoney({ currency: "INR", amountMinor: line.lineTotalAmountMinor })}</strong></li>)}
-        </ul>
-        <div className="mt-6 flex items-center justify-between text-lg"><span>Total</span><strong>{formatMoney({ currency: "INR", amountMinor: order.totalAmountMinor })}</strong></div>
-        {order.shipment && (order.shipment.courier || order.shipment.trackingNumber) ? (
-          <section className="mt-6 border border-black/20 p-4">
-            <h2 className="font-display text-2xl">Delivery</h2>
-            <ShipmentTracking shipment={order.shipment} />
-          </section>
-        ) : null}
-        <h2 className="mt-8 font-display text-3xl">Progress</h2>
-        <OrderTimeline timeline={order.timeline} />
-        <Button render={<Link href="/shop" />} nativeButton={false} className="mt-8 min-h-12 rounded-[var(--aura-radius)] px-8">Continue shopping</Button>
-        <p className="mt-6 text-sm leading-6 text-[#5f584f]">
-          Need help with this order? Email <a href={`mailto:support@perfumeaura.com?subject=${encodeURIComponent(`Order ${order.orderNumber}`)}`} className="inline-flex min-h-11 items-center font-semibold text-[var(--aura-ink)] underline underline-offset-4">support@perfumeaura.com</a>.
-        </p>
       </div>
     </section>
   );

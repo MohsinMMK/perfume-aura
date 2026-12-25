@@ -3,16 +3,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@perfume-aura/ui/components/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@perfume-aura/ui/components/field";
+import { FieldError, FieldLegend, FieldSet } from "@perfume-aura/ui/components/field";
 import { Input } from "@perfume-aura/ui/components/input";
-import { Textarea } from "@perfume-aura/ui/components/textarea";
-import { accountOutlineAction, accountSolidAction } from "./account-styles";
+import { Label } from "@perfume-aura/ui/components/label";
+import { FormError, FormField, FormTextarea } from "./form-field";
+import { mainActionClass } from "./link-styles";
+import { SectionCard } from "./section-card";
 
 type ReturnableItem = Readonly<{ id: string; productName: string; sizeMl: number; quantity: number }>;
 
@@ -86,57 +82,63 @@ export function CustomerReturnForm({
   }
 
   if (submitted) {
-    return <p ref={done} tabIndex={-1} className="text-sm outline-none" role="status">Return requested. We will email you the answer. Do not send anything back yet.</p>;
-  }
-  if (!open) {
-    return <Button ref={opener} type="button" variant="outline" className="min-h-12 w-full rounded-[var(--aura-radius)] border-black/25 bg-transparent" onClick={() => setOpen(true)}>Request a return</Button>;
+    return (
+      <SectionCard title="Return requested">
+        <p ref={done} tabIndex={-1} className="text-sm leading-6 outline-none" role="status">We will email you the answer. Do not send anything back yet.</p>
+      </SectionCard>
+    );
   }
 
   return (
-    <form onSubmit={submit} className="rounded-[var(--aura-radius)] border border-black/20 p-5">
-      <h2 className="font-display text-2xl">Request a return</h2>
-      <FieldGroup className="mt-4 gap-4">
-        <fieldset disabled={pending} className="min-w-0">
-          <legend className="text-sm font-medium">How many are you returning?</legend>
-          {items.map((item, index) => (
-            <div key={item.id} className="mt-3 flex items-center justify-between gap-3">
-              <label htmlFor={`${quantityField}${item.id}`} className="min-w-0 break-words text-sm">
-                {item.productName}, {item.sizeMl} ml
-              </label>
-              <Input
-                ref={index === 0 ? firstField : undefined}
-                id={`${quantityField}${item.id}`}
-                name={`${quantityField}${item.id}`}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={item.quantity}
-                step={1}
-                defaultValue={items.length === 1 && item.quantity === 1 ? 1 : 0}
-                required
-                aria-invalid={Boolean(itemsError) || undefined}
-                aria-describedby={itemsError ? "return-items-error" : undefined}
-                className="min-h-12 w-20 shrink-0 rounded-[var(--aura-radius)] border-black/25 bg-transparent"
-              />
-            </div>
-          ))}
-          {itemsError ? <FieldError id="return-items-error" className="mt-3">{itemsError}</FieldError> : null}
-        </fieldset>
-        <Field data-disabled={pending || undefined}>
-          <FieldLabel htmlFor="return-reason">Reason</FieldLabel>
-          <Input id="return-reason" name="reason" minLength={5} maxLength={240} required disabled={pending} className="min-h-12 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
-          <FieldDescription>Damaged or wrong item? Within 48 hours of delivery, email photos of the product and packaging, with your order number, to support@perfumeaura.com.</FieldDescription>
-        </Field>
-        <Field data-disabled={pending || undefined}>
-          <FieldLabel htmlFor="return-notes">Details (optional)</FieldLabel>
-          <Textarea id="return-notes" name="customerNotes" maxLength={2000} disabled={pending} className="min-h-24 rounded-[var(--aura-radius)] border-black/25 bg-transparent" />
-        </Field>
-        {error ? <FieldError>{error}</FieldError> : null}
-      </FieldGroup>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button type="submit" className={accountSolidAction} disabled={pending} focusableWhenDisabled={pending}>{pending ? "Submitting…" : "Submit request"}</Button>
-        <Button type="button" variant="outline" className={`${accountOutlineAction} min-h-12`} disabled={pending} onClick={cancel}>Cancel</Button>
-      </div>
-    </form>
+    <SectionCard title="Return">
+      {!open ? (
+        <Button ref={opener} type="button" variant="outline" onClick={() => setOpen(true)}>Request a return</Button>
+      ) : (
+        <form onSubmit={submit} className="grid gap-4">
+          <FieldSet disabled={pending} className="min-w-0 gap-3">
+            <FieldLegend variant="label" className="mb-3">How many are you returning?</FieldLegend>
+            {items.map((item, index) => (
+              <div key={item.id} className="flex items-center justify-between gap-3">
+                <Label htmlFor={`${quantityField}${item.id}`} className="min-w-0 break-words font-normal leading-6">
+                  {item.productName}, {item.sizeMl} ml
+                </Label>
+                <Input
+                  ref={index === 0 ? firstField : undefined}
+                  id={`${quantityField}${item.id}`}
+                  name={`${quantityField}${item.id}`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={item.quantity}
+                  step={1}
+                  defaultValue={items.length === 1 && item.quantity === 1 ? 1 : 0}
+                  required
+                  aria-invalid={Boolean(itemsError) || undefined}
+                  aria-describedby={itemsError ? "return-items-error" : undefined}
+                  className="w-20 shrink-0"
+                />
+              </div>
+            ))}
+            {itemsError ? <FieldError id="return-items-error">{itemsError}</FieldError> : null}
+          </FieldSet>
+          <FormField
+            id="return-reason"
+            name="reason"
+            label="Reason"
+            minLength={5}
+            maxLength={240}
+            required
+            disabled={pending}
+            hint="Damaged or wrong item? Within 48 hours of delivery, email photos of the product and packaging, with your order number, to support@perfumeaura.com."
+          />
+          <FormTextarea id="return-notes" name="customerNotes" label="Details (optional)" maxLength={2000} disabled={pending} />
+          <FormError>{error}</FormError>
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" className={mainActionClass} disabled={pending} focusableWhenDisabled={pending}>{pending ? "Sending…" : "Send request"}</Button>
+            <Button type="button" variant="outline" className={mainActionClass} disabled={pending} onClick={cancel}>Cancel</Button>
+          </div>
+        </form>
+      )}
+    </SectionCard>
   );
 }

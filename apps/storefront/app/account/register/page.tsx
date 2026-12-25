@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccountAuthShell } from "@/components/account-auth-shell";
 import { AccountForm } from "@/components/account-form";
+import { textLinkClass } from "@/components/link-styles";
 import {
   customerAuthProviderReadiness,
   normalizeCustomerCallbackURL,
@@ -29,7 +30,7 @@ export default async function RegisterPage({
     <AccountAuthShell
       title="Create your account"
       description="Use Google or a code sent to your email."
-      footer={<p>Already have an account? <Link href={signInHref} className="font-semibold text-[var(--aura-ink)] underline underline-offset-4">Sign in</Link>.</p>}
+      footer={<p>Already have an account? <Link href={signInHref} className={textLinkClass}>Sign in</Link>.</p>}
     >
       <AccountForm
         mode="register"

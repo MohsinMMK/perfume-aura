@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
+import { Card, CardContent } from "@perfume-aura/ui/components/card";
 import { openCashfreeCheckout } from "@/lib/cashfree-checkout-client";
-import { accountOutlineAction, accountPanel, accountPanelTitle, accountSolidAction } from "./account-styles";
+import { FormError } from "./form-field";
+import { mainActionClass } from "./link-styles";
 
 const refreshEveryMs = 5_000;
 const refreshLimit = 24;
@@ -71,53 +73,55 @@ export function OrderPaymentNotice({ orderPath, notice }: OrderPaymentNoticeProp
   }
 
   const checkAgain = (
-    <Button render={<Link href={`${orderPath}?payment=return`} prefetch={false} />} nativeButton={false} variant="outline" className={`${accountOutlineAction} min-h-12`}>
+    <Button render={<Link href={`${orderPath}?payment=return`} prefetch={false} />} nativeButton={false} variant="outline" className={mainActionClass}>
       Check payment again
     </Button>
   );
 
   return (
-    <section aria-label="Payment" className={`mt-8 bg-black/[0.03] ${accountPanel}`}>
+    <Card role="region" aria-label="Payment" className="shadow-none ring-primary/60">
+      <CardContent className="grid gap-4">
       <div role="status">
         {notice.kind === "paid" ? (
           <>
-            <h2 className={accountPanelTitle}>Payment received</h2>
-            <p className="mt-2 text-sm leading-6">Thank you. Your order is confirmed and we are preparing it.</p>
+            <h2 className="text-lg font-semibold">Payment received</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Thank you. Your order is confirmed and we are preparing it.</p>
           </>
         ) : notice.kind === "not_completed" ? (
           <>
-            <h2 className={accountPanelTitle}>Payment not completed</h2>
-            <p className="mt-2 text-sm leading-6">We did not receive a payment, so this order is closed and nothing will be sent. You can order again at any time. If money left your account, contact support with this order number.</p>
+            <h2 className="text-lg font-semibold">Payment not completed</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">We received no payment, so this order is closed and nothing will be sent. If money left your account, email us with this order number.</p>
           </>
         ) : notice.kind === "refund_due" ? (
           <>
-            <h2 className={accountPanelTitle}>We have your payment and will refund it</h2>
-            <p className="mt-2 text-sm leading-6">This order is closed and nothing will be sent. We refund the full amount to the account you paid from.</p>
+            <h2 className="text-lg font-semibold">We have your payment and will refund it</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">This order is closed and nothing will be sent. We refund the full amount to the account you paid from.</p>
           </>
         ) : notice.kind !== "payable" ? (
           <>
-            <h2 className={accountPanelTitle}>Waiting for your payment to be confirmed</h2>
-            <p className="mt-2 text-sm leading-6">If you approved the payment, it can take a few minutes to reach us. Please do not pay again. If you did not pay, this order closes by itself within an hour.</p>
+            <h2 className="text-lg font-semibold">Waiting for your payment to be confirmed</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">This can take a few minutes. Please do not pay again. If you did not pay, this order closes within an hour.</p>
           </>
         ) : (
           <>
-            <h2 className={accountPanelTitle}>We have not received your payment yet</h2>
-            <p className="mt-2 text-sm leading-6">Already approved it in your UPI app? Wait a moment, this page updates by itself. Otherwise you can still pay until {notice.closesAt}.</p>
+            <h2 className="text-lg font-semibold">We have not received your payment yet</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Paid in your UPI app already? This page updates by itself. If not, you can pay until {notice.closesAt}.</p>
           </>
         )}
       </div>
-      <div className="mt-4 flex flex-wrap gap-3 empty:hidden">
+      <div className="flex flex-wrap gap-3 empty:hidden">
         {notice.kind === "payable" ? (
-          <Button type="button" className={accountSolidAction} disabled={pending} focusableWhenDisabled onClick={() => void resume()}>
+          <Button type="button" className={mainActionClass} disabled={pending} focusableWhenDisabled onClick={() => void resume()}>
             {pending ? "Opening UPI…" : `Pay ${notice.amount} by UPI`}
           </Button>
         ) : null}
         {waiting ? checkAgain : null}
         {notice.kind === "not_completed" ? (
-          <Button render={<Link href="/cart" />} nativeButton={false} className={accountSolidAction}>Open your cart</Button>
+          <Button render={<Link href="/cart" />} nativeButton={false} className={mainActionClass}>Open your cart</Button>
         ) : null}
       </div>
-      {error ? <p role="alert" className="mt-3 text-sm text-red-800">{error}</p> : null}
-    </section>
+      <FormError>{error}</FormError>
+      </CardContent>
+    </Card>
   );
 }

@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@perfume-aura/ui/components/button";
-import { Input } from "@perfume-aura/ui/components/input";
-import { accountInput, accountMuted, accountOutlineAction } from "./account-styles";
+import { FormError, FormField, FormStatus } from "./form-field";
+import { SectionCard } from "./section-card";
 
 export function ClaimOrderForm() {
   const router = useRouter();
@@ -34,14 +34,14 @@ export function ClaimOrderForm() {
     }
   }
   return (
-    <form onSubmit={onSubmit} aria-labelledby="claim-order-title" className="mt-12 grid max-w-xl gap-3 border-t border-black/20 pt-6">
-      <h2 id="claim-order-title" className="font-display text-2xl">Add an earlier order</h2>
-      <p id="claim-order-hint" className={`text-sm leading-6 ${accountMuted}`}>Ordered without signing in? Paste your order link. It must use the same email as this account.</p>
-      <label htmlFor="claim-order-url" className="text-sm font-semibold">Private order link</label>
-      <Input id="claim-order-url" name="orderUrl" type="url" aria-describedby="claim-order-hint" required disabled={pending} className={accountInput} />
-      <Button type="submit" variant="outline" className={`justify-self-start ${accountOutlineAction}`} disabled={pending} focusableWhenDisabled>{pending ? "Adding…" : "Add order"}</Button>
-      <p className="text-sm" role="status">{added ? "Order added to your account." : null}</p>
-      {error ? <p className="text-sm text-red-800" role="alert">{error}</p> : null}
-    </form>
+    <SectionCard title="Add an earlier order">
+      <form onSubmit={onSubmit} className="grid max-w-xl gap-4">
+        <p id="claim-order-hint" className="text-sm leading-6 text-muted-foreground">Ordered without signing in? Paste your order link. It must use the same email as this account.</p>
+        <FormField id="claim-order-url" name="orderUrl" type="url" label="Order link" aria-describedby="claim-order-hint" required disabled={pending} />
+        <FormStatus>{added ? "Order added to your account." : null}</FormStatus>
+        <FormError>{error}</FormError>
+        <Button type="submit" variant="outline" className="justify-self-start" disabled={pending} focusableWhenDisabled>{pending ? "Adding…" : "Add order"}</Button>
+      </form>
+    </SectionCard>
   );
 }
