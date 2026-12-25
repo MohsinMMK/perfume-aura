@@ -141,9 +141,6 @@ Prove or fix as each part opens:
 
 Left from the whole-application review of 2026-12-25:
 
-- **Storefront health check:** the container check only proves that the app
-  answers, not that it reaches its database. Changing it touches the live server,
-  so it needs the owner's yes.
 - **Second payment on a paid order:** kept and refundable at Cashfree, but not
   shown in Ops. Learn in the first sandbox run whether Cashfree can produce one,
   then show it on the order page.
