@@ -10,7 +10,7 @@ async function lockForTest(key: string): Promise<() => Promise<void>> {
   };
 }
 
-/** For files that set the single `commerce_settings` row or reconcile every open payment. */
+/** For files that set the single `commerce_settings` row, reconcile every open payment or send queued emails. */
 export const lockCommerceForTest = () => lockForTest("storefront-commerce-integration-tests");
 
 /** For files that count or clear the shared account-email and code limits. */
