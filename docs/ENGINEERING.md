@@ -82,12 +82,12 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 | Pins | Node `26.15.1`, npm `11.21.3` (`.nvmrc`, CI, both images, packers) |
 | Apps | Next.js `16.5.3`, React `19.3.1`, App Router, `output: "standalone"` |
 | TypeScript | `tsc` is `7.1.2` via `@typescript/native`. Package named `typescript` is `@typescript/typescript6@6.0.2` for eslint/Next compiler API. `strict: true` |
-| UI | Storefront: shadcn `^4.24.1`, `@base-ui/react` `^1.10.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.32`, `@stylexjs/stylex` `0.19.2`. Tailwind `4.3.5`, Hugeicons. No Radix runtime |
+| UI | Storefront: shadcn `^4.24.1`, `@base-ui/react` `^1.10.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.34`, `@stylexjs/stylex` `0.19.2`. Tailwind `4.3.5`, Hugeicons. No Radix runtime |
 | Fonts | Ops: self-hosted Figtree (Astryx neutral theme). Storefront: self-hosted Londrina Solid/Outline + Inter Tight |
-| Auth | Better Auth `1.7.31`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
+| Auth | Better Auth `1.7.32`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
 | Database | drizzle-orm `0.45.4`, drizzle-kit `^0.31.11`, `pg` `8.23.1` Pool (`max: 10`) |
 | Validation | Zod `4.6.7` |
-| Telemetry | `posthog-js` `1.467.3`, `@sentry/nextjs` `11.29.0` |
+| Telemetry | `posthog-js` `1.467.13`, `@sentry/nextjs` `11.29.0` |
 | Lint | ESLint `10`; `peerDependencyRules` admits it for import/jsx-a11y/react plugins still capped at 9 |
 | Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes; stock held 40 minutes, so the hold outlasts both |
 
@@ -109,14 +109,16 @@ Storefront (shadcn):
 - Base UI package: `packages/ui` (`@perfume-aura/ui`), used only by the storefront.
   Import `@perfume-aura/ui/components/*`; never place base UI under
   `apps/*/components/ui`.
-- Preset identity `b23PPibQOI` lives in `packages/ui/src/globals.css`.
+- Preset identity `b7W7uXZvG` lives in `packages/ui/src/globals.css`.
   `components.json` uses `style: "base-luma"`.
 
 ```bash
 pnpm dlx shadcn@latest preset resolve -c apps/storefront
 ```
 
-Preset resolve must return `b23PPibQOI` without fallback.
+Preset resolve must return `b7W7uXZvG`. Only `font` and `fontHeading` may be listed
+as fallbacks: the storefront self-hosts Inter Tight and Londrina Solid, which are not
+preset fonts, so the resolver prints its defaults for those two.
 
 - Account, cart, order and checkout pages, the cart sheet and the Google panel
   sit in a `dark` element and take every colour from the `.dark` tokens in

@@ -1,7 +1,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* @perfume-aura/ui — design tokens (preset b23PPibQOI: base-luma / taupe / small radius)
+/* @perfume-aura/ui — design tokens (preset b7W7uXZvG: base-luma / taupe / small radius)
  * Import from apps via: @import "@perfume-aura/ui/globals.css";
  * Consumer app must also @import "tailwindcss" and run Tailwind over this package.
  */

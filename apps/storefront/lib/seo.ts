@@ -18,8 +18,8 @@ export const discoveryReviewedDates = {
   home: "2026-12-19",
   fragranceGuide: "2026-12-19",
   about: "2026-10-26",
-  faq: "2026-10-09",
-  contact: "2026-12-10",
+  faq: "2026-12-24",
+  contact: "2026-12-24",
 } as const;
 
 export const discoverySitemapEntries = [
