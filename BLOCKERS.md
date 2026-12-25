@@ -132,13 +132,57 @@ Prove or fix as each part opens:
 - **Website error to explain:** Sentry reported four `TypeError: Cannot read
   properties of null (reading 'replace')` events (three issues, 0 users) from
   the storefront at 15:36 UTC on 2026-12-24, before accounts opened. All public
-  pages answer without errors since. Sign in to Sentry to read the stack trace,
-  then fix it.
+  pages answer without errors since. Our own code has no such call; GSAP
+  throws this exact error in a browser without CSS `transform`, most likely a
+  crawler. Sign in to Sentry: `_getMatrix` in the stack trace confirms it.
 - **One Tap notice:** Google's own account card, now offered on every public
   page, cannot show the Terms and Privacy line. Only the sign-in page and our
   own panel can.
-- **shadcn preset code:** the documented `b23PPibQOI` no longer matches; the
-  resolver prints `b7W7uXZvG`. Confirm which is meant, then correct the docs.
+
+Found in the whole-application review of 2026-12-25, not fixed yet:
+
+- **Before checkout opens: refunded orders can still be sent.** After the owner
+  sends a full refund, the order stays in "To pack" until Cashfree confirms it,
+  so staff can pack, book and ship it (`commerce-shipments.ts`,
+  `commerce-booking.ts`, `commerce-order-list.ts`). Refuse all three while
+  refunds cover the captured amount.
+- **Before Shiprocket connects:** a booked parcel whose order is fully refunded
+  before pickup never moves past `booked`, because courier reports are refused
+  at `shipped`. Accept courier reports there, as the later steps do.
+- **Before the public catalog or checkout opens: the release check.**
+  `verify-production-deploy.mjs` expects checkout closed and the eight-URL
+  sitemap, so every deploy fails once either opens. Read both switches from the
+  Compose file, as it does for customer accounts.
+- **Releases can be skipped:** when a merge waits behind a running release and a
+  later merge replaces it, only the later merge's files are compared, so the
+  replaced one is never deployed and nothing reports it. Until `ops-pack.yml`
+  compares with the live SHA, merge one change at a time and check the live SHA.
+- **Before the contact form opens:** its hourly and daily limits do not last,
+  because Better Auth clears the shared `storefront_rate_limit` rows after about
+  10 minutes. Give the form its own table (a migration). Past the limit the form
+  says "received" but drops the message: show an error with the phone number.
+- **Customer accounts, live now:** tighten the sign-up and email-code limits and
+  cap account emails per day, so sign-in and order emails always fit the mail
+  plan. Prefer turning off password sign-up; a password can be added later in
+  Settings.
+- **Before the public catalog opens, cart messages:** a refused "Add to cart" on
+  a phone shows its error off screen; low stock gives only a general error; every
+  product card says "Adding…" while the cart loads; a line whose stock falls
+  short disappears without a word; an old error stays after changing size.
+- **Website, live now:** 15 product pages say "A temporary literal catalog name
+  with owner-supplied pricing" (`listing-catalog.ts`): write customer wording.
+  Choosing a shop filter by keyboard loses focus. "Use a different email" loses
+  focus and the typed address. The product breadcrumb is 36px tall on short
+  phones and the header FAQ link 35px wide, under 44px. The home page's search
+  data says the area served is India; delivery is Telangana only.
+- **Smaller:** `placeCheckoutOrder` checks only one of the two release flags; a
+  received return cannot be rejected; a refunded order that never shipped does
+  not say to cancel it so its bottles return to stock; publishing accepts a
+  perfume with no size the website shows; the storefront's deploy check does not
+  test its database; a second payment on a paid order is not shown in Ops;
+  `public/llms.txt` must change when the catalog opens;
+  `scripts/catalog-workbook-artifact.mjs` and several `packages/ui` components
+  are unused.
 
 ## 4. Owner, not launch-critical
 

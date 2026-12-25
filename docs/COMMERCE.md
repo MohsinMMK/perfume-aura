@@ -884,7 +884,8 @@ counts as due from the day it was issued. Only owners record payments, and a
 draft invoice cannot be cancelled or deleted.
 
 Customers: a phone number another customer already has asks before a second
-customer is made. Changing the phone of an existing customer does not ask.
+customer is made. Changing a customer to a phone number another customer has
+asks too.
 
 Roles are exact `owner`, `staff`, or `user`. Staff see no costs, profit or
 website payment amounts. They can update shipment state
