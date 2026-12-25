@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `e017a265846311769ccb780da66771c421aa8635` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `7a40cfdb6ad5603c31ac5c57d90aab296322ff51` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `a4c401b61e0091b241a9a52b0b7478211d11acd2` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `7a40cfdb6ad5603c31ac5c57d90aab296322ff51` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -70,8 +70,8 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- The storefront runs `e017a265`; its container check also asks the database.
-  Ops runs `a4c401b6`. Ops: screens rebuilt around oil,
+- The storefront and Ops run `7a40cfdb`. The storefront container check also asks
+  the database. Ops: screens rebuilt around oil,
   bottles, packaging and base, what to buy, online orders and money; sales by
   channel; stock never recorded twice after a lost answer; business days in
   India time (`BUSINESS_TIMEZONE=Asia/Kolkata` in the runtime env). Live oil,
