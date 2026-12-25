@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `2fbc6c8ae2443bd9d58af842609b4b53b294c6df` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `6e73ac75fbd087ea46dbc473a76f7c5e2478aced` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `2fbc6c8ae2443bd9d58af842609b4b53b294c6df` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `6e73ac75fbd087ea46dbc473a76f7c5e2478aced` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
@@ -70,7 +70,7 @@ outside it is still open.
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- The storefront and Ops both run `2fbc6c8a`. Ops: screens rebuilt around oil,
+- The storefront and Ops both run `6e73ac75`. Ops: screens rebuilt around oil,
   bottles, packaging and base, what to buy, online orders and money; sales by
   channel; stock never recorded twice after a lost answer; business days in
   India time (`BUSINESS_TIMEZONE=Asia/Kolkata` in the runtime env). Live oil,
@@ -91,7 +91,9 @@ outside it is still open.
   follows each series' recipe and refunds in parts; sending a refund Ops left
   unsent (the maintenance job that does it is still off);
   customer accounts, open (Google or email-code sign-in, paged orders, name,
-  optional password, confirmed deletion); payment resume and the CSP rule that lets the
+  optional password, confirmed deletion); dark account, cart, order and
+  checkout pages, with Google's account card offered on every public page
+  (COM-ADR-040); payment resume and the CSP rule that lets the
   browser reach Cashfree, both closed; the PIN-first checkout, the address book
   of up to 10 addresses,
   Telangana-only per-PIN delivery (the public PIN check stays 404 while flags

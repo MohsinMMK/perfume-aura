@@ -137,6 +137,12 @@ Prove or fix as each part opens:
 - **One Tap notice:** Google's own account card, now offered on every public
   page, cannot show the Terms and Privacy line. Only the sign-in page and our
   own panel can.
+- **Integration tests on one shared database:** the database suite leaves an
+  expired unpaid checkout, so the storefront test "keeps an expired checkout
+  open until Cashfree settles its last payment" fails after it. Each suite
+  passes on its own database, as in CI. Make the test clean up or ignore it.
+- **shadcn preset code:** the documented `b23PPibQOI` no longer matches; the
+  resolver prints `b7W7uXZvG`. Confirm which is meant, then correct the docs.
 
 ## 4. Owner, not launch-critical
 
@@ -166,7 +172,8 @@ Each step is switched on separately, on the owner's explicit yes, once the
 1. **Customer accounts: open since 2026-12-24**, ahead of gates B01–B06 on the
    owner's explicit yes. Google sign-up and the password email are proven live.
    Left: sign up once with an email code using our own address that has no
-   account yet (the owner types the code), and check the account deletion email.
+   account yet (the owner types the code), check the account deletion email, and
+   while signed out click Google's account card with a real account.
 2. **Contact form: next.** Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random
    characters) and `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which
    Caddy sets from Cloudflare's address) in the root-owned storefront env;
