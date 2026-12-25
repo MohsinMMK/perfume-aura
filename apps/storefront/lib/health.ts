@@ -5,20 +5,20 @@ const HEALTH_HEADERS = {
   "content-type": "application/json",
 } as const;
 
+export function healthResponse(
+  status: number,
+  body: Record<string, string>,
+): Response {
+  return new Response(JSON.stringify(body), { status, headers: HEALTH_HEADERS });
+}
+
 export function versionResponse(
   readCommit: () => string = getEmbeddedBuildSourceCommit,
 ): Response {
   try {
-    const commit = readCommit();
-    return new Response(JSON.stringify({ status: "ok", commit }), {
-      status: 200,
-      headers: HEALTH_HEADERS,
-    });
+    return healthResponse(200, { status: "ok", commit: readCommit() });
   } catch {
     console.error("[storefront/health/version] build identity unavailable");
-    return new Response(JSON.stringify({ status: "unavailable" }), {
-      status: 503,
-      headers: HEALTH_HEADERS,
-    });
+    return healthResponse(503, { status: "unavailable" });
   }
 }

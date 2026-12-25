@@ -566,6 +566,10 @@ export async function verifyProductionDeploy(options) {
     if (storefrontRelease !== expectedCommit) {
       throw new Error("storefront HTML release marker does not match expected commit");
     }
+    const ready = await fetchStatus(`${publicBase}/api/health/ready`, { fetchImpl });
+    if (ready.status !== 200) {
+      throw new Error(`storefront /api/health/ready expected 200, got ${ready.status}`);
+    }
   }
 
   const storefrontStaticPath = findStaticAssetPath(publicRoot.text);
@@ -1108,6 +1112,20 @@ async function selfTest() {
     });
     assert.equal(result.target, "storefront");
     assert.equal(result.staticPath, staticPath);
+
+    exactStorefrontRoutes["/api/health/ready"].status = 503;
+    await assert.rejects(
+      () =>
+        verifyProductionDeploy({
+          expectedCommit: commit,
+          target: "storefront",
+          publicBaseUrl: exactStorefront.baseUrl,
+          wwwBaseUrl: www.baseUrl,
+          timeoutMs: 1_000,
+          pollIntervalMs: 10,
+        }),
+      /storefront \/api\/health\/ready expected 200, got 503/,
+    );
   } finally {
     exactStorefront.server.close();
     www.server.close();

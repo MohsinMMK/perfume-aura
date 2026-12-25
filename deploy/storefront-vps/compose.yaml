@@ -47,7 +47,7 @@ services:
         - CMD
         - node
         - -e
-        - fetch('http://127.0.0.1:3000/api/health/version').then(async r=>{const b=await r.json();if(!r.ok||b.status!=='ok'||b.commit!==process.env.EXPECTED_SOURCE_SHA)process.exit(1)}).catch(()=>process.exit(1))
+        - const u='http://127.0.0.1:3000/api/health/';Promise.all([fetch(u+'version'),fetch(u+'ready')]).then(async([v,d])=>{const b=await v.json();if(!v.ok||b.status!=='ok'||b.commit!==process.env.EXPECTED_SOURCE_SHA||!d.ok)process.exit(1)}).catch(()=>process.exit(1))
       interval: 30s
       timeout: 10s
       retries: 3

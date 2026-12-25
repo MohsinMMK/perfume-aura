@@ -30,7 +30,7 @@ Storefront production flow:
 ```text
 protected main merge → scoped quality/integration → clean Linux standalone
 → checksummed artifact → immutable GHCR image → Tailscale forced SSH
-→ exact-SHA container health → exact public acceptance
+→ exact-SHA and database container health → exact public acceptance
 ```
 
 | Setting | Contract |
@@ -59,6 +59,15 @@ never enter artifacts or GitHub build variables.
 CI changes images only. Compose, SSH/sudo policy and deploy-script changes need
 a reviewed admin installation, syntax validation and scoped reload; the CI user
 must never be able to edit its own root command or authorized key policy.
+
+The storefront container is healthy only when `/api/health/version` returns the
+exact SHA and `/api/health/ready` gets an answer from the database. Docker only
+marks a running container unhealthy: it does not restart it, and pages that need
+no database stay up. A deploy during a database outage is refused, and its
+recovery step then also reports failure although the last accepted image is
+running again: restore the database, then redeploy. An image built before
+`/api/health/ready` existed cannot pass this check. To go back that far, first
+install the Compose file from that release.
 
 Provisioning and DNS rules:
 
@@ -178,7 +187,7 @@ node scripts/verify-production-deploy.mjs <ops-40-character-sha> \
 
 The release check reads what is open from the repository's Compose file: customer
 accounts, the public catalog and checkout. Require exact public version,
-release-marked HTML, real static asset, canonical/indexability, genuine 404s and:
+release-marked HTML, `/api/health/ready` 200, real static asset, canonical/indexability, genuine 404s and:
 
 - catalog closed: exactly the eight discovery sitemap URLs. Open: every listed
   product and collection page answers and has its own canonical address.
