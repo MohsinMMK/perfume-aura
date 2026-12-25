@@ -601,7 +601,9 @@ Owner seeding is atomic and idempotent. Normal recovery uses
 On main, `deployment-impact` compares with the commit of the last run that
 finished, not with the push before it: GitHub cancels a waiting run when a newer
 push replaces it, and its changes must still be released. A failed run counts as
-finished, so re-run it; the next push does not release what it held back.
+finished, so re-run it; the next push does not release what it held back. A
+re-run keeps the workflow file of its own commit: if that file was the fault, fix
+it on main, then dispatch `deploy_target` for the surface that was held back.
 
 CodeQL is a separate workflow. Commerce maintenance cron is flags-off unless
 `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED=true`.
