@@ -365,6 +365,13 @@ function PaymentSection({ orderId, payment, refund }: Readonly<{
               description="Cashfree shows a payment made after this order closed, but does not call the order paid. Cashfree may be returning the money itself. If it is not, refund it from the Cashfree dashboard."
             />
           ) : null}
+          {payment.hasSecondPayment ? (
+            <Banner
+              status="warning"
+              title="The customer paid twice"
+              description="Cashfree took a second payment for this order. It normally sends a second payment back by itself: check in the Cashfree dashboard that it did, and refund it there if not. The Refund button here gives back the money for the order, not the second payment."
+            />
+          ) : null}
           <MetadataList>
             <MetadataListItem label="Payment">
               {payment.paymentState ? <StatusText status={orderPaymentWord({ ...refund, paymentState: payment.paymentState })} /> : "Not known"}

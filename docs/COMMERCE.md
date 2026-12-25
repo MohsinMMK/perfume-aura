@@ -539,7 +539,8 @@ Indexable (`index, follow`, in sitemap, `en-IN`): `/`, `/fragrance-guide`,
 Organization + WebSite + WebPage + Store. About is AboutPage. FAQ is FAQPage. Guides
 are Article. `/fragrance-guide` is a CollectionPage; its filtered views
 (`?family=`, `?weather=`, `?moment=`) are `noindex, follow` with the canonical
-`/fragrance-guide`. `/llms.txt` is public.
+`/fragrance-guide`. `/llms.txt` is public and follows the catalog and checkout
+switches by itself, so opening either needs no edit there.
 
 Reachable, `noindex`, not in sitemap: `/shop`, `/products/[slug]`,
 `/collections/[slug]`, `/search`, `/find-your-scent`, `/cart`,
@@ -811,6 +812,11 @@ receiving, and late payments Cashfree has not confirmed (listed for 14 days;
 check those in Cashfree). Once Cashfree has a refund, the order shows "Refund on
 its way".
 A late payment is never refunded automatically.
+
+Paid twice: when Cashfree reports a second payment on an order already paid,
+whoever manages payments sees "The customer paid twice" on the order page and a
+line in its history. Cashfree normally sends that payment back by itself; staff
+check that in its dashboard, because Refund in Ops is for the order's own money.
 
 Coming back: marking a return received (`commerce.support.manage`) or receiving
 an RTO parcel (`commerce.shipments.update`, once per order) asks how many

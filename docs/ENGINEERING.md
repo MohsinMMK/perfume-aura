@@ -258,7 +258,9 @@ Never use Vercel deploy skills.
   `reconcileClosedPayments` (every six hours for seven days after closing) all
   reach it through `finalizeCashfreePayment`. A captured payment whose Cashfree
   order is not `PAID` is only flagged (`late_payment_unconfirmed`), because
-  Cashfree may be returning it.
+  Cashfree may be returning it. A second payment on an order already paid is only
+  noted as a `second_payment_received` order event: Cashfree documents that it
+  refunds those itself, so nothing here refunds it, counts it or changes the order.
   Signed events without an order are acknowledged and ignored. Refund statuses
   and references live in `packages/db/src/refund-reference.ts`; an open one
   (`PENDING`, `PENDING_APPROVAL`, `ONHOLD`) keeps its amount reserved.

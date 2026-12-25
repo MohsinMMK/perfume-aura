@@ -62,6 +62,8 @@ export type CommerceOrderDetail = {
     refundableAmountMinor: number;
     /** Cashfree shows a payment made after closing that it does not call paid. */
     hasUnconfirmedLatePayment: boolean;
+    /** Cashfree took a second payment for this order, which it refunds itself. */
+    hasSecondPayment: boolean;
     /** Newest first. */
     refunds: Array<{
       id: string;
@@ -161,7 +163,7 @@ export type CommerceOrderDetail = {
 };
 
 /** The payment or refund id inside an event's own key, such as `refund:<id>:requested`. */
-const eventMoneyId = sql<string | null>`substring(${commerceOrderEvents.idempotencyKey} from '^(?:refund|payment-confirmed|late-payment-received):([0-9a-f-]{36})')`;
+const eventMoneyId = sql<string | null>`substring(${commerceOrderEvents.idempotencyKey} from '^(?:refund|payment-confirmed|late-payment-received|second-payment-received):([0-9a-f-]{36})')`;
 
 const orderNumberSchema = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9-]+$/);
 
@@ -210,6 +212,7 @@ export async function readCommerceOrderDetail(
         totalAmountMinor: commerceOrders.totalAmountMinor,
         capturedAmountMinor: sql<number>`coalesce((SELECT sum(${paymentAttempts.amountMinor}) FROM ${paymentAttempts} WHERE ${paymentAttempts.orderId} = ${order.id} AND ${paymentAttempts.provider} = 'cashfree' AND ${paymentAttempts.status} = 'succeeded'), 0)::int`,
         hasUnconfirmedLatePayment: sql<boolean>`(${commerceOrders.status} = 'cancelled' AND ${commerceOrders.paymentState} = 'failed' AND EXISTS (SELECT 1 FROM ${paymentAttempts} WHERE ${paymentAttempts.orderId} = ${order.id} AND ${paymentAttempts.lastReconciliationErrorCode} = 'late_payment_unconfirmed'))`,
+        hasSecondPayment: sql<boolean>`EXISTS (SELECT 1 FROM ${commerceOrderEvents} WHERE ${commerceOrderEvents.orderId} = ${order.id} AND ${commerceOrderEvents.eventType} = 'second_payment_received')`,
       }).from(commerceOrders).where(eq(commerceOrders.id, order.id)).limit(1)
       : Promise.resolve([]),
     canManagePayments
