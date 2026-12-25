@@ -34,6 +34,11 @@ describe("bottle and packaging reads", { concurrency: false }, () => {
     return alerts.supplies.length + alerts.oil.length + low.length;
   }
 
+  /** Low bottles of this test only: earlier suites may share the database. */
+  async function ownLowBottles() {
+    return (await bottles.readLowBottles()).filter((row) => row.productName.endsWith(tag));
+  }
+
   before(async () => {
     api = await import("@perfume-aura/db");
     bottles = await import("./bottles");
@@ -83,25 +88,27 @@ describe("bottle and packaging reads", { concurrency: false }, () => {
     const before = await listedRows();
     assert.ok(before >= 2);
     assert.equal(await bottles.countLowStock(), before);
+    const { lowSizes } = await bottles.readBottleTotals();
+    assert.deepEqual(await ownLowBottles(), []);
 
     await api.applyMovement({ variantId: ids.stockedSize, type: "adjust", quantityDelta: -6, expectedOnHand: 10, note: "Counted", idempotencyKey: randomUUID() });
-    const low = await bottles.readLowBottles();
+    const low = await ownLowBottles();
     assert.deepEqual(low.map(({ variantId, free, reorderLevel }) => ({ variantId, free, reorderLevel })), [
       { variantId: ids.stockedSize, free: 4, reorderLevel: 4 },
     ]);
     assert.equal(await listedRows(), before + 1);
     assert.equal(await bottles.countLowStock(), before + 1);
-    assert.equal((await bottles.readBottleTotals()).lowSizes, 1);
+    assert.equal((await bottles.readBottleTotals()).lowSizes, lowSizes + 1);
   });
 
   it("treats held bottles as not free, so holds can make a size low", async () => {
     const hold = (qtyReserved: number) =>
       api.db.update(api.productVariants).set({ qtyReserved }).where(api.eq(api.productVariants.id, ids.stockedSize));
     await api.applyMovement({ variantId: ids.stockedSize, type: "receive", quantity: 2, idempotencyKey: randomUUID() });
-    assert.equal((await bottles.readLowBottles()).length, 0);
+    assert.equal((await ownLowBottles()).length, 0);
     await hold(3);
-    assert.deepEqual((await bottles.readLowBottles()).map((row) => row.free), [3]);
-    const { items } = await bottles.readBottles({ show: "low" });
+    assert.deepEqual((await ownLowBottles()).map((row) => row.free), [3]);
+    const { items } = await bottles.readBottles({ q: tag, show: "low" });
     assert.deepEqual(items.map((row) => [row.variantId, row.qtyReserved, row.isLow]), [[ids.stockedSize, 3, true]]);
     await hold(0);
   });
@@ -133,7 +140,8 @@ describe("bottle and packaging reads", { concurrency: false }, () => {
     assert.deepEqual(activity.soldBySize, { [ids.stockedSize]: 3 });
     assert.equal(activity.recentOrders, null);
 
-    const { items } = await bottles.readBottleHistory({ canViewCost: true });
+    const items = (await bottles.readBottleHistory({ canViewCost: true })).items
+      .filter((row) => row.productId === ids.stocked);
     const shopSale = items.find((row) => row.source !== null);
     assert.deepEqual(shopSale?.source, { label: "INV-2026-9101", href: `/invoices/${ids.invoice}` });
     // An order that no longer exists gives no link, not a broken one.

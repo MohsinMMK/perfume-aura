@@ -137,10 +137,6 @@ Prove or fix as each part opens:
 - **One Tap notice:** Google's own account card, now offered on every public
   page, cannot show the Terms and Privacy line. Only the sign-in page and our
   own panel can.
-- **Integration tests on one shared database:** the database suite leaves an
-  expired unpaid checkout, so the storefront test "keeps an expired checkout
-  open until Cashfree settles its last payment" fails after it. Each suite
-  passes on its own database, as in CI. Make the test clean up or ignore it.
 - **shadcn preset code:** the documented `b23PPibQOI` no longer matches; the
   resolver prints `b7W7uXZvG`. Confirm which is meant, then correct the docs.
 

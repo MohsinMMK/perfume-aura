@@ -102,7 +102,8 @@ describe("Ops catalog steps", { concurrency: false }, () => {
     const upload = (bytes: Uint8Array<ArrayBuffer>) => catalog.uploadProductPhoto(
       { productId, altText: "Bottle on a dark table", photo: new Blob([bytes], { type: "text/html" }) }, userId);
     await assert.rejects(upload(new TextEncoder().encode("<html>".repeat(20))), /not a photo we can use/);
-    const webp = new Uint8Array(photo);
+    // Its own bytes: another suite may already have stored the plain photo.
+    const webp = new Uint8Array(Buffer.concat([photo, Buffer.from(suffix)]));
     await upload(webp);
     await upload(webp);
     const sha256 = createHash("sha256").update(webp).digest("hex");

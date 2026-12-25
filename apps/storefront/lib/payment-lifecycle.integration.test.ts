@@ -13,7 +13,9 @@ import {
   commerceRefunds,
   db,
   eq,
+  inArray,
   locations,
+  lte,
   notificationOutbox,
   paymentAttempts,
   productVariants,
@@ -363,6 +365,13 @@ describe("Cashfree payment and refund lifecycle", () => {
   });
 
   it("keeps an expired checkout open until Cashfree settles its last payment", async () => {
+    // The job sweeps every expired checkout, and the database suite leaves some
+    // that Cashfree never knew. Set them aside so only this order is judged.
+    await db.update(checkoutSessions).set({ expiresAt: new Date(Date.now() + 3_600_000) })
+      .where(and(
+        inArray(checkoutSessions.status, ["open", "payment_pending"]),
+        lte(checkoutSessions.expiresAt, new Date()),
+      ));
     const seeded = await seedPayment();
     await db.update(checkoutSessions).set({
       createdAt: new Date(Date.now() - 3_600_000),
