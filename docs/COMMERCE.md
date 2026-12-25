@@ -830,9 +830,9 @@ seven days of delivery. The request emails the customer and alerts
 `CUSTOMER_INQUIRY_NOTIFICATION_TO`; each answer (approved, received, not
 approved, cancelled) emails the customer with staff's "Message to the
 customer", which the order page also shows. A return already received can still be
-refused, for a bottle that came back used. Staff can mark a return refunded
-once Cashfree confirms the full refund, or a partial refund made after the
-request.
+refused, for a bottle that came back used, unless its refund was already sent.
+Staff can mark a return refunded once Cashfree confirms the full refund, or a
+partial refund made after the request.
 
 Messages, returns and reviews filter by status and page through every row.
 Website settings has three tabs: checkout rules, delivery areas (`?tab=areas`)

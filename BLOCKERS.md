@@ -68,7 +68,7 @@ wallets or submit KYC. These steps are yours.
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
-| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | One test from each app and a real password email reached the business Gmail inbox on 2026-12-24. The sign-in code email is next (§5), order emails with the first order. Account emails stop at 60 a day (20 per visitor) so order emails always fit; move to a paid plan before either is near |
+| Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | One test from each app and a real password email reached the business Gmail inbox on 2026-12-24. The sign-in code email is next (§5), order emails with the first order. Account emails stop at 40 a day (20 per visitor) so order emails always fit; move to a paid plan before either is near |
 
 ## 3. Engineering: next work
 

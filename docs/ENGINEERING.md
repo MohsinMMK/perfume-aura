@@ -360,9 +360,10 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   tries a minute. A failed send is only logged, so the page points to spam and
   "Send a new code".
 - Account emails (codes, reset and deletion links) take from one daily allowance,
-  60 in all and 20 per visitor (`customer-email-allowance.ts`), so order emails
-  always fit the mail plan. Raise both numbers with the plan. Over it, a code
-  says so; reset and deletion pages answer as usual.
+  40 in all and 20 per visitor (`customer-email-allowance.ts`), so order emails
+  always fit the mail plan, even when two windows meet in one day. Raise both
+  numbers with the plan. Over it, a code and an account deletion say so; the
+  password reset page answers as usual, so it never tells who has an account.
 - `claimInquiryRateLimit` stores the time its window **ends** in
   `storefront_rate_limit.last_request`: Better Auth shares the table and deletes
   rows whose time is older than about 10 minutes.

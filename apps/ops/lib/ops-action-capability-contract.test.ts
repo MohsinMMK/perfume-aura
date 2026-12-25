@@ -250,9 +250,10 @@ describe("direct operations action capability boundaries", () => {
     assert.match(shipment, /paymentState: commerceOrders\.paymentState/);
     // Payment rules guard a status change only, so a correction stays possible.
     assert.match(shipment, /if \(statusChanged && hasKey\(orderTransitionSources, input\.status\)\)/);
-    assert.match(shipment, /allowedPaymentStates\.includes\(order\.paymentState\)/);
-    // A partly refunded order still ships; a fully refunded one never does.
-    assert.match(shipmentsSource, /booked: \["paid", "partially_refunded"\],\s*shipped: \["paid", "partially_refunded"\],/);
+    assert.match(shipment, /if \(!PAID_STATES\.includes\(order\.paymentState\)\)/);
+    // A partly refunded order still ships; staff never send one refunded in full.
+    assert.match(shipment, /isSending && isStaffChoice && await isOrderRefundCovered\(transaction, order\.id\)/);
+    assert.match(shipmentsSource, /const PAID_STATES: readonly string\[\] = \["paid", "partially_refunded", "refunded"\]/);
     for (const body of [action, shipment, clear]) {
       assert.doesNotMatch(body, /\.set\(\{[^}]*paymentState/s);
       assert.doesNotMatch(body, /paymentAttempts|commerceRefunds/);

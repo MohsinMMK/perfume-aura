@@ -782,9 +782,14 @@ describe("Ops order handling", { concurrency: false }, () => {
     it("refuses the money for a bottle that came back unfit, and tells the customer why", async () => {
       const seeded = await seedReturn();
       await receive(seeded.returnId, { [seeded.itemId]: 0 });
-      await returnsModule.updateReturnStatus({
+      const refuse = () => returnsModule.updateReturnStatus({
         returnId: seeded.returnId, expectedStatus: "received", status: "rejected", sellable: {}, resolutionNotes: "The bottle was used.",
       }, staffId);
+      // Not while its refund is on its way; again once that refund has failed.
+      const { refundId } = await refundModule.prepareRefund(refundInput(seeded.orderId, 100), ownerId);
+      await assert.rejects(refuse(), isRefusal(/A refund was already sent for this return/));
+      await api.db.update(api.commerceRefunds).set({ status: "failed" }).where(api.eq(api.commerceRefunds.id, refundId));
+      await refuse();
       const [saved] = await api.db.select().from(api.commerceReturns).where(api.eq(api.commerceReturns.id, seeded.returnId));
       assert.deepEqual([saved?.status, saved?.resolutionNotes, saved?.resolvedAt !== null], ["rejected", "The bottle was used.", true]);
       assert.deepEqual(await onHand(seeded.variantIds), [3, 3]);

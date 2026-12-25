@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware, getIP } from "better-auth/api";
+import { APIError, createAuthMiddleware, getIP, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP, oneTap } from "better-auth/plugins";
 import {
@@ -90,8 +90,9 @@ function buildCustomerAuth() {
       deleteUser: {
         enabled: true,
         deleteTokenExpiresIn: 60 * 60,
-        sendDeleteAccountVerification: ({ user, url }, request) =>
-          sendAccountEmail(request, {
+        // The hook below has already taken this email from the allowance.
+        sendDeleteAccountVerification: ({ user, url }) =>
+          sendCustomerAuthEmail({
             to: user.email,
             actionUrl: customerDeletionEmailUrl(url),
             purpose: "delete",
@@ -119,9 +120,14 @@ function buildCustomerAuth() {
       },
     },
     hooks: {
-      // Said before a code is made, so the page can tell the customer.
+      // Said before a code or deletion link is made, so the page can tell the
+      // customer: Better Auth hides an error raised while sending.
       before: createAuthMiddleware(async (context) => {
-        if (context.path !== "/email-otp/send-verification-otp" || context.body?.type !== "sign-in") return;
+        const isCode = context.path === "/email-otp/send-verification-otp" && context.body?.type === "sign-in";
+        // With a token the request confirms a link, and signed out it is refused: neither sends an email.
+        const isDeletionLink = context.path === "/delete-user" && !context.body?.token
+          && Boolean(await getSessionFromCtx(context));
+        if (!isCode && !isDeletionLink) return;
         const headers = context.request ?? context.headers;
         if (await claimAccountEmail(headers ? getIP(headers, {}) : null, secret)) return;
         throw new APIError("TOO_MANY_REQUESTS", {

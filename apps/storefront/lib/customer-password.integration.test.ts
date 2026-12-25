@@ -16,6 +16,9 @@ import {
   storefrontRateLimit,
   storefrontUser,
 } from "@perfume-aura/db";
+import { lockAccountEmailsForTest } from "./commerce-test-lock";
+import { dailyAccountEmails } from "./customer-email-allowance";
+import { customerEmailLimitCode } from "./customer-sign-in-code";
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["127.0.0.1", "localhost", "::1"].includes(integrationDatabaseUrl.hostname));
@@ -75,7 +78,10 @@ async function seedGuestOrder(): Promise<{ orderId: string; orderToken: string }
 }
 
 describe("customer password and deletion links", () => {
+  let unlockAccountEmails: () => Promise<void>;
+
   before(async () => {
+    unlockAccountEmails = await lockAccountEmailsForTest();
     Object.assign(process.env, {
       CUSTOMER_AUTH_URL: origin,
       STOREFRONT_URL: origin,
@@ -110,6 +116,7 @@ describe("customer password and deletion links", () => {
     process.env = originalEnvironment;
     await clearRateLimits();
     await db.delete(storefrontUser).where(eq(storefrontUser.email, email));
+    await unlockAccountEmails();
   });
 
   it("sets a first password on an account opened with a code", async () => {
@@ -180,7 +187,22 @@ describe("customer password and deletion links", () => {
       .from(commerceOrderEvents).where(eq(commerceOrderEvents.orderId, orderId));
     assert.deepEqual(claims.map((event) => event.eventType), ["order_claimed"]);
 
+    // Over the daily limit no link is sent, and the customer is told so.
+    const allowance = { id: "account-email:all", key: "account-email:all", count: dailyAccountEmails, lastRequest: Date.now() + 3_600_000 };
+    await db.insert(storefrontRateLimit).values(allowance);
+    const sentBefore = sentMail.length;
+    assert.equal((await call("/delete-user", {})).status, 401);
+    const refused = await call("/delete-user", {}, cookie);
+    assert.equal(refused.status, 429);
+    assert.equal((await refused.json() as { code?: string }).code, customerEmailLimitCode);
+    assert.equal(sentMail.length, sentBefore);
+    const [used] = await db.select({ count: storefrontRateLimit.count }).from(storefrontRateLimit)
+      .where(eq(storefrontRateLimit.key, allowance.key));
+    assert.equal(used?.count, dailyAccountEmails + 1, "a signed-out request takes nothing from the allowance");
+    await clearRateLimits();
+
     assert.equal((await call("/delete-user", {}, cookie)).status, 200);
+    assert.equal(sentMail.length, sentBefore + 1);
     assert.equal(await signedIn(cookie), true, "asking deletes nothing");
     const link = new URL(lastEmailedLink());
     assert.equal(link.pathname, "/account/delete");

@@ -2,9 +2,11 @@ import { claimInquiryRateLimit, inquiryRateLimitDigest } from "./inquiry-securit
 
 /**
  * Codes, reset links and deletion links share the mail plan's 100 emails a day
- * with order emails and Ops, so account emails stop well before that.
+ * with order emails and Ops, so account emails stop well before that. A window
+ * starts at its first email, so two full ones can fall within one day: keep
+ * twice this number under the plan.
  */
-export const dailyAccountEmails = 60;
+export const dailyAccountEmails = 40;
 export const dailyAccountEmailsPerVisitor = 20;
 
 const day = 24 * 60 * 60 * 1_000;

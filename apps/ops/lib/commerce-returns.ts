@@ -27,6 +27,8 @@ import {
   restockOrderItemsInTransaction,
   runDomainTransaction,
   shipments,
+  sql,
+  type SQL,
 } from "@perfume-aura/db";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -122,18 +124,25 @@ export async function updateReturnStatus(input: ReturnStatusInput, actorUserId: 
       throw new CommerceRefusal(`A return cannot move from ${current.status} to ${input.status}.`, ["status"]);
     }
     if (current.status === input.status) return;
+    const readRefundSinceRequest = async (state: SQL) => (await tx
+      .select({ id: commerceRefunds.id }).from(commerceRefunds)
+      .innerJoin(paymentAttempts, eq(paymentAttempts.id, commerceRefunds.paymentAttemptId))
+      .where(and(eq(paymentAttempts.orderId, order.id), gte(commerceRefunds.createdAt, current.requestedAt), state))
+      .limit(1))[0];
+    // The customer must not read "refused" while the money for it is on its way.
+    if (current.status === "received" && input.status === "rejected"
+      && await readRefundSinceRequest(sql`${commerceRefunds.status} NOT IN ('failed', 'cancelled')`)) {
+      throw new CommerceRefusal(
+        "A refund was already sent for this return, so it cannot be refused. Mark it refunded once Cashfree confirms the refund.",
+        ["status"],
+      );
+    }
     if (input.status === "refunded" && order.paymentState !== "refunded") {
       // The delivery charge, or items the customer kept, are not refunded, so a
       // partial refund confirmed since the request also settles the return.
-      const [confirmed] = order.paymentState !== "partially_refunded" ? [] : await tx
-        .select({ id: commerceRefunds.id }).from(commerceRefunds)
-        .innerJoin(paymentAttempts, eq(paymentAttempts.id, commerceRefunds.paymentAttemptId))
-        .where(and(
-          eq(paymentAttempts.orderId, order.id),
-          eq(commerceRefunds.status, "succeeded"),
-          gte(commerceRefunds.createdAt, current.requestedAt),
-        )).limit(1);
-      if (!confirmed) {
+      const isConfirmed = order.paymentState === "partially_refunded"
+        && await readRefundSinceRequest(eq(commerceRefunds.status, "succeeded"));
+      if (!isConfirmed) {
         throw new CommerceRefusal(
           "Mark a return refunded only after Cashfree confirms a refund made for it.",
           ["status"],

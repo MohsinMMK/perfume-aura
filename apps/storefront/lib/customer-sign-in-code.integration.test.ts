@@ -15,6 +15,7 @@ import {
   storefrontUser,
   storefrontVerification,
 } from "@perfume-aura/db";
+import { lockAccountEmailsForTest } from "./commerce-test-lock";
 import { dailyAccountEmails, dailyAccountEmailsPerVisitor } from "./customer-email-allowance";
 import { closedCustomerCodePaths, closedCustomerPasswordPaths, customerEmailLimitCode } from "./customer-sign-in-code";
 
@@ -90,7 +91,10 @@ async function rowsFor(email: string) {
 }
 
 describe("signing in with an email code", () => {
+  let unlockAccountEmails: () => Promise<void>;
+
   before(async () => {
+    unlockAccountEmails = await lockAccountEmailsForTest();
     Object.assign(process.env, {
       CUSTOMER_AUTH_URL: origin,
       STOREFRONT_URL: origin,
@@ -125,6 +129,7 @@ describe("signing in with an email code", () => {
       await db.delete(storefrontUser).where(eq(storefrontUser.email, email));
       await db.delete(storefrontVerification).where(eq(storefrontVerification.identifier, `sign-in-otp-${email}`));
     }
+    await unlockAccountEmails();
   });
 
   it("creates a verified account for a new email, and the code works once", async () => {
