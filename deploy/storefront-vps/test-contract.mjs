@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -24,6 +26,31 @@ assert.ok(compose.includes('STOREFRONT_CUSTOMER_AUTH_ENABLED: "true"'));
 assert.ok(previewCompose.includes('STOREFRONT_CUSTOMER_AUTH_ENABLED: "false"'));
 for (const flag of ["INQUIRIES_ENABLED", "PREVIEW_CATALOG", "PUBLIC_RELEASE", "CHECKOUT_RELEASE_APPROVED"])
   assert.ok(compose.includes(`STOREFRONT_${flag}: "false"`));
+
+// Run the real container check against a stand-in for the app: it passes only
+// for the exact release with a database that answers.
+const healthcheck = compose.match(/- node\n\s+- -e\n\s+- (.+)\n/)?.[1];
+assert.ok(healthcheck, "container health command must exist");
+for (const { commit, ready, healthy } of [
+  { commit: "a", ready: 200, healthy: true },
+  { commit: "b", ready: 200, healthy: false },
+  { commit: "a", ready: 503, healthy: false },
+  { commit: "a", ready: 404, healthy: false },
+]) {
+  const app = createServer((request, response) => {
+    const isVersion = request.url === "/api/health/version";
+    response.statusCode = isVersion ? 200 : request.url === "/api/health/ready" ? ready : 500;
+    response.end(JSON.stringify(isVersion ? { status: "ok", commit: commit.repeat(40) } : {}));
+  });
+  await once(app.listen(0, "127.0.0.1"), "listening");
+  const check = spawn(process.execPath, ["-e", healthcheck.replace("127.0.0.1:3000", `127.0.0.1:${app.address().port}`)], {
+    env: { ...process.env, EXPECTED_SOURCE_SHA: "a".repeat(40) },
+    stdio: "ignore",
+  });
+  const [exitCode] = await once(check, "exit");
+  app.close();
+  assert.equal(exitCode, healthy ? 0 : 1, `release ${commit}, database check ${ready}`);
+}
 
 const sshCommand = `${prefix}deploy-ssh.sh`;
 for (const command of ["", "bash", "deploy main latest", "probe; id", `deploy ${"a".repeat(40)} sha256:${"b".repeat(64)} extra`, `deploy ${"a".repeat(40)} sha256:${"b".repeat(64)}\nid`]) {

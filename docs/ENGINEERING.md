@@ -18,7 +18,7 @@ questions.
 | Catalog identities, legal/source evidence, visual constraints | [Reference](REFERENCE.md) |
 | Storefront deployment | `.github/workflows/ops-pack.yml`, `deploy/storefront-vps/` |
 | Deployment scope and CI gates | `scripts/classify-deployment-impact.mjs`, `scripts/verify-ci-workflow.mjs` |
-| Exact release acceptance | `scripts/verify-production-deploy.mjs`, app `lib/build-version.ts` and `lib/health.ts` |
+| Exact release acceptance | `scripts/verify-production-deploy.mjs`, app `lib/build-version.ts` and `lib/health.ts`, storefront `lib/readiness.ts` |
 
 Keep generated Graphify output untracked. After source changes, refresh only the
 affected graph scope using the skill's update procedure; retain healthy graphs
