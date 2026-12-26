@@ -50,7 +50,7 @@ root-owned checkout is `/srv/perfume-aura`, settings and secrets are in
 archiving with `failed_count = 0`, an isolated restore drill and the backup
 timers pass. The container healthcheck runs `pg_isready` as the `postgres` OS
 user, so probes no longer log peer-auth failures. These backups do not survive loss of the VPS; a free second copy
-outside it is still open.
+outside it is still open ([how](SERVER_REBUILD.md#keep-these-off-the-server)).
 
 ## Deployment status
 

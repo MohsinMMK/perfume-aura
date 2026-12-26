@@ -196,7 +196,8 @@ The repository shares the VPS disk, so it covers mistakes, corruption and
 point-in-time recovery but not loss of the VPS. Keep a second copy outside the
 VPS, such as the hosting provider's VPS backup or an administrator-pulled copy
 of the encrypted repository volume, and never keep the only copy of the cipher
-passphrase on the VPS.
+passphrase on the VPS. [Rebuild the server](../../docs/SERVER_REBUILD.md) has the
+copy command and the restore onto a new server.
 
 Restore into a separate disposable volume or VPS before production. Stop only
 the disposable target, run pgBackRest restore with its exact target config, and

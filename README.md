@@ -39,6 +39,7 @@ flowchart LR
 | Users, routes, live vs locked behavior | [Product behavior](docs/COMMERCE.md#product-behavior) |
 | Code, stack, data, tests, CI | [ENGINEERING.md](docs/ENGINEERING.md) |
 | Hosting, VPS, DNS, database, deploy, recovery | [OPERATIONS.md](docs/OPERATIONS.md) |
+| Rebuild a lost server | [SERVER_REBUILD.md](docs/SERVER_REBUILD.md) |
 | Commerce requirements, ADRs, checklist | [COMMERCE.md](docs/COMMERCE.md) |
 | Catalog mappings, legal research, design evidence | [REFERENCE.md](docs/REFERENCE.md) |
 | Agent invariants and finish gates | [AGENTS.md](AGENTS.md) |
