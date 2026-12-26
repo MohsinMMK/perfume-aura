@@ -5,8 +5,8 @@ import type { PolicyOperator } from "./policy-publication";
 const deliveryRange = "1 to 15 business days";
 const returnWindowDays = 7;
 
-export type PolicyBlock = string | Readonly<{ list: readonly string[] }>;
-export type PolicySection = Readonly<{ heading: string; blocks: readonly PolicyBlock[] }>;
+type PolicyBlock = string | Readonly<{ list: readonly string[] }>;
+type PolicySection = Readonly<{ heading: string; blocks: readonly PolicyBlock[] }>;
 export type PolicyDocument = Readonly<{ title: string; intro: string; sections: readonly PolicySection[] }>;
 
 function operatorLine(operator: PolicyOperator): string {

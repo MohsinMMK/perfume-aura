@@ -186,7 +186,7 @@ export async function findRoadCouriers(input: Readonly<{
     .sort((left, right) => left.rateMinor - right.rateMinor);
 }
 
-export function kilograms(grams: number): string {
+function kilograms(grams: number): string {
   return (grams / 1000).toFixed(3);
 }
 

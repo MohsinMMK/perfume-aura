@@ -10,7 +10,7 @@ type InvoiceState = Readonly<{
   }>[];
 }>;
 
-export type InvoiceStep = "add_item" | "issue" | "take_payment" | "hand_over";
+type InvoiceStep = "add_item" | "issue" | "take_payment" | "hand_over";
 
 export type InvoiceProgress = {
   /** Bottles on the invoice, leaving out items typed by hand. */

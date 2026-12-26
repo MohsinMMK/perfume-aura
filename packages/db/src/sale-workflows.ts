@@ -18,6 +18,7 @@ import {
   products,
   productVariants,
 } from "./schema";
+import { emptyToNull } from "./text";
 import {
   isUniqueViolation,
   postgresConstraint,
@@ -66,11 +67,6 @@ export type CompleteOpsSaleResult = {
   amountPaidCents: number;
   idempotent: boolean;
 };
-
-function emptyToNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? "";
-  return trimmed.length === 0 ? null : trimmed;
-}
 
 async function loadExistingSale(
   tx: DbTransaction,

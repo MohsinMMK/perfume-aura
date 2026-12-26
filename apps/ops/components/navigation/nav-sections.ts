@@ -32,7 +32,7 @@ import {
 
 export type NavSectionId = "sell" | "stock" | "website" | "money";
 
-export type NavItem = {
+type NavItem = {
   href: string;
   label: string;
   icon: IconType;

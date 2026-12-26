@@ -10,6 +10,7 @@ import {
   createSupplyItem,
   db,
   DomainError,
+  emptyToNull,
   eq,
   loadBottleMaterialCosts,
   loadVariantCapacity,
@@ -63,7 +64,6 @@ import { logError } from "@/lib/log-error";
 
 export type {
   MaterialAlerts,
-  OilAlertRow,
   SupplyHistoryRow,
   SupplyKind,
   SupplyRow,
@@ -97,11 +97,6 @@ export type SeriesRow = {
 function revalidateProduction(extra: readonly string[] = []): void {
   revalidateStockPages();
   for (const path of ["/series", ...extra]) revalidatePath(path);
-}
-
-function emptyToNull(value: string | undefined | null): string | null {
-  const trimmed = value?.trim() ?? "";
-  return trimmed.length === 0 ? null : trimmed;
 }
 
 function domainFailure(context: string, error: unknown) {

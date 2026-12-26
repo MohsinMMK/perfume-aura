@@ -9,6 +9,7 @@ import {
 } from "./oil-math";
 import { recordOpsAuditInTransaction, type AuditActor } from "./ops-audit-log";
 import { oilLots, oilMovements, products } from "./schema";
+import { emptyToNull } from "./text";
 import {
   isUniqueViolation,
   runDomainTransaction,
@@ -38,11 +39,6 @@ export type ReceiveOilLotResult = {
   remainingQuantityMl: number;
   idempotent: boolean;
 };
-
-function emptyToNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? "";
-  return trimmed.length === 0 ? null : trimmed;
-}
 
 export type OilDemand = {
   productId: string;

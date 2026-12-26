@@ -6,7 +6,7 @@ export const editorialGuideSlugs = [
 
 export type EditorialGuideSlug = (typeof editorialGuideSlugs)[number];
 
-export type EditorialGuideSection = Readonly<{
+type EditorialGuideSection = Readonly<{
   id: string;
   title: string;
   paragraphs: readonly string[];

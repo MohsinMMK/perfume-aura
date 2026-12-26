@@ -3,6 +3,8 @@ export { resolveRuntimeDatabaseTlsOptions } from "./database-tls";
 
 export * from "./schema";
 
+export { emptyToNull } from "./text";
+
 export {
   outsideDeliveryAreaMessage,
   resolveDeliverableState,

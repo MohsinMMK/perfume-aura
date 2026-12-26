@@ -22,7 +22,7 @@ import type { VariantCapacityRow } from "@/lib/production";
 import type { BottleMaterialCost } from "@perfume-aura/db";
 import type { ProductDetail, VariantRow } from "@/lib/products";
 
-export type SizeAccess = { canAdd: boolean; canCorrect: boolean; canManage: boolean };
+type SizeAccess = { canAdd: boolean; canCorrect: boolean; canManage: boolean };
 
 type Props = {
   product: ProductDetail;

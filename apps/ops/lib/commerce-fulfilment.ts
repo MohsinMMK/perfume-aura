@@ -20,7 +20,7 @@ export const SHIPMENT_STATUSES = [
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
 /** States that mean the parcel has left: courier (and AWB, unless own rider) stay required. */
-export const TRACKED_SHIPMENT_STATUSES = [
+const TRACKED_SHIPMENT_STATUSES = [
   "shipped",
   "out_for_delivery",
   "delivery_failed",
@@ -29,7 +29,7 @@ export const TRACKED_SHIPMENT_STATUSES = [
 ] as const satisfies readonly ShipmentStatus[];
 
 /** Courier and AWB may be deliberately cleared only before the parcel ships. */
-export const CLEARABLE_SHIPMENT_STATUSES = ["pending", "packed", "booked", "cancelled"] as const satisfies readonly ShipmentStatus[];
+const CLEARABLE_SHIPMENT_STATUSES = ["pending", "packed", "booked", "cancelled"] as const satisfies readonly ShipmentStatus[];
 
 /**
  * Where staff may move a shipment from each status. The status itself is
@@ -53,7 +53,7 @@ export const SHIPMENT_TRANSITIONS: Readonly<Record<ShipmentStatus, readonly Ship
  * The step buttons on the order page, in lifecycle order. Each posts the same
  * shipment save as the form, with the status preset. Cancel stays in the form.
  */
-export const SHIPMENT_STEP_STATUSES = [
+const SHIPMENT_STEP_STATUSES = [
   "packed",
   "booked",
   "shipped",

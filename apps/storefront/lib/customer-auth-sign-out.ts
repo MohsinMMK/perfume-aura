@@ -16,7 +16,7 @@ export function currentCustomerSilentSignInBrowser(): CustomerSilentSignInBrowse
  * Stops the browser and Google Identity Services from silently signing the
  * customer back in after sign-out.
  */
-export async function preventCustomerSilentSignIn(
+async function preventCustomerSilentSignIn(
   browser: CustomerSilentSignInBrowser | null,
 ): Promise<void> {
   if (!browser) return;
