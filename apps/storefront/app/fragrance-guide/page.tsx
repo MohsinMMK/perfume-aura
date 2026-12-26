@@ -6,7 +6,7 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@perfume-aura/ui/components/button";
 import { cn } from "@perfume-aura/ui/lib/utils";
 import { DiscoveryGuideLinks } from "@/components/discovery-guide-links";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard } from "@/components/server-product-card";
 import { getStorefrontProducts } from "@/lib/catalog";
 import {
   countScentGuideOption,

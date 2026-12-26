@@ -51,12 +51,27 @@ function distanceFromRectangle(
   return Math.hypot(horizontalDistance, verticalDistance);
 }
 
-export function ProductCard({
+type ProductCardProduct = Pick<
+  StorefrontProduct,
+  | "id"
+  | "slug"
+  | "name"
+  | "eyebrow"
+  | "collectionSlug"
+  | "publicationState"
+  | "image"
+  | "cardImage"
+  | "imageAlt"
+  | "variants"
+>;
+
+/** Pages render `ProductCard` from `server-product-card.tsx`, not this. */
+export function InteractiveProductCard({
   product,
   eagerImageLoading = false,
   titleHeadingLevel = "h2",
 }: Readonly<{
-  product: StorefrontProduct;
+  product: ProductCardProduct;
   eagerImageLoading?: boolean;
   titleHeadingLevel?: "h2" | "h3" | "h4";
 }>) {

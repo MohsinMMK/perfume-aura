@@ -12,7 +12,7 @@ import {
 } from "@perfume-aura/ui/components/accordion";
 import { DeliveryPinCheck } from "@/components/delivery-pin-check";
 import { AddToCart } from "@/components/add-to-cart";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard } from "@/components/server-product-card";
 import { findStorefrontProduct, getStorefrontProducts } from "@/lib/catalog";
 import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
 import { formatMoney, lowestPrice } from "@/lib/money";

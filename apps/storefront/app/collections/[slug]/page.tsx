@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, ArrowUpRight01Icon, Location01Icon } from "@hugeicons/core-free-icons";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard } from "@/components/server-product-card";
 import { getStorefrontCollection } from "@/lib/catalog";
 import { isPublicCatalogEnabled } from "@/lib/catalog-policy";
 import { listingCollections } from "@/lib/listing-catalog";
