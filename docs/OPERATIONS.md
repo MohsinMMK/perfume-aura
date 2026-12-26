@@ -606,8 +606,10 @@ Cashfree reviews the live site):
 
 1. Business details and solution (website `https://perfumeaura.com`).
 2. KYC: PAN, signatory (Aadhaar via DigiLocker), beneficial owner, principal
-   place of business, two business proofs (Udyam is free). Video KYC may be
-   required; a one-time ₹199 fee may apply without GST.
+   place of business, two business proofs (Udyam is free; without proofs the
+   account is filed as Unregistered). The Aadhaar must be linked to the owner's
+   mobile number. Video KYC may be required; a one-time ₹199 fee may apply
+   without GST.
 3. Bank account in the owner's name (penny test); a savings account is
    accepted.
 4. The site must show the legal name with "Perfume Aura" as trade name, terms,
