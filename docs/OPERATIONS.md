@@ -587,7 +587,7 @@ refunds. Shiprocket keys go only in the Ops env
 
 **Shiprocket** (Lite plan; Individual KYC without GST):
 
-1. KYC: Settings → Domestic KYC → "No, I don't have a GST Number", selfie,
+1. KYC (phone app: More → KYC): Settings → Domestic KYC → "No, I don't have a GST Number", selfie,
    then Aadhaar OTP (Express) or two ID documents (Manual, 2–3 business days).
 2. Company details: name `Perfume Aura`, billing address, bank account.
 3. Pickup address: the Kondapur store (PIN `500084`), contact person and phone
@@ -602,7 +602,8 @@ refunds. Shiprocket keys go only in the Ops env
    the login email, stored as `SHIPROCKET_API_EMAIL` and
    `SHIPROCKET_API_PASSWORD`.
 
-**Cashfree** (Individual/unregistered; publish the policy pages first, because
+**Cashfree** (Individual/unregistered, or Partnership with the firm's PAN and
+deed if the owners confirm one; publish the policy pages first, because
 Cashfree reviews the live site):
 
 1. Business details and solution (website `https://perfumeaura.com`).

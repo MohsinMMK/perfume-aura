@@ -35,22 +35,41 @@ the catalog and the licence answer (§1.6).
 Agents never enter passwords, OTPs, Aadhaar, PAN or bank details, recharge
 wallets or submit KYC. These steps are yours.
 
-No registered company and no GST number is needed for either KYC (checked
-2026-12-26): Cashfree says GSTIN is not mandatory and an unregistered business
-signs up as Individual; Shiprocket offers "No, I don't have a GST Number". The
-person whose PAN is used must be the operator named on the website, with a mobile
-number linked to their Aadhaar. Step 5 (Cashfree) is the only one that every
-sale needs: start it first.
+**Answer these first; the KYC depends on them.** A message for the owners'
+WhatsApp group was written on 2026-12-26; ask the user whether it was sent and
+what they answered:
+
+- **Is Perfume Aura one person's business or a partnership?** Not settled:
+  look in the business Gmail, and keep details out of this repository. The KYC
+  type, PAN, bank account and the legal name on the website must all be the same
+  one. The website names one person today: if it is a partnership, correct the
+  policy pages before the KYC. Do not submit KYC until the owners or their CA
+  confirm.
+- **Is the shop address exact?** Google Maps shows "Shop No.1, Ground Floor, Shop
+  No. 1, 57/10-A, Masjid Banda Rd, Sri Ram Nagar, Kondapur, Hyderabad, Telangana
+  500084"; the website shows "Shop No. 1-57/10-A". Use the confirmed one for the
+  pickup address and both KYCs, and correct the website if it differs.
+
+No GST number is needed for either KYC (checked 2026-12-26): Cashfree says GSTIN
+is not mandatory, and Shiprocket offers "No, I don't have a GST Number". Cashfree
+reads the type from the PAN's fourth letter: `P` is one person, who signs up as
+Individual; a partnership uses the firm's PAN and its partnership deed. The
+person who signs needs a mobile number linked to their Aadhaar. Owners must not
+send PAN, Aadhaar, bank details or codes in WhatsApp: they type them themselves.
+Step 5 (Cashfree) is the only one that every sale needs: start it first.
 
 1. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
-   pickup address (Kondapur `500084`), wallet of at least ₹500.
+   pickup address (once the owners confirm it), wallet of at least ₹500. The KYC
+   also works in the phone app: More → KYC. Leave the wallet empty until step 2 is
+   answered.
 2. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
    (ticket 10236495) whether alcohol-based perfume may go by road within
    Telangana, with which partners, packaging, limits and cover. On 2026-12-23
    we sent the contact name, mobile and order estimate they asked for, and
    repeated the questions. Their team may phone the owners' contact within 24
    to 48 hours; a phone answer is not enough. No reply on 2026-12-26: the ticket
-   says "Work in progress" and its due date, 25 December, has passed.
+   says "Work in progress" and its due date, 25 December, has passed. We sent a
+   reminder in the same email thread that day.
    Shiprocket's public list bans flammable liquids "classified as Dangerous
    Goods for transport by Air", while its blog says perfume goes by surface, so
    do not ship perfume with them before the written answer. Keep the contact details out of
@@ -82,20 +101,25 @@ sale needs: start it first.
      days after payment. Weekly or monthly is possible once the account is
      active: ask the account manager, who approves it and states any charge.
      Confirm in the first live settlement.
+   - Asked on 2026-12-26 in the same thread, not answered yet: whether KYC can be
+     done on a phone, any fee without GST, and how long the review takes.
 5. **Cashfree KYC (the owner submits it on the dashboard; Cashfree reviews
-   after that and does not call first):** PAN, signatory, beneficial owner, place of business, two
+   after that and does not call first):** Cashfree does not document KYC in its
+   phone app, so use `merchant.cashfree.com` in a browser → Complete Now. PAN, signatory, beneficial owner, place of business, two
    business proofs, then the bank account and submit. The proofs can be Udyam (free on
    `udyamregistration.gov.in`, needs only Aadhaar and PAN below the GST limit)
    and the shop's Shops and Establishments certificate or municipal trade
    licence. Without them Cashfree files the account as Unregistered, which still
-   works; moving to Proprietorship later needs a new account.
+   works; moving to Proprietorship later needs a new account. A partnership
+   gives its deed or Registrar of Firms certificate instead.
 6. **Permission to make and pack perfume (new, not answered):** the website says
    the shop composes and fills its own perfume. Ask the CA or counsel, or the
    Telangana Drugs Control Administration, whether that needs a cosmetics
    manufacturing licence (Form COS-8), and what Legal Metrology needs on the
    bottles (packer registration, quantity, price, packing date). Get the answer
    before the first online sale. Also confirm that the shop's and the website's
-   sales together stay below the GST limit (₹20 lakh a year in Telangana).
+   sales together stay below the GST limit (₹20 lakh a year in Telangana), and
+   that selling without a GST number is right for this business.
 
 ## 2. Provider status (Cashfree and Shiprocket read 2026-12-26)
 
