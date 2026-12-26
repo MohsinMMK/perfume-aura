@@ -1,6 +1,6 @@
 import type { StorefrontProduct } from "@/lib/catalog";
 import { groupProductsByScentAudience, scentAudienceRows } from "@/lib/scent-audience";
-import { ProductCard } from "./product-card";
+import { ProductCard } from "./server-product-card";
 import { ScentAudienceRail } from "./scent-audience-rail";
 
 // Three single rows (Men, Women, Unisex), each a horizontal rail holding every

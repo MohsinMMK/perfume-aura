@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Input } from "@perfume-aura/ui/components/input";
 import { Button } from "@perfume-aura/ui/components/button";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard } from "@/components/server-product-card";
 import { StoreContactActions } from "@/components/store-contact-actions";
 import { getStorefrontProducts } from "@/lib/catalog";
 import {

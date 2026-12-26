@@ -22,6 +22,11 @@ const nextConfig: NextConfig = {
   // Standalone output is packaged into the GHCR image deployed to the VPS.
   output: "standalone",
   outputFileTracingRoot: monorepoRoot,
+  images: {
+    // No photo is wider than 1920: site images stop at 1686 and Ops uploads at
+    // 1600 (`MAX_UPLOAD_SIDE`). Larger sizes only repeat the same file.
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+  },
   turbopack: {
     resolveAlias: {
       // The package's main entry holds every icon in one module, which puts all

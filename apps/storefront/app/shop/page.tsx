@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard } from "@/components/server-product-card";
 import { ShopListingControls } from "@/components/shop-listing-controls";
 import { getStorefrontProducts } from "@/lib/catalog";
 import {

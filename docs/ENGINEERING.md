@@ -109,6 +109,9 @@ Storefront (shadcn):
 - Base UI package: `packages/ui` (`@perfume-aura/ui`), used only by the storefront.
   Import `@perfume-aura/ui/components/*`; never place base UI under
   `apps/*/components/ui`.
+- Pages render the product card from `components/server-product-card.tsx`. It sends
+  the browser only the fields the interactive card shows; a listing repeats them
+  for every product.
 - Preset identity `b7W7uXZvG` lives in `packages/ui/src/globals.css`.
   `components.json` uses `style: "base-luma"`.
 

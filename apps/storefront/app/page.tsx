@@ -13,7 +13,7 @@ import { HomeReviews } from "@/components/home-reviews";
 import { IngredientAtmosphere } from "@/components/ingredient-atmosphere";
 import { OpeningIntro } from "@/components/opening-intro";
 import { StackAtmosphere } from "@/components/stack-atmosphere";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard } from "@/components/server-product-card";
 import { ScentAudienceSection } from "@/components/scent-audience-section";
 import { getFeaturedProducts, getStorefrontProducts } from "@/lib/catalog";
 import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
