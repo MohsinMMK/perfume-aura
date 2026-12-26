@@ -2,6 +2,7 @@ import { BUSINESS_TIMEZONE } from "./business-time";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { DomainError } from "./domain-errors";
 import { customers } from "./schema";
+import { emptyToNull } from "./text";
 import { runDomainTransaction, type DbTransaction } from "./transactions";
 
 export type NewCustomerInput = {
@@ -84,10 +85,6 @@ export async function findCustomersByPhone(
   phone: string,
 ): Promise<CustomerPhoneMatch[]> {
   return runDomainTransaction((tx) => phoneMatches(tx, phoneDigits(phone)));
-}
-
-function emptyToNull(value: string | null | undefined): string | null {
-  return value?.trim() || null;
 }
 
 function customerValues(input: NewCustomerInput) {

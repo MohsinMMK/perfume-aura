@@ -1,9 +1,9 @@
 // The homepage opening plays once per browser session, never under reduced
 // motion, and never without JavaScript: the server renders it hidden and a
 // pre-paint gate opts in. A CSS failsafe hides it even if hydration fails.
-export const openingIntroSessionKey = "pa_opening_intro_seen";
+const openingIntroSessionKey = "pa_opening_intro_seen";
 export const openingIntroEndEvent = "aura:opening-intro-end";
-export const openingIntroPlayingSelector =
+const openingIntroPlayingSelector =
   '[data-opening-intro][data-state="play"]';
 
 // Matches the CSS failsafe (5s delay + 300ms fade). If the opening never hands

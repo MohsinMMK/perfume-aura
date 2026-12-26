@@ -230,7 +230,7 @@ const paymentResponseSchema = z.object({
 
 export type CashfreePayment = z.infer<typeof paymentResponseSchema>;
 
-export async function getCashfreePayment(
+async function getCashfreePayment(
   orderId: string,
   paymentId: string,
   dependencies: Readonly<{

@@ -22,6 +22,7 @@ import {
   supplyItems,
   supplyMovements,
 } from "./schema";
+import { emptyToNull } from "./text";
 import {
   isUniqueViolation,
   postgresConstraint,
@@ -37,11 +38,6 @@ const SUPPLY_LABEL: Record<SupplyKind, string> = {
   box: "boxes",
   base: "base mixture",
 };
-
-function emptyToNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? "";
-  return trimmed.length === 0 ? null : trimmed;
-}
 
 function assertPositiveInt(value: number, message: string): void {
   if (!Number.isInteger(value) || value <= 0) {

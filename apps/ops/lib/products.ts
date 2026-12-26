@@ -11,6 +11,7 @@ import {
   db,
   desc,
   DomainError,
+  emptyToNull,
   eq,
   ilike,
   isNull,
@@ -287,12 +288,6 @@ export async function getProduct(id: string): Promise<ProductDetail | null> {
   if (!product) return null;
 
   return { ...product, variants };
-}
-
-function emptyToNull(value: string | undefined | null): string | null {
-  if (value === undefined || value === null) return null;
-  const t = value.trim();
-  return t.length === 0 ? null : t;
 }
 
 export async function createProductAction(

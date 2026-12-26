@@ -60,6 +60,3 @@ export const savedAddressInputSchema = z.object({
   ...addressFields,
   isDefault: z.boolean().default(false),
 }, "Check the address details").refine(phonesDiffer, phonesDifferIssue);
-
-export type DeliveryAddressInput = z.infer<typeof deliveryAddressInputSchema>;
-export type SavedAddressInput = z.infer<typeof savedAddressInputSchema>;

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { BUSINESS_TIMEZONE } from "./business-time";
 import { allocateDocumentNumberInTransaction } from "./document-numbers";
 import { DomainError } from "./domain-errors";
+import { lockInvoice } from "./invoice-workflows";
 import { invoices, payments } from "./schema";
 import {
   isUniqueViolation,
@@ -37,20 +38,6 @@ export type PaymentOperationResult = {
   fullyPaid: boolean;
   idempotent: boolean;
 };
-
-async function lockInvoice(
-  tx: DbTransaction,
-  invoiceId: string,
-): Promise<InvoiceRow> {
-  const [invoice] = await tx
-    .select()
-    .from(invoices)
-    .where(eq(invoices.id, invoiceId))
-    .for("update")
-    .limit(1);
-  if (!invoice) throw new DomainError("NOT_FOUND", "Invoice not found");
-  return invoice;
-}
 
 async function lockPayments(
   tx: DbTransaction,

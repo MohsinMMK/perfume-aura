@@ -18,7 +18,7 @@ import { formatBusinessDateTime } from "@/lib/business-date";
 import type { MovementSource } from "@/lib/movement-source";
 import type { StatusWord } from "@/lib/status-words";
 
-export type ChangeRow = {
+type ChangeRow = {
   id: string;
   when: Date;
   name: string;

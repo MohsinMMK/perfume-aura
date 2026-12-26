@@ -19,7 +19,7 @@ import {
 import { correctOilAction } from "@/lib/oil";
 import { formatExactVolume, parseVolume, type VolumeUnit } from "@/lib/volume";
 
-export type OilCorrectPerfume = OilFormPerfume & { leftMl: number; heldMl: number };
+type OilCorrectPerfume = OilFormPerfume & { leftMl: number; heldMl: number };
 
 type Props = {
   perfumes: readonly OilCorrectPerfume[];

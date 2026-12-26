@@ -1,15 +1,15 @@
 import { listingCollections } from "./listing-catalog";
 import type { ScentAudience } from "./scent-audience";
 
-export const shopListingSizes = [30, 50, 100, 105] as const;
-export const shopListingSegments = [
+const shopListingSizes = [30, 50, 100, 105] as const;
+const shopListingSegments = [
   "all",
   "signature",
   "inspired",
   "unknown",
 ] as const;
-export const shopListingWearers = ["all", "men", "women", "unisex"] as const;
-export const shopListingSorts = ["catalog", "name-asc", "name-desc"] as const;
+const shopListingWearers = ["all", "men", "women", "unisex"] as const;
+const shopListingSorts = ["catalog", "name-asc", "name-desc"] as const;
 
 export type ShopListingSize = (typeof shopListingSizes)[number];
 export type ShopListingSegment = (typeof shopListingSegments)[number];
@@ -73,21 +73,21 @@ export function foldShopListingText(value: string): string {
     .trim();
 }
 
-export function isShopListingSize(value: number): value is ShopListingSize {
+function isShopListingSize(value: number): value is ShopListingSize {
   return shopListingSizeSet.has(value);
 }
 
-export function isShopListingSegment(
+function isShopListingSegment(
   value: string,
 ): value is ShopListingSegment {
   return shopListingSegmentSet.has(value);
 }
 
-export function isShopListingWearer(value: string): value is ShopListingWearer {
+function isShopListingWearer(value: string): value is ShopListingWearer {
   return shopListingWearerSet.has(value);
 }
 
-export function isShopListingSort(value: string): value is ShopListingSort {
+function isShopListingSort(value: string): value is ShopListingSort {
   return shopListingSortSet.has(value);
 }
 
@@ -195,7 +195,7 @@ export function shopListingHref(
   return serialized ? `${pathname}?${serialized}` : pathname;
 }
 
-export function collectionTitleForSlug(slug: string): string | undefined {
+function collectionTitleForSlug(slug: string): string | undefined {
   return slug in listingCollections
     ? listingCollections[slug as keyof typeof listingCollections].title
     : undefined;

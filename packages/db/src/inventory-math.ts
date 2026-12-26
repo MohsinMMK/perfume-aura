@@ -63,7 +63,7 @@ export function quantityAfterDelta(
   return quantityOnHand + delta;
 }
 
-function assertPositiveInt(value: number, field: string): number {
+export function assertPositiveInt(value: number, field: string): number {
   if (!Number.isInteger(value) || value <= 0) {
     throw new InventoryMathError(
       `${field} must be a positive integer`,

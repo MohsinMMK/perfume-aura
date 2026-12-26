@@ -22,7 +22,7 @@ import {
 type InvoiceRow = typeof invoices.$inferSelect;
 type InvoiceLineRow = typeof invoiceLines.$inferSelect;
 
-async function lockInvoice(
+export async function lockInvoice(
   tx: DbTransaction,
   invoiceId: string,
 ): Promise<InvoiceRow> {

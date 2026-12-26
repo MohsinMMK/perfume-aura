@@ -231,10 +231,6 @@ export const returnInvoiceLineSchema = z.object({
   idempotencyKey: z.string().uuid(),
 });
 
-export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
-export type CreateInvoiceDraftInput = z.infer<typeof createInvoiceDraftSchema>;
-export type InvoiceLineInput = z.infer<typeof invoiceLineSchema>;
-export type FulfillInvoiceInput = z.infer<typeof fulfillInvoiceSchema>;
 
 /* ─── Phase 3: payments ─── */
 
@@ -315,7 +311,6 @@ export const correctOilSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export type CorrectOilFormInput = z.infer<typeof correctOilSchema>;
 
 export const saleLineInputSchema = z.object({
   variantId: z.string().uuid(),
@@ -476,11 +471,4 @@ export const assignProductSeriesSchema = z.object({
   seriesId: z.string().uuid().or(z.literal("")),
 });
 
-export type CreateSeriesInput = z.infer<typeof createSeriesSchema>;
-export type UpdateSeriesInput = z.infer<typeof updateSeriesSchema>;
-export type SeriesSizeFormInput = z.infer<typeof seriesSizeSchema>;
-export type CreateSupplyInput = z.infer<typeof createSupplySchema>;
-export type UpdateSupplyInput = z.infer<typeof updateSupplySchema>;
-export type ReceiveSupplyInput = z.infer<typeof receiveSupplySchema>;
-export type AdjustSupplyInput = z.infer<typeof adjustSupplySchema>;
 export type CreateSeriesProductInput = z.infer<typeof createSeriesProductSchema>;

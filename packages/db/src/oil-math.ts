@@ -1,20 +1,10 @@
-import { InventoryMathError } from "./inventory-math";
+import { assertPositiveInt, InventoryMathError } from "./inventory-math";
 
 /** Default recipe: a finished perfume is 50% oil by volume. Series override it. */
 export const OIL_CONCENTRATION_PERCENT = 50;
 
 /** Locked v1 conversion: one original 1 kg concentrate bottle is 1000 ml. */
 export const ML_PER_KG_OIL_BOTTLE = 1000;
-
-function assertPositiveInt(value: number, field: string): number {
-  if (!Number.isInteger(value) || value <= 0) {
-    throw new InventoryMathError(
-      `${field} must be a positive integer`,
-      "INVALID_INPUT",
-    );
-  }
-  return value;
-}
 
 /**
  * Oil millilitres consumed by selling `quantity` finished bottles of `sizeMl`.
