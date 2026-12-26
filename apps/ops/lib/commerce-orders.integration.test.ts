@@ -46,7 +46,7 @@ describe("Ops order handling", { concurrency: false }, () => {
   }
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     cancelModule = await import("./commerce-order-cancel");
     refundModule = await import("./commerce-refunds");
     returnsModule = await import("./commerce-returns");

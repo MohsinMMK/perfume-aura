@@ -18,6 +18,7 @@ import {
   lte,
   notificationOutbox,
   paymentAttempts,
+  pool,
   productVariants,
   productPublications,
   products,
@@ -38,6 +39,8 @@ import * as websiteCustomerPaymentReconciliation from "./customer-payment-reconc
 import * as websiteOrderEmailOutbox from "./order-email-outbox";
 import { lockCommerceForTest } from "./commerce-test-lock";
 import { asOwner, asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+after(() => pool.end());
 
 actAsStorefrontRole();
 const { POST: expireCheckouts } = asStorefrontRole(websiteExpireCheckouts);

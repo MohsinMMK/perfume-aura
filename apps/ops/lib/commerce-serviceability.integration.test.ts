@@ -52,7 +52,7 @@ describe("Ops delivery serviceability", { concurrency: false }, () => {
   }
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     service = await import("./commerce-serviceability");
     importer = await import("./serviceability-import");
     actorUserId = `ops-serviceability-staff-${randomUUID()}`;

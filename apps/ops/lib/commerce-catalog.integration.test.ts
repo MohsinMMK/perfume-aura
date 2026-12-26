@@ -6,7 +6,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { after, before, describe, it, mock } from "node:test";
 import { requireDisposableTestDatabaseUrl } from "../../../packages/db/src/test-database-guard";
 import type { ReviewedPublicationContent } from "./catalog-approval-policy";
@@ -34,7 +33,7 @@ describe("Ops catalog steps", { concurrency: false }, () => {
   const userId = `catalog-owner-${suffix}`;
 
   before(async () => {
-    database = await import("@perfume-aura/db");
+    ({ database } = await import("./test-database"));
     catalog = await import("./commerce-catalog");
     refusal = await import("./commerce-refusal");
     photo = await readFile(new URL("../../storefront/public/images/bottle-50ml.webp", import.meta.url));
@@ -158,10 +157,7 @@ describe("Ops catalog steps", { concurrency: false }, () => {
   });
 
   it("shows a refused price save as readable text", async () => {
-    // tsx loads the package twice here, and commerce-refusal knows only the
-    // errors of the required copy.
-    const { db, eq, productVariants, updateVariantPrice, pool } =
-      createRequire(import.meta.url)("@perfume-aura/db") as typeof database;
+    const { db, eq, productVariants, updateVariantPrice } = database;
     const [variant] = await db.select({ version: productVariants.version }).from(productVariants).where(eq(productVariants.id, variantId));
     assert.ok(variant);
     const save = (expectedVersion: number, retailCents: number) => refusal.runCommerceChangeFor(() =>
@@ -172,7 +168,6 @@ describe("Ops catalog steps", { concurrency: false }, () => {
     assert.deepEqual(await save(variant.version, 0), {
       ok: false, error: 'A size on sale needs a price above ₹0. Set a price, or turn off "For sale on the website" in Website perfumes first.',
     });
-    await pool.end();
   });
 
   it("lists the product once on its series page and moves it when the series changes", async () => {

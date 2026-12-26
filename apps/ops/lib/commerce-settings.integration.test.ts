@@ -29,7 +29,7 @@ describe("saving the checkout rules", { concurrency: false }, () => {
   const ownerId = `settings-owner-${randomUUID().slice(0, 8)}`;
 
   before(async () => {
-    database = await import("@perfume-aura/db");
+    ({ database } = await import("./test-database"));
     settings = await import("./commerce-settings");
     await database.db.insert(database.user).values({
       id: ownerId, name: "Owner", email: `${ownerId}@example.invalid`, emailVerified: true,

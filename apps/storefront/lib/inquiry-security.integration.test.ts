@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import {
   and,
@@ -9,6 +9,7 @@ import {
   eq,
   inquiryNotificationOutbox,
   lt,
+  pool,
   sql,
   storefrontRateLimit,
 } from "@perfume-aura/db";
@@ -17,6 +18,8 @@ import { inquiryRateLimitDigest } from "./inquiry-security";
 import * as websiteInquirySecurity from "./inquiry-security";
 import * as websiteInquiryNotificationOutbox from "./inquiry-notification-outbox";
 import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+after(() => pool.end());
 
 actAsStorefrontRole();
 const { claimInquiryRateLimit, deleteExpiredRateLimits } = asStorefrontRole(websiteInquirySecurity);

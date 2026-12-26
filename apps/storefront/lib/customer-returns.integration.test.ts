@@ -12,6 +12,7 @@ import {
   db,
   eq,
   notificationOutbox,
+  pool,
   reviews,
   shipments,
   storefrontUser,
@@ -21,6 +22,8 @@ import * as websiteCustomerReviews from "./customer-reviews";
 import * as websiteCustomerReturns from "./customer-returns";
 import * as websiteOrderEmailOutbox from "./order-email-outbox";
 import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+after(() => pool.end());
 
 actAsStorefrontRole();
 const { submitCustomerReview } = asStorefrontRole(websiteCustomerReviews);

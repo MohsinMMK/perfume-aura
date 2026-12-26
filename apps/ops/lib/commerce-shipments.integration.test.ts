@@ -27,7 +27,7 @@ describe("Ops shipment updates", { concurrency: false }, () => {
   let actorUserId: string;
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     shipmentsModule = await import("./commerce-shipments");
     orderDetailModule = await import("./commerce-order-detail");
     refusalModule = await import("./commerce-refusal");

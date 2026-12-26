@@ -11,7 +11,7 @@ describe("Website inbox", { concurrency: false }, () => {
   let inbox: typeof import("./commerce-inbox");
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     inbox = await import("./commerce-inbox");
   });
   after(async () => {

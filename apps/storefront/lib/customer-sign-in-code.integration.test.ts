@@ -9,6 +9,7 @@ import {
   inArray,
   like,
   or,
+  pool,
   storefrontAccount,
   storefrontRateLimit,
   storefrontSession,
@@ -18,6 +19,8 @@ import {
 import { lockAccountEmailsForTest } from "./commerce-test-lock";
 import { dailyAccountEmails, dailyAccountEmailsPerVisitor } from "./customer-email-allowance";
 import { closedCustomerCodePaths, closedCustomerPasswordPaths, customerEmailLimitCode } from "./customer-sign-in-code";
+
+after(() => pool.end());
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["postgres:", "postgresql:"].includes(integrationDatabaseUrl.protocol));
