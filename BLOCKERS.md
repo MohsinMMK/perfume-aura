@@ -7,7 +7,7 @@ outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
-**Where things stand (2026-12-24):** the project is in production and opening
+**Where things stand (2026-12-26):** the project is in production and opening
 for real buying and selling. Both sites are
 live, the policy pages are public, email sends, and customers can create an
 account with Google or email. Checkout, Cashfree UPI with payment recovery, order tracking,
@@ -16,6 +16,17 @@ again and refund, Shiprocket booking and photo upload are all built and
 deployed. Customers cannot buy yet: each part is switched on in the
 [opening order](#5-opening-order). The first sale waits on owner KYC with
 Cashfree and Shiprocket, the Telangana PIN list and the catalog.
+
+**What a new session can do:**
+
+- **Without the owner:** only the VPS rebuild runbook (§4, Backups), which is
+  documentation. Every other item waits for the owner or a provider.
+- **After one answer from the owner:** the contact form (§5 step 2).
+- **Ask before starting anything else:** which provider step, decision or test
+  below the owner has finished since this file was last changed. Provider states
+  in §2 were not read again after 2026-12-24.
+
+[AGENTS.md](AGENTS.md#ask-the-owner-first) lists what always needs their yes.
 
 ## 1. Owner: do next, in this order
 
@@ -146,7 +157,8 @@ Prove or fix as each part opens:
 ## 4. Owner, not launch-critical
 
 - **Backups:** copy the pgBackRest backups and the cipher passphrase off the
-  VPS. No runbook yet covers rebuilding the VPS itself.
+  VPS. No runbook yet covers rebuilding the VPS itself; an agent can write one
+  from Operations, `deploy/` and the PostgreSQL runbook without touching the VPS.
 - **Ops security:** sign in to Ops and enroll TOTP, then prove staff denial.
 - **Try photo upload in Ops:** live, but tried only on a local copy. Sign in,
   upload one real photo and approve it.
@@ -173,12 +185,27 @@ Each step is switched on separately, on the owner's explicit yes, once the
    Left: sign up once with an email code using our own address that has no
    account yet (the owner types the code), check the account deletion email, and
    while signed out click Google's account card with a real account.
-2. **Contact form: next.** Put `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+ random
-   characters) and `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`, which
-   Caddy sets from Cloudflare's address) in the root-owned storefront env;
-   neither is set yet, so the cart has no limit per address. Record the approved
-   `STOREFRONT_INQUIRY_CONSENT_VERSION`, then set `STOREFRONT_INQUIRIES_ENABLED`
-   and `STOREFRONT_INQUIRY_EMAIL_ENABLED` together.
+2. **Contact form: next.** It also opens the wholesale form.
+   - **Owner approves** the sentence beside the tick box: "I agree that Perfume
+     Aura may use these details to respond to this inquiry. See the privacy
+     policy." The owner also says how long messages are kept and who deletes them:
+     the privacy page does not say yet. Record both in
+     [Commerce](docs/COMMERCE.md#versioned-customer-inquiry-consent) and add the
+     time to the privacy page.
+   - **Root-owned storefront env:** `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+
+     random characters), `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`,
+     which Caddy sets from Cloudflare's address) and the approved
+     `STOREFRONT_INQUIRY_CONSENT_VERSION`. The first two are not set yet, so the
+     cart has no limit per address.
+     Check that `CUSTOMER_INQUIRY_NOTIFICATION_TO` holds the support address.
+   - **GitHub:** the secret `STOREFRONT_MAINTENANCE_SECRET`, the same value as the
+     storefront env, and the variable `STOREFRONT_INQUIRY_EMAIL_ENABLED`. Neither
+     exists yet. A GitHub job sends these emails: without both, messages are saved
+     and show in Ops, but nobody is emailed.
+   - **Switch:** `STOREFRONT_INQUIRIES_ENABLED` is in
+     `deploy/storefront-vps/compose.yaml`, not the env file. Change it as
+     [Operations](docs/OPERATIONS.md#launch-check) describes, then send one real
+     message and see it in Ops and in the support inbox.
 3. **Sellable catalog.** Real stock, bottles and boxes in Ops, then publish.
    Opening the public catalog replaces the 114 listed scents with only the
    products published in Ops, so publish those first.
@@ -186,7 +213,8 @@ Each step is switched on separately, on the owner's explicit yes, once the
    approve and load the PIN list, save the delivery fee and the CA's answer.
 5. **Checkout.** The [launch check](docs/OPERATIONS.md#launch-check) must say
    `isReadyToOpen` is `true`. In the same release set the GitHub variable
-   `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED` to `true` and install the
+   `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED` to `true` (it needs the same GitHub
+   secret as step 2) and install the
    [VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation):
    those jobs close unpaid orders, release their stock and send the order
    emails. Finish with one small real purchase and refund.
