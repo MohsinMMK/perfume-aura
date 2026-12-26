@@ -35,9 +35,10 @@ the catalog and the licence answer (§1.6).
 Agents never enter passwords, OTPs, Aadhaar, PAN or bank details, recharge
 wallets or submit KYC. These steps are yours.
 
-**Answer these first; the KYC depends on them.** A message for the owners'
-WhatsApp group was written on 2026-12-26; ask the user whether it was sent and
-what they answered:
+**Answer these first; the KYC depends on them.** Both were asked in the owners'
+WhatsApp group on 2026-12-26, with which papers they hold and the CA questions
+(selling online without GST, a licence to make and pack perfume, the bottle
+label). They were told to wait with the KYC. Ask the user what they answered:
 
 - **Is Perfume Aura one person's business or a partnership?** Not settled:
   look in the business Gmail, and keep details out of this repository. The KYC
