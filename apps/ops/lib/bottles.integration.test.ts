@@ -40,7 +40,7 @@ describe("bottle and packaging reads", { concurrency: false }, () => {
   }
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     bottles = await import("./bottles");
     supplies = await import("./supplies");
     summary = await import("./perfume-summary");

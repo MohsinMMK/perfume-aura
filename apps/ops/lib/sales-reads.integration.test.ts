@@ -85,7 +85,7 @@ describe("invoice and customer reads", { concurrency: false }, () => {
   }
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     invoiceReads = await import("./invoice-reads");
     customerReads = await import("./customer-reads");
     unpaidBefore = await invoiceReads.readUnpaidTotals();

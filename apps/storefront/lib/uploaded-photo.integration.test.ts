@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { it } from "node:test";
-import { db, productPhotoFiles } from "@perfume-aura/db";
+import { after, it } from "node:test";
+import { db, pool, productPhotoFiles } from "@perfume-aura/db";
 import * as route from "../app/images/uploads/[file]/route";
 import { actAsStorefrontRole, asStorefrontRole } from "./storefront-role-test";
+
+after(() => pool.end());
 
 actAsStorefrontRole();
 const { GET } = asStorefrontRole({ GET: route.GET });

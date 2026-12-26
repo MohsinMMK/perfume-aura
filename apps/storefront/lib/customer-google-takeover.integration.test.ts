@@ -7,12 +7,15 @@ import {
   db,
   eq,
   inArray,
+  pool,
   storefrontAccount,
   storefrontRateLimit,
   storefrontSession,
   storefrontUser,
 } from "@perfume-aura/db";
 import { customerGoogleEmailNotVerifiedCode } from "./customer-auth-google-errors";
+
+after(() => pool.end());
 
 const integrationDatabaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "");
 assert.ok(["postgres:", "postgresql:"].includes(integrationDatabaseUrl.protocol));

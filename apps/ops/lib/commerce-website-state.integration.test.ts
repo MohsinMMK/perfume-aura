@@ -35,7 +35,7 @@ describe("Website state of a perfume", { concurrency: false }, () => {
   const tag = `Web${randomUUID().slice(0, 8)}`;
 
   before(async () => {
-    database = await import("@perfume-aura/db");
+    ({ database } = await import("./test-database"));
     website = await import("./commerce-website-state");
     storefront = await import(STOREFRONT_CATALOG) as StorefrontCatalog;
   });

@@ -571,6 +571,10 @@ Tests use Node built-in runner via `tsx --test` (not Vitest/Jest). Inventory
 guard: `scripts/check-test-inventory.mjs`, which prints the file counts. DB and Ops integration use
 `--test-concurrency=1`.
 
+End the database pool in every integration file, or it idles ten seconds before
+exiting. Ops tests take the package from `apps/ops/lib/test-database.ts`: tsx
+gives a direct `import()` a second copy whose pool is not the app's.
+
 Ops local bootstrap:
 
 ```bash

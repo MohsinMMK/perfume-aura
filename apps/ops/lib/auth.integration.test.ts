@@ -112,7 +112,7 @@ describe(
     }
 
     before(async () => {
-      api = await import("@perfume-aura/db");
+      api = (await import("./test-database")).database;
       ({ and, eq, like } = api);
       const authModule = await import("./auth");
       auth = authModule.createAuth({

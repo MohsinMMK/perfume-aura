@@ -107,7 +107,7 @@ describe("Shiprocket booking", { concurrency: false }, () => {
   const parcel = { weightGrams: 480, lengthCm: 18, breadthCm: 12, heightCm: 8 };
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     booking = await import("./commerce-booking");
     shipmentsModule = await import("./commerce-shipments");
     cancelModule = await import("./commerce-order-cancel");

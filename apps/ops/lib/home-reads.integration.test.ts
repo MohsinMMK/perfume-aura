@@ -20,7 +20,7 @@ describe("home and report reads", { concurrency: false }, () => {
 
   before(async () => {
     [api, home, reports] = await Promise.all([
-      import("@perfume-aura/db"),
+      import("./test-database").then((module) => module.database),
       import("./home-reads"),
       import("./report-reads"),
     ]);

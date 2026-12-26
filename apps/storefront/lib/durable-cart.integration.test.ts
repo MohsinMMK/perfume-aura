@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
-import { checkoutSessions, commerceCarts, db } from "@perfume-aura/db";
+import { checkoutSessions, commerceCarts, db, pool } from "@perfume-aura/db";
 import { DurableCartClosedError, durableCartReference } from "./durable-cart";
 import * as websiteDurableCart from "./durable-cart";
 import { asStorefrontRole, actAsStorefrontRole } from "./storefront-role-test";
+
+after(() => pool.end());
 
 actAsStorefrontRole();
 const { deleteExpiredCarts, isDurableCartSettled, readDurableCart, setDurableCartLine } = asStorefrontRole(websiteDurableCart);

@@ -64,7 +64,7 @@ describe("oil page reads", { concurrency: false }, () => {
   }
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     reads = await import("./oil-reads");
     earlier = await reads.readOilOverview();
     const { seriesId } = await api.createProductSeries({

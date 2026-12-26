@@ -35,7 +35,7 @@ describe("sorted lists", { concurrency: false }, () => {
   }
 
   before(async () => {
-    api = await import("@perfume-aura/db");
+    api = (await import("./test-database")).database;
     await api.seedMainLocation();
     const { seriesId } = await api.createProductSeries({
       name: `Sorted ${tag}`, slug: `sorted-${tag}`, oilConcentrationPercent: 40, oilReorderLevelMl: 10,
