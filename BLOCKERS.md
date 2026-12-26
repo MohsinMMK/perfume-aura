@@ -15,7 +15,8 @@ Ops order handling from payment through delivery, cancellation, returns, sending
 again and refund, Shiprocket booking and photo upload are all built and
 deployed. Customers cannot buy yet: each part is switched on in the
 [opening order](#5-opening-order). The first sale waits on owner KYC with
-Cashfree and Shiprocket, the Telangana PIN list and the catalog.
+Cashfree, a delivery route (Shiprocket or the shop's own rider), the PIN list,
+the catalog and the licence answer (§1.6).
 
 **What a new session can do:**
 
@@ -23,8 +24,8 @@ Cashfree and Shiprocket, the Telangana PIN list and the catalog.
   documentation. Every other item waits for the owner or a provider.
 - **After one answer from the owner:** the contact form (§5 step 2).
 - **Ask before starting anything else:** which provider step, decision or test
-  below the owner has finished since this file was last changed. Provider states
-  in §2 were not read again after 2026-12-24.
+  below the owner has finished since this file was last changed. Cashfree and
+  Shiprocket in §2 were read again on 2026-12-26.
 
 [AGENTS.md](AGENTS.md#ask-the-owner-first) lists what always needs their yes.
 
@@ -33,6 +34,13 @@ Cashfree and Shiprocket, the Telangana PIN list and the catalog.
 Agents never enter passwords, OTPs, Aadhaar, PAN or bank details, recharge
 wallets or submit KYC. These steps are yours.
 
+No registered company and no GST number is needed for either KYC (checked
+2026-12-26): Cashfree says GSTIN is not mandatory and an unregistered business
+signs up as Individual; Shiprocket offers "No, I don't have a GST Number". The
+person whose PAN is used must be the operator named on the website, with a mobile
+number linked to their Aadhaar. Step 5 (Cashfree) is the only one that every
+sale needs: start it first.
+
 1. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
    pickup address (Kondapur `500084`), wallet of at least ₹500.
 2. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
@@ -40,9 +48,15 @@ wallets or submit KYC. These steps are yours.
    Telangana, with which partners, packaging, limits and cover. On 2026-12-23
    we sent the contact name, mobile and order estimate they asked for, and
    repeated the questions. Their team may phone the owners' contact within 24
-   to 48 hours; a phone answer is not enough. Keep the contact details out of
+   to 48 hours; a phone answer is not enough. No reply on 2026-12-26: the ticket
+   says "Work in progress" and its due date, 25 December, has passed.
+   Shiprocket's public list bans flammable liquids "classified as Dangerous
+   Goods for transport by Air", while its blog says perfume goes by surface, so
+   do not ship perfume with them before the written answer. Keep the contact details out of
    this public repository. Shiprocket's written answer unlocks the connection
-   (§3).
+   (§3). **Without it, the shop's own rider can deliver** (COM-ADR-035; Ops
+   takes "Own rider" today). The owner chooses the PINs a rider can reach, and
+   the shipping page, which names Shiprocket, needs new wording first.
 3. **Telangana PIN list:** 671 PINs are ready for the owner's review, not
    loaded (user's file `telangana-pins-for-review.csv`, from the 2026-01-07
    India Post directory). Once Shiprocket confirms the route (step 2), replace
@@ -69,14 +83,25 @@ wallets or submit KYC. These steps are yours.
      Confirm in the first live settlement.
 5. **Cashfree KYC (the owner submits it on the dashboard; Cashfree reviews
    after that and does not call first):** PAN, signatory, beneficial owner, place of business, two
-   business proofs (Udyam is free), then the bank account and submit.
+   business proofs, then the bank account and submit. The proofs can be Udyam (free on
+   `udyamregistration.gov.in`, needs only Aadhaar and PAN below the GST limit)
+   and the shop's Shops and Establishments certificate or municipal trade
+   licence. Without them Cashfree files the account as Unregistered, which still
+   works; moving to Proprietorship later needs a new account.
+6. **Permission to make and pack perfume (new, not answered):** the website says
+   the shop composes and fills its own perfume. Ask the CA or counsel, or the
+   Telangana Drugs Control Administration, whether that needs a cosmetics
+   manufacturing licence (Form COS-8), and what Legal Metrology needs on the
+   bottles (packer registration, quantity, price, packing date). Get the answer
+   before the first online sale. Also confirm that the shop's and the website's
+   sales together stay below the GST limit (₹20 lakh a year in Telangana).
 
-## 2. Provider status (read in Chrome, 2026-12-21)
+## 2. Provider status (Cashfree and Shiprocket read 2026-12-26)
 
 | Provider | State | What is left |
 |---|---|---|
-| Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, no API user, brand name and logo empty |
-| Cashfree | Business details and website done; "Product Activation Pending" | KYC not started (PAN first), bank account locked until KYC |
+| Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, brand name and logo empty; API user not made when last read (2026-12-21); ticket 10236495 unanswered |
+| Cashfree | Business details and website done; "Product Activation Pending" | KYC not started: PAN, name and date of birth are empty, and the later sections and the bank account stay locked until PAN is verified |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
 | Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | One test from each app and a real password email reached the business Gmail inbox on 2026-12-24. The sign-in code email is next (§5), order emails with the first order. Account emails stop at 40 a day (20 per visitor) so order emails always fit; move to a paid plan before either is near |
