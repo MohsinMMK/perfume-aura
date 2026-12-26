@@ -85,8 +85,9 @@ outside it is still open.
   upload or set product photos, and a refused publish names what is missing. A
   returned order can be sent again while all of its money is still here. A payment that
   lands after its order closed is recorded and listed under Refund due; staff
-  refund it by hand. Customers get
-  an email for each parcel and return step once mail is set up. Storefront: the
+  refund it by hand. Customers will get
+  an email for each parcel and return step once the maintenance job that sends
+  them is on. Storefront: the
   launch check (closed to anyone without the maintenance secret), wording that
   follows whether checkout is open, returns of chosen bottles; checkout that
   follows each series' recipe and refunds in parts; sending a refund Ops left

@@ -53,6 +53,22 @@ truth. Do not rebuild the whole graph for a routine question.
   credentials, source evidence, migrations, recovery artifacts and session state.
   Never globally prune Docker or stop a shared hosting plan.
 
+## Ask the owner first
+
+Get an explicit yes in the current conversation before any of these; an earlier
+yes covers only what it named:
+
+- a live database change or migration, or a live environment or secret change;
+- opening checkout, the catalog, the contact form or any other release flag;
+- anything that costs money, and any message to another person or company;
+- making the repository private, or deleting something you did not create.
+
+Never do these, even when asked: enter passwords, one-time codes, identity,
+bank or personal details on a live site; submit KYC; recharge a wallet. The owner
+does them. Try checkout only on a local copy with a throwaway loopback database.
+Decision rows in `docs/COMMERCE.md` are frozen: add a new one, never edit an old
+one. Write to the owner in short, plain words.
+
 ## Release and verification
 
 Read Current state + Operations before any provider action. Prefer Hostinger MCP,
