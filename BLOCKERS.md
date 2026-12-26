@@ -20,9 +20,10 @@ the catalog and the licence answer (§1.6).
 
 **What a new session can do:**
 
-- **Without the owner:** only the VPS rebuild runbook (§4, Backups), which is
-  documentation. Every other item waits for the owner or a provider.
-- **After one answer from the owner:** the contact form (§5 step 2).
+- **Without the owner:** nothing on this list. Every item waits for the owner
+  or a provider.
+- **After one answer from the owner:** the contact form (§5 step 2), and the
+  backup copy and server-only files (§4, Backups).
 - **Ask before starting anything else:** which provider step, decision or test
   below the owner has finished since this file was last changed. Cashfree and
   Shiprocket in §2 were read again on 2026-12-26.
@@ -181,9 +182,18 @@ Prove or fix as each part opens:
 
 ## 4. Owner, not launch-critical
 
-- **Backups:** copy the pgBackRest backups and the cipher passphrase off the
-  VPS. No runbook yet covers rebuilding the VPS itself; an agent can write one
-  from Operations, `deploy/` and the PostgreSQL runbook without touching the VPS.
+- **Backups: if the VPS is lost today, all accounts, orders and Ops data are
+  lost.** [Rebuild the server](docs/SERVER_REBUILD.md) has the steps. Left:
+  - Copy the encrypted backups, the backup passphrase and both app env files off
+    the VPS. The owner chooses where they are kept, and whether the hosting
+    provider's own backup is on.
+  - Copy the files that exist only on the VPS, without secrets, into this
+    repository: the Perfume Aura Caddy blocks, the Ops deploy command, the
+    owner-seeding helper and the firewall rules. An agent needs the owner's yes
+    to read them there.
+  - Rehearse the whole guide on a spare server. Only its database part, the Caddy
+    example and the storefront deploy user were tried, on a local computer. A
+    spare server costs money.
 - **Ops security:** sign in to Ops and enroll TOTP, then prove staff denial.
 - **Try photo upload in Ops:** live, but tried only on a local copy. Sign in,
   upload one real photo and approve it.

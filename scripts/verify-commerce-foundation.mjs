@@ -493,6 +493,7 @@ async function runSelfTests() {
     ["docs/CURRENT_STATE.md", "docs/CURRENT_STATE.md"],
     ["docs/ENGINEERING.md", "docs/ENGINEERING.md"],
     ["docs/OPERATIONS.md", "docs/OPERATIONS.md"],
+    ["docs/SERVER_REBUILD.md", "docs/SERVER_REBUILD.md"],
     ["docs/review-packets", "docs/review-packets"],
     ["data/catalog", "data/catalog"],
     ["README.md", "README.md"],

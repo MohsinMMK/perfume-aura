@@ -13,6 +13,7 @@ Fresh source/provider/DNS/endpoint evidence outranks documentation.
 |---|---|
 | Code, tests, architecture, UI/data/auth invariants | `docs/ENGINEERING.md` |
 | Hosting, deployment, DNS, secrets, migrations, recovery | `docs/OPERATIONS.md` |
+| Rebuild a lost VPS; what to keep off it | `docs/SERVER_REBUILD.md` |
 | Dependency upgrades: what is waiting or held | `docs/CURRENT_STATE.md`, Active release locks |
 
 Engineering routes product/commerce questions to `docs/COMMERCE.md` and exact
