@@ -35,17 +35,16 @@ the catalog and the licence answer (§1.6).
 Agents never enter passwords, OTPs, Aadhaar, PAN or bank details, recharge
 wallets or submit KYC. These steps are yours.
 
-**Answer these first; the KYC depends on them.** Both were asked in the owners'
+**Settle these first; the KYC depends on them.** They were asked in the owners'
 WhatsApp group on 2026-12-26, with which papers they hold and the CA questions
 (selling online without GST, a licence to make and pack perfume, the bottle
 label). They were told to wait with the KYC. Ask the user what they answered:
 
-- **Is Perfume Aura one person's business or a partnership?** Not settled:
-  look in the business Gmail, and keep details out of this repository. The KYC
-  type, PAN, bank account and the legal name on the website must all be the same
-  one. The website names one person today: if it is a partnership, correct the
-  policy pages before the KYC. Do not submit KYC until the owners or their CA
-  confirm.
+- **One person's business (owner's answer, 2026-12-28).** So the KYC type is
+  Individual, with that person's own PAN, Aadhaar and bank account, and the legal
+  name on the website must be the same person. The
+  owner checks this with the CA before submitting; keep details out of this
+  repository.
 - **Is the shop address exact?** Google Maps shows "Shop No.1, Ground Floor, Shop
   No. 1, 57/10-A, Masjid Banda Rd, Sri Ram Nagar, Kondapur, Hyderabad, Telangana
   500084"; the website shows "Shop No. 1-57/10-A". Use the confirmed one for the
@@ -126,11 +125,15 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
    before the first online sale. Also confirm that the shop's and the website's
    sales together stay below the GST limit (₹20 lakh a year in Telangana), and
    that selling without a GST number is right for this business.
-7. **CA, in writing: selling to other states without a GST number.** The owner
-   told us on 2026-12-28 to go ahead with all-India delivery; no written answer
-   is on file. As far as we know, a sale of goods to another state needs GST from the
-   first sale. Get the answer before checkout opens; until then import
-   Telangana PINs only.
+7. **Other states need a GST number: start with Telangana only.** The CA has not
+   confirmed that the shop may sell to other states without one, and as far as
+   we know such a sale needs GST from the first order. On 2026-12-28 the owner
+   accepted Telangana only for that case, and still wants other states. Until a GST number
+   exists, import Telangana PINs only. The live policy pages have said "across
+   India" since 2026-12-28 and send people to WhatsApp: change them back to
+   Telangana before checkout opens. Ask the CA about registering. A GST number
+   also means GST on every sale and GST bills: check what the website and Ops
+   need for that first.
 
 ## 2. Provider status (Cashfree and Shiprocket read 2026-12-26)
 
@@ -158,6 +161,10 @@ Built, waiting on a provider or an account:
   definite refusals as failed so a new refund can be made. Confirm there too
   that looking up a refund Cashfree does not have answers 404: the maintenance
   job sends a refund left unsent by a crash only on that answer.
+- **Maintenance job cannot read its secret:** the live env file keeps
+  `STOREFRONT_MAINTENANCE_SECRET` in quotes, and `deploy/storefront-vps/maintenance.sh`
+  refuses a quoted value. Accept quotes in the script and its contract test, and
+  install it before the timer is switched on.
 - **Connect Shiprocket (after KYC, pickup, wallet and the written perfume
   answer):** booking, pickup, label, tracking and cancelling are built in Ops
   and off. Set four env names and the webhook per
@@ -283,7 +290,9 @@ Each step is switched on separately, on the owner's explicit yes, once the
 4. **Payments and delivery.** After KYC: connect Cashfree and Shiprocket (§3),
    approve and load the PIN list, save the delivery fee and the CA's answer.
 5. **Checkout.** The [launch check](docs/OPERATIONS.md#launch-check) must say
-   `isReadyToOpen` is `true`. In the same release set the GitHub variable
+   `isReadyToOpen` is `true`. On 2026-12-28 it said `false`: Cashfree settings,
+   request limits, Commerce settings, published products and PINs are missing;
+   email, sign-in and policies are ready. In the same release set the GitHub variable
    `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED` to `true` (it needs the same GitHub
    secret as step 2) and install the
    [VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation):
