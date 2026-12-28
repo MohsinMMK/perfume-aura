@@ -6,6 +6,8 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 runtime_env=/etc/khanect/perfume-aura-storefront.env
 [[ $# -gt 0 ]] || { echo 'Name at least one maintenance job.' >&2; exit 2; }
 secret=$(sed -n 's/^STOREFRONT_MAINTENANCE_SECRET=//p' "$runtime_env" | tail -n 1)
+# Compose drops one matching pair of quotes around an env value; do the same.
+if [[ "$secret" =~ ^\'(.*)\'$ || "$secret" =~ ^\"(.*)\"$ ]]; then secret=${BASH_REMATCH[1]}; fi
 [[ "$secret" =~ ^[A-Za-z0-9._~+/=-]{32,}$ ]] || { echo 'The maintenance secret is missing or malformed.' >&2; exit 2; }
 failed=0
 for job in "$@"; do

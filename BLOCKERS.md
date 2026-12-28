@@ -161,10 +161,6 @@ Built, waiting on a provider or an account:
   definite refusals as failed so a new refund can be made. Confirm there too
   that looking up a refund Cashfree does not have answers 404: the maintenance
   job sends a refund left unsent by a crash only on that answer.
-- **Maintenance job cannot read its secret:** the live env file keeps
-  `STOREFRONT_MAINTENANCE_SECRET` in quotes, and `deploy/storefront-vps/maintenance.sh`
-  refuses a quoted value. Accept quotes in the script and its contract test, and
-  install it before the timer is switched on.
 - **Connect Shiprocket (after KYC, pickup, wallet and the written perfume
   answer):** booking, pickup, label, tracking and cancelling are built in Ops
   and off. Set four env names and the webhook per
@@ -270,11 +266,10 @@ Each step is switched on separately, on the owner's explicit yes, once the
      the privacy page does not say yet. Record both in
      [Commerce](docs/COMMERCE.md#versioned-customer-inquiry-consent) and add the
      time to the privacy page.
-   - **Root-owned storefront env:** `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` (32+
-     random characters), `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER` (`x-real-ip`,
-     which Caddy sets from Cloudflare's address) and the approved
-     `STOREFRONT_INQUIRY_CONSENT_VERSION`. The first two are not set yet, so the
-     cart has no limit per address.
+   - **Root-owned storefront env:** the approved
+     `STOREFRONT_INQUIRY_CONSENT_VERSION`. The request limits
+     (`STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` and
+     `STOREFRONT_INQUIRY_TRUSTED_IP_HEADER`) are set since 2026-12-28.
      Check that `CUSTOMER_INQUIRY_NOTIFICATION_TO` holds the support address.
    - **GitHub:** the secret `STOREFRONT_MAINTENANCE_SECRET`, the same value as the
      storefront env, and the variable `STOREFRONT_INQUIRY_EMAIL_ENABLED`. Neither
@@ -291,8 +286,8 @@ Each step is switched on separately, on the owner's explicit yes, once the
    approve and load the PIN list, save the delivery fee and the CA's answer.
 5. **Checkout.** The [launch check](docs/OPERATIONS.md#launch-check) must say
    `isReadyToOpen` is `true`. On 2026-12-28 it said `false`: Cashfree settings,
-   request limits, Commerce settings, published products and PINs are missing;
-   email, sign-in and policies are ready. In the same release set the GitHub variable
+   Commerce settings, published products and PINs are missing; email, sign-in,
+   request limits and policies are ready. In the same release set the GitHub variable
    `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED` to `true` (it needs the same GitHub
    secret as step 2) and install the
    [VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation):
