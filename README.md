@@ -4,7 +4,7 @@ Perfume Aura is a pnpm monorepo with two web applications backed by one self-hos
 PostgreSQL database on the same VPS:
 
 - `perfumeaura.com` — public brand and discovery storefront in a hardened
-  VPS container, opening for online orders in Telangana.
+  VPS container, opening for online orders across India.
 - `app.perfumeaura.com` — private owner/staff operations in a hardened
   container on a Hostinger VPS behind Caddy.
 

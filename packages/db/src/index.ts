@@ -3,13 +3,21 @@ export { resolveRuntimeDatabaseTlsOptions } from "./database-tls";
 
 export * from "./schema";
 
+export {
+  indianStateCodes,
+  indianStateNames,
+  indianStateOptions,
+  resolveIndianState,
+  type IndianStateCode,
+} from "./indian-states";
+
 export { emptyToNull } from "./text";
 
 export {
-  outsideDeliveryAreaMessage,
   resolveDeliverableState,
   resolveServiceabilityCourier,
   serviceablePostalCodePattern,
+  unknownStateMessage,
   validateServiceabilityRow,
   type ServiceabilityRow,
   type ServiceabilityRowInput,

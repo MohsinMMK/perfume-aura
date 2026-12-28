@@ -8,6 +8,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Table, type TableColumn } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { indianStateNames } from "@perfume-aura/db/indian-states";
 import { TextAreaField } from "@/components/form-field";
 import {
   importShippingServiceabilityAction,
@@ -29,13 +30,14 @@ const errorColumns: TableColumn<ErrorRow>[] = [
 
 const sampleColumns: TableColumn<SampleRow>[] = [
   { key: "postalCode", header: "PIN code" },
+  { key: "stateCode", header: "State", renderCell: (row: SampleRow) => indianStateNames[row.stateCode] },
   { key: "district", header: "District", renderCell: (row: SampleRow) => row.district ?? "—" },
   { key: "courier", header: "Courier", renderCell: (row: SampleRow) => (row.courier === "manual" ? "Own rider" : "Shiprocket") },
   { key: "days", header: "Working days", renderCell: (row: SampleRow) => `${row.deliveryMinBusinessDays}–${row.deliveryMaxBusinessDays}` },
 ];
 
 /**
- * Bulk import of Telangana PIN codes: check first, then import the same file
+ * Bulk import of PIN codes: check first, then import the same file
  * in one transaction. Any row error refuses the whole file.
  */
 export function ShippingServiceabilityImport() {
@@ -96,7 +98,7 @@ export function ShippingServiceabilityImport() {
         <Text as="p">Choose a file or paste the list. The first line must be exactly:</Text>
         <Text as="p" type="code" wordBreak="break-all">{header}</Text>
         <Text as="p" color="secondary">
-          For courier, write shiprocket, or manual for your own rider. Days are working days, 1 to 15. Only Telangana PIN codes are accepted, and you deliver to them as soon as they are imported.
+          For courier, write shiprocket, or manual for your own rider. Days are working days, 1 to 15. You deliver to these PIN codes as soon as they are imported. A file holds up to 5,000 PIN codes; import a longer list in parts.
         </Text>
       </VStack>
       <FileInput label="File from a spreadsheet (CSV)" accept=".csv,text/csv" value={file} onChange={(next) => void onFile(next)} maxSize={MAX_FILE_BYTES} isOptional width="100%" />

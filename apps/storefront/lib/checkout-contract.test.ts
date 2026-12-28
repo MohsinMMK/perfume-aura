@@ -23,7 +23,7 @@ describe("authenticated UPI checkout contract", () => {
     assert.doesNotMatch(checkout, /transaction\.update\(paymentAttempts\)\.set\(\{[\s\S]*?providerOrderId/);
   });
 
-  it("gates delivery on the shared Telangana serviceability rule before payment (COM-ADR-035)", async () => {
+  it("gates delivery on the shared serviceability rule before payment (COM-ADR-042)", async () => {
     const [checkout, pinRoute] = await Promise.all([
       readFile(new URL("./checkout.ts", import.meta.url), "utf8"),
       readFile(new URL("../app/api/delivery/pin-check/route.ts", import.meta.url), "utf8"),
@@ -73,13 +73,13 @@ describe("authenticated UPI checkout contract", () => {
     assert.match(chrome, /policyLinks\.map/);
   });
 
-  it("fixes the state, takes the PIN first and holds payment until it is deliverable", async () => {
+  it("asks for a labelled state, takes the PIN first and holds payment until it is deliverable", async () => {
     const [fields, form] = await Promise.all([
       readFile(new URL("../components/address-fields.tsx", import.meta.url), "utf8"),
       readFile(new URL("../components/checkout-form.tsx", import.meta.url), "utf8"),
     ]);
-    assert.match(fields, /value=\{indianStateNames\[stateCode\]\} readOnly/);
-    assert.doesNotMatch(fields, /name="state/);
+    assert.match(fields, /name="stateCode"/);
+    assert.match(fields, /<FieldLabel htmlFor=\{`\$\{id\}-state`\}/);
     assert.ok(fields.indexOf('name="postalCode"') < fields.indexOf('name="city"'));
     assert.match(form, /disabled=\{Boolean\(blocked\) \|\| pending \|\| loading\}/);
     assert.match(form, /if \(blocked \|\| pending \|\| loading \|\| !cart\) return;/);

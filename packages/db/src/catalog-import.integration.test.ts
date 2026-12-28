@@ -204,12 +204,12 @@ describe("reviewed catalog importer", () => {
     });
   });
 
-  it("refuses a serviceability row outside Telangana", async () => {
-    await writeFile(join(templateRoot, "shipping-serviceability-review.csv"), `${headers.serviceability}\n400001,Maharashtra,Mumbai,shiprocket,2,4,true\n`);
+  it("refuses a serviceability row outside India", async () => {
+    await writeFile(join(templateRoot, "shipping-serviceability-review.csv"), `${headers.serviceability}\n400001,Nepal,Mumbai,shiprocket,2,4,true\n`);
     try {
       const invalid = await runImporter(["--dry-run"]);
       assert.notEqual(invalid.code, 0);
-      assert.match(invalid.stderr, /PIN 400001: Only Telangana PIN codes can be added/);
+      assert.match(invalid.stderr, /PIN 400001: State must be the name or code of an Indian state/);
     } finally {
       await writeTemplates();
     }

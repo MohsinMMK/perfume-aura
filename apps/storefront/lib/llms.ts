@@ -17,7 +17,7 @@ function introduction({ isCatalogOpen, isCheckoutOpen }: LlmsState): string {
   }
   return `The public website ${helps}, and shows the perfumes with their sizes and prices. ${
     isCheckoutOpen
-      ? "Customers can buy online with an account, pay by UPI, and get delivery within Telangana only."
+      ? "Customers can buy online with an account, pay by UPI, and get delivery across India, to PIN codes road couriers reach."
       : "Online checkout is not open yet."
   }`;
 }
@@ -27,7 +27,7 @@ function rules({ isCatalogOpen, isCheckoutOpen }: LlmsState): string {
     return "Do not invent prices, stock, reviews, ratings, opening hours, or an open online store. Product, payment, delivery, and policy details appear only when they are complete.";
   }
   return `Do not invent prices, stock, reviews, ratings, ${
-    isCheckoutOpen ? "opening hours, or delivery outside Telangana" : "opening hours, or an open online checkout"
+    isCheckoutOpen ? "opening hours, or delivery outside India" : "opening hours, or an open online checkout"
   }. Prices and stock change: read them on the perfume's own page.`;
 }
 

@@ -1,13 +1,15 @@
 /**
- * Bulk PIN-code import for Commerce → Settings (COM-ADR-035). Pure: parsing,
+ * Bulk PIN-code import for Commerce → Settings (COM-ADR-035, COM-ADR-042). Pure: parsing,
  * per-row validation and the India Post directory conversion. The database
  * write lives in `commerce-serviceability.ts`; the server actions that call
  * both live in `commerce.ts` and authorize first.
  */
 import { createHash } from "node:crypto";
 import {
+  indianStateNames,
   resolveDeliverableState,
   validateServiceabilityRow,
+  type IndianStateCode,
   type ServiceabilityRow,
 } from "@perfume-aura/db";
 
@@ -20,7 +22,7 @@ export const SERVICEABILITY_IMPORT_HEADERS = [
   "max_days",
 ] as const;
 
-/** Telangana has roughly a thousand PIN codes; this leaves ample headroom. */
+/** India has about 19,000 PIN codes, so its list is imported in parts. */
 export const SERVICEABILITY_IMPORT_MAX_ROWS = 5_000;
 export const SERVICEABILITY_IMPORT_MAX_CHARACTERS = 512 * 1024;
 /** Problems shown in the preview; the total is always reported. */
@@ -107,7 +109,7 @@ function fileFailure(fileError: string): ServiceabilityImportResult {
 
 /**
  * Checks a whole import file: the exact header, then every row. Refuses any
- * row outside Telangana, bad PINs, unknown couriers, bad day ranges and PINs
+ * row with an unknown state, bad PINs, unknown couriers, bad day ranges and PINs
  * listed twice. The import is all-or-nothing, so any error blocks it.
  */
 export function validateServiceabilityImport(text: string): ServiceabilityImportResult {
@@ -165,14 +167,17 @@ export type DirectoryConversionOptions = Readonly<{
 }>;
 
 export type DirectoryConversion = Readonly<{
-  csv: string;
+  /** Import files, each within the row limit. */
+  csvParts: readonly string[];
   pinCount: number;
-  /** PINs listed under Telangana and another state; left out for review. */
+  /** PINs listed under more than one state; left out for review. */
   conflictingPostalCodes: readonly string[];
   /** PINs whose offices name more than one district; the most common is kept. */
   multiDistrictPostalCodes: readonly string[];
-  /** Telangana PINs where no post office delivers; left out. */
+  /** PINs where no post office delivers; left out. */
   nonDeliveryPostalCodes: readonly string[];
+  /** State values that name no Indian state; PINs listed only under these are left out. */
+  unknownStates: readonly string[];
 }>;
 
 function headerIndex(header: readonly string[], names: readonly string[]): number {
@@ -203,8 +208,8 @@ function csvField(value: string): string {
 /**
  * Turns the India Post All India Pincode Directory CSV (data.gov.in,
  * GODL-India) into the import CSV. The directory has one row per post office,
- * so PINs repeat; they are merged. Telangana is chosen by the state column,
- * never by the `50` PIN prefix (some border PINs changed state in 2014).
+ * so PINs repeat; they are merged. The state comes from the state column,
+ * never from the PIN prefix (some border PINs changed state in 2014).
  */
 export function directoryToImportCsv(directoryText: string, options: DirectoryConversionOptions): DirectoryConversion {
   const parsed = parseCsv(directoryText);
@@ -216,7 +221,8 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
   const districtColumn = headerIndex(header, ["district", "districtname"]);
   const deliveryColumn = headerIndex(header, ["delivery", "deliverystatus"]);
 
-  const statesByPin = new Map<string, Set<string>>();
+  const statesByPin = new Map<string, Set<IndianStateCode | null>>();
+  const unknownStates = new Set<string>();
   const districtsByPin = new Map<string, Map<string, number>>();
   const deliveryPins = new Set<string>();
   for (const record of records) {
@@ -224,11 +230,14 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
     const pin = (record[pinColumn] ?? "").trim();
     const state = (record[stateColumn] ?? "").trim();
     if (!pin) continue;
-    const deliverable = resolveDeliverableState(state);
-    const states = statesByPin.get(pin) ?? new Set<string>();
-    states.add(deliverable ?? `other:${state.toLowerCase()}`);
+    const stateCode = resolveDeliverableState(state);
+    const states = statesByPin.get(pin) ?? new Set<IndianStateCode | null>();
+    states.add(stateCode);
     statesByPin.set(pin, states);
-    if (!deliverable) continue;
+    if (!stateCode) {
+      unknownStates.add(state);
+      continue;
+    }
     if (officeDelivers(record[deliveryColumn] ?? "", pin)) deliveryPins.add(pin);
     const district = titleCase(record[districtColumn] ?? "");
     if (!district) continue;
@@ -237,19 +246,17 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
     districtsByPin.set(pin, counts);
   }
 
-  const lines: string[] = [SERVICEABILITY_IMPORT_HEADERS.join(",")];
+  const lines: string[] = [];
   const conflicting: string[] = [];
   const multiDistrict: string[] = [];
   const nonDelivery: string[] = [];
-  let pinCount = 0;
   for (const pin of [...statesByPin.keys()].sort()) {
-    const states = statesByPin.get(pin) ?? new Set<string>();
-    const inTelangana = [...states].some((state) => !state.startsWith("other:"));
-    if (!inTelangana) continue;
-    if (states.size > 1) {
+    const [stateCode, otherState] = [...(statesByPin.get(pin) ?? [])];
+    if (otherState !== undefined) {
       conflicting.push(pin);
       continue;
     }
+    if (!stateCode) continue;
     if (!deliveryPins.has(pin)) {
       nonDelivery.push(pin);
       continue;
@@ -258,10 +265,11 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
       .sort(([leftName, left], [rightName, right]) => right - left || leftName.localeCompare(rightName));
     if (counts.length > 1) multiDistrict.push(pin);
     const district = counts[0]?.[0] ?? "";
-    const row = [pin, "Telangana", district, options.courier, String(options.minDays), String(options.maxDays)];
+    const state = indianStateNames[stateCode];
+    const row = [pin, state, district, options.courier, String(options.minDays), String(options.maxDays)];
     const checked = validateServiceabilityRow({
       postalCode: pin,
-      state: "Telangana",
+      state,
       district,
       courier: options.courier,
       minDays: String(options.minDays),
@@ -269,13 +277,17 @@ export function directoryToImportCsv(directoryText: string, options: DirectoryCo
     });
     if (!checked.ok) throw new Error(`PIN ${pin}: ${checked.errors.join(" ")}`);
     lines.push(row.map(csvField).join(","));
-    pinCount += 1;
+  }
+  const csvParts: string[] = [];
+  for (let start = 0; start < lines.length; start += SERVICEABILITY_IMPORT_MAX_ROWS) {
+    csvParts.push(`${[SERVICEABILITY_IMPORT_HEADERS.join(","), ...lines.slice(start, start + SERVICEABILITY_IMPORT_MAX_ROWS)].join("\n")}\n`);
   }
   return {
-    csv: `${lines.join("\n")}\n`,
-    pinCount,
+    csvParts,
+    pinCount: lines.length,
     conflictingPostalCodes: conflicting,
     multiDistrictPostalCodes: multiDistrict,
     nonDeliveryPostalCodes: nonDelivery,
+    unknownStates: [...unknownStates].sort(),
   };
 }

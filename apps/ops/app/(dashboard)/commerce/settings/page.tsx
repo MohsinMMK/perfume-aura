@@ -14,6 +14,7 @@ import {
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { indianStateNames } from "@perfume-aura/db";
 import { FormDialog } from "@/components/astryx/form-dialog";
 import { SectionCard } from "@/components/astryx/section-card";
 import { StatusText } from "@/components/astryx/status-text";
@@ -43,19 +44,20 @@ const TABS = [
 ] as const;
 
 const NEW_PIN: ShippingServiceabilityValue = {
-  postalCode: "", stateCode: "TS", district: null, courier: "shiprocket",
+  postalCode: "", stateCode: null, district: null, courier: "shiprocket",
   deliveryMinBusinessDays: 2, deliveryMaxBusinessDays: 5, active: true, expectedUpdatedAt: "missing",
 };
 
 type PinRow = Awaited<ReturnType<typeof listShippingServiceability>>["rows"][number];
 
 const courierName = (courier: string | null) => (courier === "manual" ? "Own rider" : courier === "shiprocket" ? "Shiprocket" : "Not chosen");
+const stateName = (row: PinRow) => (row.stateCode ? indianStateNames[row.stateCode] : "Not chosen");
 const daysText = (row: PinRow) => (row.deliveryMinBusinessDays === row.deliveryMaxBusinessDays
   ? `${row.deliveryMinBusinessDays}`
   : `${row.deliveryMinBusinessDays} to ${row.deliveryMaxBusinessDays}`);
 
 function DeliversText({ row }: Readonly<{ row: PinRow }>) {
-  const delivers = row.active && row.stateCode === "TS";
+  const delivers = row.active && row.stateCode !== null;
   return <StatusText label={delivers ? "Delivers" : "No delivery"} tone={delivers ? "success" : "neutral"} />;
 }
 
@@ -86,6 +88,7 @@ function PinRows({ rows }: Readonly<{ rows: readonly PinRow[] }>) {
           <TableHeader>
             <TableRow isHeaderRow>
               <TableHeaderCell>PIN code</TableHeaderCell>
+              <TableHeaderCell>State</TableHeaderCell>
               <TableHeaderCell>District</TableHeaderCell>
               <TableHeaderCell>Courier</TableHeaderCell>
               <TableHeaderCell className="text-right">Working days</TableHeaderCell>
@@ -97,6 +100,7 @@ function PinRows({ rows }: Readonly<{ rows: readonly PinRow[] }>) {
             {rows.map((row) => (
               <TableRow key={row.postalCode}>
                 <TableCell className="font-medium tabular-nums">{row.postalCode}</TableCell>
+                <TableCell>{stateName(row)}</TableCell>
                 <TableCell>{row.district ?? "Not written"}</TableCell>
                 <TableCell>{courierName(row.courier)}</TableCell>
                 <TableCell className="text-right tabular-nums">{daysText(row)}</TableCell>
@@ -117,6 +121,7 @@ function PinRows({ rows }: Readonly<{ rows: readonly PinRow[] }>) {
               description={(
                 <VStack gap={0.5}>
                   <DeliversText row={row} />
+                  <Text type="supporting">{stateName(row)}</Text>
                   <Text type="supporting">{courierName(row.courier)}, {daysText(row)} working days</Text>
                 </VStack>
               )}
@@ -141,7 +146,7 @@ async function DeliveryAreas({ pin, page }: Readonly<{ pin: string | undefined; 
       <ShippingServiceabilitySearch prefix={prefix} />
       <SectionCard
         title="PIN codes"
-        description={`You deliver to ${formatQty(summary.deliverable)} of ${formatQty(summary.total)} saved PIN codes. Only Telangana is possible.`}
+        description={`You deliver to ${formatQty(summary.deliverable)} of ${formatQty(summary.total)} saved PIN codes.`}
         actions={(
           <>
             <FormDialog label="Import a list" title="Import PIN codes" width={720}><ShippingServiceabilityImport /></FormDialog>

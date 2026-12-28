@@ -179,7 +179,7 @@ export default async function HomePage() {
             Perfume Aura is a fragrance store in Kondapur, Hyderabad. Explore the Inspired Series and Signature Series, then compare the mood, notes, and intensity that suit you.
             {" "}<Link href="/fragrance-guide" className="underline underline-offset-4 hover:text-[var(--aura-ivory)]">Browse scents by family, weather and time of day</Link>
             {" "}or <Link href="/about" className="underline underline-offset-4 hover:text-[var(--aura-ivory)]">find the Kondapur store</Link>.
-            {commercePolicy ? " Pay by UPI online. We currently deliver within Telangana only." : " Contact us on WhatsApp to confirm product details; online checkout is not available."}
+            {commercePolicy ? " Pay by UPI online. We deliver across India." : " Contact us on WhatsApp to confirm product details; online checkout is not available."}
           </p>
           <div className="aura-product-grid aura-home-product-grid grid gap-[var(--aura-gap)] lg:gap-[var(--aura-gap-lg)]">
             {featuredProducts.map((product, index) => (

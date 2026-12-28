@@ -39,7 +39,7 @@ export async function saveCommerceSettings(
     if (input.checkoutEnabled) {
       const ready = await readCheckoutReadiness(transaction);
       if (ready.perfumes < 1 || ready.pinCodes < 1) {
-        throw new CommerceRefusal("Checkout needs one published perfume in stock and one Telangana PIN code you deliver to.", ["checkoutEnabled"]);
+        throw new CommerceRefusal("Checkout needs one published perfume in stock and one PIN code you deliver to.", ["checkoutEnabled"]);
       }
     }
     const [updated] = await transaction

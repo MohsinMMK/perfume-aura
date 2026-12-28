@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
+import { ZodError } from "zod";
 import {
   db,
   eq,
@@ -77,7 +78,7 @@ describe("customer address book", () => {
     const userId = await customer();
     const first = await createCustomerAddress(userId, address);
     const second = await createCustomerAddress(userId, { ...address, addressLine1: "Office 2, Tech Park", stateCode: "KA" });
-    assert.deepEqual([first.isDefault, second.isDefault, second.stateCode], [true, false, "TS"]);
+    assert.deepEqual([first.isDefault, second.isDefault, second.stateCode], [true, false, "KA"]);
 
     assert.equal((await updateCustomerAddress(userId, second.id, { ...address, isDefault: true }))?.isDefault, true);
     const moved = await listCustomerAddresses(userId);
@@ -125,14 +126,19 @@ describe("customer address book", () => {
     assert.equal(saved[0]?.isDefault, true);
   });
 
-  it("keeps an out-of-state address's state until its PIN changes", async () => {
+  it("asks for the state while the PIN list is closed, and keeps the saved one when none is sent", async () => {
     const userId = await customer();
     const [row] = await db.insert(storefrontCustomerAddresses)
       .values({ ...address, userId, stateCode: "KA", postalCode: "560001", isDefault: true })
       .returning({ id: storefrontCustomerAddresses.id });
     assert.ok(row);
-    const samePin = await updateCustomerAddress(userId, row.id, { ...address, postalCode: "560001", phone: "9876543212" });
+    const unnamed = { ...address, stateCode: undefined };
+    const samePin = await updateCustomerAddress(userId, row.id, { ...unnamed, postalCode: "560001", phone: "9876543212" });
     assert.deepEqual([samePin?.stateCode, samePin?.phone], ["KA", "+919876543212"]);
+    const missing = (error: unknown) => error instanceof ZodError
+      && error.issues[0]?.path[0] === "stateCode" && error.issues[0].message === "Choose the state";
+    await assert.rejects(updateCustomerAddress(userId, row.id, unnamed), missing);
+    await assert.rejects(createCustomerAddress(userId, unnamed), missing);
     assert.equal((await updateCustomerAddress(userId, row.id, address))?.stateCode, "TS");
   });
 });
@@ -159,11 +165,15 @@ describe("customer address PIN check", () => {
 
   it("refuses a new PIN outside the delivery area but still edits an address that has one", async () => {
     const userId = await customer();
-    const outside = { name: "ZodError", message: /Use a PIN code in our delivery area/ };
+    const outside = { name: "ZodError", message: /We do not deliver to 400001 yet/ };
     await assert.rejects(createCustomerAddress(userId, { ...address, postalCode: "400001" }), outside);
-    const saved = await createCustomerAddress(userId, { ...address, postalCode: servedPin });
+    // The PIN list names the state, whatever the browser sent, and corrects a wrong saved one.
+    const saved = await createCustomerAddress(userId, { ...address, postalCode: servedPin, stateCode: "KA" });
+    assert.equal(saved.stateCode, "TS");
+    await db.update(storefrontCustomerAddresses).set({ stateCode: "KA" }).where(eq(storefrontCustomerAddresses.id, saved.id));
+    assert.equal((await updateCustomerAddress(userId, saved.id, { ...address, postalCode: servedPin, stateCode: "KA" }))?.stateCode, "TS");
     await assert.rejects(updateCustomerAddress(userId, saved.id, { ...address, postalCode: "400001" }), outside);
-    assert.deepEqual(await getCustomerAddress(userId, saved.id), saved);
+    assert.equal((await getCustomerAddress(userId, saved.id))?.postalCode, servedPin);
 
     await db.update(shippingServiceability).set({ active: false }).where(eq(shippingServiceability.postalCode, servedPin));
     const edited = await updateCustomerAddress(userId, saved.id, { ...address, postalCode: servedPin, city: "Narayanpet" });

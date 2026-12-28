@@ -36,10 +36,12 @@ describe("policy content", () => {
     }
   });
 
-  it("states Telangana-only delivery and never India-wide", () => {
-    for (const document of documents) assert.doesNotMatch(text(document), /India-wide|across India/iu, document.title);
-    assert.match(text(termsDocument(operator)), /only to PIN codes in Telangana/u);
-    assert.match(text(shippingDocument(operator)), /only to PIN codes in Telangana/u);
+  it("states delivery within India by PIN code, with no Telangana limit left", () => {
+    for (const document of documents) assert.doesNotMatch(text(document), /(?:within|outside|only to PIN codes in) Telangana/iu, document.title);
+    for (const document of [termsDocument(operator), shippingDocument(operator)]) {
+      assert.match(text(document), /We deliver within India, to the PIN codes our road couriers reach\./u);
+      assert.match(text(document), /We do not deliver outside India\./u);
+    }
   });
 
   it("uses the locked shipping, return and payment values", () => {

@@ -1,27 +1,28 @@
 /**
  * Convert the India Post All India Pincode Directory CSV into the Ops
- * "Import Telangana PIN codes" CSV. Reads a local file only: it never touches
+ * "Import PIN codes" CSVs. Reads a local file only: it never touches
  * a database, and the directory itself is not committed to the repository.
  *
  * Source: data.gov.in, "All India Pincode Directory" (India Post), published
  * under the Government Open Data License – India (GODL-India).
  *
  * Usage:
- *   pnpm --filter @perfume-aura/ops pincodes:telangana -- <directory.csv> \
- *     --courier shiprocket --min-days 2 --max-days 5 [--out telangana.csv]
+ *   pnpm --filter @perfume-aura/ops pincodes -- <directory.csv> \
+ *     --courier shiprocket --min-days 2 --max-days 5 --out pins.csv
  *
- * Rows are chosen by the state column (Telangana), not by the PIN prefix.
+ * Writes pins-1.csv, pins-2.csv and so on, each small enough for one import.
+ * The state comes from the state column, not from the PIN prefix.
  * Review the output (couriers and day ranges per PIN) before importing it.
  */
 
 import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { parse, resolve } from "node:path";
 import { directoryToImportCsv } from "../lib/serviceability-import";
 
-type Options = { input: string; courier: string; minDays: number; maxDays: number; out: string | null };
+type Options = { input: string; courier: string; minDays: number; maxDays: number; out: string };
 
 function usage(message: string): never {
-  process.stderr.write(`${message}\nUsage: telangana-pincodes-from-directory <directory.csv> --courier shiprocket|manual --min-days N --max-days N [--out file.csv]\n`);
+  process.stderr.write(`${message}\nUsage: pincodes-from-directory <directory.csv> --courier shiprocket|manual --min-days N --max-days N --out file.csv\n`);
   process.exit(2);
 }
 
@@ -52,6 +53,7 @@ function readOptions(argv: readonly string[]): Options {
   }
   if (input === null) usage("Give the directory CSV path.");
   if (minDays === null || maxDays === null) usage("Give --min-days and --max-days.");
+  if (out === null) usage("Give --out.");
   return { input, courier, minDays, maxDays, out };
 }
 
@@ -59,14 +61,16 @@ async function main() {
   const options = readOptions(process.argv.slice(2));
   const directory = await readFile(resolve(options.input), "utf8");
   const result = directoryToImportCsv(directory, options);
-  if (options.out) {
-    await writeFile(resolve(options.out), result.csv, "utf8");
-  } else {
-    process.stdout.write(result.csv);
+  const { dir, name, ext } = parse(resolve(options.out));
+  for (const [index, csv] of result.csvParts.entries()) {
+    await writeFile(resolve(dir, `${name}-${index + 1}${ext}`), csv, "utf8");
   }
-  process.stderr.write(`Telangana PIN codes written: ${result.pinCount}\n`);
+  process.stderr.write(`PIN codes written: ${result.pinCount}, in ${result.csvParts.length} files\n`);
+  if (result.unknownStates.length > 0) {
+    process.stderr.write(`Left out, not an Indian state: ${result.unknownStates.map((state) => `"${state}"`).join(", ")}\n`);
+  }
   if (result.conflictingPostalCodes.length > 0) {
-    process.stderr.write(`Left out, listed under Telangana and another state (review by hand): ${result.conflictingPostalCodes.join(", ")}\n`);
+    process.stderr.write(`Left out, listed under more than one state (review by hand): ${result.conflictingPostalCodes.join(", ")}\n`);
   }
   if (result.nonDeliveryPostalCodes.length > 0) {
     process.stderr.write(`Left out, no post office there delivers: ${result.nonDeliveryPostalCodes.join(", ")}\n`);

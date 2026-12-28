@@ -22,7 +22,7 @@ export function CartDelivery({ cart }: Readonly<{
         />
       </div>
       <p className={muted}>
-        {isFree ? "We deliver within Telangana." : `Delivery is ${deliveryFeeText}, within Telangana.`}
+        {isFree ? "We deliver across India." : `Delivery is ${deliveryFeeText}, across India.`}
       </p>
     </div>
   );

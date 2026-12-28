@@ -2,18 +2,18 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@perfume-aura/ui/components/button";
-import { FieldLegend, FieldSet } from "@perfume-aura/ui/components/field";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@perfume-aura/ui/components/field";
 import { Label } from "@perfume-aura/ui/components/label";
 import { NativeRadio } from "@perfume-aura/ui/components/native-choice";
+import { NativeSelect, NativeSelectOption } from "@perfume-aura/ui/components/native-select";
+import { indianStateOptions } from "@perfume-aura/db/indian-states";
 import {
   addressTypeLabels,
   addressTypes,
-  indianStateNames,
-  newAddressStateCode,
   type DeliveryAddress,
 } from "@/lib/delivery-address";
 import { isPinCode, pinCheckMessage, readPinCheck, type PinCheckResult } from "@/lib/pin-check-result";
-import { FormField } from "./form-field";
+import { fieldLabelClass, FormField } from "./form-field";
 
 export type AddressFieldError = Readonly<{ field: string; message: string }>;
 
@@ -39,34 +39,38 @@ const recipientFields: readonly TextField[] = [
 ];
 const fieldNames = [...lineFields, ...recipientFields].map((field) => field.name);
 
-/** The posted address. The state is not sent: the server sets it. */
+/** The posted address. The PIN list overrules the state where it knows the PIN. */
 export function readAddressForm(form: HTMLFormElement): Record<string, FormDataEntryValue | null> {
   const data = new FormData(form);
   return Object.fromEntries(
-    ["postalCode", "city", "addressType", ...fieldNames].map((name) => [name, data.get(name)]),
+    ["postalCode", "city", "stateCode", "addressType", ...fieldNames].map((name) => [name, data.get(name)]),
   );
 }
 
 export type AddressEntry = Readonly<{
   postalCode: string;
   city: string;
+  /** Empty until the PIN or the customer names it. */
+  stateCode: string;
   checking: boolean;
   result: PinCheckResult | null;
   changePostalCode: (value: string) => void;
   changeCity: (value: string) => void;
+  changeState: (value: string) => void;
   checkAgain: () => void;
 }>;
 
 /**
- * The PIN, the city it fills in and the delivery answer. A sixth digit starts
- * the lookup; a newer PIN cancels an older one. The district replaces the city
- * only while the customer has not typed one of their own.
+ * The PIN, the city and state it fills in and the delivery answer. A sixth
+ * digit starts the lookup; a newer PIN cancels an older one. The district
+ * replaces the city only while the customer has not typed one of their own.
  */
 export function useAddressEntry(
-  initial?: Pick<DeliveryAddress, "postalCode" | "city">,
+  initial?: Pick<DeliveryAddress, "postalCode" | "city" | "stateCode">,
 ): AddressEntry {
   const [postalCode, setPostalCode] = useState(initial?.postalCode ?? "");
   const [place, setPlace] = useState({ city: initial?.city ?? "", filled: initial?.city ?? "" });
+  const [state, setState] = useState({ code: initial?.stateCode ?? "", filled: initial?.stateCode ?? "" });
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<PinCheckResult | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -92,6 +96,9 @@ export function useAddressEntry(
     if (controller.signal.aborted) return;
     setChecking(false);
     setResult(answer);
+    if (answer.kind === "deliverable" && answer.stateCode) {
+      setState({ code: answer.stateCode, filled: answer.stateCode });
+    }
     // A PIN outside the area clears the district the last PIN filled in.
     const place = answer.kind === "deliverable" ? answer.district : answer.kind === "outside" ? "" : null;
     if (place !== null) {
@@ -104,6 +111,7 @@ export function useAddressEntry(
   return {
     postalCode,
     city: place.city,
+    stateCode: state.code,
     checking,
     result,
     changePostalCode(value) {
@@ -111,6 +119,8 @@ export function useAddressEntry(
       if (next === postalCode) return;
       request.current?.abort();
       setPostalCode(next);
+      // The last PIN's state may be wrong for this one; the customer's own choice stays.
+      setState((current) => current.code === current.filled ? { code: "", filled: "" } : current);
       setResult(null);
       setChecking(false);
       if (isPinCode(next)) void check(next);
@@ -118,6 +128,9 @@ export function useAddressEntry(
     },
     changeCity(city) {
       setPlace((current) => ({ ...current, city }));
+    },
+    changeState(code) {
+      setState((current) => ({ ...current, code }));
     },
     checkAgain() {
       if (isPinCode(postalCode)) void check(postalCode);
@@ -145,12 +158,13 @@ export function AddressFields({
   }, [error]);
 
   const { result } = entry;
-  const stateCode = initial && initial.postalCode === entry.postalCode
-    ? initial.stateCode
-    : newAddressStateCode;
+  const errorFor = (name: string) => error?.field === name ? error.message : null;
+  // Once the PIN names its state there is nothing else to choose.
+  const pinState = result?.kind === "deliverable" ? result.stateCode : null;
+  const stateOptions = pinState ? indianStateOptions.filter((option) => option.value === pinState) : indianStateOptions;
+  const stateError = errorFor("stateCode");
   const pinStatusId = `${id}-pin-status`;
 
-  const errorFor = (name: string) => error?.field === name ? error.message : null;
   function textField({ name, label, autoComplete, type, min, max, wide }: TextField) {
     return (
       <FormField
@@ -194,7 +208,7 @@ export function AddressFields({
             ? "Checking delivery…"
             : result
               ? pinCheckMessage(result)
-              : "We deliver within Telangana. Your PIN fills in the district."}
+              : "We deliver across India, by road."}
         </p>
         {result?.kind === "error" ? (
           <Button type="button" variant="outline" onClick={entry.checkAgain} className="mt-2 px-4">Check again</Button>
@@ -213,7 +227,27 @@ export function AddressFields({
         disabled={disabled}
         error={errorFor("city")}
       />
-      <FormField id={`${id}-state`} label="State" value={indianStateNames[stateCode]} readOnly disabled={disabled} inputClassName="text-muted-foreground" />
+      <Field className="gap-2" data-invalid={Boolean(stateError) || undefined}>
+        <div className="relative">
+          <FieldLabel htmlFor={`${id}-state`} className={fieldLabelClass}>State or union territory</FieldLabel>
+          <NativeSelect
+            id={`${id}-state`}
+            name="stateCode"
+            autoComplete="address-level1"
+            required
+            value={entry.stateCode}
+            onChange={(event) => entry.changeState(event.currentTarget.value)}
+            disabled={disabled}
+            aria-invalid={Boolean(stateError) || undefined}
+            aria-describedby={stateError ? `${id}-state-error` : undefined}
+            className="w-full [&>select]:pb-1.5 [&>select]:pt-6"
+          >
+            {pinState ? null : <NativeSelectOption value="">Choose</NativeSelectOption>}
+            {stateOptions.map(({ value, label }) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
+          </NativeSelect>
+        </div>
+        {stateError ? <FieldError id={`${id}-state-error`}>{stateError}</FieldError> : null}
+      </Field>
       {lineFields.map(textField)}
       {recipientFields.map(textField)}
       <FieldSet className="gap-0 sm:col-span-2" disabled={disabled}>

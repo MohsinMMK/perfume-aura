@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { indianStateCodes } from "@perfume-aura/db";
-import { addressLines, indianStateNames } from "./delivery-address";
+import { addressLines } from "./delivery-address";
 import { deliveryAddressInputSchema, savedAddressInputSchema } from "./delivery-address-input";
 
 const typed = {
@@ -31,9 +30,14 @@ describe("delivery address input", () => {
     assert.equal(savedAddressInputSchema.parse(typed).isDefault, false);
   });
 
-  it("ignores a posted state, owner or id", () => {
+  it("reads the state the customer chose and ignores a posted owner or id", () => {
     const parsed = deliveryAddressInputSchema.parse({ ...typed, stateCode: "KA", state: "Karnataka", userId: "x", id: "y" });
-    for (const key of ["stateCode", "state", "userId", "id"]) assert.equal(key in parsed, false, key);
+    assert.equal(parsed.stateCode, "KA");
+    for (const key of ["state", "userId", "id"]) assert.equal(key in parsed, false, key);
+    for (const stateCode of [undefined, null, ""]) {
+      assert.equal(deliveryAddressInputSchema.parse({ ...typed, stateCode }).stateCode, undefined);
+    }
+    assert.deepEqual(issue({ ...typed, stateCode: "XX" }), ["stateCode", "Choose the state"]);
   });
 
   it("names the field and the fix for each problem", () => {
@@ -47,8 +51,7 @@ describe("delivery address input", () => {
     assert.deepEqual(issue(null), ["", "Check the address details"]);
   });
 
-  it("names every stored state code and prints the address in order", () => {
-    assert.deepEqual(Object.keys(indianStateNames).sort(), [...indianStateCodes].sort());
+  it("prints the address in order", () => {
     assert.deepEqual(addressLines({
       ...deliveryAddressInputSchema.parse({ ...typed, landmark: "Opposite the park" }), stateCode: "TS",
     }), ["Flat 4, Rose Residency", "Kondapur", "Landmark: Opposite the park", "Hyderabad, Telangana 500084"]);

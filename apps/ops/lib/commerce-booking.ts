@@ -18,6 +18,7 @@ import {
   eq,
   gt,
   inArray,
+  indianStateNames,
   opsAuditEvents,
   shipmentEvents,
   shipments,
@@ -158,8 +159,8 @@ async function readBookableOrder(reader: Reader, orderId: string) {
     courier: shippingServiceability.courier,
     stateCode: shippingServiceability.stateCode,
   }).from(shippingServiceability).where(eq(shippingServiceability.postalCode, pin)).limit(1);
-  if (area?.courier !== "shiprocket" || area.stateCode !== "TS") {
-    throw new CommerceRefusal(`PIN ${pin} is not set to Shiprocket in Telangana. Check it in Delivery areas, or use our own rider.`);
+  if (area?.courier !== "shiprocket" || !area.stateCode) {
+    throw new CommerceRefusal(`PIN ${pin} is not set to Shiprocket. Check it in Delivery areas, or use our own rider.`);
   }
   return {
     ...order,
@@ -170,7 +171,7 @@ async function readBookableOrder(reader: Reader, orderId: string) {
       address: addressLine1,
       addressLine2: [address.addressLine2, address.landmark ? `Landmark: ${address.landmark}` : null].filter(Boolean).join(", "),
       city: city.slice(0, 30),
-      state: "Telangana",
+      state: indianStateNames[area.stateCode],
       pin,
     },
   };

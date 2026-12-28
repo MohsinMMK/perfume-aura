@@ -1041,10 +1041,10 @@ async function verifyCommerceFoundation() {
   const decisionIds = decisionRows.map(([id]) => id);
   assert.deepEqual(
     decisionIds,
-    Array.from({ length: 41 }, (_, index) =>
+    Array.from({ length: 42 }, (_, index) =>
       `COM-ADR-${String(index + 1).padStart(3, "0")}`,
     ),
-    "commerce decision IDs must be unique and sequential through COM-ADR-041",
+    "commerce decision IDs must be unique and sequential through COM-ADR-042",
   );
   for (const [id, date, status, decision, reason] of decisionRows) {
     assertCalendarDate(date, `${id} decision date`);
@@ -1097,6 +1097,7 @@ async function verifyCommerceFoundation() {
     ["COM-ADR-039", "Accepted"],
     ["COM-ADR-040", "Accepted"],
     ["COM-ADR-041", "Accepted"],
+    ["COM-ADR-042", "Accepted"],
   ]) {
     assert.equal(
       decisionStatuses.get(id),
@@ -1188,6 +1189,10 @@ async function verifyCommerceFoundation() {
     [
       "COM-ADR-041",
       "Open customer accounts with Google or an emailed code only. A password can be added later in Settings.",
+    ],
+    [
+      "COM-ADR-042",
+      "Deliver to every Indian state and union territory, by road, to each PIN code that is active in Ops with a courier. The PIN list decides an address's state; the customer chooses it only while the PIN list is closed.",
     ],
   ]);
   for (const [id, , , decision] of decisionRows) {

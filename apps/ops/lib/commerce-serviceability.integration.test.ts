@@ -110,12 +110,12 @@ describe("Ops delivery serviceability", { concurrency: false }, () => {
     assert.ok(audits.every((audit) => audit.targetId === singlePin));
   });
 
-  it("refuses a PIN outside Telangana or with a bad day range, with field errors", async () => {
+  it("refuses a PIN without an Indian state or with a bad day range, with field errors", async () => {
     await assert.rejects(
-      service.applyServiceabilityUpdate(form({ postalCode: "400001", stateCode: "MH" }), actorUserId),
+      service.applyServiceabilityUpdate(form({ postalCode: "400001", stateCode: "" }), actorUserId),
       (error: unknown) => {
         assert.ok(error instanceof service.ServiceabilityUpdateError);
-        assert.match(error.fieldErrors?.stateCode?.[0] ?? "", /Only Telangana/);
+        assert.match(error.fieldErrors?.stateCode?.[0] ?? "", /State must be/);
         return true;
       },
     );

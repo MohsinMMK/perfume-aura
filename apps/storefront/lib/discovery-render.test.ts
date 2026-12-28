@@ -25,7 +25,8 @@ it("renders every structured FAQ answer as readable HTML without JavaScript", as
 it("drops every closed-store answer once checkout is open", () => {
   const open = createFaqItems(true).map((item) => `${item.question} ${item.answer}`).join("\n");
   assert.doesNotMatch(open, /not available|not yet|planned|will be/iu);
-  assert.match(open, /within Telangana/u);
+  assert.match(open, /across India/u);
+  assert.doesNotMatch(open, /within Telangana/u);
   assert.equal(createFaqItems(true).length, createFaqItems(false).length);
 });
 

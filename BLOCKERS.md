@@ -70,7 +70,9 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
    repeated the questions. Their team may phone the owners' contact within 24
    to 48 hours; a phone answer is not enough. No reply on 2026-12-26: the ticket
    says "Work in progress" and its due date, 25 December, has passed. We sent a
-   reminder in the same email thread that day.
+   reminder in the same email thread that day. We asked only about Telangana:
+   ask the same about all of India, and which PINs road couriers cannot reach
+   (islands and remote places).
    Shiprocket's public list bans flammable liquids "classified as Dangerous
    Goods for transport by Air", while its blog says perfume goes by surface, so
    do not ship perfume with them before the written answer. Keep the contact details out of
@@ -78,9 +80,12 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
    (§3). **Without it, the shop's own rider can deliver** (COM-ADR-035; Ops
    takes "Own rider" today). The owner chooses the PINs a rider can reach, and
    the shipping page, which names Shiprocket, needs new wording first.
-3. **Telangana PIN list:** 671 PINs are ready for the owner's review, not
-   loaded (user's file `telangana-pins-for-review.csv`, from the 2026-01-07
-   India Post directory). Once Shiprocket confirms the route (step 2), replace
+3. **PIN list for India (not built):** the website and Ops accept any Indian PIN
+   (COM-ADR-042), but none is loaded. Build it with the converter in
+   [Operations](docs/OPERATIONS.md) and drop PINs Shiprocket cannot reach by
+   road. A Telangana start is ready: 671 PINs for the owner's review, not loaded
+   (user's file `telangana-pins-for-review.csv`, from the 2026-01-07 India Post
+   directory). Once Shiprocket confirms the route (step 2), replace
    the placeholder 1–15 days (stay inside it: the shipping page promises 1 to
    15 business days), approve the list and import it in Ops → Website
    settings. Until then checkout delivers nowhere. When rebuilding it: 17 PINs
@@ -121,6 +126,11 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
    before the first online sale. Also confirm that the shop's and the website's
    sales together stay below the GST limit (₹20 lakh a year in Telangana), and
    that selling without a GST number is right for this business.
+7. **CA, in writing: selling to other states without a GST number.** The owner
+   told us on 2026-12-28 to go ahead with all-India delivery; no written answer
+   is on file. As far as we know, a sale of goods to another state needs GST from the
+   first sale. Get the answer before checkout opens; until then import
+   Telangana PINs only.
 
 ## 2. Provider status (Cashfree and Shiprocket read 2026-12-26)
 
@@ -129,7 +139,7 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, brand name and logo empty; API user not made when last read (2026-12-21); ticket 10236495 unanswered |
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started: PAN, name and date of birth are empty, and the later sections and the bank account stay locked until PAN is verified |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
-| Google Merchant Center (set 2026-12-28) | Account 5754077880 under the business Google account, 5 of 6 setup tasks done: website `perfumeaura.com` verified and claimed, India added, delivery ₹99 and free from ₹2,000 in 1 to 15 working days, 7-day unopened returns (Google may review these for up to 10 days) | Only products are left. They need the published catalog and open checkout (§5), a product feed (not built), and a legal answer on the 79 Inspired names under Google's counterfeit and trademark rules. Its delivery covers all of India while the website says Telangana only: make them match before any product is sent. Do not use account 5945040729, which sits under another Google login |
+| Google Merchant Center (set 2026-12-28) | Account 5754077880 under the business Google account, 5 of 6 setup tasks done: website `perfumeaura.com` verified and claimed, India added, delivery ₹99 and free from ₹2,000 in 1 to 15 working days, 7-day unopened returns (Google may review these for up to 10 days) | Only products are left. They need the published catalog and open checkout (§5), a product feed (not built), and a legal answer on the 79 Inspired names under Google's counterfeit and trademark rules. Its delivery covers all of India, as the website now says. Do not use account 5945040729, which sits under another Google login |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
 | Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | One test from each app and a real password email reached the business Gmail inbox on 2026-12-24. The sign-in code email is next (§5), order emails with the first order. Account emails stop at 40 a day (20 per visitor) so order emails always fit; move to a paid plan before either is near |
 
@@ -160,12 +170,6 @@ Owner decisions that block code:
   2026-12-23 that the CA's part is done. Ops → Website settings still needs "No
   tax is charged", the approval, and who confirmed it and when. Do not choose
   "Prices already include tax" to get past it.
-- **Deliver to all of India (owner, 2026-12-28), not built.** The website, checkout
-  and policies still serve Telangana only, because there is no GST registration
-  (COM-ADR-035). First the CA must confirm in writing that the shop may sell to
-  other states without GST, or it registers. Then add a new decision row in
-  Commerce, widen the area in code, load the PIN list for India and reword the
-  shipping page.
 - **Save the delivery fee in Ops:** ₹99, free from ₹2,000 (COM-ADR-038), in
   Website settings. Checkout refuses to open with other amounts.
 - **New perfumes and lower prices:** on 2026-11-26 the owners asked for newly
@@ -235,7 +239,7 @@ Prove or fix as each part opens:
 - **Automated database release:** install it on the VPS and set
   `VPS_DATABASE_AUTO_RELEASE_ENABLED`. Until then every migration is applied
   by hand.
-- **Legal:** India counsel and a CA must review the Telangana-only, no-GST
+- **Legal:** India counsel and a CA must review the all-India, no-GST
   policies. The 2026-08-20 counsel packet predates COM-ADR-035 (it still says
   Delhivery, India Post and 3–7 days). DPDP Rules phase in around May 2027.
 - **Catalog:** facts, media and stock; review scent tags (44 scents have no

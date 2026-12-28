@@ -469,8 +469,8 @@ Perfume Aura adapts the structure, not the platform:
     payment. The delivery address is a saved-address picker or a new address,
     PIN first. Payment stays blocked, with the reason, until the PIN is served.
 - **PIN and address:** the PIN fills district and state from
-  `shipping_serviceability` (`0022`), and the state stays fixed to Telangana
-  (COM-ADR-035).
+  `shipping_serviceability` (`0022`); the state is a labelled list the customer
+  uses only when the PIN cannot name it (COM-ADR-042).
 - **Cart sheet and page:** show "Delivery: calculated at checkout from your
   PIN" above the total, because the charge and estimate appear at checkout.
 - **Account:** Overview (latest orders, default address, details), Orders,

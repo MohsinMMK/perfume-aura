@@ -1,6 +1,6 @@
 /**
  * The serviceability rule checkout and the public PIN check share
- * (COM-ADR-035), against a guarded disposable loopback PostgreSQL database.
+ * (COM-ADR-035, COM-ADR-042), against a guarded disposable loopback PostgreSQL database.
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -27,7 +27,6 @@ describe("delivery serviceability lookup", { concurrency: false }, () => {
       { postalCode: pins.inactive, stateCode: "TS", courier: "manual", deliveryMinBusinessDays: 1, deliveryMaxBusinessDays: 1, active: false },
       // A row carried over from before 0022: no courier or state, so it stays inactive.
       { postalCode: pins.legacy, deliveryMinBusinessDays: 3, deliveryMaxBusinessDays: 7, active: false },
-      // Saved for another state (the database admits every state code); not deliverable.
       { postalCode: pins.otherState, stateCode: "AP", courier: "shiprocket", deliveryMinBusinessDays: 3, deliveryMaxBusinessDays: 5, active: true },
     ]);
   });
@@ -37,7 +36,8 @@ describe("delivery serviceability lookup", { concurrency: false }, () => {
     await pool.end();
   });
 
-  it("serves an active Telangana PIN with its own day range and courier", async () => {
+  it("serves an active PIN in any state with its own day range and courier", async () => {
+    assert.equal((await findServiceablePin(db, pins.otherState))?.stateCode, "AP");
     assert.deepEqual(await findServiceablePin(db, pins.active), {
       stateCode: "TS",
       district: "Hanumakonda",
@@ -47,8 +47,8 @@ describe("delivery serviceability lookup", { concurrency: false }, () => {
     });
   });
 
-  it("gives the same no for inactive, legacy, other-state, unknown and malformed PINs", async () => {
-    for (const postalCode of [pins.inactive, pins.legacy, pins.otherState, pins.unknown, "012345", "50690"]) {
+  it("gives the same no for inactive, legacy, unknown and malformed PINs", async () => {
+    for (const postalCode of [pins.inactive, pins.legacy, pins.unknown, "012345", "50690"]) {
       const pin = await findServiceablePin(db, postalCode);
       assert.equal(pin, null, postalCode);
       assert.deepEqual(pinCheckResponse(pin), { deliverable: false, minDays: null, maxDays: null });

@@ -30,7 +30,7 @@ describe("llms.txt", () => {
     assert.match(catalog, /or an open online checkout\./);
     assert.doesNotMatch(catalog, /pay by UPI|catalog and checkout are not open/);
     const checkout = createLlmsText(origin, { isCatalogOpen: true, isCheckoutOpen: true });
-    assert.match(checkout, /buy online with an account, pay by UPI, and get delivery within Telangana only\./);
+    assert.match(checkout, /buy online with an account, pay by UPI, and get delivery across India, to PIN codes road couriers reach\./);
     assert.doesNotMatch(checkout, /not open yet|open online checkout/);
   });
 });

@@ -3,7 +3,7 @@ import {
   db,
   desc,
   eq,
-  resolveDeliverableState,
+  resolveIndianState,
   sql,
   storefrontCustomerAddresses,
   storefrontCustomerAddressLimit,
@@ -11,12 +11,7 @@ import {
   type IndianStateCode,
 } from "@perfume-aura/db";
 import { ZodError } from "zod";
-import {
-  indianStateNames,
-  newAddressStateCode,
-  type DeliveryAddress,
-  type SavedAddress,
-} from "./delivery-address";
+import type { DeliveryAddress, SavedAddress } from "./delivery-address";
 import { deliveryAddressInputSchema, savedAddressInputSchema } from "./delivery-address-input";
 import { findServiceablePin, isPinCheckAvailable } from "./delivery-serviceability";
 
@@ -101,18 +96,6 @@ async function insertAddress(
   return toSavedAddress(created);
 }
 
-const stateCodesByName = new Map(
-  Object.entries(indianStateNames).flatMap(([code, name]) => [
-    [name.toLowerCase(), code as IndianStateCode],
-    [code.toLowerCase(), code as IndianStateCode],
-  ]),
-);
-
-function profileStateCode(state: string): IndianStateCode | null {
-  return resolveDeliverableState(state) ??
-    stateCodesByName.get(state.trim().toLowerCase().replace(/\s+/g, " ")) ?? null;
-}
-
 /**
  * Moves the single delivery profile the storefront used to write into the
  * address book, then deletes it. Migration 0021 copied the profiles once; a
@@ -133,7 +116,7 @@ async function moveDeliveryProfile(
   const existing = await readAddresses(transaction, userId);
   const copied = existing[0];
   if (!copied || profile.updatedAt.getTime() > Date.parse(copied.updatedAt)) {
-    const stateCode = profileStateCode(profile.state);
+    const stateCode = resolveIndianState(profile.state);
     const parsed = deliveryAddressInputSchema.safeParse(profile);
     if (parsed.success && stateCode) {
       const address = { ...parsed.data, stateCode };
@@ -172,28 +155,35 @@ export async function getCustomerAddress(userId: string, addressId: string): Pro
   return row ? toSavedAddress(row) : null;
 }
 
+function addressFieldError(field: "postalCode" | "stateCode", message: string, input: unknown): ZodError {
+  return new ZodError([{ code: "custom", path: [field], message, input }]);
+}
+
 /**
- * A new PIN is stored as a Telangana one, and only the serviceability list can
- * say that it is. While that list is closed the address is saved unchecked;
- * checkout checks every PIN again.
+ * The state the PIN list names for this PIN, which must be on it. While the
+ * list is closed the address is saved unchecked with the state the customer
+ * chose; checkout checks every PIN again.
  */
-async function requireServedPin(reader: Reader, postalCode: string): Promise<void> {
-  if (!isPinCheckAvailable() || await findServiceablePin(reader, postalCode)) return;
-  throw new ZodError([{
-    code: "custom",
-    path: ["postalCode"],
-    message: "Use a PIN code in our delivery area, within Telangana",
-    input: postalCode,
-  }]);
+async function newAddressState(
+  reader: Reader,
+  input: Readonly<{ postalCode: string; stateCode?: IndianStateCode }>,
+): Promise<IndianStateCode> {
+  if (isPinCheckAvailable()) {
+    const pin = await findServiceablePin(reader, input.postalCode);
+    if (pin) return pin.stateCode;
+    throw addressFieldError("postalCode", `We do not deliver to ${input.postalCode} yet. Use another PIN code.`, input.postalCode);
+  }
+  if (input.stateCode) return input.stateCode;
+  throw addressFieldError("stateCode", "Choose the state", input.stateCode);
 }
 
 export async function createCustomerAddress(userId: string, rawInput: unknown): Promise<SavedAddress> {
   const { isDefault, ...input } = savedAddressInputSchema.parse(rawInput);
-  await requireServedPin(db, input.postalCode);
+  const stateCode = await newAddressState(db, input);
   return db.transaction(async (transaction) => {
     await lockAddressBook(transaction, userId);
     await moveDeliveryProfile(transaction, userId, true);
-    return insertAddress(transaction, userId, { ...input, stateCode: newAddressStateCode }, isDefault);
+    return insertAddress(transaction, userId, { ...input, stateCode }, isDefault);
   });
 }
 
@@ -212,12 +202,19 @@ export async function updateCustomerAddress(
     const [current] = await transaction.select(savedAddressColumns).from(storefrontCustomerAddresses)
       .where(ownedAddress(userId, addressId)).limit(1);
     if (!current) return null;
-    if (input.postalCode !== current.postalCode) await requireServedPin(transaction, input.postalCode);
+    let { stateCode } = current;
+    if (input.postalCode !== current.postalCode) {
+      stateCode = await newAddressState(transaction, input);
+    } else if (isPinCheckAvailable()) {
+      // An unchanged PIN may have left the list, so it is not refused here.
+      stateCode = (await findServiceablePin(transaction, input.postalCode))?.stateCode ?? stateCode;
+    } else {
+      stateCode = input.stateCode ?? stateCode;
+    }
     if (isDefault && !current.isDefault) await clearDefault(transaction, userId);
     const [updated] = await transaction.update(storefrontCustomerAddresses).set({
       ...input,
-      // An address copied from another state keeps it until its PIN changes.
-      stateCode: input.postalCode === current.postalCode ? current.stateCode : newAddressStateCode,
+      stateCode,
       isDefault: isDefault || current.isDefault,
       updatedAt: new Date(),
     }).where(ownedAddress(userId, addressId)).returning(savedAddressColumns);

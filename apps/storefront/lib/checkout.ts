@@ -23,6 +23,7 @@ import {
   DomainError,
   eq,
   inArray,
+  indianStateNames,
   isCheckoutTaxTreatment,
   paymentAttempts,
   productMedia,
@@ -45,7 +46,7 @@ import {
   compareCheckoutCartSet,
 } from "./checkout-cart-eligibility";
 import { getCustomerAddress, saveCheckoutAddress } from "./customer-addresses";
-import { indianStateNames, newAddressStateCode, type DeliveryAddress } from "./delivery-address";
+import type { DeliveryAddress } from "./delivery-address";
 import { deliveryAddressInputSchema } from "./delivery-address-input";
 import {
   courierLabel,
@@ -123,14 +124,19 @@ function orderPath(orderNumber: string): string {
 }
 
 /**
- * The address this order ships to. A saved one is read by id and owner, and
- * only as the shopper last saw it: an edit in another tab must be reviewed.
+ * The address this order ships to. A new one takes its state from the PIN
+ * list. A saved one is read by id and owner, and only as the shopper last saw
+ * it: an edit in another tab must be reviewed.
  */
 async function resolveDeliveryAddress(
   userId: string,
   delivery: CheckoutInput["delivery"],
 ): Promise<DeliveryAddress> {
-  if (delivery.kind === "new") return { ...delivery.address, stateCode: newAddressStateCode };
+  if (delivery.kind === "new") {
+    const pin = await findServiceablePin(db, delivery.address.postalCode);
+    if (!pin) throw new CheckoutUserError("PIN_NOT_SERVICEABLE", outsideDeliveryAreaCustomerMessage);
+    return { ...delivery.address, stateCode: pin.stateCode };
+  }
   const saved = await getCustomerAddress(userId, delivery.addressId);
   if (!saved || saved.updatedAt !== delivery.updatedAt) {
     throw new CheckoutUserError("ADDRESS_UNAVAILABLE", addressUnavailableMessage);
@@ -315,8 +321,8 @@ export async function placeCheckoutOrder(
       throw new CheckoutUserError("CHECKOUT_IN_PROGRESS", checkoutInProgressMessage);
     }
 
-    // COM-ADR-035: an active Telangana PIN with a courier, and an address
-    // in the same state (no inter-state supply before GST registration).
+    // COM-ADR-042: an active PIN with a courier, and an address in the state
+    // the list names for that PIN.
     const serviceability = await findServiceablePin(transaction, address.postalCode);
     if (!serviceability || address.stateCode !== serviceability.stateCode) {
       throw new CheckoutUserError("PIN_NOT_SERVICEABLE", outsideDeliveryAreaCustomerMessage);
