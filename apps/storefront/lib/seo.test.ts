@@ -189,7 +189,7 @@ describe("storefront SEO contracts", () => {
     assert.equal(store.telephone, "+919549549060");
     assert.equal(
       perfumeAuraStoreAddress,
-      "Shop No. 1-57/10-A, Ground Floor, Masjid Banda Road, Sri Ram Nagar, Kondapur, Hyderabad, Telangana 500084",
+      "Shop No. 1, 57/10-A, Ground Floor, Masjid Banda Road, Sri Ram Nagar, Kondapur, Hyderabad, Telangana 500084",
     );
     for (const field of ["streetAddress", "addressLocality", "addressRegion", "postalCode"] as const) {
       assert.ok(perfumeAuraStoreAddress.includes(store.address[field]), field);

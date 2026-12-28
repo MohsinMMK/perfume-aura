@@ -19,7 +19,7 @@ export const perfumeAuraJustdialUrl =
 /** One source for the visible address and the store's structured data. */
 export const perfumeAuraStorePostalAddress = {
   streetAddress:
-    "Shop No. 1-57/10-A, Ground Floor, Masjid Banda Road, Sri Ram Nagar, Kondapur",
+    "Shop No. 1, 57/10-A, Ground Floor, Masjid Banda Road, Sri Ram Nagar, Kondapur",
   addressLocality: "Hyderabad",
   addressRegion: "Telangana",
   postalCode: "500084",
