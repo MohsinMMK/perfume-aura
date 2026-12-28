@@ -59,7 +59,7 @@ send PAN, Aadhaar, bank details or codes in WhatsApp: they type them themselves.
 Step 5 (Cashfree) is the only one that every sale needs: start it first.
 
 1. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
-   pickup address (once the owners confirm it), wallet of at least ₹500. The KYC
+   pickup address (the one above), wallet of at least ₹500. The KYC
    also works in the phone app: More → KYC. Leave the wallet empty until step 2 is
    answered.
 2. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
