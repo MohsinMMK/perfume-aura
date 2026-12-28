@@ -45,10 +45,10 @@ label). They were told to wait with the KYC. Ask the user what they answered:
   name on the website must be the same person. The
   owner checks this with the CA before submitting; keep details out of this
   repository.
-- **Is the shop address exact?** Google Maps shows "Shop No.1, Ground Floor, Shop
-  No. 1, 57/10-A, Masjid Banda Rd, Sri Ram Nagar, Kondapur, Hyderabad, Telangana
-  500084"; the website shows "Shop No. 1-57/10-A". Use the confirmed one for the
-  pickup address and both KYCs, and correct the website if it differs.
+- **Shop address (owner's answer, 2026-12-28).** The Google Maps one is right:
+  "Shop No. 1, 57/10-A, Ground Floor, Masjid Banda Road, Sri Ram Nagar, Kondapur,
+  Hyderabad, Telangana 500084". Use it for the pickup address and both KYCs; the
+  website shows the same.
 
 No GST number is needed for either KYC (checked 2026-12-26): Cashfree says GSTIN
 is not mandatory, and Shiprocket offers "No, I don't have a GST Number". Cashfree
