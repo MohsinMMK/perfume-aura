@@ -129,6 +129,7 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, brand name and logo empty; API user not made when last read (2026-12-21); ticket 10236495 unanswered |
 | Cashfree | Business details and website done; "Product Activation Pending" | KYC not started: PAN, name and date of birth are empty, and the later sections and the bank account stay locked until PAN is verified |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
+| Google Merchant Center (set 2026-12-28) | Account 5754077880 under the business Google account, 4 of 6 setup tasks done: website `perfumeaura.com` verified by Google, India added, delivery ₹99 and free from ₹2,000 in 1 to 15 working days, 7-day unopened returns (Google may review these for up to 10 days) | **Claim the website, on the owner's yes:** another Merchant Center account holds the claim and would lose it. Then products: they need the published catalog and open checkout (§5), a product feed (not built), and a legal answer on the 79 Inspired names under Google's counterfeit and trademark rules. Its delivery covers all of India while the website says Telangana only: make them match before any product is sent. Do not use account 5945040729, which sits under another Google login |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
 | Mail send | Resend (free plan: 100 emails a day), domain verified; both live apps send as `support@` | One test from each app and a real password email reached the business Gmail inbox on 2026-12-24. The sign-in code email is next (§5), order emails with the first order. Account emails stop at 40 a day (20 per visitor) so order emails always fit; move to a paid plan before either is near |
 
@@ -159,6 +160,12 @@ Owner decisions that block code:
   2026-12-23 that the CA's part is done. Ops → Website settings still needs "No
   tax is charged", the approval, and who confirmed it and when. Do not choose
   "Prices already include tax" to get past it.
+- **Deliver to all of India (owner, 2026-12-28), not built.** The website, checkout
+  and policies still serve Telangana only, because there is no GST registration
+  (COM-ADR-035). First the CA must confirm in writing that the shop may sell to
+  other states without GST, or it registers. Then add a new decision row in
+  Commerce, widen the area in code, load the PIN list for India and reword the
+  shipping page.
 - **Save the delivery fee in Ops:** ₹99, free from ₹2,000 (COM-ADR-038), in
   Website settings. Checkout refuses to open with other amounts.
 - **New perfumes and lower prices:** on 2026-11-26 the owners asked for newly
