@@ -117,6 +117,13 @@ try {
   assert.ok(result.stdout.includes(`header = "Authorization: Bearer ${secret}"`));
   assert.equal(result.status, 1, "one failed job fails the unit");
   assert.equal(runMaintenance(`STOREFRONT_MAINTENANCE_SECRET=${secret}\n`, ["reconcile-payments"]).status, 0);
+  for (const quote of ["'", '"']) {
+    const quoted = runMaintenance(`STOREFRONT_MAINTENANCE_SECRET=${quote}${secret}${quote}\n`, ["reconcile-payments"]);
+    assert.equal(quoted.status, 0, "a quoted secret works");
+    assert.ok(quoted.stdout.includes(`header = "Authorization: Bearer ${secret}"`), "the quotes are not sent");
+  }
+  assert.equal(runMaintenance(`STOREFRONT_MAINTENANCE_SECRET='${secret}"\n`, ["reconcile-payments"]).status, 2);
+  assert.equal(runMaintenance("STOREFRONT_MAINTENANCE_SECRET=''\n", ["reconcile-payments"]).status, 2);
   assert.equal(runMaintenance("OTHER=1\n", jobs).status, 2);
   assert.equal(runMaintenance(`STOREFRONT_MAINTENANCE_SECRET=${secret}\n`, ["../x"]).status, 2);
 } finally {
