@@ -4,7 +4,6 @@ import {
   courierLabel,
   deliveryAreaResponse,
   isPinCheckAvailable,
-  outsideDeliveryAreaCustomerMessage,
   pinCheckResponse,
 } from "./delivery-serviceability";
 
@@ -16,12 +15,12 @@ describe("public delivery-area check", () => {
     assert.deepEqual(pinCheckResponse(null), { deliverable: false, minDays: null, maxDays: null });
   });
 
-  it("adds only the district for a signed-in address form", () => {
+  it("adds only the district and state for a signed-in address form", () => {
     assert.deepEqual(
       deliveryAreaResponse({ stateCode: "TS", district: "Warangal", courier: "manual", deliveryMinBusinessDays: 1, deliveryMaxBusinessDays: 2 }),
-      { deliverable: true, minDays: 1, maxDays: 2, district: "Warangal" },
+      { deliverable: true, minDays: 1, maxDays: 2, district: "Warangal", stateCode: "TS" },
     );
-    assert.deepEqual(deliveryAreaResponse(null), { deliverable: false, minDays: null, maxDays: null, district: null });
+    assert.deepEqual(deliveryAreaResponse(null), { deliverable: false, minDays: null, maxDays: null, district: null, stateCode: null });
   });
 
   it("is closed until the catalog is public, checkout is approved and a database is set", () => {
@@ -33,9 +32,8 @@ describe("public delivery-area check", () => {
     assert.equal(isPinCheckAvailable({ ...open, STOREFRONT_PREVIEW_CATALOG: "true", STOREFRONT_PUBLIC_RELEASE: undefined }), false);
   });
 
-  it("names the courier for the checkout snapshot and states the delivery area", () => {
+  it("names the courier for the checkout snapshot", () => {
     assert.equal(courierLabel("shiprocket"), "Shiprocket");
     assert.equal(courierLabel("manual"), "Own rider");
-    assert.equal(outsideDeliveryAreaCustomerMessage, "We currently deliver within Telangana only.");
   });
 });

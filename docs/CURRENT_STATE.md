@@ -78,7 +78,7 @@ outside it is still open ([how](SERVER_REBUILD.md#keep-these-off-the-server)).
   base, bottle and box counts are still 0. One price per bottle, confirmed
   and saved by the owner, which the website shows, the
   approved no-GST tax setting, the orders-to-pack count and alert, order filters, cancelling a paid order, refunds, returns with restocking, shipment
-  steps, the Telangana PIN import, customer order tracking, and materials held
+  steps, the PIN code import, customer order tracking, and materials held
   by open checkouts shown in Packaging and base and kept out of sales. Cancelling and
   refunding stay refused until Ops has Cashfree keys. Shiprocket booking,
   label, tracking and cancelling are hidden until its settings exist. Staff can
@@ -98,7 +98,7 @@ outside it is still open ([how](SERVER_REBUILD.md#keep-these-off-the-server)).
   (COM-ADR-040); payment resume and the CSP rule that lets the
   browser reach Cashfree, both closed; the PIN-first checkout, the address book
   of up to 10 addresses,
-  Telangana-only per-PIN delivery (the public PIN check stays 404 while flags
+  all-India per-PIN delivery with no PINs loaded yet (COM-ADR-042; the public PIN check stays 404 while flags
   are closed), the cart drawer loading after the page, the public policy pages (`STOREFRONT_POLICIES_PUBLISHED`
   true) worded for 1 to 15 business days by PIN, order times in IST, and
   `/checkout` 404 while checkout is closed. Storefront and Ops acceptance

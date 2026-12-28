@@ -67,8 +67,6 @@ export {
   storefrontCustomerAddresses,
   storefrontCustomerAddressLimit,
   storefrontAddressTypeEnum,
-  indianStateCodes,
-  type IndianStateCode,
   storefrontUserRelations,
   storefrontCustomerAddressRelations,
   storefrontSessionRelations,

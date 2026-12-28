@@ -65,6 +65,7 @@ const testEnvironment = {
 // Not used by any other integration file.
 const servedPin = "509901";
 const unservedPin = "509902";
+const otherStatePin = "590901";
 const price = 45_000;
 
 const address = {
@@ -139,6 +140,10 @@ describe("checkout delivery address", () => {
       deliveryMinBusinessDays: 2,
       deliveryMaxBusinessDays: 4,
     }).onConflictDoNothing();
+    await db.insert(shippingServiceability).values({
+      postalCode: otherStatePin, stateCode: "KA", district: "Belagavi", active: true, courier: "shiprocket",
+      deliveryMinBusinessDays: 4, deliveryMaxBusinessDays: 8,
+    }).onConflictDoNothing();
     await db.insert(locations).values({ code: "MAIN", name: "Main" }).onConflictDoNothing();
 
     variantId = (await sellableVariant()).variantId;
@@ -150,7 +155,7 @@ describe("checkout delivery address", () => {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     }
-    await db.delete(shippingServiceability).where(eq(shippingServiceability.postalCode, servedPin));
+    await db.delete(shippingServiceability).where(inArray(shippingServiceability.postalCode, [servedPin, otherStatePin]));
     if (users.length) {
       // Orders are kept (they are history); park their attempts so the shared
       // reconciliation queue other test files count from never picks them up.
@@ -280,6 +285,16 @@ describe("checkout delivery address", () => {
     }
   });
 
+  it("ships to another state, naming it from the PIN list and not from the browser", async () => {
+    const shopper = await customer();
+    const placed = await placeCheckoutOrder(
+      request(1, { kind: "new", address: { ...typedAddress(otherStatePin), stateCode: "TS" }, saveAddress: true }), await cart(1), shopper,
+    );
+    const snapshot = (await storedOrder(placed.orderNumber)).shippingAddressSnapshot as Record<string, unknown>;
+    assert.deepEqual([snapshot.state, snapshot.stateCode, snapshot.availableCouriers], ["Karnataka", "KA", ["Shiprocket"]]);
+    assert.deepEqual((await listCustomerAddresses(shopper.userId)).map((saved) => saved.stateCode), ["KA"]);
+  });
+
   it("takes the order when the address book is already full", async () => {
     const shopper = await customer();
     for (let index = 0; index < 10; index += 1) {
@@ -320,7 +335,7 @@ describe("checkout delivery address", () => {
     assert.equal(await ordersOf(shopper.userId), 0);
   });
 
-  it("refuses a PIN outside the delivery area and an address in another state, before any order or payment", async () => {
+  it("refuses a PIN outside the delivery area and an address whose state is not its PIN's, before any order or payment", async () => {
     const shopper = await customer();
     const paymentsBefore = cashfreeAmounts.length;
     const [otherState] = await db.insert(storefrontCustomerAddresses)

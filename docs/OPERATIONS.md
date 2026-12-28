@@ -294,14 +294,15 @@ replaces `delhivery_enabled`/`india_post_enabled` with `courier`
 defaults and adds a 1–15 day range check. It is safe on a non-empty table:
 every active row without a state is deactivated (courier and state stay NULL)
 before the new checks, so nothing is deliverable until staff import or save
-Telangana PINs. Table-level grants are unchanged; reapply both grant scripts
+PINs. Table-level grants are unchanged; reapply both grant scripts
 anyway and expect no drift. Apply window: between the apply and the redeploy,
 the running Ops settings page and the (flag-closed) checkout still select the
-dropped columns and error, so apply and redeploy together. The Telangana PIN
-list is built locally with `pnpm --filter @perfume-aura/ops pincodes:telangana`
-from the India Post directory CSV (not committed; the tool leaves out PINs
-where no post office delivers), reviewed, then imported in
-Ops → Website settings; never load it into production from a shell.
+dropped columns and error, so apply and redeploy together. The PIN
+list is built locally with `pnpm --filter @perfume-aura/ops pincodes` from the
+India Post directory CSV (not committed; the tool leaves out PINs where no post
+office delivers and names those it could not place in one state). It writes
+several files of at most 5,000 PINs; review them, then import each in
+Ops → Website settings. Never load it into production from a shell.
 
 `0023_storefront_make_at_sale` was applied on 2026-12-21 after full backup
 `20261221-083011F`, with all three grant scripts reapplied without drift. It
@@ -571,12 +572,13 @@ Two steps, each with its own owner approval. Neither opens checkout.
 
 ## Delivery and payment providers
 
-Telangana first (COM-ADR-035): no GST registration, so no order ships outside
-Telangana (an inter-state sale needs GST from the first sale; within the state
-the goods threshold is ₹20 lakh a year, to be confirmed by a CA). Deliveries go
+All of India, by PIN code (COM-ADR-042), with no GST registration. As far as we
+know an inter-state sale of goods needs GST from the first sale, while within
+Telangana the threshold is ₹20 lakh a year: get the CA's answer in writing
+before checkout opens, or import Telangana PINs only. Deliveries go
 by road through Shiprocket's partners; payments are Cashfree UPI into the
 owner's own bank account. Build the PIN list from the India Post directory
-filtered by state, not by the `50` prefix. Live provider status is in
+by its state column, not by the PIN prefix. Live provider status is in
 [BLOCKERS.md](../BLOCKERS.md).
 
 The owner fills every provider form. Agents never enter passwords, OTPs,
@@ -596,7 +598,7 @@ refunds. Shiprocket keys go only in the Ops env
 5. Until the keys below are set, create orders with "Add Order" and record the
    courier and AWB in Ops. Do not use "Connect My Store".
 6. Ask support in writing which partners carry alcohol-based perfume by road
-   within Telangana, with packaging, declaration and per-parcel limits. Keep
+   across India, with packaging, declaration and per-parcel limits. Keep
    the reply; it unlocks the connection.
 7. To connect: Settings → API Users, with an email that is not
    the login email, stored as `SHIPROCKET_API_EMAIL` and

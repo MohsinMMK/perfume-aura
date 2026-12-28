@@ -155,7 +155,7 @@ export function createHomeStructuredData(origin = getStorefrontOrigin()) {
         sameAs: [perfumeAuraInstagramUrl],
         areaServed: [
           { "@type": "City", name: "Hyderabad" },
-          { "@type": "State", name: "Telangana" },
+          { "@type": "Country", name: "India" },
         ],
       },
       {

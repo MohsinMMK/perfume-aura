@@ -6,8 +6,10 @@ describe("PIN check result", () => {
   it("reads a deliverable answer with or without a district", () => {
     const answer = { deliverable: true, minDays: 2, maxDays: 4 };
     assert.deepEqual(readPinCheck("506001", 200, answer), {
-      kind: "deliverable", postalCode: "506001", minDays: 2, maxDays: 4, district: null,
+      kind: "deliverable", postalCode: "506001", minDays: 2, maxDays: 4, district: null, stateCode: null,
     });
+    const signedIn = readPinCheck("560001", 200, { ...answer, district: "Bengaluru", stateCode: "KA" });
+    assert.equal(signedIn.kind === "deliverable" && signedIn.stateCode, "KA");
     assert.equal(
       pinCheckMessage(readPinCheck("506001", 200, { ...answer, district: "Warangal" })),
       "We deliver to 506001 in 2–4 business days.",

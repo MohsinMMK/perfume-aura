@@ -7,7 +7,7 @@ export type ApprovedCommercePolicy = Readonly<{
   flatShippingAmountMinor: number;
   freeShippingThresholdMinor: number;
   supportChannel: "support@perfumeaura.com";
-  deliveryArea: "We currently deliver within Telangana only.";
+  deliveryArea: "We deliver across India, to the PIN codes our road couriers reach.";
   deliveryEstimate: "Each PIN code has its own business-day estimate, shown when you check it.";
   cancellationSummary: "Cancellation is available before dispatch.";
   returnsSummary: "Unopened products may be requested for return within seven days of delivery. Damaged or incorrect items must be reported to support.";
@@ -64,7 +64,7 @@ export function resolveApprovedCommercePolicy(
     flatShippingAmountMinor: settings.flatShippingAmountMinor,
     freeShippingThresholdMinor: settings.freeShippingThresholdMinor,
     supportChannel: "support@perfumeaura.com",
-    deliveryArea: "We currently deliver within Telangana only.",
+    deliveryArea: "We deliver across India, to the PIN codes our road couriers reach.",
     deliveryEstimate: "Each PIN code has its own business-day estimate, shown when you check it.",
     cancellationSummary: "Cancellation is available before dispatch.",
     returnsSummary: "Unopened products may be requested for return within seven days of delivery. Damaged or incorrect items must be reported to support.",

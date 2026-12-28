@@ -1,31 +1,22 @@
 /**
- * The one validator for a serviceable PIN code (COM-ADR-035). The Ops bulk
- * import, the Ops single-PIN form and the reviewed catalog importer all call
- * it, so none of them can admit a PIN outside `deliverableStateCodes`. The
- * database CHECKs enforce shape; this enforces the Telangana-only policy.
+ * The one validator for a serviceable PIN code (COM-ADR-035, COM-ADR-042).
+ * The Ops bulk import, the Ops single-PIN form and the reviewed catalog
+ * importer all call it, so none of them can admit a PIN outside
+ * `deliverableStateCodes`. The database CHECKs enforce shape.
  *
  * Pure: no database access, safe to import from unit tests.
  */
+import { resolveIndianState, type IndianStateCode } from "./indian-states";
 import {
   deliverableStateCodes,
   serviceabilityCouriers,
   serviceabilityDeliveryDayLimits,
-  type DeliverableStateCode,
   type ServiceabilityCourier,
 } from "./schema/commerce";
 
 export const serviceablePostalCodePattern = /^[1-9][0-9]{5}$/;
 
-export const outsideDeliveryAreaMessage = "Only Telangana PIN codes can be added. We deliver within Telangana only.";
-
-/**
- * Accepted spellings of each deliverable state: its name, its ISO code and
- * any pre-2023 code still in common use (Telangana was `TG` before ISO
- * 3166-2:IN changed it to `TS`). Compared case-insensitively after trimming.
- */
-const deliverableStateAliases: Readonly<Record<DeliverableStateCode, readonly string[]>> = {
-  TS: ["telangana", "ts", "tg"],
-};
+export const unknownStateMessage = "State must be the name or code of an Indian state or union territory.";
 
 export type ServiceabilityRowInput = Readonly<{
   postalCode: string;
@@ -38,7 +29,7 @@ export type ServiceabilityRowInput = Readonly<{
 
 export type ServiceabilityRow = Readonly<{
   postalCode: string;
-  stateCode: DeliverableStateCode;
+  stateCode: IndianStateCode;
   district: string | null;
   courier: ServiceabilityCourier;
   deliveryMinBusinessDays: number;
@@ -49,13 +40,9 @@ export type ServiceabilityRowResult =
   | Readonly<{ ok: true; row: ServiceabilityRow }>
   | Readonly<{ ok: false; errors: readonly string[] }>;
 
-export function resolveDeliverableState(value: string): DeliverableStateCode | null {
-  const normalized = value.trim().toLowerCase().replace(/\s+/g, " ");
-  if (!normalized) return null;
-  for (const code of deliverableStateCodes) {
-    if (deliverableStateAliases[code].includes(normalized)) return code;
-  }
-  return null;
+export function resolveDeliverableState(value: string): IndianStateCode | null {
+  const code = resolveIndianState(value);
+  return code && deliverableStateCodes.includes(code) ? code : null;
 }
 
 export function resolveServiceabilityCourier(value: string): ServiceabilityCourier | null {
@@ -80,7 +67,7 @@ export function validateServiceabilityRow(input: ServiceabilityRowInput): Servic
   }
 
   const stateCode = resolveDeliverableState(input.state);
-  if (!stateCode) errors.push(outsideDeliveryAreaMessage);
+  if (!stateCode) errors.push(unknownStateMessage);
 
   const district = input.district.trim().replace(/\s+/g, " ");
   if (district.length > 120) errors.push("District must be 120 characters or fewer.");

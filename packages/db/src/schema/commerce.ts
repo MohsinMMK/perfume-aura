@@ -19,7 +19,8 @@ import { user } from "./auth";
 import { invoices } from "./invoices";
 import { supplyItems } from "./production";
 import { productVariants, products } from "./products";
-import { indianStateCodes, storefrontUser, type IndianStateCode } from "./storefront-auth";
+import { indianStateCodes, type IndianStateCode } from "../indian-states";
+import { storefrontUser } from "./storefront-auth";
 
 export const publicationStatusEnum = pgEnum("publication_status", [
   "draft",
@@ -203,13 +204,12 @@ export const serviceabilityCouriers = ["shiprocket", "manual"] as const;
 export type ServiceabilityCourier = (typeof serviceabilityCouriers)[number];
 
 /**
- * States checkout may deliver to. COM-ADR-035: Telangana only (ISO 3166-2:IN
- * `TS`) until GST registration exists. Ops import, the single-PIN form and the
- * storefront serviceability query all read this list; widening it needs a new
+ * States checkout may deliver to: all of India (COM-ADR-042). The PIN list
+ * decides which places inside them. Ops import, the single-PIN form and the
+ * storefront serviceability query all read this list; changing it needs a new
  * COM-ADR row, not a migration.
  */
-export const deliverableStateCodes = ["TS"] as const satisfies readonly IndianStateCode[];
-export type DeliverableStateCode = (typeof deliverableStateCodes)[number];
+export const deliverableStateCodes: readonly IndianStateCode[] = indianStateCodes;
 
 /** Per-PIN delivery estimates must fall within 1..15 business days. */
 export const serviceabilityDeliveryDayLimits = { minimum: 1, maximum: 15 } as const;

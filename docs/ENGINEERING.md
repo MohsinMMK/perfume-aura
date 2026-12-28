@@ -275,13 +275,14 @@ Never use Vercel deploy skills.
   has no table grants.
 - Legacy COD enum values stay for historical rows only. Active flows must not
   create or advertise COD.
-- Delivery area (COM-ADR-035, `0022`): `shipping_serviceability` keys one row
+- Delivery area (COM-ADR-035, COM-ADR-042, `0022`): `shipping_serviceability` keys one row
   per PIN with `state_code` (ISO 3166-2:IN without `IN-`; Telangana is `TS`,
   `TG` accepted as input only), optional `district`, `courier`
   (`shiprocket` | `manual`) and its own `1 ≤ min ≤ max ≤ 15` business days. An
-  active row needs a courier and a state. The launch area is the
-  `deliverableStateCodes` constant (`["TS"]`); the database admits every
-  state, so widening is that constant plus a new decision. One validator,
+  active row needs a courier and a state. `deliverableStateCodes` is every
+  Indian state; the names, codes and accepted spellings have one owner, the
+  browser-safe `@perfume-aura/db/indian-states`. Keep the order of
+  `indianStateCodes`: the database checks are generated from it. One validator,
   `validateServiceabilityRow` in `packages/db`, serves the Ops form, the Ops
   CSV import and the catalog importer. Storefront checkout and
   `POST /api/delivery/pin-check` share `findServiceablePin`
@@ -290,9 +291,10 @@ Never use Vercel deploy skills.
   non-deliverable case, and 404 without a database read until the catalog is
   public and checkout is approved. Checkout also refuses an address whose state
   is not the PIN's state. `POST /api/account/delivery-area` gives a signed-in
-  customer the same answer plus the PIN's `district`, which prefills the city.
-  A new address is always saved and ordered as Telangana: the browser never
-  sends a state.
+  customer the same answer plus the PIN's `district` and `stateCode`, which
+  prefill the form. The PIN list decides the state: checkout takes a new
+  address's state from it and ignores the posted one. While the list is closed,
+  the address book saves the state the customer chose.
 
 The following database contracts remain operational safeguards; they are not
 legacy deployment behavior:

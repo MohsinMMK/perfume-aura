@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { indianStateCodes, type IndianStateCode } from "../indian-states";
 
 /** Better Auth tables isolated from the owner application's auth boundary. */
 export const storefrontUser = pgTable("storefront_user", {
@@ -100,20 +101,6 @@ export const storefrontCustomerProfile = pgTable("storefront_customer_profile", 
   check("storefront_customer_profile_postal_check", sql`${table.postalCode} ~ '^[1-9][0-9]{5}$'`),
   check("storefront_customer_profile_phone_check", sql`${table.phone} ~ '^\\+91[6-9][0-9]{9}$'`),
 ]);
-
-/**
- * The 36 ISO 3166-2:IN state and union territory subdivision codes, stored
- * without the `IN-` prefix (`country` is a separate column). Display names
- * live in application code. Source: ISO 3166-2:IN including the 2023-11-23
- * newsletter (CT→CG, OR→OD, TG→TS, UT→UK) and the 2020 DH merger.
- */
-export const indianStateCodes = [
-  "AN", "AP", "AR", "AS", "BR", "CG", "CH", "DH", "DL", "GA", "GJ", "HP",
-  "HR", "JH", "JK", "KA", "KL", "LA", "LD", "MH", "ML", "MN", "MP", "MZ",
-  "NL", "OD", "PB", "PY", "RJ", "SK", "TN", "TR", "TS", "UK", "UP", "WB",
-] as const;
-
-export type IndianStateCode = (typeof indianStateCodes)[number];
 
 /** Application limit; a database trigger also refuses the eleventh row. */
 export const storefrontCustomerAddressLimit = 10;

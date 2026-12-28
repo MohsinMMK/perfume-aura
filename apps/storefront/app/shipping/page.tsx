@@ -16,5 +16,5 @@ export default async function ShippingPage() {
     const checkoutOpen = (await loadApprovedCommercePolicy()) !== null;
     return <PolicyDocumentPage document={shippingDocument(operator)} notice={checkoutOpen ? null : "Online ordering opens soon. Until then, buy in the Kondapur store or order on WhatsApp."} />;
   }
-  return <EditorialPage eyebrow="Policy" title="Shipping" intro="Delivery within Telangana is planned. Delivery fees, courier service levels, dispatch timing, and estimates will be published when confirmed."><p className="border border-[color:rgb(245_228_199_/_30%)] p-5 text-sm leading-7 text-[color:rgb(245_228_199_/_58%)]">Online checkout is not available until shipping details are published.</p></EditorialPage>;
+  return <EditorialPage eyebrow="Policy" title="Shipping" intro="Delivery across India is planned. Delivery fees, courier service levels, dispatch timing, and estimates will be published when confirmed."><p className="border border-[color:rgb(245_228_199_/_30%)] p-5 text-sm leading-7 text-[color:rgb(245_228_199_/_58%)]">Online checkout is not available until shipping details are published.</p></EditorialPage>;
 }

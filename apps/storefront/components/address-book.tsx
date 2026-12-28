@@ -152,7 +152,7 @@ export function AddressBook({
                     <p className={`mt-2 ${area.deliverable ? "text-muted-foreground" : "text-destructive"}`}>
                       {area.deliverable
                         ? `Delivered ${deliveryDaysLabel(area.minDays, area.maxDays)}`
-                        : "We deliver only in Telangana."}
+                        : "We do not deliver here yet. Check the PIN code and state."}
                     </p>
                   ) : null}
                   {isPanel("delete") ? (

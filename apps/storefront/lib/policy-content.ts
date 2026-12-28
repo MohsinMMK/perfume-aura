@@ -35,7 +35,7 @@ export function termsDocument(operator: PolicyOperator): PolicyDocument {
       },
       {
         heading: "Where we deliver",
-        blocks: ["We currently deliver only to PIN codes in Telangana. Checkout confirms whether your PIN code is serviceable before you pay. Orders cannot be placed for delivery outside Telangana."],
+        blocks: ["We deliver within India, to the PIN codes our road couriers reach. Checkout confirms whether your PIN code is serviceable before you pay. We do not deliver outside India."],
       },
       {
         heading: "Our products",
@@ -93,9 +93,9 @@ export function termsDocument(operator: PolicyOperator): PolicyDocument {
 export function shippingDocument(operator: PolicyOperator): PolicyDocument {
   return {
     title: "Shipping",
-    intro: `We deliver within Telangana. Delivery costs ${deliveryFeeText} below ${freeDeliveryFromText} and is free from ${freeDeliveryFromText}.`,
+    intro: `We deliver across India. Delivery costs ${deliveryFeeText} below ${freeDeliveryFromText} and is free from ${freeDeliveryFromText}.`,
     sections: [
-      { heading: "Delivery area", blocks: ["We currently deliver only to PIN codes in Telangana. Enter your PIN code at checkout to confirm delivery before you pay. Orders for addresses outside Telangana cannot be accepted yet."] },
+      { heading: "Delivery area", blocks: ["We deliver within India, to the PIN codes our road couriers reach. Some remote places and islands cannot be reached by road. Enter your PIN code at checkout to confirm delivery before you pay. We do not deliver outside India."] },
       { heading: "Delivery charges", blocks: [`Orders below ${freeDeliveryFromText}: ${deliveryFeeText}. Orders of ${freeDeliveryFromText} or more: free. The charge is shown at checkout before you pay.`] },
       {
         heading: "Dispatch and delivery time",

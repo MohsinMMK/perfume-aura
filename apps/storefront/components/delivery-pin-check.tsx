@@ -8,7 +8,7 @@ import { pinCheckMessage, readPinCheck, type PinCheckResult } from "@/lib/pin-ch
 const fieldFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current focus-visible:outline-solid focus-visible:ring-0";
 
 /**
- * "We deliver within Telangana" with a PIN-code check (COM-ADR-035). The
+ * "We deliver across India" with a PIN-code check (COM-ADR-042). The
  * answer is only deliverable or not and the business-day range; checkout
  * checks the PIN again before payment.
  */
@@ -46,7 +46,7 @@ export function DeliveryPinCheck({ className = "" }: Readonly<{ className?: stri
   const invalid = result?.kind === "invalid";
   return (
     <section aria-label="Delivery area" className={`border border-current/25 p-4 dark:rounded-3xl ${className}`}>
-      <p className="text-sm font-semibold">We deliver within Telangana</p>
+      <p className="text-sm font-semibold">We deliver across India</p>
       <form className="mt-3" onSubmit={onSubmit} noValidate>
         <label htmlFor={inputId} className="mb-2 block text-sm opacity-80">Check your PIN code</label>
         <div className="flex gap-2">

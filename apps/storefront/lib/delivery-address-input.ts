@@ -1,3 +1,4 @@
+import { indianStateCodes } from "@perfume-aura/db/indian-states";
 import { z } from "zod";
 import { addressTypes } from "./delivery-address";
 
@@ -39,6 +40,7 @@ const addressFields = {
   landmark: z.string().trim().max(160, "Use 160 characters or fewer for the landmark").nullish()
     .transform((value) => value || null),
   city: requiredText(2, 120, "Enter the city or district"),
+  stateCode: z.preprocess((value) => value || undefined, z.enum(indianStateCodes, "Choose the state").optional()),
   postalCode: z.string("Enter a 6-digit PIN code").trim()
     .regex(/^[1-9][0-9]{5}$/, "Enter a 6-digit PIN code"),
 };
@@ -51,8 +53,8 @@ const phonesDifferIssue = {
 };
 
 /**
- * What a customer may type. The state is absent on purpose: the server sets it
- * (COM-ADR-035), so a posted state is ignored.
+ * What a customer may type. The state is optional here because the PIN list
+ * decides it (COM-ADR-042); a posted one counts only while that list is closed.
  */
 export const deliveryAddressInputSchema = z.object(addressFields, "Check the address details").refine(phonesDiffer, phonesDifferIssue);
 

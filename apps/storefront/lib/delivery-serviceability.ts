@@ -7,17 +7,17 @@ import {
   serviceablePostalCodePattern,
   shippingServiceability,
   sql,
-  type DeliverableStateCode,
+  type IndianStateCode,
   type ServiceabilityCourier,
 } from "@perfume-aura/db";
 import { isCheckoutReleaseApproved } from "./catalog-policy";
 import type { SavedAddress } from "./delivery-address";
 
-/** Shown wherever a PIN code is outside the delivery area (COM-ADR-035). */
-export const outsideDeliveryAreaCustomerMessage = "We currently deliver within Telangana only.";
+/** Why an address cannot be delivered to: its PIN is not on the list, or the list names another state. */
+export const outsideDeliveryAreaCustomerMessage = "We do not deliver to this address yet. Check its PIN code and state.";
 
 export type ServiceablePin = Readonly<{
-  stateCode: DeliverableStateCode;
+  stateCode: IndianStateCode;
   /** From the imported PIN list; not every row names one. */
   district: string | null;
   courier: ServiceabilityCourier;
@@ -29,9 +29,9 @@ type Reader = Pick<typeof db, "select">;
 
 /**
  * The one serviceability rule checkout and the PIN check share: an active PIN
- * in a deliverable state (Telangana) with a courier. Anything else — unknown,
- * inactive, another state, a legacy row without a courier — is not
- * serviceable, and callers must not tell those cases apart publicly.
+ * in a deliverable state with a courier. Anything else — unknown, inactive, a
+ * legacy row without a courier or state — is not serviceable, and callers must
+ * not tell those cases apart publicly.
  */
 export async function findServiceablePin(reader: Reader, postalCode: string): Promise<ServiceablePin | null> {
   if (!serviceablePostalCodePattern.test(postalCode)) return null;
@@ -48,10 +48,8 @@ export async function findServiceablePin(reader: Reader, postalCode: string): Pr
     sql`${shippingServiceability.courier} IS NOT NULL`,
   )).limit(1);
   if (!row?.courier || !row.stateCode) return null;
-  const stateCode = deliverableStateCodes.find((code) => code === row.stateCode);
-  if (!stateCode) return null;
   return {
-    stateCode,
+    stateCode: row.stateCode,
     district: row.district,
     courier: row.courier,
     deliveryMinBusinessDays: row.deliveryMinBusinessDays,
@@ -75,11 +73,14 @@ export function pinCheckResponse(pin: ServiceablePin | null): PinCheckResponse {
     : { deliverable: false, minDays: null, maxDays: null };
 }
 
-export type DeliveryAreaResponse = PinCheckResponse & Readonly<{ district: string | null }>;
+export type DeliveryAreaResponse = PinCheckResponse & Readonly<{
+  district: string | null;
+  stateCode: IndianStateCode | null;
+}>;
 
-/** The signed-in answer adds the district, so an address form can fill it in. */
+/** The signed-in answer adds the district and state, so an address form can fill them in. */
 export function deliveryAreaResponse(pin: ServiceablePin | null): DeliveryAreaResponse {
-  return { ...pinCheckResponse(pin), district: pin?.district ?? null };
+  return { ...pinCheckResponse(pin), district: pin?.district ?? null, stateCode: pin?.stateCode ?? null };
 }
 
 /**

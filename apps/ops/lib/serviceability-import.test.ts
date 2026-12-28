@@ -14,7 +14,7 @@ function file(...rows: string[]): string {
 }
 
 describe("serviceability CSV import validation", () => {
-  it("accepts Telangana rows, normalizes them and sorts by PIN", () => {
+  it("accepts rows, normalizes them and sorts by PIN", () => {
     const result = validateServiceabilityImport(
       `﻿${header}\r\n500081,TG,Hyderabad,Shiprocket,2,4\r\n500001,telangana,,manual,1,1\r\n\r\n`,
     );
@@ -35,15 +35,21 @@ describe("serviceability CSV import validation", () => {
     assert.notEqual(first.digest, changed.digest);
   });
 
-  it("refuses rows outside Telangana, whatever the PIN prefix", () => {
-    const result = validateServiceabilityImport(file(
+  it("takes rows from any state and refuses ones without a known state", () => {
+    const india = validateServiceabilityImport(file(
       "400001,Maharashtra,Mumbai,shiprocket,3,5",
-      "507001,Andhra Pradesh,Khammam,shiprocket,3,5",
+      "507130,Andhra Pradesh,Alluri Sitharama Raju,shiprocket,3,5",
+    ));
+    assert.deepEqual(india.rows.map((row) => row.stateCode), ["MH", "AP"]);
+
+    const result = validateServiceabilityImport(file(
+      "400001,,Mumbai,shiprocket,3,5",
+      "507001,Nepal,Khammam,shiprocket,3,5",
       "500001,Telangana,Hyderabad,shiprocket,2,4",
     ));
     assert.deepEqual(result.rows, [], "any error blocks the whole file");
     assert.deepEqual(result.errors.map((error) => [error.line, error.postalCode]), [[2, "400001"], [3, "507001"]]);
-    for (const error of result.errors) assert.match(error.messages.join(" "), /Only Telangana/);
+    for (const error of result.errors) assert.match(error.messages.join(" "), /State must be/);
   });
 
   it("reports every problem on a row with its line", () => {
@@ -110,26 +116,50 @@ describe("India Post directory conversion", () => {
     "Andhra Pradesh Circle,Vijayawada Region,Border,Shared S.O,507130,S.O,Delivery,EAST GODAVARI,ANDHRA PRADESH,NA,NA",
   ].join("\n");
 
-  it("selects Telangana by the state column, not the 50 prefix", () => {
+  it("reads the state from its column, not from the PIN prefix", () => {
     const result = directoryToImportCsv(directory, { courier: "shiprocket", minDays: 2, maxDays: 5 });
-    assert.equal(result.csv, [
+    assert.deepEqual(result.csvParts, [[
       header,
       "500001,Telangana,Hyderabad,shiprocket,2,5",
       "500010,Telangana,Hyderabad,shiprocket,2,5",
+      "500999,Andhra Pradesh,Krishna,shiprocket,2,5",
       "507111,Telangana,Bhadradri Kothagudem,shiprocket,2,5",
+      "520001,Andhra Pradesh,Krishna,shiprocket,2,5",
       "",
-    ].join("\n"));
-    assert.equal(result.pinCount, 3);
+    ].join("\n")]);
+    assert.equal(result.pinCount, 5);
     assert.deepEqual(result.conflictingPostalCodes, ["507130"]);
     assert.deepEqual(result.multiDistrictPostalCodes, ["500010"]);
   });
 
+  it("splits a long list into files the importer accepts, losing no PIN", () => {
+    const total = SERVICEABILITY_IMPORT_MAX_ROWS + 1;
+    const offices = Array.from({ length: total }, (_, index) => `Office,${400000 + index},Delivery,"DADRA, NAGAR HAVELI AND DAMAN",THE DADRA AND NAGAR HAVELI AND DAMAN AND DIU`);
+    const result = directoryToImportCsv(["officename,pincode,delivery,district,statename", ...offices].join("\n"), { courier: "shiprocket", minDays: 10, maxDays: 15 });
+    const checked = result.csvParts.map(validateServiceabilityImport);
+    assert.deepEqual(checked.map((part) => [part.fileError, part.errors.length, part.rows.length]), [[null, 0, SERVICEABILITY_IMPORT_MAX_ROWS], [null, 0, 1]]);
+    assert.equal(new Set(checked.flatMap((part) => part.rows.map((row) => row.postalCode))).size, total);
+  });
+
+  it("leaves out and names states it does not know", () => {
+    const result = directoryToImportCsv([
+      "officename,pincode,delivery,district,statename",
+      "One S.O,500001,Delivery,HYDERABAD,TELANGANA",
+      "Two S.O,560001,Delivery,BENGALURU,NA",
+      "Three S.O,560002,Delivery,BENGALURU,KARNATAKA",
+      "Four S.O,560002,Delivery,BENGALURU,NA",
+    ].join("\n"), { courier: "shiprocket", minDays: 2, maxDays: 5 });
+    assert.equal(result.pinCount, 1);
+    assert.deepEqual(result.unknownStates, ["NA"]);
+    assert.deepEqual(result.conflictingPostalCodes, ["560002"]);
+  });
+
   it("produces a file the importer accepts", () => {
     const result = directoryToImportCsv(directory, { courier: "manual", minDays: 1, maxDays: 2 });
-    const checked = validateServiceabilityImport(result.csv);
+    const checked = validateServiceabilityImport(result.csvParts[0] ?? "");
     assert.equal(checked.fileError, null);
     assert.deepEqual(checked.errors, []);
-    assert.equal(checked.rows.length, 3);
+    assert.equal(checked.rows.length, 5);
   });
 
   it("leaves out PINs where no post office delivers", () => {
@@ -138,10 +168,10 @@ describe("India Post directory conversion", () => {
       "Counter S.O,500002,Non Delivery,HYDERABAD,TELANGANA",
       "Mixed S.O,500003,Non-Delivery,HYDERABAD,TELANGANA",
       "Mixed B.O,500003,Delivery,HYDERABAD,TELANGANA",
-      "Elsewhere S.O,520001,,KRISHNA,ANDHRA PRADESH",
+      "Elsewhere S.O,520001,Non Delivery,KRISHNA,ANDHRA PRADESH",
     ].join("\n"), { courier: "shiprocket", minDays: 2, maxDays: 5 });
-    assert.equal(result.csv, `${header}\n500003,Telangana,Hyderabad,shiprocket,2,5\n`);
-    assert.deepEqual(result.nonDeliveryPostalCodes, ["500002"]);
+    assert.deepEqual(result.csvParts, [`${header}\n500003,Telangana,Hyderabad,shiprocket,2,5\n`]);
+    assert.deepEqual(result.nonDeliveryPostalCodes, ["500002", "520001"]);
   });
 
   it("stops on an unknown delivery value", () => {

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { indianStateCodes } from "./indian-states";
 import { deliverableStateCodes } from "./schema/commerce";
 import {
-  outsideDeliveryAreaMessage,
   resolveDeliverableState,
+  unknownStateMessage,
   validateServiceabilityRow,
 } from "./serviceability-rules";
 
@@ -16,13 +17,15 @@ const valid = {
   maxDays: "4",
 } as const;
 
-describe("serviceability rules (COM-ADR-035)", () => {
-  it("delivers within Telangana only, stored as TS", () => {
-    assert.deepEqual([...deliverableStateCodes], ["TS"]);
+describe("serviceability rules (COM-ADR-035, COM-ADR-042)", () => {
+  it("delivers to every Indian state and union territory", () => {
+    assert.deepEqual([...deliverableStateCodes], [...indianStateCodes]);
     for (const spelling of ["Telangana", "TELANGANA", " telangana ", "TS", "ts", "TG"]) {
       assert.equal(resolveDeliverableState(spelling), "TS", spelling);
     }
-    for (const spelling of ["Andhra Pradesh", "AP", "Maharashtra", "MH", "", "Telangana State", "IN-TS"]) {
+    assert.equal(resolveDeliverableState("Andhra Pradesh"), "AP");
+    assert.equal(resolveDeliverableState("MH"), "MH");
+    for (const spelling of ["", "Telangana State", "IN-TS", "Nepal"]) {
       assert.equal(resolveDeliverableState(spelling), null, spelling);
     }
   });
@@ -45,15 +48,18 @@ describe("serviceability rules (COM-ADR-035)", () => {
     assert.equal(manual.row.courier, "manual");
   });
 
-  it("refuses a PIN outside Telangana even when it starts with 50", () => {
-    const result = validateServiceabilityRow({ ...valid, postalCode: "507001", state: "Andhra Pradesh" });
-    assert.deepEqual(result, { ok: false, errors: [outsideDeliveryAreaMessage] });
+  it("keeps the state that is written, never one guessed from the PIN", () => {
+    const border = validateServiceabilityRow({ ...valid, postalCode: "507130", state: "Andhra Pradesh" });
+    assert.ok(border.ok);
+    assert.equal(border.row.stateCode, "AP");
+    const unknown = validateServiceabilityRow({ ...valid, state: "Nepal" });
+    assert.deepEqual(unknown, { ok: false, errors: [unknownStateMessage] });
   });
 
   it("reports every problem in a row", () => {
     const result = validateServiceabilityRow({
       postalCode: "050001",
-      state: "Karnataka",
+      state: "Nepal",
       district: "x".repeat(121),
       courier: "india post",
       minDays: "5",

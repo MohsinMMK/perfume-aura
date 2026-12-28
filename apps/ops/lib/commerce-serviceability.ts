@@ -1,5 +1,5 @@
 /**
- * Serviceability write and read path for Ops (COM-ADR-035). Callers authorize
+ * Serviceability write and read path for Ops (COM-ADR-035, COM-ADR-042). Callers authorize
  * first: the exported server actions in `commerce.ts` require
  * `commerce.release-gates.manage`, validate the form, then call these with the
  * signed-in actor. Not a "use server" file, so nothing here is reachable from
@@ -71,7 +71,7 @@ function fieldErrorsFor(errors: readonly string[]): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const message of errors) {
     const field = message.startsWith("PIN code") ? "postalCode"
-      : message.startsWith("Only Telangana") ? "stateCode"
+      : message.startsWith("State") ? "stateCode"
         : message.startsWith("District") ? "district"
           : message.startsWith("Courier") ? "courier"
             : "deliveryMinBusinessDays";
@@ -82,7 +82,7 @@ function fieldErrorsFor(errors: readonly string[]): Record<string, string[]> {
 
 /**
  * Saves one PIN from the single-PIN form. Refuses a save made from an older
- * render, and any PIN the shared validator refuses (outside Telangana, unknown
+ * render, and any PIN the shared validator refuses (unknown state, unknown
  * courier, bad day range). Writes the audit row in the same transaction.
  */
 export async function applyServiceabilityUpdate(

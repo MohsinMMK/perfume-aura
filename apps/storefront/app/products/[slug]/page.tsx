@@ -63,7 +63,7 @@ const accordionTriggerClass =
 const productAssurances = [
   [PackageIcon, "Product details"],
   [Shield01Icon, "Availability checked"],
-  [DeliveryTruck01Icon, "Telangana delivery"],
+  [DeliveryTruck01Icon, "Delivery across India"],
 ] as const satisfies readonly (readonly [IconSvgElement, string])[];
 
 export default async function ProductPage({ params }: Readonly<{ params: Promise<{ slug: string }> }>) {

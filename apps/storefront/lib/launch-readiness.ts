@@ -92,7 +92,7 @@ export async function loadLaunchReadiness(environment: Environment = process.env
     ...launchEnvironmentChecks(environment),
     check("Commerce settings in Ops", policyIssues),
     check("Products", purchasableSizeCount > 0 ? [] : [products.length > 0 ? "No published product is in stock" : "No product is published"]),
-    check("Delivery PIN codes", deliverablePinCount > 0 ? [] : ["No active Telangana PIN code"]),
+    check("Delivery PIN codes", deliverablePinCount > 0 ? [] : ["No active PIN code"]),
   ];
   const switches = {
     STOREFRONT_CUSTOMER_AUTH_ENABLED: isCustomerAuthEnabled(environment),

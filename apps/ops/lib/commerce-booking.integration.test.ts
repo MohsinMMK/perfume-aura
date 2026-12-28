@@ -117,7 +117,7 @@ describe("Shiprocket booking", { concurrency: false }, () => {
     await api.db.insert(api.user).values({ id: userId, name: "Booking Staff", email: `${userId}@example.invalid`, emailVerified: true, role: "staff" });
     const area = { stateCode: "TS" as const, deliveryMinBusinessDays: 1, deliveryMaxBusinessDays: 4, active: true };
     await api.db.insert(api.shippingServiceability).values([
-      { ...area, postalCode: pin, courier: "shiprocket" },
+      { ...area, stateCode: "KA", postalCode: pin, courier: "shiprocket" },
       { ...area, postalCode: manualPin, courier: "manual" },
     ]).onConflictDoNothing();
   });
@@ -154,7 +154,7 @@ describe("Shiprocket booking", { concurrency: false }, () => {
       paymentState: "paid",
       subtotalAmountMinor: 100_000,
       totalAmountMinor: 100_000,
-      shippingAddressSnapshot: { recipientName: "Test Buyer", phone: "+919876543210", addressLine1: "1 Test Street", landmark: "Park", city: "Hanumakonda", stateCode: "TS", postalCode },
+      shippingAddressSnapshot: { recipientName: "Test Buyer", phone: "+919876543210", addressLine1: "1 Test Street", landmark: "Park", city: "Hanumakonda", stateCode: "KA", postalCode },
     }).returning({ id: api.commerceOrders.id });
     assert.ok(order);
     await api.db.insert(api.commerceOrderItems).values({
@@ -193,7 +193,7 @@ describe("Shiprocket booking", { concurrency: false }, () => {
     assert.equal(order.reference, orderNumber);
     assert.deepEqual(
       [order.body.payment_method, order.body.billing_phone, order.body.billing_state, order.body.sub_total, order.body.weight, order.body.pickup_location],
-      ["Prepaid", "9876543210", "Telangana", 1000, 0.48, "Store"],
+      ["Prepaid", "9876543210", "Karnataka", 1000, 0.48, "Store"],
     );
     await assert.rejects(book(orderId), refuses(/Mark the parcel packed/));
 

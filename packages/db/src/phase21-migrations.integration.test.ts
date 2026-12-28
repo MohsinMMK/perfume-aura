@@ -16,7 +16,7 @@ import { after, before, describe, it } from "node:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
-import { indianStateCodes } from "./schema";
+import { indianStateCodes } from "./indian-states";
 import { requireDisposableTestDatabaseUrl } from "./test-database-guard";
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));

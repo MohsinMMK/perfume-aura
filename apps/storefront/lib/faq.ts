@@ -13,7 +13,7 @@ export function createFaqItems(isCheckoutOpen: boolean, arePoliciesPublished = f
       question: "What is Perfume Aura?",
       answer:
         isCheckoutOpen
-          ? "Perfume Aura is a fragrance store in Kondapur, Hyderabad. Explore the Inspired Series and Signature Series on this website, then buy online for delivery within Telangana or visit the store."
+          ? "Perfume Aura is a fragrance store in Kondapur, Hyderabad. Explore the Inspired Series and Signature Series on this website, then buy online for delivery across India or visit the store."
           : "Perfume Aura is a fragrance store in Kondapur, Hyderabad. The website lets visitors explore the Inspired Series and Signature Series and learn how to choose a scent. Contact the store on WhatsApp for current product details; online checkout is not available.",
     },
     {
@@ -41,7 +41,7 @@ export function createFaqItems(isCheckoutOpen: boolean, arePoliciesPublished = f
       question: "Is the online store open?",
       answer:
         isCheckoutOpen
-          ? "Yes. Sign in, check your PIN code, and pay by UPI. We currently deliver within Telangana only."
+          ? "Yes. Sign in, check your PIN code, and pay by UPI. We deliver across India by road."
           : `Not yet. Online checkout is not available while product, payment${arePoliciesPublished ? " and delivery" : ", delivery, and policy"} details are being completed.`,
     },
     {
@@ -62,10 +62,10 @@ export function createFaqItems(isCheckoutOpen: boolean, arePoliciesPublished = f
       question: isCheckoutOpen ? "Where do you deliver?" : "Where will you deliver?",
       answer:
         isCheckoutOpen
-          ? `We deliver within Telangana. Delivery costs ${deliveryFeeText}, and is free on orders of ${freeDeliveryFromText} or more. Enter your PIN code on a product page to see its delivery estimate.`
+          ? `We deliver across India, to the PIN codes our road couriers reach. Delivery costs ${deliveryFeeText}, and is free on orders of ${freeDeliveryFromText} or more. Enter your PIN code on a product page to see its delivery estimate.`
           : arePoliciesPublished
-            ? `Delivery will start within Telangana, by road. It will cost ${deliveryFeeText}, and be free on orders of ${freeDeliveryFromText} or more. The Shipping page has the details.`
-            : "Delivery will start within Telangana. Fees, courier details, and delivery estimates will be published with the shipping policy.",
+            ? `We will deliver across India, to the PIN codes our road couriers reach. It will cost ${deliveryFeeText}, and be free on orders of ${freeDeliveryFromText} or more. The Shipping page has the details.`
+            : "We will deliver across India by road. Fees, courier details, and delivery estimates will be published with the shipping policy.",
     },
   ];
 }
