@@ -290,6 +290,8 @@ Each step is switched on separately, on the owner's explicit yes, once the
    request limits and policies are ready. In the same release set the GitHub variable
    `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED` to `true` (it needs the same GitHub
    secret as step 2) and install the
-   [VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation):
+   [VPS maintenance timer](docs/OPERATIONS.md#observability-configuration-and-activation)
+   (its script is on the VPS since 2026-12-28 and reads its secret; the service and
+   timer are not installed):
    those jobs close unpaid orders, release their stock and send the order
    emails. Finish with one small real purchase and refund.
