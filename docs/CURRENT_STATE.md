@@ -13,7 +13,8 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 | `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `71f039adcd180c3dc6becd283ba1eb7e03f86b9a` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
-Admin: `ssh khanect-vps`. SSH is private; HTTP/HTTPS are public only through
+Admin: `ssh khanect-vps`. The server's Tailscale key does not expire; the owner's
+Mac must sign in to Tailscale again before 2027-06-27. SSH is private; HTTP/HTTPS are public only through
 Cloudflare. GoDaddy owns registration. Cloudflare nameservers
 (`kanye`/`michelle.ns.cloudflare.com`) own DNS and proxy apex, www, checkout and app to
 the VPS; UFW admits web traffic only from Cloudflare ranges. www and checkout
