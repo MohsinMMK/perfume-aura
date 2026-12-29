@@ -93,7 +93,8 @@ outside it is still open ([how](SERVER_REBUILD.md#keep-these-off-the-server)).
   follows each series' recipe and refunds in parts; sending a refund Ops left
   unsent (the maintenance job that does it is still off);
   customer accounts, open (Google or email-code sign-in, paged orders, name,
-  optional password, confirmed deletion); dark account, cart, order and
+  optional password, confirmed deletion); scent notes on 72 of the 79 Inspired
+  product pages (COM-ADR-043); dark account, cart, order and
   checkout pages, with Google's account card offered on every public page
   (COM-ADR-040); payment resume and the CSP rule that lets the
   browser reach Cashfree, both closed; the PIN-first checkout, the address book

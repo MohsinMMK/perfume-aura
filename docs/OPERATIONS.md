@@ -604,9 +604,9 @@ refunds. Shiprocket keys go only in the Ops env
    the login email, stored as `SHIPROCKET_API_EMAIL` and
    `SHIPROCKET_API_PASSWORD`.
 
-**Cashfree** (Individual/unregistered, or Partnership with the firm's PAN and
-deed if the owners confirm one; publish the policy pages first, because
-Cashfree reviews the live site):
+**Cashfree** (Individual/unregistered: one person owns the business, owner's
+answer 2026-12-28; Cashfree reviews the live site, so keep the policy pages
+public):
 
 1. Business details and solution (website `https://perfumeaura.com`).
 2. KYC: PAN, signatory (Aadhaar via DigiLocker), beneficial owner, principal

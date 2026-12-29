@@ -7,7 +7,7 @@ outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
-**Where things stand (2026-12-26):** the project is in production and opening
+**Where things stand (2026-12-29):** the project is in production and opening
 for real buying and selling. Both sites are
 live, the policy pages are public, email sends, and customers can create an
 account with Google or email. Checkout, Cashfree UPI with payment recovery, order tracking,
@@ -35,10 +35,10 @@ the catalog and the licence answer (§1.6).
 Agents never enter passwords, OTPs, Aadhaar, PAN or bank details, recharge
 wallets or submit KYC. These steps are yours.
 
-**Settle these first; the KYC depends on them.** They were asked in the owners'
-WhatsApp group on 2026-12-26, with which papers they hold and the CA questions
-(selling online without GST, a licence to make and pack perfume, the bottle
-label). They were told to wait with the KYC. Ask the user what they answered:
+**Settled on 2026-12-28; the KYC uses both.** Still open from the same questions
+to the owners: which papers they hold, and the CA's answers on selling online
+without GST (step 7), and on the licence to make and pack perfume and the bottle
+label (step 6).
 
 - **One person's business (owner's answer, 2026-12-28).** So the KYC type is
   Individual, with that person's own PAN, Aadhaar and bank account, and the legal
@@ -53,9 +53,8 @@ label). They were told to wait with the KYC. Ask the user what they answered:
 No GST number is needed for either KYC (checked 2026-12-26): Cashfree says GSTIN
 is not mandatory, and Shiprocket offers "No, I don't have a GST Number". Cashfree
 reads the type from the PAN's fourth letter: `P` is one person, who signs up as
-Individual; a partnership uses the firm's PAN and its partnership deed. The
-person who signs needs a mobile number linked to their Aadhaar. Owners must not
-send PAN, Aadhaar, bank details or codes in WhatsApp: they type them themselves.
+Individual. That person needs a mobile number linked to their Aadhaar. Owners must
+not send PAN, Aadhaar, bank details or codes in WhatsApp: they type them themselves.
 Step 5 (Cashfree) is the only one that every sale needs: start it first.
 
 1. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
@@ -79,17 +78,17 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
    (§3). **Without it, the shop's own rider can deliver** (COM-ADR-035; Ops
    takes "Own rider" today). The owner chooses the PINs a rider can reach, and
    the shipping page, which names Shiprocket, needs new wording first.
-3. **PIN list for India (not built):** the website and Ops accept any Indian PIN
-   (COM-ADR-042), but none is loaded. Build it with the converter in
+3. **PIN list, Telangana first (step 7):** the website and Ops accept any Indian PIN
+   (COM-ADR-042), but none is loaded. The Telangana list is ready:
+   671 PINs for the owner's review, not loaded (user's file
+   `telangana-pins-for-review.csv`, from the 2026-01-07 India Post directory).
+   Once Shiprocket confirms the route (step 2), replace the placeholder 1–15 days
+   (stay inside it: the shipping page promises 1 to 15 business days), approve the
+   list and import it in Ops → Website settings. Until then checkout delivers nowhere. The list for the rest
+   of India is not built: once a GST number exists, make it with the converter in
    [Operations](docs/OPERATIONS.md) and drop PINs Shiprocket cannot reach by
-   road. A Telangana start is ready: 671 PINs for the owner's review, not loaded
-   (user's file `telangana-pins-for-review.csv`, from the 2026-01-07 India Post
-   directory). Once Shiprocket confirms the route (step 2), replace
-   the placeholder 1–15 days (stay inside it: the shipping page promises 1 to
-   15 business days), approve the list and import it in Ops → Website
-   settings. Until then checkout delivers nowhere. When rebuilding it: 17 PINs
-   the tool sets aside as shared are Telangana, each with one mistyped office
-   from another district; 531149, 535559 and 825132 are not; 500108 (Hyderabad
+   road. When rebuilding either: 17 PINs the tool sets
+   aside as shared are Telangana, each with one mistyped office from another district; 531149, 535559 and 825132 are not; 500108 (Hyderabad
    airport) is wrongly marked Andhra Pradesh; "Parkal" is not a district.
 4. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510). The policy
    pages they review are live, so KYC can start (step 5).
@@ -115,8 +114,7 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
    `udyamregistration.gov.in`, needs only Aadhaar and PAN below the GST limit)
    and the shop's Shops and Establishments certificate or municipal trade
    licence. Without them Cashfree files the account as Unregistered, which still
-   works; moving to Proprietorship later needs a new account. A partnership
-   gives its deed or Registrar of Firms certificate instead.
+   works; moving to Proprietorship later needs a new account.
 6. **Permission to make and pack perfume (new, not answered):** the website says
    the shop composes and fills its own perfume. Ask the CA or counsel, or the
    Telangana Drugs Control Administration, whether that needs a cosmetics
