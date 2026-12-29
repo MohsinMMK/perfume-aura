@@ -28,8 +28,8 @@ function NoteGroupCard({ group, index }: Readonly<{ group: ProductNoteGroup; ind
         aria-hidden="true"
       />
       {art ? (
-        <div className="absolute -bottom-6 -right-6 -z-10 h-36 w-40 rotate-[-8deg] opacity-80 lg:-bottom-8 lg:-right-4 lg:h-52 lg:w-56" aria-hidden="true">
-          <Image data-motion-parallax src={art} alt="" fill sizes="(max-width: 1023px) 10rem, 14rem" className="object-contain" />
+        <div className="absolute -bottom-6 -right-6 -z-10 h-36 w-40 lg:h-28 lg:w-32 rotate-[-8deg] opacity-80 xl:-bottom-8 xl:-right-4 xl:h-52 xl:w-56" aria-hidden="true">
+          <Image data-motion-parallax src={art} alt="" fill sizes="(max-width: 1279px) 10rem, 14rem" className="object-contain" />
         </div>
       ) : null}
       <div className="flex items-baseline justify-between gap-4">
