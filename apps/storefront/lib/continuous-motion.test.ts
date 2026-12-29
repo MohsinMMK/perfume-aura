@@ -7,6 +7,7 @@ describe("continuous motion idle contract", () => {
     assert.equal(
       shouldResumeContinuousMotion({
         hidden: false,
+        offScreen: false,
         hovered: false,
         focusWithin: false,
       }),
@@ -14,10 +15,20 @@ describe("continuous motion idle contract", () => {
     );
   });
 
-  it("stays paused for hover, keyboard focus, or a hidden document", () => {
+  it("stays paused for hover, keyboard focus, off-screen art, or a hidden document", () => {
     assert.equal(
       shouldResumeContinuousMotion({
         hidden: false,
+        offScreen: true,
+        hovered: false,
+        focusWithin: false,
+      }),
+      false,
+    );
+    assert.equal(
+      shouldResumeContinuousMotion({
+        hidden: false,
+        offScreen: false,
         hovered: true,
         focusWithin: false,
       }),
@@ -26,6 +37,7 @@ describe("continuous motion idle contract", () => {
     assert.equal(
       shouldResumeContinuousMotion({
         hidden: false,
+        offScreen: false,
         hovered: false,
         focusWithin: true,
       }),
@@ -34,6 +46,7 @@ describe("continuous motion idle contract", () => {
     assert.equal(
       shouldResumeContinuousMotion({
         hidden: true,
+        offScreen: false,
         hovered: false,
         focusWithin: false,
       }),
@@ -42,6 +55,7 @@ describe("continuous motion idle contract", () => {
     assert.equal(
       shouldResumeContinuousMotion({
         hidden: true,
+        offScreen: false,
         hovered: true,
         focusWithin: true,
       }),

@@ -396,14 +396,16 @@ the page. Owner-approved under COM-ADR-034. All animations must:
 - disable cleanly for `prefers-reduced-motion`, including smoothing;
 - avoid hiding meaningful content before JavaScript runs;
 - clean up only triggers created by their own component;
-- pause continuous motion during hover, keyboard focus, or document hiding;
+- pause continuous motion during hover, keyboard focus, document hiding, or
+  while it is off screen;
 - keep layout-owned effects such as the sticky card stack usable without
   JavaScript.
 
 The homepage opening is about three seconds, plays once per browser session,
 never under reduced motion, and skips on any pointer, key, wheel or touch
-input. The server renders it hidden; a pre-paint gate opts in, and a CSS
-failsafe removes it after five seconds if hydration fails.
+input. The server renders it hidden; a pre-paint gate opts in, drops it if the
+motion has not started within 1.2 seconds, and a CSS failsafe removes it after
+five seconds if hydration fails.
 
 ### Fidelity and adaptation matrix
 

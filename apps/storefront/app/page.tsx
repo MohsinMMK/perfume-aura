@@ -182,12 +182,8 @@ export default async function HomePage() {
             {commercePolicy ? " Pay by UPI online. We deliver across India." : " Contact us on WhatsApp to confirm product details; online checkout is not available."}
           </p>
           <div className="aura-product-grid aura-home-product-grid grid gap-[var(--aura-gap)] lg:gap-[var(--aura-gap-lg)]">
-            {featuredProducts.map((product, index) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                eagerImageLoading={index < 2}
-              />
+            {featuredProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
         </div>

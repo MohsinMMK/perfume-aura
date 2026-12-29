@@ -1,5 +1,6 @@
 export type ContinuousMotionIdleState = Readonly<{
   hidden: boolean;
+  offScreen: boolean;
   hovered: boolean;
   focusWithin: boolean;
 }>;
@@ -7,7 +8,9 @@ export type ContinuousMotionIdleState = Readonly<{
 export function shouldResumeContinuousMotion(
   state: ContinuousMotionIdleState,
 ): boolean {
-  return !state.hidden && !state.hovered && !state.focusWithin;
+  return (
+    !state.hidden && !state.offScreen && !state.hovered && !state.focusWithin
+  );
 }
 
 export function attachContinuousMotionGuard(
@@ -18,9 +21,11 @@ export function attachContinuousMotionGuard(
   }>,
 ): () => void {
   let pendingFocusOutFrame: number | null = null;
+  let offScreen = false;
 
   const readState = (): ContinuousMotionIdleState => ({
     hidden: document.hidden,
+    offScreen,
     hovered: element.matches(":hover"),
     focusWithin: element.matches(":focus-within"),
   });
@@ -58,6 +63,20 @@ export function attachContinuousMotionGuard(
     else resumeWhenIdle();
   };
 
+  // A loop nobody can see still costs a phone work on every frame.
+  const screenObserver =
+    "IntersectionObserver" in window
+      ? new IntersectionObserver(
+          (entries) => {
+            offScreen = !entries.at(-1)?.isIntersecting;
+            if (offScreen) pause();
+            else resumeWhenIdle();
+          },
+          { rootMargin: "25%" },
+        )
+      : null;
+
+  screenObserver?.observe(element);
   element.addEventListener("mouseenter", pause);
   element.addEventListener("mouseleave", resumeWhenIdle);
   element.addEventListener("focusin", handleFocusIn);
@@ -69,6 +88,7 @@ export function attachContinuousMotionGuard(
   }
 
   return () => {
+    screenObserver?.disconnect();
     element.removeEventListener("mouseenter", pause);
     element.removeEventListener("mouseleave", resumeWhenIdle);
     element.removeEventListener("focusin", handleFocusIn);

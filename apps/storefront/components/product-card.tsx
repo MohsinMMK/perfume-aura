@@ -480,7 +480,7 @@ export function InteractiveProductCard({
               />
             </Button>
 
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] overflow-visible rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] bg-[color:rgb(16_11_6_/_88%)] text-[var(--aura-ivory)] backdrop-blur-sm sm:grid-cols-[minmax(0,1fr)_auto_2.75rem]">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] overflow-visible rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] bg-[color:rgb(16_11_6_/_88%)] text-[var(--aura-ivory)] sm:grid-cols-[minmax(0,1fr)_auto_2.75rem]">
               <div className="min-w-0">
                 <Button
                   ref={sizeMenuTriggerElement}
