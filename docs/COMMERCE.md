@@ -264,6 +264,7 @@ COM-ADR-033 completes the discovery-listing identity split for all 94 main
 rows. It does not supersede COM-ADR-022's bottle/packaging restriction or any
 legal, import, publication, checkout, or release gate.
 | COM-ADR-042 | 2026-12-28 | Accepted | Deliver to every Indian state and union territory, by road, to each PIN code that is active in Ops with a courier. The PIN list decides an address's state; the customer chooses it only while the PIN list is closed. | The project owner asked for all-India delivery and told us to proceed on 2026-12-28. There is still no GST registration, and no written answer from the CA about sales to other states is on file, so that answer is required before checkout opens. Couriers, the per-PIN 1–15 business-day range, the ₹99 fee and ₹2,000 limit, prepaid UPI only and every release gate are unchanged. No migration was needed. |
+| COM-ADR-043 | 2026-12-29 | Accepted | Product pages of Inspired perfumes show the published notes of the original fragrance, with its version, and say that Perfume Aura is independent of that brand. Signature pages show no notes until the owner supplies them. | The project owner asked on 2026-12-29 for complete Inspired pages and named Fragrantica as the source. Its terms forbid business use without a written licence, so the notes come from the makers' own pages or established retailers. They are reference facts about the original, never our formula, ingredients, longevity or a published catalog fact. Counsel review of the 79 names, noindex, publication and every release gate are unchanged. |
 
 COM-ADR-036 replaces only the main-list retail prices in COM-ADR-032.
 COM-ADR-037 changes where prices are edited, not any amount in COM-ADR-032 or
@@ -273,6 +274,7 @@ COM-ADR-039 replaces only COM-ADR-030's email/password fallback.
 COM-ADR-040 replaces no earlier decision field.
 COM-ADR-041 replaces only password sign-up in COM-ADR-030 and COM-ADR-039.
 COM-ADR-042 replaces only the Telangana-only area in COM-ADR-035.
+COM-ADR-043 replaces no earlier decision field.
 COM-ADR-035 replaces only COM-ADR-010's India-wide delivery reach for launch,
 and COM-ADR-030's Delhivery/India Post couriers and fixed 3–7 business-day
 estimate. COM-ADR-010's INR market and planning facts, and COM-ADR-030's
@@ -623,7 +625,8 @@ packets and intake workbooks keep the earlier prices. Starting prices
   ₹1,800 / ₹3,000
 
 SKU, cost, opening stock, media, and structured scent copy are incomplete.
-Composition shows “Details coming soon”. 10 ml and discovery sets stay out of
+Composition shows the reference notes on Inspired pages (COM-ADR-043) and
+“Details coming soon” elsewhere. 10 ml and discovery sets stay out of
 public commerce until a separate sample format is approved. COD is not offered.
 
 When `STOREFRONT_PUBLIC_RELEASE=true`, the storefront switches to the database
@@ -647,6 +650,12 @@ slides plus editorial studies.
   Inspired reference perfume from public sources and resolve on the server.
   Signature, Unknown and held slugs stay untagged until the owner decides; never
   add these tags to the catalog CSV.
+- Every product page shares one notes section, `components/product-scent-notes.tsx`,
+  fed by `lib/product-scent.ts`: a published product shows its own record, an
+  Inspired listing shows `lib/inspired-notes.ts`, and Signature shows none.
+  Each note must be in `data/catalog/inspired-notes-evidence.json` with its
+  source page. Never use a fragrance database whose terms forbid business use,
+  and never fill a gap from memory; hold the slug as pending instead.
 - Persistent labels, visible focus, inert closed drawers, 44px targets.
 - Cart cookie `pa_storefront_cart`. Quantity 0–10. Browser mutations require
   the exact storefront `Origin`; cross-site Fetch Metadata is `403`.

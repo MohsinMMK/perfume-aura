@@ -1041,10 +1041,10 @@ async function verifyCommerceFoundation() {
   const decisionIds = decisionRows.map(([id]) => id);
   assert.deepEqual(
     decisionIds,
-    Array.from({ length: 42 }, (_, index) =>
+    Array.from({ length: 43 }, (_, index) =>
       `COM-ADR-${String(index + 1).padStart(3, "0")}`,
     ),
-    "commerce decision IDs must be unique and sequential through COM-ADR-042",
+    "commerce decision IDs must be unique and sequential through COM-ADR-043",
   );
   for (const [id, date, status, decision, reason] of decisionRows) {
     assertCalendarDate(date, `${id} decision date`);
@@ -1098,6 +1098,7 @@ async function verifyCommerceFoundation() {
     ["COM-ADR-040", "Accepted"],
     ["COM-ADR-041", "Accepted"],
     ["COM-ADR-042", "Accepted"],
+    ["COM-ADR-043", "Accepted"],
   ]) {
     assert.equal(
       decisionStatuses.get(id),
@@ -1193,6 +1194,10 @@ async function verifyCommerceFoundation() {
     [
       "COM-ADR-042",
       "Deliver to every Indian state and union territory, by road, to each PIN code that is active in Ops with a courier. The PIN list decides an address's state; the customer chooses it only while the PIN list is closed.",
+    ],
+    [
+      "COM-ADR-043",
+      "Product pages of Inspired perfumes show the published notes of the original fragrance, with its version, and say that Perfume Aura is independent of that brand. Signature pages show no notes until the owner supplies them.",
     ],
   ]);
   for (const [id, , , decision] of decisionRows) {

@@ -1,0 +1,1942 @@
+[
+ {
+  "slug": "inspired-by-bvlgari-tygar",
+  "version": "Eau de Parfum (Le Gemme)",
+  "family": "Citrus woody",
+  "top": [
+   "Grapefruit accord",
+   "Ambergris accord"
+  ],
+  "heart": [
+   "Ginger",
+   "Ambrette seeds"
+  ],
+  "base": [
+   "Ambrox",
+   "Musk",
+   "Patchouli",
+   "Vetiver"
+  ],
+  "key": [],
+  "source": "https://www.nordstrom.com/s/le-gemme-tygar-eau-de-parfum/7994987",
+  "sourceType": "retailer",
+  "secondSource": "",
+  "gap": "Maker page refused the fetch; retailer list used."
+ },
+ {
+  "slug": "inspired-by-dior-sauvage",
+  "version": "Eau de Toilette",
+  "family": "Woody citrus",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Calabrian bergamot",
+   "Ambroxan",
+   "Elemi",
+   "Woods"
+  ],
+  "source": "https://www.dior.com/en_us/beauty/products/sauvage-eau-de-toilette-Y0685240.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.dior.com/en_sg/beauty/products/sauvage-eau-de-toilette-Y0685240.html",
+  "gap": "Read from search result text; the page refused a direct fetch. Maker gives no full top/heart/base split. Dior's international and Canadian pages also name Sichuan pepper beside the bergamot."
+ },
+ {
+  "slug": "inspired-by-louis-vuitton-afternoon-swim",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Bergamot",
+   "Mandarin",
+   "Orange",
+   "Ginger",
+   "Ambergris"
+  ],
+  "source": "https://en.louisvuitton.com/eng-nl/products/afternoon-swim-nvprod7330060v/LP0487",
+  "sourceType": "maker",
+  "secondSource": "https://me.louisvuitton.com/eng-ae/products/afternoon-swim-nvprod7330060v/LP0484",
+  "gap": "Read from search result text; the page refused a direct fetch. Maker gives no top/heart/base split and no family. Its Canadian and New Zealand pages list only bergamot, orange and ginger."
+ },
+ {
+  "slug": "inspired-by-creed-green-irish-tweed",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [
+   "Peppermint",
+   "Verbena",
+   "Lemon",
+   "Bergamot",
+   "Galbanum"
+  ],
+  "heart": [
+   "Geranium",
+   "Lavender",
+   "Violet"
+  ],
+  "base": [
+   "Sandalwood",
+   "Cedarwood",
+   "Ambroxan",
+   "Oakmoss"
+  ],
+  "key": [],
+  "source": "https://www.creedfragrances.co.uk/products/green-irish-tweed",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text; the page refused a direct fetch. Family not seen on the maker page (Nordstrom: woody, fresh). Department stores still show an older list: lemon, verbena, peppermint / violet leaves / Florentine iris, sandalwood, ambergris."
+ },
+ {
+  "slug": "inspired-by-creed-aventus",
+  "version": "Eau de Parfum",
+  "family": "Woody, fruity, fresh",
+  "top": [
+   "Lemon",
+   "Pink pepper",
+   "Apple",
+   "Bergamot",
+   "Blackcurrant"
+  ],
+  "heart": [
+   "Pineapple",
+   "Jasmine",
+   "Patchouli"
+  ],
+  "base": [
+   "Birch",
+   "Ambroxan",
+   "Cedarwood",
+   "Oakmoss",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://www.neimanmarcus.com/p/creed-aventus-1-7-oz-prod200450253",
+  "sourceType": "retailer",
+  "secondSource": "https://www.decantx.com/products/creed-aventus-eau-de-parfum-for-men",
+  "gap": "Read from search result text; the page refused a direct fetch. Maker page not readable. Some sellers show a different list: bergamot, lemon, blackcurrant leaf / pineapple, pink pepper, jasmine / birch, patchouli, musk."
+ },
+ {
+  "slug": "inspired-by-rasasi-hawas-for-him",
+  "version": "Eau de Parfum",
+  "family": "Modern fougere",
+  "top": [
+   "Apple",
+   "Bergamot",
+   "Lemon",
+   "Cinnamon"
+  ],
+  "heart": [
+   "Orange blossom",
+   "Cardamom",
+   "Plum"
+  ],
+  "base": [
+   "Patchouli",
+   "Grey amber",
+   "Driftwood",
+   "Musk"
+  ],
+  "key": [],
+  "source": "http://www.rasasi.com/product/hawas-him",
+  "sourceType": "maker",
+  "secondSource": "https://rasasiexclusive.us/product/rasasi-hawas-for-him-eau-de-parfum-100ml/",
+  "gap": "Read from search result text; direct fetch gave a server error. Family is from the maker's Saudi store page, which shows the same notes with top and base labels swapped. The second source adds watery notes to the heart."
+ },
+ {
+  "slug": "inspired-by-roja-parfums-elysium-pour-homme",
+  "version": "Parfum Cologne",
+  "family": "Woody citrus",
+  "top": [
+   "Lemon",
+   "Bergamot",
+   "Grapefruit",
+   "Lime",
+   "Lavender",
+   "Thyme"
+  ],
+  "heart": [
+   "Lily of the valley",
+   "Rose de mai",
+   "Jasmine de Grasse",
+   "Apple",
+   "Blackcurrant"
+  ],
+  "base": [
+   "Galbanum",
+   "Pink pepper",
+   "Cypriol",
+   "Vetiver",
+   "Cedarwood",
+   "Juniper berry"
+  ],
+  "key": [],
+  "source": "https://www.harrods.com/en-us/p/roja-elysium-pour-homme-parfum-cologne-100ml-000000000005660733",
+  "sourceType": "retailer",
+  "secondSource": "https://www.selfridges.com/US/en/product/roja-parfums-elysium-pour-homme-parfum-cologne-100ml_368-3003852-RD1735/",
+  "gap": "Read from search result text; the page refused a direct fetch. Family is from the brand's own copy. Cut to the first 6 listed; also top: artemisia, musk; base: benzoin, vanilla, labdanum, leather, ambergris, musk."
+ },
+ {
+  "slug": "inspired-by-emporio-armani-stronger-with-you",
+  "version": "Eau de Toilette",
+  "family": "Warm and spicy",
+  "top": [
+   "Cardamom",
+   "Pink pepper",
+   "Violet leaves"
+  ],
+  "heart": [
+   "Sage"
+  ],
+  "base": [
+   "Vanilla",
+   "Chestnut accord",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://www.giorgioarmanibeauty-usa.com/fragrances/view-all-fragrances/stronger-with-you-eau-de-toilette/A2061.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.armani.com/en-us/emporio-armani/eau-de-toilette-stronger-with-you-100-ml-cod-L5617100-NLP-100ML/",
+  "gap": "Read from search result text; the page refused a direct fetch. Armani's Canadian and UK pages call the family fougere, and one Armani page adds lavender to the heart."
+ },
+ {
+  "slug": "inspired-by-gissah-hudson-valley",
+  "version": "Eau de Parfum",
+  "family": "Oriental woody ambery",
+  "top": [
+   "Blackcurrant",
+   "Saffron"
+  ],
+  "heart": [
+   "Rose"
+  ],
+  "base": [
+   "Patchouli",
+   "Amber"
+  ],
+  "key": [],
+  "source": "https://qa.gissah.com/shop/g00031-hudson-valley-200ml-1761",
+  "sourceType": "maker",
+  "secondSource": "https://luxurious-fragrances.com/en/product/hudson-valley-gissah/",
+  "gap": "The maker's page shows two lists that disagree. Used the Details list, which its UK and Saudi pages support; the page's description says black grapes, bergamot, rose / guaiac wood, jasmine, patchouli / amber, cedarwood, musk."
+ },
+ {
+  "slug": "inspired-by-gucci-flora",
+  "version": "Eau de Toilette (Flora by Gucci, original)",
+  "family": "",
+  "top": [
+   "Citrus fruit",
+   "Peony",
+   "Mandarin"
+  ],
+  "heart": [
+   "Rose",
+   "Pink pepper",
+   "Osmanthus"
+  ],
+  "base": [
+   "Patchouli",
+   "Sandalwood",
+   "Vanilla"
+  ],
+  "key": [],
+  "source": "https://www.gucci.com/bg/en_gb/pr/beauty/fragrances/fragrances-for-women/gucci-flora/gucci-flora-75ml-eau-de-toilette-p-398974999990099",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text; the page refused a direct fetch. Family not stated. Macy's puts pink pepper in the base. Could not open the maker's Flora range page to see whether it points to Gorgeous Gardenia, so the original was used."
+ },
+ {
+  "slug": "inspired-by-yves-saint-laurent-y",
+  "version": "Eau de Toilette",
+  "family": "Fougere",
+  "top": [
+   "White aldehydes",
+   "Bergamot",
+   "Primofiore lemon",
+   "Elemi",
+   "Ginger"
+  ],
+  "heart": [
+   "Geranium absolute",
+   "Juniper berry",
+   "Clary sage",
+   "Lavender"
+  ],
+  "base": [
+   "Incense",
+   "Ambergris accord",
+   "Cedarwood",
+   "Balsam absolute",
+   "Vanilla accord"
+  ],
+  "key": [],
+  "source": "https://www.yslbeauty.co.uk/fragrance/for-him/y-eau-de-toilette-for-men/3614273683401.html",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text; the page refused a direct fetch. YSL's own country sites disagree: the Canadian page lists apple accord / ginger / vetiver and a woody family. Shops show shorter lists (Nordstrom: bergamot / sage / cedarwood)."
+ },
+ {
+  "slug": "inspired-by-xerjoff-alexandria-ii",
+  "version": "Parfum",
+  "family": "Woody oriental",
+  "top": [
+   "Apple",
+   "Cinnamon",
+   "Lavender",
+   "Rosewood"
+  ],
+  "heart": [
+   "Cedarwood",
+   "Lily of the valley",
+   "Bulgarian rose"
+  ],
+  "base": [
+   "Amber",
+   "Laotian oud",
+   "Musk",
+   "Sandalwood",
+   "Vanilla"
+  ],
+  "key": [],
+  "source": "https://www.xerjoff.com/en-us/products/alexandria-ll-parfum",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text; the page refused a direct fetch. No missing notes."
+ },
+ {
+  "slug": "inspired-by-ajmal-aurum",
+  "version": "Eau de Parfum",
+  "family": "Fruity, floral, woody",
+  "top": [
+   "Raspberry",
+   "Neroli",
+   "Orange",
+   "Lemon"
+  ],
+  "heart": [
+   "Orange blossom",
+   "Jasmine",
+   "Saffron",
+   "Gardenia",
+   "Lychee"
+  ],
+  "base": [
+   "Musk",
+   "Amber",
+   "Honey",
+   "Sandalwood",
+   "Patchouli",
+   "Vanilla"
+  ],
+  "key": [],
+  "source": "https://en-qa.ajmal.com/aurum-french-edp-75ml",
+  "sourceType": "maker",
+  "secondSource": "https://sa.ajmal.com/en/products/aurum-new",
+  "gap": "Ajmal's country sites differ. The Saudi page mostly agrees but has no neroli, saffron, honey or patchouli and adds spices; India lists lemon, raspberry / orange, jasmine / amber, vanilla, musk; the US page differs more."
+ },
+ {
+  "slug": "inspired-by-nasomatto-black-afgano",
+  "version": "Extrait de Parfum",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [],
+  "source": "https://nasomatto.com/products/black-afgano",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Maker publishes no notes or family (seen in search result text; the page refused a direct fetch). Shops' lists disagree (Harrods and Selfridges differ on the top notes), so none was used."
+ },
+ {
+  "slug": "inspired-by-giorgio-armani-acqua-di-gio",
+  "version": "Eau de Toilette (men)",
+  "family": "Fresh aquatic",
+  "top": [
+   "Marine notes",
+   "Bergamot"
+  ],
+  "heart": [
+   "Jasmine",
+   "Cedarwood",
+   "Rosemary"
+  ],
+  "base": [
+   "White musk",
+   "Patchouli"
+  ],
+  "key": [],
+  "source": "https://www.armani-beauty.ca/en_CA/fragrances/men-s-fragrances/acqua-di-gio-eau-de-toilette/ww-00843-arm.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.armanibeauty.co.uk/perfume/mens-perfumes/acqua-di-gio/acqua-di-gio-eau-de-toilette/ww-00843-arm.html",
+  "gap": "Read from search result text; the page refused a direct fetch. Family is from Armani's US page. Armani's French-language page and US shops put cedarwood in the base."
+ },
+ {
+  "slug": "inspired-by-azzaro-chrome",
+  "version": "Eau de Toilette",
+  "family": "",
+  "top": [
+   "Bergamot"
+  ],
+  "heart": [
+   "Transparent musk"
+  ],
+  "base": [
+   "Mate leaves"
+  ],
+  "key": [],
+  "source": "https://www.ulta.com/p/chrome-eau-de-toilette-34454?sku=2049502",
+  "sourceType": "retailer",
+  "secondSource": "https://www.macys.com/shop/product/azzaro-mens-chrome-eau-de-toilette-fragrance-collection?ID=16472",
+  "gap": "Read from search result text. Azzaro's French page names the same three notes without a split; its English page lists bergamot, sage, fir balsam and lentisk instead. Family not stated as such."
+ },
+ {
+  "slug": "inspired-by-versace-pour-homme",
+  "version": "Eau de Toilette",
+  "family": "Aromatic fougere wood",
+  "top": [
+   "Bergamot",
+   "Neroli",
+   "Citron of Diamante",
+   "Bitter orange leaves"
+  ],
+  "heart": [
+   "Geranium",
+   "Clary sage",
+   "Blue hyacinth"
+  ],
+  "base": [
+   "Oud wood",
+   "Mineral amber",
+   "Cedarwood"
+  ],
+  "key": [],
+  "source": "https://www.versace.com/us/en/men/accessories/fragrances-body-care/pour-homme/pour-homme-edt-100-ml-blue/R720010-R100MLS_RNUL.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.versace.com/us/en/men/accessories/fragrances-body-care/pour-homme/pour-homme-edt-50-ml-blue/R720008-R050MLS_RNUL.html",
+  "gap": "Read from search result text; the page refused a direct fetch. Some other Versace pages name amber and musk as the base; Ulta puts cedar in the heart and tonka bean in the base."
+ },
+ {
+  "slug": "inspired-by-ralph-lauren-polo-sport",
+  "version": "Eau de Toilette (men)",
+  "family": "Fresh citrus",
+  "top": [
+   "Tangerine",
+   "Lavender",
+   "Lemon",
+   "Mint",
+   "Aldehydes",
+   "Bergamot"
+  ],
+  "heart": [
+   "Marine accord",
+   "Geranium",
+   "Ginger",
+   "Jasmine",
+   "Nutmeg",
+   "Orange blossom"
+  ],
+  "base": [
+   "Sandalwood",
+   "Vetiver",
+   "Musk",
+   "Oakmoss",
+   "Amber"
+  ],
+  "key": [],
+  "source": "https://www.ralphlaurenfragrances.com/en_US/men/polo-sport/polo-sport-eau-de-toilette/RLFE022.html",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text; the page refused a direct fetch. Cut to 6 top notes; the maker also lists pineapple accord. Shops' lists differ."
+ },
+ {
+  "slug": "inspired-by-chanel-bleu-de-chanel",
+  "version": "Eau de Toilette",
+  "family": "Aromatic woody",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Citrus",
+   "Cedar",
+   "New Caledonian sandalwood"
+  ],
+  "source": "https://www.chanel.com/us/fragrance/p/107460/bleu-de-chanel-eau-de-toilette-spray/",
+  "sourceType": "maker",
+  "secondSource": "https://www.nordstrom.com/s/chanel-bleu-de-chanel-eau-de-toilette-spray/3118978",
+  "gap": "Read from search result text; the page refused a direct fetch. Maker gives no top/heart/base split. Nordstrom names the citrus as grapefruit."
+ },
+ {
+  "slug": "inspired-by-prada-luna-rossa",
+  "version": "Eau de Toilette",
+  "family": "Aromatic fougere",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Bitter orange",
+   "Lavender",
+   "Clary sage",
+   "Spearmint",
+   "Ambroxan",
+   "Ambrette"
+  ],
+  "source": "https://www.prada.com/us/en/p/luna-rossa-edt-100-ml/2A1151_2HC8_F0Z99_P_ML100",
+  "sourceType": "maker",
+  "secondSource": "https://www.nordstrom.com/s/prada-luna-rossa-eau-de-toilette/3465139",
+  "gap": "Read from search result text; the page did not answer a direct fetch. Could not confirm a formal top/heart/base split from the maker. Family is from another Prada page. Nordstrom broadly agrees: lavender, orange / spearmint, sage / wood, amber."
+ },
+ {
+  "slug": "inspired-by-calvin-klein-ck-one",
+  "version": "Eau de Toilette",
+  "family": "Citrus",
+  "top": [
+   "Green tea",
+   "Papaya",
+   "Bergamot"
+  ],
+  "heart": [
+   "Nutmeg",
+   "Violet",
+   "Cardamom",
+   "Rose"
+  ],
+  "base": [
+   "Musk",
+   "Amber"
+  ],
+  "key": [],
+  "source": "https://www.ulta.com/p/ck-one-eau-de-toilette-2486",
+  "sourceType": "retailer",
+  "secondSource": "",
+  "gap": "Maker page refused the fetch. Retailers disagree: Ulta's own comparison table differs from its key notes; Nordstrom lists bergamot, cardamom, pineapple, papaya, jasmine, violet, rose, nutmeg, musk, amber without a split; Lookfantastic gives a longer list."
+ },
+ {
+  "slug": "inspired-by-al-rehab-blue",
+  "version": "Concentrated perfume oil",
+  "family": "Floral woody musk",
+  "top": [
+   "Mandarin orange",
+   "Blackcurrant",
+   "Galbanum",
+   "Violet",
+   "Neroli"
+  ],
+  "heart": [
+   "Iris",
+   "Raspberry",
+   "Jasmine",
+   "Lily of the valley",
+   "Hyacinth",
+   "Narcissus"
+  ],
+  "base": [
+   "Amber",
+   "Oakmoss",
+   "Sandalwood",
+   "Vetiver",
+   "Cedar",
+   "Ylang-ylang"
+  ],
+  "key": [],
+  "source": "https://theislamshop.com/perfumes/crown-perfumes/blue-roll-on-6ml-perfume-oil-ittar-by-al-rehab-crown-perfumes",
+  "sourceType": "retailer",
+  "secondSource": "https://www.opulensi.com/en-us/products/al-rehab-blue-6ml-roll-on-oil",
+  "gap": "No maker page with notes found; small specialist retailer, which says Al-Rehab supplied the notes. Cut to 6 per level: rose also listed in heart, neroli also listed in base. Second source seen in search text only."
+ },
+ {
+  "slug": "inspired-by-rasasi-hawas-ice",
+  "version": "Eau de Parfum",
+  "family": "Aromatic woody fruity",
+  "top": [
+   "Apple",
+   "Bergamot",
+   "Lemon",
+   "Star anise"
+  ],
+  "heart": [
+   "Orange blossom",
+   "Marine accord",
+   "Plum",
+   "Cardamom"
+  ],
+  "base": [
+   "Moss",
+   "Driftwood",
+   "Amber",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://store.rasasi.com.sa/en/aeezlxd/p330366857",
+  "sourceType": "maker",
+  "secondSource": "https://rasasionline.com/en-us/products/hawas-ice",
+  "gap": ""
+ },
+ {
+  "slug": "inspired-by-bvlgari-aqva-pour-homme",
+  "version": "Eau de Toilette",
+  "family": "Aromatic aquatic woody",
+  "top": [
+   "Mandarin",
+   "Petitgrain"
+  ],
+  "heart": [
+   "Santolina",
+   "Posidonia"
+  ],
+  "base": [
+   "Mineral amber",
+   "Clary sage"
+  ],
+  "key": [],
+  "source": "https://www.bulgari.com/en-us/products/91156-e.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.nordstrom.com/s/bvlgari-aqva-pour-homme-eau-de-toilette-spray/2863454",
+  "gap": "Read from the search result text for this URL; direct page fetch was refused. Nordstrom lists the same notes without a split and without clary sage."
+ },
+ {
+  "slug": "inspired-by-ralph-lauren-polo-blue",
+  "version": "Eau de Toilette",
+  "family": "",
+  "top": [
+   "Cantaloupe melon",
+   "Cucumber",
+   "Watery melon",
+   "Bergamot"
+  ],
+  "heart": [
+   "Aquatic accord",
+   "Clary sage",
+   "Geranium",
+   "Basil verbena"
+  ],
+  "base": [
+   "Washed suede",
+   "Patchouli",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://www.ralphlauren.com/men-accessories-fragrance/polo-blue-eau-de-toilette/0009974064.html",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from the search result text for this URL; direct page fetch was refused. Family not stated. Nordstrom gives a short, differently placed list (cantaloupe / washed suede / basil verbena)."
+ },
+ {
+  "slug": "inspired-by-davidoff-cool-water-woman",
+  "version": "Eau de Toilette",
+  "family": "Fresh aquatic",
+  "top": [
+   "Watermelon",
+   "Pineapple"
+  ],
+  "heart": [
+   "Lily of the valley"
+  ],
+  "base": [
+   "Blackcurrant",
+   "Woods"
+  ],
+  "key": [],
+  "source": "https://www.zinodavidoff.com/fragrances/cool-water-woman-eau-de-toilette-100-ml",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Retailers give longer, differing lists; maker's list used."
+ },
+ {
+  "slug": "inspired-by-davidoff-cool-water",
+  "version": "Eau de Toilette",
+  "family": "",
+  "top": [
+   "Peppermint",
+   "Lavender"
+  ],
+  "heart": [
+   "Oakmoss",
+   "Geranium",
+   "Sandalwood"
+  ],
+  "base": [
+   "Amber",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://www.zinodavidoff.com/fragrances/cool-water-eau-de-toilette-125-ml",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "No formal family; page only says aquatic and fresh notes. Retailers give longer, differing lists."
+ },
+ {
+  "slug": "inspired-by-versace-bright-crystal",
+  "version": "Eau de Toilette",
+  "family": "Floral fruity musky",
+  "top": [
+   "Yuzu",
+   "Iced accord",
+   "Pomegranate"
+  ],
+  "heart": [
+   "Peony",
+   "Magnolia",
+   "Lotus flower"
+  ],
+  "base": [
+   "Acajou",
+   "Vegetal amber",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://www.versace.com/us/en/women/accessories/fragrances-body-care/bright-crystal/bright-crystal-edt-200-ml-pink/R510036-R200MLS_RNUL.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.ulta.com/p/bright-crystal-eau-de-toilette-VP12312?sku=2232873",
+  "gap": "Read from the search result text for this URL; direct page fetch was refused. Ulta page was fetched and matches. Some retailers write mahogany for acajou."
+ },
+ {
+  "slug": "inspired-by-cristiano-ronaldo-cr7",
+  "version": "Eau de Toilette (2017)",
+  "family": "",
+  "top": [
+   "Lavender",
+   "Cardamom",
+   "Artemisia",
+   "Bergamot"
+  ],
+  "heart": [
+   "Tobacco",
+   "Cinnamon",
+   "Cedar",
+   "Iris"
+  ],
+  "base": [
+   "Vanilla",
+   "Musk",
+   "Sandalwood",
+   "Amber"
+  ],
+  "key": [],
+  "source": "https://www.fragrancenet.com/cologne/cristiano-ronaldo/cristiano-ronaldo-cr7/edt",
+  "sourceType": "retailer",
+  "secondSource": "https://www.chemimartgroup.com/product/cr7-eau-de-toilette/",
+  "gap": "Read from the search result text for this URL; direct page fetch was refused. Second source was fetched and matches. No maker page with notes read; family not confirmed."
+ },
+ {
+  "slug": "inspired-by-dunhill-icon",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [
+   "Neroli",
+   "Bergamot",
+   "Black pepper",
+   "Petitgrain"
+  ],
+  "heart": [
+   "Lavender",
+   "Cardamom",
+   "Sage",
+   "Juniper"
+  ],
+  "base": [
+   "Orris leather accord",
+   "Vetiver",
+   "Oud wood",
+   "Oakmoss"
+  ],
+  "key": [],
+  "source": "https://www.nordstrom.com/s/dunhill-london-icon-eau-de-parfum/4294950",
+  "sourceType": "retailer",
+  "secondSource": "https://www.macys.com/shop/product/dunhill-mens-icon-eau-de-parfum-spray-1.7-oz.?ID=11204353",
+  "gap": "No maker page with notes found; family not stated. Macy's (search text) gives a shorter version of the same list."
+ },
+ {
+  "slug": "inspired-by-diptyque-tam-dao",
+  "version": "Eau de Toilette",
+  "family": "Woody",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Sandalwood",
+   "Cedar",
+   "Cypress",
+   "Myrtle"
+  ],
+  "source": "https://www.nordstrom.com/s/diptyque-tam-dao-eau-de-toilette/7858546",
+  "sourceType": "retailer",
+  "secondSource": "https://us.diptyqueparis.com/en-us/products/eau-de-toilette-tam-dao-tamdao100v2",
+  "gap": "No top/heart/base split from the maker; retailers that give one disagree. Maker page refused the fetch, but its search result text names the same four notes."
+ },
+ {
+  "slug": "inspired-by-rabanne-1-million-lucky",
+  "version": "Eau de Toilette",
+  "family": "Woody gourmand",
+  "top": [
+   "Plum",
+   "Grapefruit",
+   "Bergamot"
+  ],
+  "heart": [
+   "Hazelnut",
+   "Honey"
+  ],
+  "base": [
+   "White cedarwood",
+   "Patchouli",
+   "Amber wood"
+  ],
+  "key": [],
+  "source": "https://www.rabanne.com/ww/en/fragrance/p/1-million-lucky--000000000065131403",
+  "sourceType": "maker",
+  "secondSource": "https://www.nordstrom.com/s/1-million-lucky-eau-de-toilette/5874203",
+  "gap": "Nordstrom omits honey and adds vanilla in the base."
+ },
+ {
+  "slug": "inspired-by-carolina-herrera-212-men",
+  "version": "Eau de Toilette (212 Men NYC)",
+  "family": "Aromatic floral woody",
+  "top": [
+   "Citrus leaves",
+   "Cut grass"
+  ],
+  "heart": [
+   "Gardenia",
+   "Lavender"
+  ],
+  "base": [
+   "Sandalwood",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://www.carolinaherrera.com/us/en/p-fragrance/212-nyc-men",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Retailers give longer, differing lists; maker's list used."
+ },
+ {
+  "slug": "inspired-by-carolina-herrera-212-vip-men",
+  "version": "Eau de Toilette",
+  "family": "Woody amber aromatic",
+  "top": [
+   "Caviar lime",
+   "Frozen mint"
+  ],
+  "heart": [
+   "Ginger",
+   "Chilled vodka"
+  ],
+  "base": [
+   "Kingwood",
+   "Tonka bean"
+  ],
+  "key": [],
+  "source": "https://www.carolinaherrera.com/us/en/p-fragrance/212-vip-men",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Many retailers show a different list (passionfruit, gin, leather, amber); maker's list used."
+ },
+ {
+  "slug": "inspired-by-azzaro-the-most-wanted",
+  "version": "Eau de Parfum Intense",
+  "family": "Fougère, warm and spicy, woody",
+  "top": [
+   "Cardamom"
+  ],
+  "heart": [
+   "Toffee accord"
+  ],
+  "base": [
+   "Amber woods"
+  ],
+  "key": [],
+  "source": "https://www.ulta.com/p/most-wanted-eau-de-parfum-intense-pimprod2023922?sku=2579633",
+  "sourceType": "retailer",
+  "secondSource": "",
+  "gap": "Maker page showed no notes. One Macy's set listing says caramel accord instead of toffee."
+ },
+ {
+  "slug": "inspired-by-jean-paul-gaultier-scandal",
+  "version": "Eau de Parfum (women's original)",
+  "family": "Gourmand chypre",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Gardenia",
+   "Honey",
+   "Patchouli"
+  ],
+  "source": "https://www.jeanpaulgaultier.com/us/en_US/p/range-scandal/scandal-eau-de-parfum-000000000065176518",
+  "sourceType": "maker",
+  "secondSource": "https://www.boots.com/jean-paul-gaultier-scandal-eau-de-parfum-50ml-10237439",
+  "gap": "Maker names three key notes with no split. Boots (search text) gives a split: top honey accord, blood orange; heart gardenia; base patchouli, black vanilla, Ambrox."
+ },
+ {
+  "slug": "inspired-by-tom-ford-oud-wood",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Cardamom",
+   "Pink pepper",
+   "Patchouli",
+   "Amber",
+   "Oud",
+   "Tonka bean"
+  ],
+  "source": "https://www.tomfordbeauty.com/products/oud-wood-eau-de-parfum",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from the search result text for this URL; direct page fetch was refused. No top/heart/base split and no family from the maker. The UK maker site lists oud, pink pepper, sandalwood; Nordstrom lists oud wood, sandalwood, Chinese pepper."
+ },
+ {
+  "slug": "inspired-by-jimmy-choo-i-want-choo",
+  "version": "Eau de Parfum",
+  "family": "Floral",
+  "top": [
+   "Mandarin juice",
+   "Velvet peach"
+  ],
+  "heart": [
+   "Red spider lily",
+   "Jasmine sambac"
+  ],
+  "base": [
+   "Vanilla",
+   "Benzoin"
+  ],
+  "key": [],
+  "source": "https://us.jimmychoo.com/en/i-want-choo-100ml/jimmy-choo-i-want-choo-eau-de-parfum-100ml-JCIWANTCHOO100MLFJCP061698.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.ulta.com/p/i-want-choo-eau-de-parfum-pimprod2020915?sku=2574778",
+  "gap": "Read from the search result text for this URL; direct page fetch was refused. Family is from Ulta (fetched), which lists only vanilla in the base. Maker's base also says 'resinoid', left out as it is not a plain note name."
+ },
+ {
+  "slug": "inspired-by-burberry-her",
+  "version": "Eau de Parfum",
+  "family": "Fruity",
+  "top": [
+   "Blackcurrant",
+   "Blueberry",
+   "Raspberry"
+  ],
+  "heart": [
+   "Jasmine",
+   "Violet"
+  ],
+  "base": [
+   "Musk",
+   "Dry amber"
+  ],
+  "key": [],
+  "source": "https://www.nordstrom.com/s/burberry-her-eau-de-parfum/5102114",
+  "sourceType": "retailer",
+  "secondSource": "https://www.boots.com/burberry-her-eau-de-parfum-100ml-10332441",
+  "gap": "Maker page only names red and dark berries and a white woody accord, no split; it calls the scent gourmand. Boots (search text) adds white woods in the base."
+ },
+ {
+  "slug": "inspired-by-rabanne-1-million",
+  "version": "Eau de Toilette",
+  "family": "Fresh leather and spice",
+  "top": [
+   "Blood mandarin",
+   "Peppermint"
+  ],
+  "heart": [
+   "Rose",
+   "Cinnamon"
+  ],
+  "base": [
+   "Leather",
+   "Amberketal"
+  ],
+  "key": [],
+  "source": "https://www.ulta.com/p/1-million-eau-de-toilette-xlsImpprod5580085?sku=2265045",
+  "sourceType": "retailer",
+  "secondSource": "https://www.nordstrom.com/s/rabanne-1-million-eau-de-toilette-spray/3661097",
+  "gap": "No maker product page for the Eau de Toilette read. Nordstrom writes amber where Ulta writes amberketal; some retailers add grapefruit and patchouli."
+ },
+ {
+  "slug": "inspired-by-giorgio-armani-si-passione",
+  "version": "Eau de Parfum",
+  "family": "Floral fruity",
+  "top": [
+   "Blackcurrant",
+   "Pear"
+  ],
+  "heart": [
+   "Rose",
+   "Jasmine"
+  ],
+  "base": [
+   "Cedarwood"
+  ],
+  "key": [],
+  "source": "https://www.armanibeauty.co.uk/perfume/womens-perfumes/si/si-passione-eau-de-parfum---refillable/ww-00895-arm.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.harrods.com/en-us/p/armani-arm-si-passione-100ml-edp-18-000000000005920280",
+  "gap": "Read from search result text (maker page refused fetch). Maker pages are not fully consistent on where cedarwood sits, and another Armani page adds vanilla to the base. Harrods adds pink pepper, patchouli and vanilla."
+ },
+ {
+  "slug": "inspired-by-ralph-lauren-polo-sport-woman",
+  "version": "Eau de Toilette",
+  "family": "Floral aquatic",
+  "top": [
+   "Melon",
+   "Lemon",
+   "Spearmint",
+   "Eucalyptus",
+   "Orange blossom",
+   "Aldehydes"
+  ],
+  "heart": [
+   "Cyclamen",
+   "Lily",
+   "Ylang-ylang",
+   "Poppy",
+   "Violet",
+   "Rose"
+  ],
+  "base": [
+   "Cedar",
+   "Oak",
+   "Sandalwood",
+   "Amber",
+   "Patchouli",
+   "Ebony wood"
+  ],
+  "key": [],
+  "source": "https://www.fragrancex.com/products/ralph-lauren/polo-sport-perfume",
+  "sourceType": "retailer",
+  "secondSource": "https://scentdaze.com/products/polo-sport-woman-by-ralph-lauren-edt-scentdaze",
+  "gap": "No maker page found; read from search result text. Heart cut to 6: source also lists freesia, nutmeg, musk, ginger. Second source says peppermint and water mint instead of spearmint."
+ },
+ {
+  "slug": "inspired-by-jean-paul-gaultier-ultra-male",
+  "version": "Eau de Toilette Intense",
+  "family": "Amber aromatic",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Black lavender",
+   "Pear",
+   "Woody vanilla"
+  ],
+  "source": "https://www.jeanpaulgaultier.com/us/en_US/p/range-le-male/ultra-male-eau-de-toilette-intense-000000000065119981",
+  "sourceType": "maker",
+  "secondSource": "https://www.nordstrom.com/s/jean-paul-gaultier-ultra-male-eau-de-toilette-intense/5880377",
+  "gap": "Maker does not assign notes to top/heart/base; its description also mentions bergamot and mint in the opening. Retailers disagree on the split."
+ },
+ {
+  "slug": "inspired-by-gucci-bloom",
+  "version": "Eau de Parfum",
+  "family": "White floral",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Tuberose",
+   "Jasmine bud",
+   "Rangoon creeper"
+  ],
+  "source": "https://www.gucci.com/us/en/pr/beauty/fragrances/fragrances-for-women/gucci-bloom-100ml-eau-de-parfum-p-488830999990099",
+  "sourceType": "maker",
+  "secondSource": "https://www.ulta.com/p/bloom-eau-de-parfum-xlsImpprod16561034?sku=2515592",
+  "gap": "Read from search result text (maker page refused fetch). Maker gives no top/heart/base split; retailers disagree on the order. Family wording is from Gucci's Bloom gift set page and Ulta."
+ },
+ {
+  "slug": "inspired-by-viktor-rolf-flowerbomb",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [
+   "Peony"
+  ],
+  "heart": [
+   "Centifolia rose"
+  ],
+  "base": [
+   "Freesia",
+   "Vanilla"
+  ],
+  "key": [],
+  "source": "https://www.viktor-rolf.com/en-us/pages/flowerbomb-perfume",
+  "sourceType": "maker",
+  "secondSource": "https://us.viktor-rolf.com/fragrance/flowerbomb-eau-de-parfum-by-viktor-rolf-VKR_002.html",
+  "gap": "Family not stated on source page (maker's international site: ambery woody edible). Maker pages disagree: international site puts freesia on top and peony in the base. Retailers list other notes, such as sambac jasmine, orchid and patchouli."
+ },
+ {
+  "slug": "inspired-by-chanel-coco",
+  "version": "Eau de Parfum",
+  "family": "Ambery",
+  "top": [
+   "Mandarin"
+  ],
+  "heart": [
+   "Jasmine",
+   "Ylang-ylang",
+   "Orange blossom"
+  ],
+  "base": [
+   "Patchouli",
+   "Tonka bean",
+   "Benzoin"
+  ],
+  "key": [],
+  "source": "https://www.chanel.com/gb/fragrance/p/113530/coco-eau-de-parfum-spray/",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text (maker page refused fetch). Family wording is from another Chanel page for the same perfume."
+ },
+ {
+  "slug": "inspired-by-rabanne-invictus",
+  "version": "Eau de Toilette",
+  "family": "Fresh woody",
+  "top": [
+   "Grapefruit"
+  ],
+  "heart": [
+   "Marine accord"
+  ],
+  "base": [
+   "Guaiac wood",
+   "Patchouli",
+   "Ambergris"
+  ],
+  "key": [],
+  "source": "https://www.rabanne.com/ww/en/fragrance/p/invictus--000000000065165373",
+  "sourceType": "maker",
+  "secondSource": "https://www.rabanne.com/ww/en/fragrance/c/frag-men-invictus",
+  "gap": "Maker's note list names only guaiac wood as base; patchouli and ambergris are named as base in the same page's description. Retailers put bay leaf and jasmine in the heart."
+ },
+ {
+  "slug": "inspired-by-yves-saint-laurent-libre",
+  "version": "Eau de Parfum",
+  "family": "Warm floral",
+  "top": [
+   "Mandarin",
+   "Petitgrain",
+   "Lavandin",
+   "Blackcurrant"
+  ],
+  "heart": [
+   "Lavender",
+   "Jasmine sambac",
+   "Jasmine grandiflorum",
+   "Orange flower"
+  ],
+  "base": [
+   "Vanilla",
+   "Cedarwood",
+   "Ambergris accord",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://www.yslbeauty.com.au/fragrance/womens-perfume/libre/libre-eau-de-parfum/WW-50424YSL.html",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text, which flagged the page copy as old. Family wording is from another YSL page."
+ },
+ {
+  "slug": "inspired-by-xerjoff-erba-pura",
+  "version": "Eau de Parfum",
+  "family": "Balsamic fruity",
+  "top": [
+   "Lemon",
+   "Calabrian bergamot",
+   "Sicilian orange"
+  ],
+  "heart": [
+   "Mediterranean fruits"
+  ],
+  "base": [
+   "Amber",
+   "Madagascar vanilla",
+   "White musk"
+  ],
+  "key": [],
+  "source": "https://www.xerjoff.com/en-us/products/erba-pura-eau-de-parfum",
+  "sourceType": "maker",
+  "secondSource": "https://www.neimanmarcus.com/p/xerjoff-erba-pura-eau-de-parfum-3-4-oz-prod247520176",
+  "gap": "Read from search result text (maker page rate-limited). Heart fruits are not named one by one. Maker's gift set pages give other family tags."
+ },
+ {
+  "slug": "inspired-by-armaf-club-de-nuit",
+  "version": "Club de Nuit Woman, Eau de Parfum",
+  "family": "Floral",
+  "top": [
+   "Bergamot",
+   "Grapefruit",
+   "Peach",
+   "Orange"
+  ],
+  "heart": [
+   "Geranium",
+   "Jasmine",
+   "Lychee",
+   "Rose"
+  ],
+  "base": [
+   "Musk",
+   "Patchouli",
+   "Vanilla",
+   "Vetiver"
+  ],
+  "key": [],
+  "source": "https://armaf.com/products/club-de-nuit-w",
+  "sourceType": "maker",
+  "secondSource": "https://armafperfume.com/products/armaf_club_de_nuit_woman_edp_105ml",
+  "gap": "Read from search result text (maker page rate-limited). One Armaf listing leaves out orange."
+ },
+ {
+  "slug": "inspired-by-armaf-club-de-nuit",
+  "version": "Club de Nuit Intense Man, Eau de Toilette",
+  "family": "Woody spicy",
+  "top": [
+   "Lemon",
+   "Blackcurrant",
+   "Apple",
+   "Bergamot",
+   "Pineapple"
+  ],
+  "heart": [
+   "Rose",
+   "Jasmine",
+   "Birch"
+  ],
+  "base": [
+   "Vanilla",
+   "Ambergris",
+   "Musk",
+   "Patchouli"
+  ],
+  "key": [],
+  "source": "https://armafusa.com/product/armaf-club-de-nuit-intense-man/",
+  "sourceType": "maker",
+  "secondSource": "https://www.armaf.ae/products/club-de-nuit-intense-for-man",
+  "gap": ""
+ },
+ {
+  "slug": "inspired-by-maison-francis-kurkdjian-baccarat-rouge-540",
+  "version": "Eau de Parfum",
+  "family": "Woody ambery floral",
+  "top": [
+   "Jasmine",
+   "Saffron"
+  ],
+  "heart": [
+   "Cedarwood"
+  ],
+  "base": [
+   "Ambergris accord"
+  ],
+  "key": [],
+  "source": "https://www.dillards.com/p/maison-francis-kurkdjian-baccarat-rouge-540-eau-de-parfum/519043424",
+  "sourceType": "retailer",
+  "secondSource": "https://www.harrods.com/en-us/p/maison-francis-kurkdjian-baccarat-rouge-540-eau-de-parfum-70ml-000000000005170356",
+  "gap": "Read from search result text. The split is the retailer's: maker pages name jasmine, saffron, an ambergris accord and ethyl maltol without a clear split. Second source confirms top and heart only."
+ },
+ {
+  "slug": "inspired-by-louis-vuitton-ombre-nomade",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Oud wood",
+   "Benzoin",
+   "Incense",
+   "Raspberry"
+  ],
+  "source": "https://my.louisvuitton.com/eng-my/products/ombre-nomade-nvprod990245v/LP0095",
+  "sourceType": "maker",
+  "secondSource": "https://sg.louisvuitton.com/eng-sg/products/ombre-nomade-nvprod990245v/LP0095",
+  "gap": "Read from search result text (maker site refused fetch). Family and top/heart/base split not stated. UK and EU pages leave out raspberry."
+ },
+ {
+  "slug": "inspired-by-prada-candy",
+  "version": "Eau de Parfum",
+  "family": "Amber vanilla",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Benzoin",
+   "Caramel accord",
+   "White musk"
+  ],
+  "source": "https://www.prada-beauty.com/fragrance/candy/candy-eau-de-parfum/MPL01333.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.ulta.com/p/candy-eau-de-parfum-xlsImpprod4630107?sku=2292683",
+  "gap": "Read from search result text (maker page refused fetch). Listed as key notes; maker's description runs white musk, then benzoin, then caramel and vanilla."
+ },
+ {
+  "slug": "inspired-by-tom-ford-black-orchid",
+  "version": "Eau de Parfum",
+  "family": "Amber floral",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Black truffle",
+   "Ylang-ylang",
+   "Black orchid",
+   "Black plum",
+   "Rum absolute",
+   "Patchouli"
+  ],
+  "source": "https://www.tomfordbeauty.co.uk/product/black-orchid-eau-de-parfum",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text (maker page refused fetch). Maker gives key notes, no formal split. Retailer splits disagree with each other."
+ },
+ {
+  "slug": "inspired-by-dior-homme-intense",
+  "version": "Eau de Parfum Intense",
+  "family": "Woody",
+  "top": [
+   "Iris"
+  ],
+  "heart": [
+   "Ambrette"
+  ],
+  "base": [
+   "Virginia cedar"
+  ],
+  "key": [],
+  "source": "https://www.dior.com/en_gb/beauty/products/dior-homme-intense-F047924709.html",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Read from search result text (maker site refused fetch). Harrods differs: lavender top; iris, ambrette, pear heart; vetiver, cedar base."
+ },
+ {
+  "slug": "inspired-by-parfums-de-marly-delina",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [
+   "Bergamot",
+   "Lychee",
+   "Rhubarb"
+  ],
+  "heart": [
+   "Damascena rose",
+   "Nutmeg"
+  ],
+  "base": [
+   "Cashmeran",
+   "Musk",
+   "Vetiver"
+  ],
+  "key": [],
+  "source": "https://us.parfums-de-marly.com/products/delina",
+  "sourceType": "maker",
+  "secondSource": "https://ae.parfums-de-marly.com/products/delina",
+  "gap": "Read from search result text (maker page rate-limited). Family not stated."
+ },
+ {
+  "slug": "inspired-by-al-rehab-choco-musk",
+  "version": "Concentrated Perfume Oil",
+  "family": "",
+  "top": [
+   "Chocolate",
+   "Musk"
+  ],
+  "heart": [
+   "Cinnamon",
+   "Vanilla",
+   "Rose"
+  ],
+  "base": [
+   "Amber",
+   "Myrrh",
+   "Sandalwood"
+  ],
+  "key": [],
+  "source": "https://www.target.com/p/al-rehab-choco-musk-concentrated-perfume-oil-for-everyone-n-a-6-ml/-/A-1006857669",
+  "sourceType": "retailer",
+  "secondSource": "https://www.oriental-style.de/en/products/al-rehab-perfume-oil-choco-musk",
+  "gap": "Read from search result text. Family not stated. Maker (alrehab.com) gives no split and names only chocolate/cocoa, white musk and white flowers for the oil. Second source lists the same notes without a split; other retailers split them differently."
+ },
+ {
+  "slug": "inspired-by-rabanne-1-million-elixir",
+  "version": "Parfum Intense",
+  "family": "",
+  "top": [
+   "Damascena rose"
+  ],
+  "heart": [
+   "Vanilla absolute"
+  ],
+  "base": [
+   "Cedarwood"
+  ],
+  "key": [],
+  "source": "https://www.rabanne.com/ww/en/fragrance/p/1-million-elixir--000000000065177272",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Family not stated. Maker's description also names osmanthus, tonka bean and davana without a layer. Retailers differ: apple, davana top; rose, osmanthus, cedar heart; vanilla, tonka, patchouli base."
+ },
+ {
+  "slug": "inspired-by-narciso-rodriguez-for-her",
+  "version": "Eau de Toilette",
+  "family": "Chypre",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Osmanthus",
+   "Musk",
+   "Amber woods"
+  ],
+  "source": "https://www.narcisorodriguezparfums.com/en/narciso-rodriguez-for-her/for-her-edt.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.boots.com/narciso-rodriguez-for-her-eau-de-toilette-50ml-10113355",
+  "gap": "Maker gives key notes, no split; its description also names orange blossom and patchouli. Second source agrees on osmanthus and musk but lists patchouli and amberlyn as base."
+ },
+ {
+  "slug": "inspired-by-carolina-herrera-good-girl",
+  "version": "Eau de Parfum",
+  "family": "Ambery floral",
+  "top": [
+   "Almond"
+  ],
+  "heart": [
+   "Jasmine sambac",
+   "Tuberose"
+  ],
+  "base": [
+   "Tonka bean",
+   "Cocoa"
+  ],
+  "key": [],
+  "source": "https://www.carolinaherrera.com/us/en/p-fragrance/good-girl-eau-de-parfum",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Coffee is in the maker's description but not in its note list."
+ },
+ {
+  "slug": "inspired-by-yves-saint-laurent-black-opium",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [
+   "Green tangerine",
+   "Pear"
+  ],
+  "heart": [
+   "Jasmine tea petal",
+   "Orange flower petal"
+  ],
+  "base": [
+   "Green coffee",
+   "White woods accord"
+  ],
+  "key": [],
+  "source": "https://www.yslbeautyus.com/fragrance/womens-fragrances/black-opium/black-opium-eau-de-parfum-spray/3365440787858.html?cm_vc=xsellpdpymal",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page. Sources disagree: the same page's text also describes coffee, then white flowers, then vanilla with cedar and patchouli; YSL Canada gives black coffee accord / orange blossom / cedarwood patchouli; Harrods (30ml page) gives top pink pepper, orange blossom, pear; heart coffee, jasmine, bitter almond, licorice; base vanilla, patchouli, cedar, cashmere wood. Family not clearly stated."
+ },
+ {
+  "slug": "inspired-by-burberry-weekend",
+  "version": "Weekend for Women, Eau de Parfum",
+  "family": "",
+  "top": [
+   "Tangerine",
+   "Tree sap",
+   "Reseda"
+  ],
+  "heart": [
+   "Wild rose",
+   "Peach blossom",
+   "Iris",
+   "Hyacinth",
+   "Nectarine"
+  ],
+  "base": [
+   "Cedarwood",
+   "Sandalwood"
+  ],
+  "key": [],
+  "source": "https://us.burberry.com/burberry-weekend-eau-de-parfum-100ml-p34547061",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Family not stated. Retailers differ a little (add musk to base, some list mandarin and sage on top)."
+ },
+ {
+  "slug": "inspired-by-burberry-weekend",
+  "version": "Weekend for Men, Eau de Toilette",
+  "family": "",
+  "top": [
+   "Lemon",
+   "Grapefruit",
+   "Tangerine"
+  ],
+  "heart": [
+   "Oakmoss",
+   "Ivy leaves",
+   "Sandalwood"
+  ],
+  "base": [
+   "Honey",
+   "Amber",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://us.burberry.com/burberry-weekend-eau-de-toilette-100ml-p34547091",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Family not stated. Retailers add bergamot, pineapple and melon on top; heart and base agree."
+ },
+ {
+  "slug": "inspired-by-hermes-terre-dhermes",
+  "version": "Eau de Toilette",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Grapefruit",
+   "Cedar",
+   "Flint"
+  ],
+  "source": "https://www.hermes.com/us/en/product/terre-d-hermes-eau-de-toilette-V107189V0/",
+  "sourceType": "maker",
+  "secondSource": "https://www.selfridges.com/US/en/product/hermes-terre-dherms-eau-de-toilette_171-78031989-TERREEDT/",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page. Maker lists 3 main materials with no top/heart/base; family not stated (maker says 'spicy and dry'). A tiered list exists at retailer Selfridges (gift set R04523596, not fetched directly): top orange, grapefruit; heart pepper, flint, pelargonium; base vetiver, cedar, patchouli, benzoin."
+ },
+ {
+  "slug": "inspired-by-tom-ford-tobacco-vanille",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Tobacco leaf",
+   "Ginger",
+   "Spices",
+   "Tonka bean",
+   "Cocoa",
+   "Fruit accord"
+  ],
+  "source": "https://www.tomfordbeauty.com/products/tobacco-vanille-eau-de-parfum",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page. Maker gives key notes with no top/heart/base. Vanilla is in the maker's description and in the set page's key notes, but not in this list. Family not stated."
+ },
+ {
+  "slug": "inspired-by-victorias-secret-bombshell",
+  "version": "Eau de Parfum",
+  "family": "Fruity floral",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Purple passion fruit",
+   "Shangri-la peony",
+   "Vanilla orchid"
+  ],
+  "source": "https://www.victoriassecret.com/us/vs/beauty-catalog/5000010457",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Page loaded empty on direct fetch; notes read from the search result's text for Victoria's Secret product pages. No top/heart/base split in the maker's note list; maker text also mentions Italian pine. Retailers publish longer, different lists."
+ },
+ {
+  "slug": "inspired-by-bvlgari-man-in-black",
+  "version": "Eau de Parfum",
+  "family": "Ambery spicy",
+  "top": [
+   "Spicy accord",
+   "Ambery rum"
+  ],
+  "heart": [
+   "Tuberose absolute",
+   "Leather accord"
+  ],
+  "base": [
+   "Benzoin",
+   "Guaiac wood"
+  ],
+  "key": [],
+  "source": "https://www.bulgari.com/en-us/41478.html?pp=0",
+  "sourceType": "maker",
+  "secondSource": "https://www.bulgari.com/en-sg/fragrances/mens/bvlgari-man/41385.html",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page. Another Bvlgari page (Germany, 30 ml) also lists tobacco on top, iris in the heart and tonka bean in the base, and calls the family oriental amber floral."
+ },
+ {
+  "slug": "inspired-by-versace-dylan-blue-pour-homme",
+  "version": "Eau de Toilette",
+  "family": "Aromatic",
+  "top": [
+   "Water notes",
+   "Fig leaves",
+   "Bergamot",
+   "Grapefruit"
+  ],
+  "heart": [
+   "Violet leaves",
+   "Patchouli",
+   "Papyrus",
+   "Black pepper",
+   "Ambroxan"
+  ],
+  "base": [
+   "Musk",
+   "Tonka bean",
+   "Saffron",
+   "Frankincense"
+  ],
+  "key": [],
+  "source": "https://www.versace.com/us/en/men/accessories/fragrances-body-care/dylan-blue-pour-homme/dylan-blue-pour-homme-edt-100-ml-blue/R721010-R100MLS_RNUL.html",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page."
+ },
+ {
+  "slug": "inspired-by-tom-ford-ombre-leather",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Black leather accord",
+   "Cardamom",
+   "Jasmine sambac",
+   "Patchouli",
+   "White moss",
+   "Amber"
+  ],
+  "source": "https://www.tomfordbeauty.com/products/ombre-leather-eau-de-parfum",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page. Maker gives key notes with no top/heart/base. Family not stated."
+ },
+ {
+  "slug": "inspired-by-calvin-klein-escape",
+  "version": "Escape for Women, Eau de Parfum",
+  "family": "Fruity floral",
+  "top": [
+   "Chamomile",
+   "Apple",
+   "Ylang-ylang",
+   "Mandarin",
+   "Coriander"
+  ],
+  "heart": [
+   "Carnation",
+   "Rose",
+   "Plum",
+   "Peach",
+   "Marigold"
+  ],
+  "base": [
+   "Musk",
+   "Sandalwood",
+   "Vetiver",
+   "Oakmoss"
+  ],
+  "key": [],
+  "source": "https://www.lookfantastic.com/p/calvin-klein-escape-for-women-eau-de-parfum/11210207/",
+  "sourceType": "retailer",
+  "secondSource": "",
+  "gap": "No maker or licence-holder page found. Retailers disagree on details (some add lychee, black currant, jasmine, clove, amber, vanilla, cedar)."
+ },
+ {
+  "slug": "inspired-by-calvin-klein-escape",
+  "version": "Escape for Men, Eau de Toilette",
+  "family": "",
+  "top": [
+   "Melon",
+   "Eucalyptus",
+   "Mango",
+   "Grapefruit",
+   "Juniper",
+   "Bergamot"
+  ],
+  "heart": [
+   "Sea notes",
+   "Birch",
+   "Fir",
+   "Cypress",
+   "Rosemary",
+   "Sage"
+  ],
+  "base": [
+   "Oakmoss",
+   "Vetiver",
+   "Sandalwood",
+   "Amber",
+   "Patchouli"
+  ],
+  "key": [],
+  "source": "https://perfumania.com/products/calvin-klein-escape-mens-eau-de-toilette-spray",
+  "sourceType": "retailer",
+  "secondSource": "https://www.fragranceoutlet.com/products/calvin-klein-escape-mens-eau-de-toilette-spray",
+  "gap": "No maker or licence-holder page found. Page was rate-limited; notes read from the search result's text. Lookfantastic lists a different set (top mandarin, peach, plum, apple; heart rose, sage, rosemary, fir; base sandalwood, vetiver, oakmoss). Family not stated."
+ },
+ {
+  "slug": "inspired-by-dior-purple-oud",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [
+   "Oud wood",
+   "Saffron",
+   "Pink pepper",
+   "Sweet orange"
+  ],
+  "source": "https://www.dior.com/en_int/beauty/products/purple-oud-Y0786427.html",
+  "sourceType": "maker",
+  "secondSource": "https://www.dior.com/en_us/beauty/products/purple-oud-Y0786427.html",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page. Maker names notes in text with no top/heart/base. Family differs by Dior country site (woody / oriental), so left blank."
+ },
+ {
+  "slug": "inspired-by-gucci-guilty",
+  "version": "Guilty Pour Femme, Eau de Toilette",
+  "family": "",
+  "top": [
+   "Mandarin",
+   "Pink pepper"
+  ],
+  "heart": [
+   "Lilac",
+   "Peach",
+   "Raspberry",
+   "Egyptian geranium"
+  ],
+  "base": [
+   "Patchouli",
+   "Ambery accord"
+  ],
+  "key": [],
+  "source": "https://www.gucci.com/si/en_gb/pr/beauty/fragrances/fragrances-for-women/gucci-guilty/gucci-guilty-edt-pour-femme-90ml-eau-de-toilette-p-646800999990099",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page. Maker page is for the Eau de Toilette on sale now; not confirmed identical to the first release. Family not stated."
+ },
+ {
+  "slug": "inspired-by-gucci-guilty",
+  "version": "Guilty Pour Homme, Eau de Toilette",
+  "family": "Aromatic fougere",
+  "top": [
+   "Pink pepper",
+   "Italian lemon"
+  ],
+  "heart": [
+   "Orange blossom absolute",
+   "Neroli",
+   "French lavender"
+  ],
+  "base": [
+   "Patchouli",
+   "Cedarwood"
+  ],
+  "key": [],
+  "source": "https://www.gucci.com/us/en/pr/beauty/fragrances/fragrances-for-men/gucci-guilty-pour-homme-90ml-eau-de-toilette-p-563057999990099",
+  "sourceType": "maker",
+  "secondSource": "https://www.gucci.com/sg/en_gb/pr/beauty/fragrances/fragrances-for-men/gucci-guilty-pour-homme-90ml-eau-de-toilette-p-563057999990099",
+  "gap": "Page refused direct fetch; notes read from the search result's text for this page. Maker page is for the Eau de Toilette on sale now; Macy's lists lemon and lavender on top instead."
+ },
+ {
+  "slug": "inspired-by-lattafa-yara-candy",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [
+   "Green mandarin",
+   "Blackcurrant"
+  ],
+  "heart": [
+   "Strawberry fizz candy",
+   "Gardenia"
+  ],
+  "base": [
+   "Sandalwood",
+   "Vanilla syrup",
+   "Musk",
+   "Amber"
+  ],
+  "key": [],
+  "source": "https://lattafa.com/product/yara-candy/",
+  "sourceType": "maker",
+  "secondSource": "https://www.lattafa-usa.com/products/yara-candy",
+  "gap": "Family not stated."
+ },
+ {
+  "slug": "inspired-by-lattafa-khamrah",
+  "version": "Eau de Parfum",
+  "family": "Aromatic spicy",
+  "top": [
+   "Bergamot",
+   "Cinnamon",
+   "Nutmeg"
+  ],
+  "heart": [
+   "Dates accord",
+   "Lily of the valley",
+   "Praline",
+   "Tuberose"
+  ],
+  "base": [
+   "Roasted tonka",
+   "Laos benzoin",
+   "Myrrh",
+   "Akigalawood",
+   "Vanilla",
+   "Amber wood"
+  ],
+  "key": [],
+  "source": "https://lattafa.com/product/khamrah/",
+  "sourceType": "maker",
+  "secondSource": "",
+  "gap": ""
+ },
+ {
+  "slug": "inspired-by-ajmal-wisal",
+  "version": "Eau de Parfum",
+  "family": "Floral, spicy, musky",
+  "top": [
+   "Lemon",
+   "Geranium",
+   "Rose"
+  ],
+  "heart": [
+   "Rose",
+   "Jasmine",
+   "Clove"
+  ],
+  "base": [
+   "Styrax",
+   "Amber",
+   "Musk"
+  ],
+  "key": [],
+  "source": "https://en-ae.ajmal.com/wisal",
+  "sourceType": "maker",
+  "secondSource": "https://sa.ajmal.com/en/products/wisal-new",
+  "gap": "Family is the maker's 'main accords' line. Ajmal India gives the base as sandalwood and musk instead."
+ },
+ {
+  "slug": "inspired-by-lattafa-khamrah-qahwa",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [
+   "Ginger",
+   "Cinnamon",
+   "Cardamom"
+  ],
+  "heart": [
+   "Praline",
+   "Candied fruits",
+   "White flowers"
+  ],
+  "base": [
+   "Arabica coffee",
+   "Tonka bean",
+   "Musk",
+   "Benzoin",
+   "Vanilla"
+  ],
+  "key": [],
+  "source": "https://lattafa.com/product/khamrah-qahwa/",
+  "sourceType": "maker",
+  "secondSource": "https://www.lattafa-usa.com/products/khamrah-collection-25ml-4pcs-gift-set",
+  "gap": "Family not stated."
+ },
+ {
+  "slug": "inspired-by-cristiano-ronaldo-cr7-sport",
+  "version": "",
+  "family": "",
+  "top": [],
+  "heart": [],
+  "base": [],
+  "key": [],
+  "source": "",
+  "sourceType": "",
+  "secondSource": "",
+  "gap": "No product named 'CR7 Sport' could be confirmed, so no notes recorded. The menu of cr7us.com lists Energy, Legacy, Fearless, Discover, Origins, Play It Cool, Game On and CR7 edt, but no Sport; only one shop blog mentions the name. Owner should check which CR7 perfume is meant."
+ },
+ {
+  "slug": "inspired-by-rasasi-daarej-pour-homme",
+  "version": "Eau de Parfum",
+  "family": "",
+  "top": [
+   "Cardamom",
+   "Mugwort",
+   "Cumin"
+  ],
+  "heart": [
+   "Rose",
+   "Orris"
+  ],
+  "base": [
+   "Sandalwood",
+   "Patchouli",
+   "Amber",
+   "Musk",
+   "Vanilla",
+   "Tonka"
+  ],
+  "key": [],
+  "source": "https://rasasistore.com/products/daarej-pour-homme",
+  "sourceType": "retailer",
+  "secondSource": "https://store.rasasi.com.sa/en/dpqdewz/p1037939516",
+  "gap": "Page was rate-limited; notes read from the search result's text. Not confirmed that rasasistore.com is run by Rasasi. Rasasi's Saudi store gives a shorter, unlabelled list that fits (spices, mugwort; rose, orris; vanilla, sandalwood, amber, musk) and calls the family fruity-floral, which looks doubtful, so family left blank."
+ },
+ {
+  "slug": "inspired-by-al-rehab-sabaya",
+  "version": "Sabaya 8 ml pen spray",
+  "family": "Citrus fruity, warm woody",
+  "top": [
+   "Grapefruit",
+   "Blackcurrant",
+   "Lemon",
+   "Bergamot"
+  ],
+  "heart": [
+   "Plum",
+   "Rose",
+   "Peony",
+   "Orange blossom"
+  ],
+  "base": [
+   "Amber",
+   "Sandalwood",
+   "Patchouli",
+   "Musk",
+   "Vanilla"
+  ],
+  "key": [],
+  "source": "https://alrehabstore.com/en/sabaya-women-8ml-pen-perfume/p364110068",
+  "sourceType": "retailer",
+  "secondSource": "https://www.alrehab.com/product/sabaya-50-ml/",
+  "gap": "Not confirmed that alrehabstore.com is run by Al-Rehab. The alrehab.com 50 ml page agrees on top and base but leaves the heart blank; al-rehab.com pages say only citrus, flowers, grass; other shops list different notes. Concentration not confirmed."
+ },
+ {
+  "slug": "inspired-by-gissah-imperial-valley",
+  "version": "Eau de Parfum",
+  "family": "Amber woody",
+  "top": [
+   "Davana",
+   "Italian bergamot",
+   "Pink pepper"
+  ],
+  "heart": [
+   "White amber",
+   "African rosemary",
+   "Oud"
+  ],
+  "base": [
+   "Musk",
+   "Leather",
+   "Haitian vetiver"
+  ],
+  "key": [],
+  "source": "https://ae.gissah.com/shop/g00093-imperial-valley-200ml-1751",
+  "sourceType": "maker",
+  "secondSource": "https://oleumperfumes.com/products/gissah-imperial-valley-eau-de-parfum-for-women-and-men-200ml",
+  "gap": ""
+ }
+]

@@ -246,7 +246,10 @@ Prove or fix as each part opens:
   policies. The 2026-08-20 counsel packet predates COM-ADR-035 (it still says
   Delhivery, India Post and 3–7 days). DPDP Rules phase in around May 2027.
 - **Catalog:** facts, media and stock; review scent tags (44 scents have no
-  wearer, 43 no guide tags).
+  wearer, 41 no guide tags). Notes: 72 of 79 Inspired pages are filled. Say
+  men's or women's for Scandal, Club de Nuit, Burberry Weekend, Escape and Gucci
+  Guilty; say which perfume "CR7 Sport" is; Black Afgano's maker publishes none.
+  Supply notes for the Signature perfumes.
 - **Neon (optional):** delete the unused project.
 
 ## 5. Opening order

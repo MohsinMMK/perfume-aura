@@ -14,7 +14,7 @@ export const listingCollections = {
   inspired: {
     title: "Inspired collection",
     description:
-      "Perfume Aura fragrances named after the scent that inspired them, with a price for each size. Scent details will appear when each edition is complete.",
+      "Perfume Aura fragrances named after the scent that inspired them, with its published notes and a price for each size.",
     seoTitle: "Inspired collection",
     seoDescription: "Perfume Aura inspired fragrances, with sizes and prices.",
     updatedAt: null,
@@ -84,7 +84,7 @@ function toStorefrontProduct(
       ? "A Perfume Aura Signature scent. Scent details will appear when this edition is complete."
       : isUnknown
         ? "A Perfume Aura fragrance. Scent details will appear when this edition is complete."
-        : "A Perfume Aura fragrance, named after the scent that inspired it. Scent details will appear when this edition is complete.",
+        : "A Perfume Aura fragrance, named after the scent that inspired it.",
     story: isSignature
       ? `${product.name} is part of the Signature Series. Notes and intensity are not published yet.`
       : isUnknown
