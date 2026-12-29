@@ -282,6 +282,13 @@ or alter the source database during rollback.
 ## 7. Ad-hoc database access
 
 There is no database UI on the VPS. For break-glass queries, use `psql` inside
-the PostgreSQL container from a root SSH session (`docker compose ... exec
---user postgres postgres psql`), or tunnel the loopback owner port over SSH.
-Never publish a database port or proxy one through Caddy.
+the PostgreSQL container from a root SSH session, or tunnel the loopback owner
+port over SSH. `psql` needs the user and database names from the container;
+without them it fails with "no password supplied". This session is read-only:
+
+```bash
+docker compose --env-file /etc/perfume-aura-postgres/compose.env -f /srv/perfume-aura/deploy/postgres-vps/compose.yaml exec --user postgres -e PGOPTIONS='-c default_transaction_read_only=on' postgres sh -ceu 'psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB"'
+```
+
+From a script, add `-T` and `</dev/null`: with a terminal, long output waits in a
+pager. Never publish a database port or proxy one through Caddy.
