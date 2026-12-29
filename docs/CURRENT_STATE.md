@@ -165,8 +165,9 @@ Both root-owned application env files point only at their VPS poolers with
 their own roles; no pre-cutover `*.pre-vps-postgres-*` copies remain. Storefront
 auth and maintenance secrets are independently generated; the storefront
 database now holds real customer accounts and sessions. Ignored local env files may still
-reference Neon; local work must use disposable loopback PostgreSQL. The owner
-created the single Ops owner account with the VPS seed helper (see Operations).
+reference Neon; local work must use disposable loopback PostgreSQL. The single Ops
+owner account moved to the owner's new email on 2026-12-29 through the emailed-code
+sign-up, which is closed again; it uses a password only, without sign-in codes.
 GitHub has no maintenance secret configured and its maintenance enablement is
 unset, so scheduled workers remain inactive. Do not reuse retired hosting envs
 for recovery: their credentials are stale; current VPS envs own recovery.
