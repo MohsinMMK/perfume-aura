@@ -242,9 +242,6 @@ Prove or fix as each part opens:
   projects, and everything on it is offline meanwhile, so the owner picks a quiet
   time. Do it with the database update, after a full backup, and bring the
   server's Node (`/opt/perfume-aura-node`) to the source pin then too.
-- **Renew the request-limit key:** `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` only
-  scrambles visitor addresses. Give it a new value with the next storefront env
-  change; that needs the owner's yes.
 - **Automated database release:** install it on the VPS and set
   `VPS_DATABASE_AUTO_RELEASE_ENABLED`. Until then every migration is applied
   by hand.
