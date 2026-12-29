@@ -112,7 +112,7 @@ No requirement marked Proposed represents live behavior.
 |---|---|---|---|
 | CAT-001 | Accepted | Preserve supplied source list exactly during normalization. | All three 2026-08-29 replacement-source checksums match the reviewed artifacts; the structured catalog contains sequential main-list rows 1–94 and Signature Series rows 1–20; source names remain unchanged unless a fresh manual source comparison authorizes verifier updates. |
 | CAT-002 | Blocked | Approve public product identity before publication. | Staged fields record public title, unique slug, identity approval, source-name review, reference mapping status, public-reference status, and legal-review state without treating partial approval as publishable. Signature products use their exact owner-approved in-house names. Inspired products may use `Inspired by <owner-confirmed reference>` only after exact mapping resolution and later official/legal review of wording, disclaimer, and each surface. Designer logos, copied assets, and misleading affiliation remain forbidden. |
-| CAT-003 | Blocked | Approve sale data before publication. | Every selected collection-specific product × size row has SKU, integer-paise INR retail price and cost, numeric opening stock, reorder level, and approved launch status; its parent product has approved media. All 322 retail prices are fixed by COM-ADR-032. Parallel size/price list encoding is forbidden. |
+| CAT-003 | Blocked | Approve sale data before publication. | Every selected collection-specific product × size row has SKU, integer-paise INR retail price and cost, numeric opening stock, reorder level, and approved launch status; its parent product has approved media. All 322 retail prices are set (COM-ADR-032, COM-ADR-036) and edited in Ops (COM-ADR-037). Parallel size/price list encoding is forbidden. |
 | CAT-004 | Accepted | Model each fragrance as one product and each purchasable size as a variant. | All 114 selected products have explicit collection-specific intake rows: main products use 30/50/100 ml and Signature products use 50/105 ml. No 10 ml variant is public commerce. Only fully approved variants may become purchasable. |
 | CAT-005 | Proposed | Support controlled merchandising. | Signature, inspired/reference if legally approved, audience, family, occasion, featured, new, and best-seller properties come from structured data. |
 | CAT-006 | Proposed | Never publish empty promotional collections. | Collection route is hidden or unavailable when it has no launch-approved product. |
@@ -246,6 +246,8 @@ reading. Do not silently rewrite a frozen decision cell.
 | COM-ADR-039 | 2026-12-24 | Accepted | Let customers sign in or sign up with a one-time 6-digit code sent to their email, next to Google. A password stays optional. The code proves the email address, so an account opened with a code is verified. | The project owner asked for codes because they are more reliable for customers. This replaces only COM-ADR-030's email/password fallback; the verified account at checkout, Google first, payment, delivery and release gates are unchanged. Each code uses one email of the provider's daily limit. |
 | COM-ADR-040 | 2026-12-25 | Accepted | Make the account, cart, order and checkout pages and the cart panel one dark brown surface with cream text, and offer Google's account card to signed-out visitors on every public page. The visitor always chooses the account. | The project owner found the cream account and cart pages hard on the eyes and asked for one look across them, and for a one-click Google sign-in on opening the website. Colours and where the card appears change; Google's own waiting period, takeover protections, the verified account at checkout, payment, delivery and release gates are unchanged. The card stays off account, checkout and order pages. |
 | COM-ADR-041 | 2026-12-25 | Accepted | Open customer accounts with Google or an emailed code only. A password can be added later in Settings. | The project owner asked for the findings of the 2026-12-25 review to be fixed, and this was the recommended fix. An email address is always proven before its account opens, and account emails stay inside a daily allowance so order emails always go out. Existing passwords, password reset, the verified account at checkout and every release gate are unchanged. |
+| COM-ADR-042 | 2026-12-28 | Accepted | Deliver to every Indian state and union territory, by road, to each PIN code that is active in Ops with a courier. The PIN list decides an address's state; the customer chooses it only while the PIN list is closed. | The project owner asked for all-India delivery and told us to proceed on 2026-12-28. There is still no GST registration, and no written answer from the CA about sales to other states is on file, so that answer is required before checkout opens. Couriers, the per-PIN 1–15 business-day range, the ₹99 fee and ₹2,000 limit, prepaid UPI only and every release gate are unchanged. No migration was needed. |
+| COM-ADR-043 | 2026-12-29 | Accepted | Product pages of Inspired perfumes show the published notes of the original fragrance, with its version, and say that Perfume Aura is independent of that brand. Signature pages show no notes until the owner supplies them. | The project owner asked on 2026-12-29 for complete Inspired pages and named Fragrantica as the source. Its terms forbid business use without a written licence, so the notes come from the makers' own pages or established retailers. They are reference facts about the original, never our formula, ingredients, longevity or a published catalog fact. Counsel review of the 79 names, noindex, publication and every release gate are unchanged. |
 
 Field-level supersession rules: COM-ADR-027 replaces only COM-ADR-023's
 temporary `shop.perfumeaura.com` staging-domain field. COM-ADR-023's separate
@@ -263,8 +265,6 @@ fail-closed publication boundaries remain accepted.
 COM-ADR-033 completes the discovery-listing identity split for all 94 main
 rows. It does not supersede COM-ADR-022's bottle/packaging restriction or any
 legal, import, publication, checkout, or release gate.
-| COM-ADR-042 | 2026-12-28 | Accepted | Deliver to every Indian state and union territory, by road, to each PIN code that is active in Ops with a courier. The PIN list decides an address's state; the customer chooses it only while the PIN list is closed. | The project owner asked for all-India delivery and told us to proceed on 2026-12-28. There is still no GST registration, and no written answer from the CA about sales to other states is on file, so that answer is required before checkout opens. Couriers, the per-PIN 1–15 business-day range, the ₹99 fee and ₹2,000 limit, prepaid UPI only and every release gate are unchanged. No migration was needed. |
-| COM-ADR-043 | 2026-12-29 | Accepted | Product pages of Inspired perfumes show the published notes of the original fragrance, with its version, and say that Perfume Aura is independent of that brand. Signature pages show no notes until the owner supplies them. | The project owner asked on 2026-12-29 for complete Inspired pages and named Fragrantica as the source. Its terms forbid business use without a written licence, so the notes come from the makers' own pages or established retailers. They are reference facts about the original, never our formula, ingredients, longevity or a published catalog fact. Counsel review of the 79 names, noindex, publication and every release gate are unchanged. |
 
 COM-ADR-036 replaces only the main-list retail prices in COM-ADR-032.
 COM-ADR-037 changes where prices are edited, not any amount in COM-ADR-032 or
@@ -507,10 +507,11 @@ deployment, payment proof, inventory proof, or customer-journey proof.
 - [ ] Failed requests and third-party errors reviewed
 - [ ] Release evidence recorded through [Verification](#verification) and linked
   from the owning release record or [`CURRENT_STATE.md`](CURRENT_STATE.md)
-> Optional: regenerate local Graphify analysis when useful. It is not release
-> evidence, is not committed, and never blocks checklist completion.
 - [ ] `CURRENT_STATE.md` and each owning document's pending-outcome section updated
 - [ ] Rollback decision window closed explicitly
+
+The local Graphify map is not release evidence, is not committed, and never
+blocks this checklist.
 <!-- commerce:release-checklist:end -->
 
 ## Product behavior
@@ -549,10 +550,11 @@ switches by itself, so opening either needs no edit there.
 Reachable, `noindex`, not in sitemap: `/shop`, `/products/[slug]`,
 `/collections/[slug]`, `/search`, `/find-your-scent`, `/cart`,
 `/wholesale`, `/shipping`, `/returns`, `/privacy`, `/terms`, `/account`,
-`/account/sign-in`, `/account/orders`, `/account/settings`, `/account/delivery`.
+`/account/sign-in`, `/account/register`, `/account/recover`, `/account/orders`,
+`/account/settings`, `/account/delivery`. The last two send signed-out visitors
+to sign-in.
 
-HTML `404` while flags are closed: `/checkout`, `/account/register`,
-`/account/recover`.
+HTML `404` while checkout is closed: `/checkout`.
 
 `robots.txt` allows `/` and disallows `/api/`, `/cart`, `/checkout`,
 `/order/`. `/account` stays crawlable so its `noindex` is seen. Sitemap
@@ -742,8 +744,8 @@ step, an order event named after the step. A save that leaves the shipment
 unchanged writes nothing. The same transaction queues the customer's
 email in `notification_outbox`: shipped, out for delivery, delivery failed,
 returning to us, delivered. Emails carry the courier, AWB and checked tracking
-link, never the staff failure reason; nothing is sent until customer SMTP
-exists. Without
+link, never the staff failure reason; nothing is sent until the maintenance
+job that sends them is on. Without
 `commerce.refunds.manage`, order history names only order and fulfilment
 milestones and never says that money moved.
 

@@ -96,8 +96,7 @@ PostgreSQL ------- encrypted pgBackRest -------------------------------> local r
 - The PostgreSQL image compiles the checksum-pinned official pgBackRest 2.60.0
   distribution against its PostgreSQL 18.6 Debian trixie base; do not replace it with
   an unverified binary copied from a third-party image.
-- Never run `docker compose down -v`, delete a named volume, or delete Neon
-  during the migration. The source remains the rollback path until live
-  acceptance and recovery evidence are recorded.
+- Never run `docker compose down -v` or delete a named volume. Neon holds no
+  production data and is not a rollback path; recover only from pgBackRest.
 - PgBouncer transaction pooling requires session-state discipline. The existing
   Node `pg` / Drizzle path must be rehearsed against it before a cutover.
