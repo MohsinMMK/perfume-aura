@@ -12,10 +12,16 @@ import {
 } from "@perfume-aura/ui/components/accordion";
 import { DeliveryPinCheck } from "@/components/delivery-pin-check";
 import { AddToCart } from "@/components/add-to-cart";
+import { ProductScentNotes } from "@/components/product-scent-notes";
 import { ProductCard } from "@/components/server-product-card";
 import { findStorefrontProduct, getStorefrontProducts } from "@/lib/catalog";
 import { loadApprovedCommercePolicy } from "@/lib/commerce-policy";
 import { formatMoney, lowestPrice } from "@/lib/money";
+import {
+  describeNotes,
+  resolveProductScent,
+  selectRelatedProducts,
+} from "@/lib/product-scent";
 import { loadApprovedProductReviews } from "@/lib/public-catalog";
 import {
   createProductStructuredData,
@@ -79,7 +85,7 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
     getStorefrontProducts(),
     product.publicationState === "published" ? loadApprovedProductReviews(product.id) : Promise.resolve([]),
   ]);
-  const relatedProducts = allProducts.filter((candidate) => candidate.slug !== product.slug).slice(0, 3);
+  const relatedProducts = selectRelatedProducts(product, allProducts);
   const productStructuredData = product.publicationState === "published"
     ? createProductStructuredData({
         id: product.id,
@@ -93,7 +99,20 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
           : []) : undefined,
       })
     : null;
-  const detailValue = (value: string) => product.publicationState === "published" ? value : "Details coming soon";
+  const scent = resolveProductScent(product);
+  const notesSentence = scent ? describeNotes(scent) : null;
+  const heroCards = [
+    {
+      label: scent?.reference ? "Scent inspiration" : "Scent profile",
+      value: scent?.family ?? "Details coming soon",
+      lines: scent?.groups.map((group) => `${group.title}: ${group.notes.slice(0, 3).join(", ")}`) ?? [],
+    },
+    {
+      label: "Made for",
+      value: scent?.madeFor ?? "Details coming soon",
+      lines: scent?.madeForDetail ? [scent.madeForDetail] : [],
+    },
+  ];
   const inspiredByPrefix = "Inspired by ";
   const inspiredReferenceName =
     product.collectionSlug === "inspired" && product.name.startsWith(inspiredByPrefix)
@@ -142,14 +161,19 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
             <p className="font-display mt-3 text-2xl sm:mt-4 sm:text-4xl lg:mt-5 lg:px-2">{fromPrice ? `From ${formatMoney(fromPrice)}` : "Price not available yet"}</p>
 
             <div className="aura-product-purchase-grid mt-3 grid min-h-0 flex-1 grid-cols-2 gap-[var(--aura-gap)] sm:mt-5 sm:flex-none lg:mt-6">
-              <div className="hidden min-h-28 flex-col justify-between rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] p-4 sm:flex lg:min-h-40 lg:p-5">
-                <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-[var(--aura-text-muted-on-ink)]">Scent profile</p>
-                <p className="font-display mt-3 text-[1.35rem] leading-none sm:mt-4 sm:text-2xl lg:text-[2rem]">{detailValue(product.family)}</p>
-              </div>
-              <div className="hidden min-h-28 flex-col justify-between rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] p-4 sm:flex lg:min-h-40 lg:p-5">
-                <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-[var(--aura-text-muted-on-ink)]">Made for</p>
-                <p className="font-display mt-3 text-[1.35rem] leading-none sm:mt-4 sm:text-2xl lg:text-[2rem]">{detailValue(product.occasion)}</p>
-              </div>
+              {heroCards.map((card) => (
+                <div key={card.label} className="hidden min-h-28 flex-col justify-between rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] p-4 sm:flex lg:min-h-40 lg:p-5">
+                  <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-[var(--aura-text-muted-on-ink)]">{card.label}</p>
+                  <div className="mt-3 sm:mt-4">
+                    <p className="font-display text-[1.35rem] leading-none sm:text-2xl lg:text-[2rem]">{card.value}</p>
+                    {card.lines.length > 0 ? (
+                      <ul className="mt-3 grid gap-1 text-xs leading-5 text-[color:rgb(245_228_199_/_70%)]">
+                        {card.lines.map((line) => <li key={line}>{line}</li>)}
+                      </ul>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
 
               <div className="col-span-2 hidden min-h-40 grid-cols-3 overflow-hidden rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] text-center sm:grid sm:col-span-1">
                 {productAssurances.map(([icon, label]) => (
@@ -169,14 +193,19 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
       <section data-mobile-product-chapter className="relative bg-[var(--aura-ink)] pt-5 text-[var(--aura-ivory)] sm:hidden">
         <div className="px-5 pb-3">
           <div className="grid grid-cols-2 gap-[var(--aura-gap)]">
-            <div className="flex min-h-24 flex-col justify-between rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] p-3">
-              <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-[var(--aura-text-muted-on-ink)]">Scent profile</p>
-              <p className="font-display mt-3 text-[1.35rem] leading-none">{detailValue(product.family)}</p>
-            </div>
-            <div className="flex min-h-24 flex-col justify-between rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] p-3">
-              <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-[var(--aura-text-muted-on-ink)]">Made for</p>
-              <p className="font-display mt-3 text-[1.35rem] leading-none">{detailValue(product.occasion)}</p>
-            </div>
+            {heroCards.map((card) => (
+              <div key={card.label} className="flex min-h-24 flex-col justify-between rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] p-3">
+                <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-[var(--aura-text-muted-on-ink)]">{card.label}</p>
+                <div className="mt-3">
+                  <p className="font-display text-[1.35rem] leading-none">{card.value}</p>
+                  {card.lines.length > 0 ? (
+                    <ul className="mt-2 grid gap-1 text-xs leading-4 text-[color:rgb(245_228_199_/_70%)]">
+                      {card.lines.map((line) => <li key={line}>{line}</li>)}
+                    </ul>
+                  ) : null}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
         <div className="mx-5 mb-10 grid min-h-24 grid-cols-3 overflow-hidden rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] text-center">
@@ -189,6 +218,8 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
         </div>
       </section>
 
+      {scent ? <ProductScentNotes scent={scent} /> : null}
+
       <section className="relative min-h-[92svh] overflow-hidden bg-[var(--aura-ink)] px-[var(--aura-gutter)] py-24 text-[var(--aura-ivory)] sm:border-y sm:border-dashed sm:border-[color:var(--aura-rule)] lg:px-[var(--aura-gutter-lg)] lg:py-36">
         <div className="pointer-events-none absolute -right-12 top-[22%] h-[28rem] w-[22rem] rotate-6 overflow-hidden rounded-[1.25rem] opacity-55 lg:right-[8%]" aria-hidden="true">
           <Image data-motion-parallax src="/images/bottle-detail.webp" alt="" fill sizes="22rem" className="object-cover" />
@@ -196,7 +227,7 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
         <div className="relative z-10 mx-auto max-w-[94rem]">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--aura-text-muted-on-ink)]">Behind the bottle</p>
           <h2 data-motion-copy className="font-display mt-8 max-w-[8ch] text-[clamp(3.6rem,18.5vw,5.2rem)] leading-[0.72] sm:text-[clamp(5.2rem,13vw,13rem)]">The scent you did not know the room remembered</h2>
-          <p className="ml-auto mt-16 max-w-xl text-lg leading-8 text-[color:rgb(245_228_199_/_65%)]">{product.story}</p>
+          <p className="ml-auto mt-16 max-w-xl text-lg leading-8 text-[color:rgb(245_228_199_/_65%)]">{notesSentence ? `${notesSentence} ` : ""}{product.story}</p>
         </div>
       </section>
 
@@ -207,7 +238,20 @@ export default async function ProductPage({ params }: Readonly<{ params: Promise
           <Accordion className="mx-auto mt-14 max-w-4xl rounded-none border-black/25">
             <AccordionItem value="profile" className="border-black/20 data-open:bg-black/5">
               <AccordionTrigger className={accordionTriggerClass}>Scent profile</AccordionTrigger>
-              <AccordionContent className="px-5 text-black/62">{product.publicationState === "published" ? `${product.family} · ${product.concentration} · ${product.intensity}. For ${product.audience}; ${product.occasion}; ${product.season}. Top: ${product.notes.top.join(", ")}. Heart: ${product.notes.heart.join(", ")}. Base: ${product.notes.base.join(", ")}. ${product.longevity} Sillage: ${product.sillage}.` : "Scent profile details are coming soon."}</AccordionContent>
+              <AccordionContent className="px-5 text-black/62">{product.publicationState === "published" ? `${product.family} · ${product.concentration} · ${product.intensity}. For ${product.audience}; ${product.occasion}; ${product.season}. Top: ${product.notes.top.join(", ")}. Heart: ${product.notes.heart.join(", ")}. Base: ${product.notes.base.join(", ")}. ${product.longevity} Sillage: ${product.sillage}.` : scent && scent.groups.length > 0 ? (
+                <>
+                  {scent.reference ? <p>Published notes of {scent.reference.name}{scent.reference.version ? ` (${scent.reference.version})` : ""}, the fragrance that inspired this one.</p> : null}
+                  {scent.family ? <p>Scent family: {scent.family}.</p> : null}
+                  {scent.groups.map((group) => <p key={group.stage}>{group.title}: {group.notes.join(", ")}.</p>)}
+                </>
+              ) : "Scent profile details are coming soon."}</AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="wear" className="border-black/20 data-open:bg-black/5">
+              <AccordionTrigger className={accordionTriggerClass}>How to wear it</AccordionTrigger>
+              <AccordionContent className="px-5 text-black/62">
+                <p>Start with one or two sprays on clean, dry skin and let them dry without rubbing. Give the scent an hour before you judge it or add more.</p>
+                <p>Heat and humidity can make a perfume feel stronger. Read our guides to <Link href="/guides/perfume-for-hyderabad-weather" className="underline underline-offset-4">Hyderabad weather</Link> and <Link href="/guides/perfume-for-occasions" className="underline underline-offset-4">occasions</Link>.</p>
+              </AccordionContent>
             </AccordionItem>
             <AccordionItem value="ingredients" className="border-black/20 data-open:bg-black/5">
               <AccordionTrigger className={accordionTriggerClass}>Ingredients and usage</AccordionTrigger>

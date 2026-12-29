@@ -12,7 +12,7 @@
 // reference to research, and references whose evidence matched a different
 // version than the one sold stay pending for an owner decision. Four rows keep
 // their families but hold weather and moments because their sources disagree
-// or are too thin.
+// or are too thin. Y and Gucci Bloom have families only, from the maker's own page.
 
 export const scentFamilies = [
   "fresh",
@@ -114,16 +114,16 @@ export const scentProfileBySlug: Readonly<Record<string, ScentProfile>> = {
   "inspired-by-rasasi-daarej-pour-homme": { families: ["amber", "spicy"], weather: ["warm", "cool"], moments: ["day", "evening"] },
   "inspired-by-al-rehab-sabaya": { families: ["floral", "citrus"], weather: ["warm"], moments: ["day"] },
   "inspired-by-gissah-imperial-valley": { families: ["oud", "fresh"], weather: ["cool"], moments: ["evening"] },
+  "inspired-by-yves-saint-laurent-y": { families: ["fresh", "woody"], weather: [], moments: [] },
+  "inspired-by-gucci-bloom": { families: ["floral"], weather: [], moments: [] },
 };
 
 export const pendingScentProfileSlugs: readonly string[] = [
   "inspired-by-calvin-klein-escape",
   "heaven-rose",
-  "inspired-by-yves-saint-laurent-y",
   "rose-elegance",
   "hugo-boss",
   "inspired-by-jean-paul-gaultier-scandal",
-  "inspired-by-gucci-bloom",
   "inspired-by-armaf-club-de-nuit",
   "inspired-by-burberry-weekend",
   "oud-of-aura",
