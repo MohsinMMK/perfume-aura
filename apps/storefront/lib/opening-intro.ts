@@ -11,7 +11,11 @@ const openingIntroPlayingSelector =
 // itself so paused hero/header animations and waiting effects still run.
 const openingIntroFailsafeMs = 5300;
 
-export const openingIntroGateScript = `(function(){try{var e=document.querySelector("[data-opening-intro]");if(!e||window.matchMedia("(prefers-reduced-motion: reduce)").matches||window.sessionStorage.getItem("${openingIntroSessionKey}"))return;window.sessionStorage.setItem("${openingIntroSessionKey}","1");e.setAttribute("data-state","play");window.setTimeout(function(){if(e.getAttribute("data-state")!=="play")return;e.setAttribute("data-state","done");window.dispatchEvent(new Event("${openingIntroEndEvent}"))},${openingIntroFailsafeMs})}catch(t){}})();`;
+// The opening covers the page, so a slow connection must not wait behind it.
+// If the motion has not started by now, the gate shows the page instead.
+const openingIntroStartDeadlineMs = 1200;
+
+export const openingIntroGateScript = `(function(){try{var e=document.querySelector("[data-opening-intro]");if(!e||window.matchMedia("(prefers-reduced-motion: reduce)").matches||window.sessionStorage.getItem("${openingIntroSessionKey}"))return;window.sessionStorage.setItem("${openingIntroSessionKey}","1");e.setAttribute("data-state","play");var f=function(){if(e.getAttribute("data-state")!=="play")return;e.setAttribute("data-state","done");window.dispatchEvent(new Event("${openingIntroEndEvent}"))};window.setTimeout(function(){if(!e.hasAttribute("data-moving"))f()},${openingIntroStartDeadlineMs});window.setTimeout(f,${openingIntroFailsafeMs})}catch(t){}})();`;
 
 export function isOpeningIntroPlaying(): boolean {
   return document.querySelector(openingIntroPlayingSelector) !== null;

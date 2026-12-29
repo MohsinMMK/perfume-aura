@@ -275,7 +275,7 @@ export function HomeHero() {
   return (
     <section ref={sectionRef} className="aura-hero relative min-h-[100svh] overflow-hidden bg-[var(--aura-ink)] text-[var(--aura-ivory)]">
       <div
-        className="pointer-events-none absolute left-1/2 top-[46%] h-[34rem] w-[34rem] -translate-x-1/2 rounded-full bg-[var(--aura-brass)] opacity-[0.08] blur-[90px]"
+        className="aura-hero__glow pointer-events-none absolute left-1/2 -translate-x-1/2"
         aria-hidden="true"
       />
       <div className="relative mx-auto grid min-h-[100svh] max-w-[100rem] grid-rows-[auto_1fr] px-[var(--aura-gutter)] pb-[var(--aura-gutter)] pt-28 lg:px-[var(--aura-gutter-lg)] lg:pb-8 lg:pt-20">
@@ -326,6 +326,7 @@ export function HomeHero() {
                     alt={product.imageAlt}
                     fill
                     preload={index === 0}
+                    fetchPriority={index === 0 ? "high" : "auto"}
                     sizes="(max-width: 768px) 100vw, 46rem"
                     className={cn(
                       "z-10 object-contain object-center",

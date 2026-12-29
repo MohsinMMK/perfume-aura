@@ -689,6 +689,19 @@ every icon, which puts about 10 KB of unused icons on every page.
 | Ops | sign-up | 558_000 |
 | Ops | dashboard (includes the nav shell) | 1_040_000 |
 
+iPhone Safari is the slowest target, and `storefront-motion-contract.test.ts`
+guards these rules:
+
+- Draw large soft light as a gradient, never a CSS `blur()`: with one
+  90px blur behind the hero, Safari did about 13 times the drawing work.
+- Product cards use no `backdrop-blur` and no 3D transform, and
+  `content-visibility: auto` skips cards far off screen. The stage's aspect
+  ratio keeps its size, so nothing shifts.
+- Endless loops go through `attachContinuousMotionGuard`, which also pauses them
+  off screen.
+- The homepage opening gives way to the page if its motion has not started
+  within 1.2 seconds, so a slow connection never waits behind it.
+
 Animate only `transform` and `opacity` where behavior remains equivalent;
 preserve reduced motion. Generated traces stay untracked. Fresh measurements and `CURRENT_STATE.md` own acceptance; do not reuse old attestations.
 

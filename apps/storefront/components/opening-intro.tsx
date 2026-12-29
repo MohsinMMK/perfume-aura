@@ -73,6 +73,9 @@ export function OpeningIntro() {
         return;
       }
 
+      // From here the gate lets the opening run instead of skipping it.
+      root.dataset.moving = "true";
+
       const floats: gsap.core.Tween[] = [];
       let exitTimeline: gsap.core.Timeline | undefined;
 

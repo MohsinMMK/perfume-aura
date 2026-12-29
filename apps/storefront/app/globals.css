@@ -478,6 +478,27 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
   }
 }
 
+/* The soft light behind the hero bottle: a 34rem brass disc as a 90px blur
+   would draw it, in gradient stops. Keep it a gradient. iPhone Safari redraws
+   a real blur this size over and over, which stalls loading and scrolling. */
+.aura-hero__glow {
+  top: calc(46% - 17rem);
+  width: 68rem;
+  height: 68rem;
+  background: radial-gradient(
+    closest-side,
+    rgb(190 141 63 / 7.9%),
+    rgb(190 141 63 / 7.5%) 20%,
+    rgb(190 141 63 / 6.7%) 30%,
+    rgb(190 141 63 / 5.3%) 40%,
+    rgb(190 141 63 / 3.5%) 50%,
+    rgb(190 141 63 / 1.8%) 60%,
+    rgb(190 141 63 / 0.7%) 70%,
+    rgb(190 141 63 / 0.2%) 80%,
+    transparent
+  );
+}
+
 /* The hero bottle breathes for as long as the page is open. It runs on the
    compositor, so scrolling, hovering or a slide change never stalls it. */
 @media (prefers-reduced-motion: no-preference) {
@@ -1038,8 +1059,10 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
   transform-origin: center center;
 }
 
+/* Plain 2D transforms: a 3D one gives every photo in a long list its own
+   layer, and iPhone Safari walks all of them on each scrolled frame. */
 .product-card-collection-image {
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: none;
   transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1054,6 +1077,8 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
 .product-card-stage {
   isolation: isolate;
   contain: paint;
+  /* The aspect ratio fixes the size, so skipping a far-off card moves nothing. */
+  content-visibility: auto;
 }
 
 .product-card-title {
@@ -1088,7 +1113,7 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
 
   [data-motion-product-card]:hover .product-card-collection-image,
   [data-motion-product-card]:focus-within .product-card-collection-image {
-    transform: translate3d(0, -8%, 0) scale(0.86);
+    transform: translateY(-8%) scale(0.86);
   }
 
   [data-motion-product-card]:hover .product-card-actions,
@@ -1125,7 +1150,7 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
 
 @media (hover: none), (pointer: coarse) {
   .product-card-collection-image {
-    transform: translate3d(0, -6%, 0) scale(0.9);
+    transform: translateY(-6%) scale(0.9);
   }
 
   .product-card-actions {
@@ -1145,7 +1170,7 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
 
 @media (max-width: 639px) {
   html[data-mobile-product-cards="ready"] .product-card-collection-image {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 
   html[data-mobile-product-cards="ready"] .product-card-actions {
@@ -1173,7 +1198,7 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
       :focus-within
     )
     .product-card-collection-image {
-    transform: translate3d(0, -8%, 0) scale(0.86);
+    transform: translateY(-8%) scale(0.86);
   }
 
   html[data-mobile-product-cards="ready"]
@@ -1227,7 +1252,7 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
       :focus-within
     )
     .product-card-collection-image {
-    transform: translate3d(0, -4%, 0) scale(0.6);
+    transform: translateY(-4%) scale(0.6);
   }
 }
 
@@ -1238,7 +1263,7 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
       :focus-within
     )
     .product-card-collection-image {
-    transform: translate3d(0, -5%, 0) scale(0.52);
+    transform: translateY(-5%) scale(0.52);
   }
 }
 
@@ -1249,7 +1274,7 @@ body:has(.aura-intro[data-state="play"]) :is(.aura-hero-motion__word, .aura-head
       :focus-within
     )
     .product-card-collection-image {
-    transform: translate3d(0, -8%, 0) scale(0.4);
+    transform: translateY(-8%) scale(0.4);
   }
 }
 

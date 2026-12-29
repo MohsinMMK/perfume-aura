@@ -39,6 +39,36 @@ describe("storefront motion contract", () => {
     assert.doesNotMatch(globals, /scroll-behavior:\s*smooth/);
   });
 
+  it("keeps the effects that stall iPhone Safari off the page", async () => {
+    const [hero, card, stickyBar, globals, intro, introPolicy, continuous] = await Promise.all([
+      readStorefront("../components/home-hero.tsx"),
+      readStorefront("../components/product-card.tsx"),
+      readStorefront("../components/add-to-cart.tsx"),
+      readStorefront("../app/globals.css"),
+      readStorefront("../components/opening-intro.tsx"),
+      readStorefront("./opening-intro.ts"),
+      readStorefront("./continuous-motion.ts"),
+    ]);
+
+    // The hero glow is a gradient: as a live blur Safari redrew it on every frame.
+    assert.match(hero, /aura-hero__glow/u);
+    assert.doesNotMatch(hero, /\bblur-(?:\[|sm|md|lg|xl|\dxl)/u);
+    assert.match(globals, /\.aura-hero__glow \{[^}]*radial-gradient\(/u);
+    assert.doesNotMatch(globals, /\.aura-hero__glow \{[^}]*filter:/u);
+
+    // Long lists: no per-card blur or 3D layer, and far-off cards are skipped.
+    assert.doesNotMatch(card, /backdrop-blur/u);
+    assert.doesNotMatch(stickyBar, /backdrop-blur/u);
+    assert.doesNotMatch(globals, /\.product-card-collection-image \{[^}]*translate3d/u);
+    assert.match(globals, /\.product-card-stage \{[^}]*content-visibility: auto;/u);
+
+    // A slow connection sees the page, not a covered screen.
+    assert.match(introPolicy, /const openingIntroStartDeadlineMs = 1200;/u);
+    assert.match(introPolicy, /hasAttribute\("data-moving"\)/u);
+    assert.match(intro, /root\.dataset\.moving = "true";/u);
+    assert.match(continuous, /new IntersectionObserver\(/u);
+  });
+
   it("smooths wheel input only, through the official Lenis and ScrollTrigger wiring", async () => {
     const [smooth, smoothPolicy, shell, motion] = await Promise.all([
       readStorefront("../components/smooth-scroll.tsx"),

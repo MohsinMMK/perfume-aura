@@ -146,7 +146,7 @@ export function AddToCart({ product }: Readonly<{ product: StorefrontProduct }>)
 
       <div
         data-product-sticky-top
-        className="invisible fixed inset-x-0 top-0 z-40 bg-[color:rgb(16_11_6_/_98%)] px-2 pb-2 pt-[4.25rem] opacity-0 shadow-[0_0.75rem_2rem_rgb(0_0_0_/_32%)] backdrop-blur-md sm:hidden"
+        className="invisible fixed inset-x-0 top-0 z-40 bg-[color:rgb(16_11_6_/_98%)] px-2 pb-2 pt-[4.25rem] opacity-0 shadow-[0_0.75rem_2rem_rgb(0_0_0_/_32%)] sm:hidden"
       >
         <div className="flex min-h-14 items-center gap-2 rounded-[var(--aura-radius)] border border-[color:var(--aura-rule)] p-1.5">
           <Link

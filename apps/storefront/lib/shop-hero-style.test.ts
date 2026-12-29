@@ -187,11 +187,11 @@ test("mobile shop cards use a compact two-column catalog", async () => {
   );
   assert.match(
     styles,
-    /\[data-motion-product-card\]:hover \.product-card-collection-image,[\s\S]*translate3d\(0, -8%, 0\) scale\(0\.86\);/u,
+    /\[data-motion-product-card\]:hover \.product-card-collection-image,[\s\S]*translateY\(-8%\) scale\(0\.86\);/u,
   );
   assert.match(
     styles,
-    /@media \(hover: none\), \(pointer: coarse\) \{[\s\S]*\.product-card-collection-image\s*\{[\s\S]*translate3d\(0, -6%, 0\) scale\(0\.9\);/u,
+    /@media \(hover: none\), \(pointer: coarse\) \{[\s\S]*\.product-card-collection-image\s*\{[\s\S]*translateY\(-6%\) scale\(0\.9\);/u,
   );
   assert.match(
     styles,
@@ -202,7 +202,7 @@ test("mobile shop cards use a compact two-column catalog", async () => {
   assert.match(card, /product-card-preview-badge/u);
   assert.match(
     styles,
-    /@media \(max-width: 639px\) \{[\s\S]*html\[data-mobile-product-cards="ready"\][\s\S]*\[data-mobile-active="true"\][\s\S]*\.product-card-collection-image\s*\{[\s\S]*translate3d\(0, -8%, 0\) scale\(0\.86\);/u,
+    /@media \(max-width: 639px\) \{[\s\S]*html\[data-mobile-product-cards="ready"\][\s\S]*\[data-mobile-active="true"\][\s\S]*\.product-card-collection-image\s*\{[\s\S]*translateY\(-8%\) scale\(0\.86\);/u,
   );
   assert.match(
     styles,
@@ -218,15 +218,15 @@ test("mobile shop cards use a compact two-column catalog", async () => {
   );
   assert.match(
     styles,
-    /@media \(max-width: 639px\) \{[\s\S]*\.product-card-collection-image\s*\{[\s\S]*translate3d\(0, -4%, 0\) scale\(0\.6\);/u,
+    /@media \(max-width: 639px\) \{[\s\S]*\.product-card-collection-image\s*\{[\s\S]*translateY\(-4%\) scale\(0\.6\);/u,
   );
   assert.match(
     styles,
-    /@media \(max-width: 460px\) \{[\s\S]*\.product-card-collection-image\s*\{[\s\S]*translate3d\(0, -5%, 0\) scale\(0\.52\);/u,
+    /@media \(max-width: 460px\) \{[\s\S]*\.product-card-collection-image\s*\{[\s\S]*translateY\(-5%\) scale\(0\.52\);/u,
   );
   assert.match(
     styles,
-    /@media \(max-width: 359px\) \{[\s\S]*\.product-card-collection-image\s*\{[\s\S]*translate3d\(0, -8%, 0\) scale\(0\.4\);/u,
+    /@media \(max-width: 359px\) \{[\s\S]*\.product-card-collection-image\s*\{[\s\S]*translateY\(-8%\) scale\(0\.4\);/u,
   );
   assert.match(
     styles,
