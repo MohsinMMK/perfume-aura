@@ -20,8 +20,10 @@ the catalog and the licence answer (§1.6).
 
 **What a new session can do:**
 
-- **Without the owner:** nothing on this list. Every item waits for the owner
-  or a provider.
+- **Without the owner:** the waiting package updates
+  ([Current state](docs/CURRENT_STATE.md#active-release-locks)). None is a
+  security fix, but Nodemailer sends every email, so test both apps' mail after
+  it. Everything else waits for the owner or a provider.
 - **After one answer from the owner:** the contact form (§5 step 2), and the
   backup copy and server-only files (§4, Backups).
 - **Ask before starting anything else:** which provider step, decision or test
