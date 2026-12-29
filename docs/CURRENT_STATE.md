@@ -45,7 +45,8 @@ distinct roles `ops_runtime`, `storefront_runtime` and
 `storefront_payment_finalizer`; the bootstrap verified their grants. Its
 root-owned checkout is `/srv/perfume-aura`, settings and secrets are in
 `/etc/perfume-aura-postgres/`, and the trusted Node is
-`/opt/perfume-aura-node/bin/node`. pgBackRest keeps encrypted backups in the
+`/opt/perfume-aura-node/bin/node` (`26.12.1`, behind the source pin; only
+the owner-seeding helper uses it). pgBackRest keeps encrypted backups in the
 `perfume-aura-pgbackrest-repo` volume; a full backup after cutover, WAL
 archiving with `failed_count = 0`, an isolated restore drill and the backup
 timers pass. The container healthcheck runs `pg_isready` as the `postgres` OS
@@ -120,7 +121,8 @@ the protected context keeps its `postgresql-16-integration` name. Docker Hub has
 since republished that tag under a new digest: review the image lock deliberately.
 
 Next dependency pass: run `pnpm outdated -r`, which applies the 24h quarantine,
-and keep `pnpm check` and both audits green. Held: the `deploy/postgres-vps`
+and keep `pnpm check` and both audits green. Waiting on 2026-12-29, none a
+security fix: Astryx, Hugeicons, Nodemailer, pnpm and Fontsource 6. Held: the `deploy/postgres-vps`
 production database images (`18.6` runs, `18.7` is out), which change only with a
 production verifier run (see Operations).
 

@@ -237,6 +237,14 @@ Prove or fix as each part opens:
 - **Database update:** production runs PostgreSQL `18.6` and `18.7` is out. The
   update restarts the live database, so it needs your approval, a full backup and
   the production verifier ([Operations](docs/OPERATIONS.md)).
+- **Server restart:** Ubuntu updates (kernel, `libc6`, `dbus`) are installed but
+  wait for a restart; the server has been up since 2026-11-15. It also runs other
+  projects, and everything on it is offline meanwhile, so the owner picks a quiet
+  time. Do it with the database update, after a full backup, and bring the
+  server's Node (`/opt/perfume-aura-node`) to the source pin then too.
+- **Renew the request-limit key:** `STOREFRONT_INQUIRY_RATE_LIMIT_SECRET` only
+  scrambles visitor addresses. Give it a new value with the next storefront env
+  change; that needs the owner's yes.
 - **Automated database release:** install it on the VPS and set
   `VPS_DATABASE_AUTO_RELEASE_ENABLED`. Until then every migration is applied
   by hand.
@@ -286,7 +294,7 @@ Each step is switched on separately, on the owner's explicit yes, once the
 4. **Payments and delivery.** After KYC: connect Cashfree and Shiprocket (§3),
    approve and load the PIN list, save the delivery fee and the CA's answer.
 5. **Checkout.** The [launch check](docs/OPERATIONS.md#launch-check) must say
-   `isReadyToOpen` is `true`. On 2026-12-28 it said `false`: Cashfree settings,
+   `isReadyToOpen` is `true`. On 2026-12-29 it said `false`: Cashfree settings,
    Commerce settings, published products and PINs are missing; email, sign-in,
    request limits and policies are ready. In the same release set the GitHub variable
    `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED` to `true` (it needs the same GitHub

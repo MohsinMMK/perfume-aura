@@ -374,7 +374,9 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   password reset page answers as usual, so it never tells who has an account.
 - `claimInquiryRateLimit` stores the time its window **ends** in
   `storefront_rate_limit.last_request`: Better Auth shares the table and deletes
-  rows whose time is older than about 10 minutes.
+  rows whose time is older than about 10 minutes. A logged `duplicate key` error
+  on `storefront_rate_limit_key_unique` is harmless: two first requests arrived
+  together, and Better Auth retries the second.
 - `/account/settings` (`resolveCustomerSettingsState`) redirects signed-out
   visitors to sign-in with `callbackURL`; sign-in links keep the requested
   destination. Auth pages ignore repeated query parameters.
@@ -567,6 +569,16 @@ git diff --check
 A test that creates its own database drops it in teardown without `WITH (FORCE)`:
 `pool.end()` returns before the server has closed the connections, and forcing
 them shut fails the file with a late error. Setup may still force the drop.
+
+On macOS, start a local PostgreSQL with `LC_ALL=en_US.UTF-8`; without it the
+server can stop with "postmaster became multithreaded during startup".
+
+To see the real cart and `/checkout` locally, start `next dev` with
+`NODE_ENV=test`. In `development` the preview cart always reports checkout as
+closed, so its button stays off and `/checkout` shows the wrong header. Next.js
+may then rewrite `apps/storefront/tsconfig.json`: discard that change. Local
+sign-in works only at `http://localhost:3001` (storefront) and
+`http://localhost:3000` (Ops).
 
 `pnpm check` runs deployment self-tests, `pnpm commerce:verify`, lint,
 typecheck, unit tests, both production builds, both client-JS budget asserts,
