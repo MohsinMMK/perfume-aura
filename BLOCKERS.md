@@ -237,11 +237,12 @@ Prove or fix as each part opens:
 - **Database update:** production runs PostgreSQL `18.6` and `18.7` is out. The
   update restarts the live database, so it needs your approval, a full backup and
   the production verifier ([Operations](docs/OPERATIONS.md)).
-- **Server restart:** Ubuntu updates (kernel, `libc6`, `dbus`) are installed but
-  wait for a restart; the server has been up since 2026-11-15. It also runs other
-  projects, and everything on it is offline meanwhile, so the owner picks a quiet
-  time. Do it with the database update, after a full backup, and bring the
-  server's Node (`/opt/perfume-aura-node`) to the source pin then too.
+- **Tailscale keys expire on 2027-01-10** for the server and the owner's Mac.
+  After that SSH stops, and so do website and Ops deploys; the live sites keep
+  running. Before then, the owner signs in to Tailscale and turns off key expiry
+  for the server, then renews the Mac's sign-in.
+- **Server Node:** bring `/opt/perfume-aura-node` to the source pin with the
+  database update. Only the owner-seeding helper uses it.
 - **Automated database release:** install it on the VPS and set
   `VPS_DATABASE_AUTO_RELEASE_ENABLED`. Until then every migration is applied
   by hand.
