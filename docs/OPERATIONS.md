@@ -456,6 +456,14 @@ on the VPS. It prompts for email and password without echo and runs
 `apps/ops/scripts/seed-owner.ts` against the loopback owner connection; it
 never takes secrets as arguments.
 
+Owner sign-up by email code: put the owner's address in `OPS_OWNER_SETUP_EMAIL` in
+the root-owned Ops env file and recreate the Ops container. The owner opens
+`https://app.perfumeaura.com/sign-up`, chooses a password and types the emailed
+code. If an owner exists, that account moves to the new email and password and
+every old session ends. Whoever reads that mailbox becomes the owner, so remove
+the setting and recreate the container straight afterwards. It needs no database
+change. An owner with sign-in codes on must use the break-glass steps below.
+
 ## Staff operations release procedure
 
 Open both staff flags after acceptance. SMTP delivery is done (2026-12-24).

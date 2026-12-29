@@ -5,6 +5,7 @@ import {
   MailConfigurationError,
   MailDeliveryError,
   resolveSmtpConfig,
+  sendOwnerSetupCode,
   sendPasswordResetEmail,
 } from "./mail";
 
@@ -169,6 +170,50 @@ describe("password-reset email boundary", () => {
         assert.doesNotMatch(error.message, new RegExp(token));
         return true;
       },
+    );
+  });
+});
+
+describe("owner setup code email", () => {
+  const mail = { to: "owner@example.com", code: "048213" };
+
+  it("sends the code in the body only", async () => {
+    const messages: Array<Record<string, unknown>> = [];
+    await sendOwnerSetupCode(
+      mail,
+      sslEnvironment,
+      () => ({ sendMail: async (message: Record<string, unknown>) => void messages.push(message) }) as never,
+      () => assert.fail("a configured server must not print the code"),
+    );
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0]!.to, mail.to);
+    assert.match(String(messages[0]!.text), /048213/);
+    assert.match(String(messages[0]!.html), /048213/);
+    assert.match(String(messages[0]!.text), /expires in 10 minutes/);
+    assert.doesNotMatch(String(messages[0]!.subject), /048213/);
+  });
+
+  it("prints the code only on a local dev server without mail settings", async () => {
+    const lines: string[] = [];
+    const print = (line: string) => void lines.push(line);
+    const noTransport = () => assert.fail("nothing to send with");
+    await sendOwnerSetupCode(mail, { NODE_ENV: "development" }, noTransport, print);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0]!, /048213/);
+
+    await assert.rejects(
+      sendOwnerSetupCode(mail, { NODE_ENV: "production" }, noTransport, print),
+      MailConfigurationError,
+    );
+    assert.equal(lines.length, 1);
+  });
+
+  it("hides the provider's own words when delivery fails", async () => {
+    await assert.rejects(
+      sendOwnerSetupCode(mail, sslEnvironment, () => ({
+        sendMail: async () => { throw new Error("secret provider detail"); },
+      }) as never),
+      (error: unknown) => error instanceof MailDeliveryError && !/secret/.test(error.message),
     );
   });
 });

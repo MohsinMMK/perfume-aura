@@ -28,6 +28,10 @@ const ownerInputSchema = z.object({
 
 type OwnerInput = z.infer<typeof ownerInputSchema>;
 
+export type OwnerTransaction = Parameters<
+  Parameters<typeof db.transaction>[0]
+>[0];
+
 type OwnerSeedResult = {
   userId: string;
   state: "created" | "repaired" | "unchanged";
@@ -51,20 +55,16 @@ function normalizedOwnerInput(input: OwnerInput): OwnerInput {
   };
 }
 
-async function lockOwnerIdentity(
-  transaction: Parameters<
-    Parameters<typeof db.transaction>[0]
-  >[0],
+export async function lockOwnerIdentity(
+  transaction: OwnerTransaction,
 ) {
   await transaction.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${"perfume-aura:owner"}, 0))`,
   );
 }
 
-async function findUserByEmailForUpdate(
-  transaction: Parameters<
-    Parameters<typeof db.transaction>[0]
-  >[0],
+export async function findUserByEmailForUpdate(
+  transaction: OwnerTransaction,
   normalizedEmail: string,
 ) {
   const rows = await transaction
@@ -82,10 +82,8 @@ async function findUserByEmailForUpdate(
   return rows[0] ?? null;
 }
 
-async function findExistingOwnerForUpdate(
-  transaction: Parameters<
-    Parameters<typeof db.transaction>[0]
-  >[0],
+export async function findExistingOwnerForUpdate(
+  transaction: OwnerTransaction,
 ) {
   const owners = await transaction
     .select()
@@ -101,10 +99,8 @@ async function findExistingOwnerForUpdate(
   return owners[0] ?? null;
 }
 
-async function findCredentialAccountsForUpdate(
-  transaction: Parameters<
-    Parameters<typeof db.transaction>[0]
-  >[0],
+export async function findCredentialAccountsForUpdate(
+  transaction: OwnerTransaction,
   userId: string,
 ) {
   const rows = await transaction

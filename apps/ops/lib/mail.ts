@@ -7,6 +7,7 @@ import {
   RESET_PASSWORD_TOKEN_EXPIRES_IN_SECONDS,
   resolveAuthTrustedOrigins,
 } from "./auth-policy";
+import { OWNER_SETUP_CODE_MINUTES } from "./owner-setup-policy";
 
 const smtpProblems: Readonly<Record<SmtpProblem, string>> = {
   incomplete: "Password reset email is not configured",
@@ -49,8 +50,8 @@ export class MailConfigurationError extends Error {
 }
 
 export class MailDeliveryError extends Error {
-  constructor() {
-    super("Password reset email could not be delivered");
+  constructor(message = "Password reset email could not be delivered") {
+    super(message);
     this.name = "MailDeliveryError";
   }
 }
@@ -157,5 +158,53 @@ export async function sendPasswordResetEmail(
     await transport.sendMail(message);
   } catch {
     throw new MailDeliveryError();
+  }
+}
+
+export function buildOwnerSetupMessage(
+  mail: { to: string; code: string },
+  from: string,
+): SendMailOptions {
+  const reason = "Use this code to finish setting up the owner account of Perfume Aura Ops.";
+  return {
+    from,
+    to: mail.to,
+    // The code stays out of the subject: a locked phone shows that line.
+    subject: "Your Perfume Aura Ops code",
+    ...renderEmail({
+      audience: "team",
+      preview: reason,
+      heading: "Confirm your email",
+      paragraphs: [reason],
+      code: mail.code,
+      notes: [
+        `This code works once and expires in ${OWNER_SETUP_CODE_MINUTES} minutes. Never share it.`,
+        "If you did not ask for it, ignore this email: nothing changes without the code.",
+      ],
+    }),
+  };
+}
+
+/**
+ * Emails the owner-setup code. `next dev` without mail settings prints it in the
+ * terminal instead; a production server never does.
+ */
+export async function sendOwnerSetupCode(
+  mail: { to: string; code: string },
+  environment: MailEnvironment = process.env,
+  createTransport: MailTransportFactory = (options) =>
+    nodemailer.createTransport(options),
+  print: (line: string) => void = console.info,
+): Promise<void> {
+  if (environment.NODE_ENV === "development" && !environment.SMTP_HOST?.trim()) {
+    print(`[local only] No mail settings, so no email was sent. Owner setup code: ${mail.code}`);
+    return;
+  }
+  const config = resolveSmtpConfig(environment);
+  const message = buildOwnerSetupMessage(mail, config.from);
+  try {
+    await createTransport(config.transport).sendMail(message);
+  } catch {
+    throw new MailDeliveryError("Owner setup code could not be delivered");
   }
 }

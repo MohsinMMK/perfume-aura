@@ -531,7 +531,7 @@ actions belong in [`BLOCKERS.md`](../BLOCKERS.md). Commerce ADRs belong in
 |---|---|---|
 | `perfumeaura.com` | Visitors | None required. Customer accounts are optional: a separate storefront boundary, open. |
 | `www.perfumeaura.com` | Same visitors | Permanent `308` to the matching apex path and query (`apps/storefront/next.config.ts` `redirects()`, not middleware). |
-| `app.perfumeaura.com` | Owner and invited staff | Independent Better Auth. Public sign-up is disabled. |
+| `app.perfumeaura.com` | Owner and invited staff | Independent Better Auth. Public sign-up is disabled; only the owner address named in the server settings can sign up. |
 
 Customer accounts and operations accounts never share tables, secrets, cookies,
 origins, or recovery.
@@ -678,7 +678,7 @@ and 7-day returns. See [`COMMERCE.md`](COMMERCE.md).
 
 ### Operations screens
 
-Auth: `/login`, `/forgot-password`, `/reset-password`, `/two-factor`.
+Auth: `/login`, `/sign-up` (owner only, closed by default), `/forgot-password`, `/reset-password`, `/two-factor`.
 
 Inventory: `/dashboard`, `/products`, `/series`, `/stock`, `/stock/oil`,
 `/stock/supplies`, `/stock/low`, `/finance`, `/reports`. Sales: `/sales/new`, `/customers`, `/invoices`,

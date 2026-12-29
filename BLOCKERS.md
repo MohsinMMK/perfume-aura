@@ -232,6 +232,11 @@ Prove or fix as each part opens:
   - Rehearse the whole guide on a spare server. Only its database part, the Caddy
     example and the storefront deploy user were tried, on a local computer. A
     spare server costs money.
+- **Ops owner sign-up:** built, closed on the live site. To use it there, the owner
+  confirms the email address and agrees to set `OPS_OWNER_SETUP_EMAIL`
+  ([Operations](docs/OPERATIONS.md#self-hosted-postgresql)). It moves the live owner
+  account to that email. Do it before the sign-in codes in the next item, and
+  remove the setting afterwards.
 - **Ops security:** sign in to Ops and enroll TOTP, then prove staff denial.
 - **Try photo upload in Ops:** live, but tried only on a local copy. Sign in,
   upload one real photo and approve it.
