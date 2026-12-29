@@ -19,6 +19,7 @@ const clientJavaScriptBudgets = new Map([
   ["/(auth)/forgot-password/page", 579_000],
   ["/(auth)/login/page", 591_000],
   ["/(auth)/reset-password/page", 589_000],
+  ["/(auth)/sign-up/page", 558_000],
   ["/(auth)/two-factor/page", 602_000],
   ["/(dashboard)/dashboard/page", 1_040_000],
 ]);

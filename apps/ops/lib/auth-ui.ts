@@ -68,6 +68,21 @@ export function twoFactorErrorMessage(
   return "That code did not work. Try the newest one.";
 }
 
+/** Never says whether the address was the right one: the server does not either. */
+export function ownerSetupErrorMessage(
+  error: AuthClientError | null | undefined,
+): string {
+  if (error?.code === "OWNER_SETUP_CODE_EXPIRED") {
+    return "That code no longer works. Send a new one.";
+  }
+  if (error?.code === "OWNER_SETUP_INVALID_CODE") {
+    return "That code did not work. Try the newest one.";
+  }
+  if (error?.status === 429) return "Too many tries. Wait a few minutes, then try again.";
+  if (isUnavailable(error)) return "We could not do that. Check your internet and try again.";
+  return "That did not work. Check your details and try again.";
+}
+
 export const INVALID_RESET_LINK_MESSAGE =
   "This link is invalid or has expired. Ask for a new one.";
 

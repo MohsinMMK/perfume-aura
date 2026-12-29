@@ -24,9 +24,11 @@ import {
   resolveAuthTrustedOrigins,
 } from "./auth-policy";
 import { resolveAuthSecret } from "./auth-secret";
-import { sendPasswordResetEmail } from "./mail";
+import { sendOwnerSetupCode, sendPasswordResetEmail } from "./mail";
 import { reportOpsHandledError } from "./observability-log";
 import { isOpsTwoFactorRequired } from "./ops-security-policy";
+import { ownerSetup } from "./owner-setup-plugin";
+import { OWNER_SETUP_COMPLETE_PATH, OWNER_SETUP_REQUEST_PATH } from "./owner-setup-policy";
 import { markStaffInvitationAccepted } from "./staff-invitation-events";
 import { trackResetDelivery } from "./staff-invite-delivery";
 
@@ -35,6 +37,7 @@ const trustedOrigins = resolveAuthTrustedOrigins();
 
 type AuthDependencies = {
   deliverPasswordResetEmail: typeof sendPasswordResetEmail;
+  deliverOwnerSetupCode?: (mail: { to: string; code: string }) => Promise<void>;
   markStaffInvitationAccepted?: typeof markStaffInvitationAccepted;
 };
 
@@ -43,7 +46,8 @@ const defaultAuthDependencies: AuthDependencies = {
 };
 
 /**
- * Better Auth server (owner-only, no public sign-up).
+ * Better Auth server. Public sign-up stays off: `ownerSetup` opens the one owner
+ * account, only for the address in OPS_OWNER_SETUP_EMAIL.
  * Aligns with better-auth-best-practices + better-auth-security-best-practices.
  * Prefer BETTER_AUTH_URL / BETTER_AUTH_SECRET env (see .env.example).
  */
@@ -104,6 +108,8 @@ export function createAuth(
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 1 },
         "/request-password-reset": { window: 60, max: 3 },
+        [OWNER_SETUP_REQUEST_PATH]: { window: 60 * 10, max: 6 },
+        [OWNER_SETUP_COMPLETE_PATH]: { window: 60, max: 5 },
         "/reset-password": { window: 60, max: 5 },
         "/change-password": { window: 60, max: 5 },
       },
@@ -168,6 +174,16 @@ export function createAuth(
       twoFactor({
         issuer: "Perfume Aura Ops",
         trustDeviceMaxAge: 60 * 60 * 24 * 30,
+      }),
+      ownerSetup({
+        deliverCode: async (mail) => {
+          try {
+            await (dependencies.deliverOwnerSetupCode ?? sendOwnerSetupCode)(mail);
+          } catch (error) {
+            // The page's answer never depends on the address, so only we hear of it.
+            reportOpsHandledError(error, "auth.owner_setup_code");
+          }
+        },
       }),
       nextCookies(),
     ],

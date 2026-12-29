@@ -324,6 +324,14 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   reads no counts until then. `next` is kept through `/two-factor`. A staff
   invite waits for its email (`lib/staff-invite-delivery.ts`) and reports a
   failure; a public password reset stays in the background and never says so.
+- Ops owner sign-up (`/sign-up`, `lib/owner-setup*.ts`) is the only way to open an
+  account there, and only for the address in `OPS_OWNER_SETUP_EMAIL`; unset, the
+  page and both endpoints answer 404. The password is sent with the emailed code
+  and never stored before it. The code is six digits, kept as a keyed hash, and
+  works for 10 minutes, once, for three tries; one email a minute, 20 a day. With
+  an owner already there it moves that one account to the new email and password
+  and ends every session and reset link. It refuses an owner who has sign-in codes
+  on. Answers never say whether an address is the right one.
 - Ops blocks every `/admin/*` endpoint Better Auth ships (`disabledPaths`); staff
   changes go through the audited server workflows. The auth integration test
   reads the list from the library, so an upgrade that adds one fails there.
@@ -598,9 +606,12 @@ Ops local bootstrap:
 ```bash
 pnpm db:migrate
 pnpm --filter @perfume-aura/db seed
-pnpm --filter @perfume-aura/ops seed:owner
 pnpm dev:ops
 ```
+
+Create the owner at `/sign-up`, with `OPS_OWNER_SETUP_EMAIL` set in the ignored
+`apps/ops/.env.development.local`. Without `SMTP_*` settings the dev server prints
+the code in its terminal; a production server never does. `seed:owner` still works.
 
 Owner seeding is atomic and idempotent. Normal recovery uses
 `/forgot-password`. Destructive recovery belongs in
@@ -675,6 +686,7 @@ every icon, which puts about 10 KB of unused icons on every page.
 | Storefront | `/account/sign-in` | 235_000 |
 | Ops | login | 591_000 |
 | Ops | forgot / reset / 2FA | 579_000 / 589_000 / 602_000 |
+| Ops | sign-up | 558_000 |
 | Ops | dashboard (includes the nav shell) | 1_040_000 |
 
 Animate only `transform` and `opacity` where behavior remains equivalent;
