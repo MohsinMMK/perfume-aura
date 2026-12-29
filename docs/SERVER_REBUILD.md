@@ -93,8 +93,9 @@ for range in $(curl -fsS https://www.cloudflare.com/ips-v4) $(curl -fsS https://
 done
 ```
 
-Join Tailscale and open a second SSH session through it. Only when that works,
-run `ufw enable`. Keep the provider's console open until you have logged in again.
+Join Tailscale and open a second SSH session through it. The owner turns off key
+expiry for the server in the Tailscale admin page; otherwise SSH and deploys stop
+when the key runs out. Only when the session works, run `ufw enable`. Keep the provider's console open until you have logged in again.
 
 ## 3. Put the files back
 

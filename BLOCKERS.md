@@ -237,10 +237,6 @@ Prove or fix as each part opens:
 - **Database update:** production runs PostgreSQL `18.6` and `18.7` is out. The
   update restarts the live database, so it needs your approval, a full backup and
   the production verifier ([Operations](docs/OPERATIONS.md)).
-- **Tailscale keys expire on 2027-01-10** for the server and the owner's Mac.
-  After that SSH stops, and so do website and Ops deploys; the live sites keep
-  running. Before then, the owner signs in to Tailscale and turns off key expiry
-  for the server, then renews the Mac's sign-in.
 - **Server Node:** bring `/opt/perfume-aura-node` to the source pin with the
   database update. Only the owner-seeding helper uses it.
 - **Automated database release:** install it on the VPS and set
