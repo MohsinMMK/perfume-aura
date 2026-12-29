@@ -232,7 +232,10 @@ Prove or fix as each part opens:
   - Rehearse the whole guide on a spare server. Only its database part, the Caddy
     example and the storefront deploy user were tried, on a local computer. A
     spare server costs money.
-- **Ops security:** sign in to Ops and enroll TOTP, then prove staff denial.
+- **Ops security:** the owner signs in with email and password only, and chose on
+  2026-12-29 to leave sign-in codes (TOTP) off for now. Do not ask again until
+  checkout or staff invitations are about to open: gate B05 needs codes first, or a
+  new owner decision. Staff invitations stay off until then.
 - **Try photo upload in Ops:** live, but tried only on a local copy. Sign in,
   upload one real photo and approve it.
 - **Database update:** production runs PostgreSQL `18.6` and `18.7` is out. The
