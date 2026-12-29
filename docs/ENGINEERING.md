@@ -78,11 +78,11 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 
 | Area | Choice |
 |---|---|
-| Workspace | pnpm `12.30.1` (`packageManager`), engines Node `>=26.15.1 <27` |
+| Workspace | pnpm `12.31.0` (`packageManager`), engines Node `>=26.15.1 <27` |
 | Pins | Node `26.15.1`, npm `11.21.3` (`.nvmrc`, CI, both images, packers) |
 | Apps | Next.js `16.5.3`, React `19.3.1`, App Router, `output: "standalone"` |
 | TypeScript | `tsc` is `7.1.2` via `@typescript/native`. Package named `typescript` is `@typescript/typescript6@6.0.2` for eslint/Next compiler API. `strict: true` |
-| UI | Storefront: shadcn `^4.24.1`, `@base-ui/react` `^1.10.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.34`, `@stylexjs/stylex` `0.19.2`. Tailwind `4.3.5`, Hugeicons. No Radix runtime |
+| UI | Storefront: shadcn `^4.24.1`, `@base-ui/react` `^1.10.0`. Ops: Astryx `@astryxdesign/core` + `theme-neutral` `0.7.36`, `@stylexjs/stylex` `0.19.2`. Tailwind `4.3.5`, Hugeicons. No Radix runtime |
 | Fonts | Ops: self-hosted Figtree (Astryx neutral theme). Storefront: self-hosted Londrina Solid/Outline + Inter Tight |
 | Auth | Better Auth `1.7.32`, two Drizzle adapters; account identity is unique on (`provider_id`, `account_id`) |
 | Database | drizzle-orm `0.45.4`, drizzle-kit `^0.31.11`, `pg` `8.23.1` Pool (`max: 10`) |
@@ -643,8 +643,8 @@ without publishing. CI never creates a secondary deployment branch.
 | `verify-production-deploy.mjs` | `pnpm ops:verify-production-deploy` |
 | `verify-commerce-foundation.mjs` | `pnpm commerce:verify` |
 
-The ops packer pins Node `26.15.1`, npm `11.21.3`, and pnpm `12.30.1`. The
-storefront source build uses CI Node `26.15.1` and pins pnpm `12.30.1`.
+The ops packer pins Node `26.15.1`, npm `11.21.3`, and pnpm `12.31.0`. The
+storefront source build uses CI Node `26.15.1` and pins pnpm `12.31.0`.
 Both reject secret-shaped output, verify Linux x64/glibc Sharp, and smoke their
 materialized servers.
 

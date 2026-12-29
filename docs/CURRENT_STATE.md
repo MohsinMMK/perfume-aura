@@ -108,22 +108,23 @@ outside it is still open ([how](SERVER_REBUILD.md#keep-these-off-the-server)).
   pass.
 - Markdown-only changes must not deploy. Storefront-only releases must not
   deploy Ops or apply migrations. Database changes fail closed at the owner gate.
-- Source pin is Node `26.15.1` / npm `11.21.3` / pnpm `12.30.1` on
+- Source pin is Node `26.15.1` / npm `11.21.3` / pnpm `12.31.0` on
   `node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e`.
   Both live apps run Node `26.15.1`.
 
 ## Active release locks
 
 Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.32`, ESLint `10.17`,
-Sentry `11.29.0`, Sharp `0.35.6`, Nodemailer `11.1.0`, PostHog `1.467.13`, Astryx
-`0.7.34` and pnpm `12.30.1`. `semver` is overridden to 6.3.2/5.7.3
+Sentry `11.29.0`, Sharp `0.35.6`, Nodemailer `11.4.1`, PostHog `1.467.13`, Astryx
+`0.7.36` and pnpm `12.31.0`. `semver` is overridden to 6.3.2/5.7.3
 (GHSA-rfgr-cjwv-66j6). The production and full audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
 the protected context keeps its `postgresql-16-integration` name. Docker Hub has
 since republished that tag under a new digest: review the image lock deliberately.
 
 Next dependency pass: run `pnpm outdated -r`, which applies the 24h quarantine,
-and keep `pnpm check` and both audits green. Waiting on 2026-12-29, none a
-security fix: Astryx, Hugeicons, Nodemailer, pnpm and Fontsource 6. Held: the `deploy/postgres-vps`
+and keep `pnpm check` and both audits green. Nothing was waiting on
+2026-12-29. Nodemailer sends every email: after changing it, compare both apps'
+mail with the old version against a local TLS server. Held: the `deploy/postgres-vps`
 production database images (`18.6` runs, `18.7` is out), which change only with a
 production verifier run (see Operations).
 
