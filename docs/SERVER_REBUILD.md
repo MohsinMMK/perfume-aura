@@ -80,7 +80,7 @@ Linux x64, at least the size of the old one
 
 - Docker Engine with the Compose plugin, Caddy, Tailscale, UFW, `git`, `flock`,
   `curl` and the PostgreSQL 18 `psql` client;
-- Node `26.15.1` in `/opt/perfume-aura-node`, owned by root, and pnpm `12.30.1`.
+- Node `26.15.1` in `/opt/perfume-aura-node`, owned by root, and pnpm `12.31.0`.
 
 Set Docker's log limits in `/etc/docker/daemon.json` (`json-file`, 10 MB × 3,
 compressed). Then close the server:
