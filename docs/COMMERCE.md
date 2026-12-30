@@ -814,7 +814,9 @@ captured payment. Each is saved with its actor before Cashfree is called and
 keeps one key and one reference (`cashfreeRefundReference`) for life, so a
 repeated click or a lost answer never pays twice. If Cashfree does not confirm,
 the amount stays reserved, the order page warns, and "Send again" repeats the
-same request. A refund still marked `requested` 10 minutes after it was saved
+same request. If Cashfree refuses the request and a lookup confirms it has no
+such refund, the refund is marked failed (`REFUSED`) at once and a new one can be
+made; the customer is not emailed about it. A refund still marked `requested` 10 minutes after it was saved
 was left behind by a crash: the storefront maintenance job looks it up at
 Cashfree and, only if Cashfree has none, sends that same request once. The
 storefront reconciliation decides whether a refund succeeded or failed; a

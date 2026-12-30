@@ -10,7 +10,8 @@ const cashfreeApiVersion = "2026-01-01";
  */
 const cashfreeWebhookVersions = ["2025-01-01", cashfreeApiVersion] as const;
 type CashfreeWebhookVersion = (typeof cashfreeWebhookVersions)[number];
-const cashfreeOrderExpiryMilliseconds = 15 * 60 * 1_000;
+/** Cashfree refuses an order that expires in exactly 15 minutes: it wants more. */
+export const cashfreeOrderExpiryMilliseconds = 16 * 60 * 1_000;
 const cashfreeUpiPaymentGroups = new Set([
   "upi",
   "upi_credit_card",

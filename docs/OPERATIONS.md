@@ -628,8 +628,12 @@ answer 2026-12-28; steps 1–3 and the website whitelisting are done since
    privacy, about, contact (email and phone), refund, shipping and pricing.
    Choose the real perfume category; ask in writing whether "Inspired by"
    listings are acceptable.
-5. Left: configure the webhook, store keys and secret in the storefront env,
-   verify every payment server-side and run one small live payment.
+5. Left, in live mode: configure the webhook, store the keys in the storefront
+   and Ops env, and add the VPS's outgoing IPv4 address under Developers → IP
+   Whitelisting. Without that address Cashfree refuses every refund with 403
+   `ip_not_whitelisted` (seen in test mode, 2026-12-31), while payments still
+   work; a new address took about a minute to count. Then verify every payment
+   server-side and run one small live payment and refund.
 
 **Connecting Shiprocket (after the written perfume answer).** The code is in
 Ops and off: with any of these four names missing, Ops shows no Shiprocket

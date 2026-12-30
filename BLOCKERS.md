@@ -15,7 +15,7 @@ Ops order handling from payment through delivery, cancellation, returns, sending
 again and refund, Shiprocket booking and photo upload are all built and
 deployed. Customers cannot buy yet: each part is switched on in the
 [opening order](#5-opening-order). Cashfree approved the KYC on 2026-12-30. The
-first sale waits on connecting Cashfree (§1.5), a delivery route (Shiprocket or
+first sale waits on connecting the live Cashfree account (§1.5), a delivery route (Shiprocket or
 the shop's own rider), the PIN list, the catalog and the licence answer (§1.6).
 
 **What a new session can do:**
@@ -91,8 +91,9 @@ one that every sale needs: do it first.
 4. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510).
    - `Inspired by <brand>` is "not a concern by itself", but the listings and the
      business are reviewed after KYC and may still be refused. The account and the
-     website were approved on 2026-12-30, but no message says that the 79 inspired
-     listings are: get that in writing before checkout opens.
+     website were approved on 2026-12-30. The owner said on 2026-12-31 that
+     Cashfree approved the inspired listings too, and not to ask again; no message
+     naming them was found in the business Gmail.
    - Settlements may go to a savings account in the owner's name, once the bank
      check passes. No current account is needed.
    - Not answered: whether a "not affiliated" line is enough. Decide on a
@@ -103,16 +104,16 @@ one that every sale needs: do it first.
      days after payment. Weekly or monthly is possible once the account is
      active: ask the account manager, who approves it and states any charge.
      Confirm in the first live settlement.
-5. **Cashfree: KYC approved on 2026-12-30; connect it next.** Left for the owner,
-   on `merchant.cashfree.com`:
-   - Read and accept the Terms and Conditions the dashboard shows after sign-in.
-     Its text did not load there on 2026-12-31; use "Open link in a new tab".
-   - Ask care@cashfree.com whether any document is still being reviewed: one email
-     says KYC is approved, and another a minute later says documents will be
-     reviewed within 2 to 3 working days. The dashboard asks for nothing.
-   - Make the test keys ("Switch to Test" → Developers → API Keys) and put them in
-     the ignored local env, never in chat. An agent then runs the sandbox tests in
-     §3. Live keys and the webhook come after those pass.
+5. **Cashfree: connect the live account.** KYC was approved on 2026-12-30, the
+   owner accepted the terms on 2026-12-31, and the sandbox run passed the same day
+   (§3). On the owner's yes, in live mode on `merchant.cashfree.com`:
+   - Make the live keys and put them in the storefront and Ops env on the server,
+     never in chat.
+   - Add the webhook, and the server's address under IP Whitelisting: refunds are
+     refused without it ([Operations](docs/OPERATIONS.md#delivery-and-payment-providers)).
+   - One email of 2026-12-30 says documents will be reviewed within 2 to 3 working
+     days, although KYC is approved. The dashboard asks for nothing; look again
+     before opening.
 6. **Permission to make and pack perfume (new, not answered):** the website says
    the shop composes and fills its own perfume. Ask the CA or counsel, or the
    Telangana Drugs Control Administration, whether that needs a cosmetics
@@ -136,7 +137,7 @@ one that every sale needs: do it first.
 | Provider | State | What is left |
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, brand name and logo empty; API user not made when last read (2026-12-21); ticket 10236495 unanswered |
-| Cashfree | Read 2026-12-31: KYC approved and Payment Gateway active since 2026-12-30; settlement bank account active, in the same name as the website's operator; `perfumeaura.com` approved; UPI active; no payments yet | Terms prompt, a possible document review and the inspired listings (§1.4, §1.5); then keys, webhook and the sandbox run (§3). The filed business type was not visible. Cards and other methods are active too, but the website asks for UPI only |
+| Cashfree | Read 2026-12-31: KYC approved and Payment Gateway active since 2026-12-30; settlement bank account active, in the same name as the website's operator; `perfumeaura.com` approved; UPI active; no payments yet | Live keys, webhook and server address (§1.5); a possible document review. The filed business type was not visible. Cards and other methods are active too, but the website asks for UPI only |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Google Merchant Center (set 2026-12-28) | Account 5754077880 under the business Google account, 5 of 6 setup tasks done: website `perfumeaura.com` verified and claimed, India added, delivery ₹99 and free from ₹2,000 in 1 to 15 working days, 7-day unopened returns (Google may review these for up to 10 days) | Only products are left. They need the published catalog and open checkout (§5), a product feed (not built), and a legal answer on the 79 Inspired names under Google's counterfeit and trademark rules. Its delivery covers all of India, as the website now says. Do not use account 5945040729, which sits under another Google login |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
@@ -148,15 +149,8 @@ Built, waiting on a provider or an account:
 
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
   the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
-  `CASHFREE_CLIENT_SECRET`. The account is approved: set
-  them with the storefront's (§1.5), and prove one sandbox refund and one
-  cancellation first; tests use a stand-in for the Cashfree API.
-- **Rejected refunds:** when Cashfree refuses a refund request outright, Ops
-  treats it like an unanswered one: the amount stays reserved and only "Send
-  again" is offered. Learn the real error responses in the sandbox, then mark
-  definite refusals as failed so a new refund can be made. Confirm there too
-  that looking up a refund Cashfree does not have answers 404: the maintenance
-  job sends a refund left unsent by a crash only on that answer.
+  `CASHFREE_CLIENT_SECRET`, set with the storefront's (§1.5). A part refund, a full
+  refund, a cancellation and a refused refund passed in the sandbox on 2026-12-31.
 - **Connect Shiprocket (after KYC, pickup, wallet and the written perfume
   answer):** booking, pickup, label, tracking and cancelling are built in Ops
   and off. Set four env names and the webhook per
@@ -185,22 +179,22 @@ Owner decisions that block code:
 
 Prove or fix as each part opens:
 
-- **First payment:** the browser reaches Cashfree's sandbox page,
-  but no real payment session has run; tests use a stand-in for the Cashfree
-  API. Run one sandbox payment, abandon one and resume one first, and watch the
-  browser console for `form-action` violations. Confirm in the same run the
-  webhook version and idempotency headers, and how late a retried webhook
-  arrives: one signed more than 5 minutes earlier is refused, and the payment
-  then settles through the maintenance job.
+- **First payment:** paying, failing, leaving and coming back, and signed payment
+  messages (good, forged, 10 minutes old, wrong amount, repeated) passed on a local
+  copy with Cashfree's sandbox on 2026-12-31. The messages were our own copies:
+  one sent by Cashfree itself is still to be seen, so check in the first small live
+  payment that the webhook arrives, and which version it carries. Cashfree's test
+  page also offered coupons: check that none changes the amount paid, because a
+  different amount is not accepted as payment.
 - **Payment after cancellation:** built and live, with migration `0026`
   applied. Not proven with a real late payment. To learn in the sandbox run:
   whether Cashfree marks an expired order `PAID` when a payment lands late, or
   returns the money itself. Ops records and refunds only the first kind, and
   flags the second for a manual check.
 - **Second payment on a paid order:** built: Ops shows it on the order page, and
-  Cashfree documents that it refunds such a payment itself. Not proven with a
-  real one. In the sandbox run, try to pay one order twice and confirm that both
-  the payment webhook and the automatic refund arrive.
+  Cashfree documents that it refunds such a payment itself. The sandbox refuses to
+  imitate a second payment (2026-12-31), so the automatic refund stays unproven:
+  if Ops ever shows "The customer paid twice", check it in Cashfree.
 - **Hardening:** deploy secrets are repository secrets, not a `production`
   environment. The website's CSP still allows inline scripts: a nonce would make
   every prerendered page render on each request, so this is accepted for now.

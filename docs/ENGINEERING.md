@@ -89,7 +89,7 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 | Validation | Zod `4.6.7` |
 | Telemetry | `posthog-js` `1.467.13`, `@sentry/nextjs` `11.29.0` |
 | Lint | ESLint `10`; `peerDependencyRules` admits it for import/jsx-a11y/react plugins still capped at 9 |
-| Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 15 minutes; stock held 40 minutes, so the hold outlasts both |
+| Payments | Cashfree JS `^1.0.7`; dashboard TTL 20 minutes; provider order expiry 16 minutes (Cashfree refuses exactly 15); stock held 40 minutes, so the hold outlasts both |
 
 `pnpm-workspace.yaml` overrides: `sharp@0.35.6`, `postcss@8.5.35`,
 `esbuild@0.18.20 → 0.25.12`, `fast-uri@3.1.9`, `ip-address@10.7.8`,
