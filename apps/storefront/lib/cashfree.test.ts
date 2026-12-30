@@ -130,7 +130,7 @@ describe("verifyCashfreeOrderPaid", () => {
 });
 
 describe("createCashfreeOrder", () => {
-  it("creates a UPI-only order with a 15-minute expiry and v2026 idempotency", async () => {
+  it("creates a UPI-only order that expires after more than 15 minutes, with v2026 idempotency", async () => {
     let capturedInit: RequestInit | undefined;
     await createCashfreeOrder(
       {
@@ -166,7 +166,7 @@ describe("createCashfreeOrder", () => {
               order_amount: 600,
               order_status: "ACTIVE",
               payment_session_id: "session-1",
-              order_expiry_time: "2026-08-20T10:15:00.000Z",
+              order_expiry_time: "2026-08-20T10:16:00.000Z",
             }),
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
@@ -186,7 +186,8 @@ describe("createCashfreeOrder", () => {
       "9c3408af-2fe8-4ec6-8e19-ad672aba28ef",
     );
     assert.equal(body.order_meta.payment_methods, "upi");
-    assert.equal(body.order_expiry_time, "2026-08-20T10:15:00.000Z");
+    // Cashfree answers 400 to exactly 15 minutes.
+    assert.equal(body.order_expiry_time, "2026-08-20T10:16:00.000Z");
   });
 
   it("rejects a created order that does not match the local request", async () => {

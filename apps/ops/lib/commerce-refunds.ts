@@ -29,7 +29,7 @@ import {
 } from "@perfume-aura/db";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { isCashfreeRefundConfigured, requestCashfreeRefund } from "./cashfree-refunds";
+import { CashfreeRefundRefusedError, isCashfreeRefundConfigured, requestCashfreeRefund } from "./cashfree-refunds";
 import { CommerceRefusal } from "./commerce-refusal";
 import { safeAuditMetadata } from "./ops-audit";
 
@@ -274,10 +274,11 @@ export function canResendRefund(refund: Readonly<{ status: string; providerRefun
 
 /**
  * Sends a saved refund to Cashfree and stores the answer. Never throws for a
- * provider problem: the refund stays reserved as "unknown" and is settled by
- * the storefront reconciliation, which also decides the final status.
+ * provider problem. A refund Cashfree refused and does not have is "failed",
+ * which frees its amount for a new one. Any other problem leaves it reserved as
+ * "unknown", and the storefront reconciliation decides its final status.
  */
-export async function sendRefund(refundId: string): Promise<"accepted" | "unknown"> {
+export async function sendRefund(refundId: string): Promise<RefundOutcome> {
   const [refund] = await db.select({
     idempotencyKey: commerceRefunds.idempotencyKey,
     amountMinor: commerceRefunds.amountMinor,
@@ -331,6 +332,19 @@ export async function sendRefund(refundId: string): Promise<"accepted" | "unknow
     });
     return "accepted";
   } catch (error) {
+    if (error instanceof CashfreeRefundRefusedError) {
+      const now = new Date();
+      await db.update(commerceRefunds).set({
+        status: "failed",
+        providerStatus: "REFUSED",
+        processedAt: now,
+        lastReconciledAt: now,
+        nextReconcileAt: null,
+        updatedAt: now,
+      }).where(and(isOpen, isNull(commerceRefunds.providerRefundId)));
+      console.error("[Cashfree refund] refused", { code: error.code });
+      return readRefundOutcome(refundId);
+    }
     await db.update(commerceRefunds).set({
       status: "processing",
       providerStatus: "REQUEST_UNKNOWN",

@@ -34,7 +34,7 @@ import {
   sql,
   variantPrices,
 } from "@perfume-aura/db";
-import { createCashfreeOrder } from "./cashfree";
+import { cashfreeOrderExpiryMilliseconds, createCashfreeOrder } from "./cashfree";
 import { recoverCashfreePaymentBinding } from "./payment-binding-recovery";
 import {
   bindCreatedCashfreePaymentAttempt,
@@ -268,10 +268,10 @@ export async function placeCheckoutOrder(
 
   const checkoutToken = randomBytes(32).toString("base64url");
   const legacyAccessToken = randomBytes(32).toString("base64url");
-  // Cashfree expires the order after 15 minutes and lets a payment started
+  // Cashfree expires the order after 16 minutes and lets a payment started
   // before that finish within the dashboard's 20, so the hold outlasts both.
   const checkoutStartedAt = Date.now();
-  const providerOrderExpiresAt = new Date(checkoutStartedAt + 15 * 60 * 1_000);
+  const providerOrderExpiresAt = new Date(checkoutStartedAt + cashfreeOrderExpiryMilliseconds);
   const finalizationDeadlineAt = new Date(checkoutStartedAt + 40 * 60 * 1_000);
   const createdOrderNumber = createOrderNumber();
   const shippingAddress = {

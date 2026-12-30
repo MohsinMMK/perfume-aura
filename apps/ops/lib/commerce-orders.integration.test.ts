@@ -68,7 +68,7 @@ describe("Ops order handling", { concurrency: false }, () => {
       const call: RefundCall = {
         url: String(input),
         idempotencyKey: new Headers(init?.headers).get("x-idempotency-key"),
-        body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+        body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {},
       };
       assert.match(call.url, /^https:\/\/sandbox\.cashfree\.com\/pg\/orders\//);
       calls.push(call);
@@ -649,6 +649,58 @@ describe("Ops order handling", { concurrency: false }, () => {
         ["commerce.refund.resent", ownerId],
       ]);
       await assert.rejects(refundModule.prepareRefundResend(refundId, ownerId), isRefusal(/already has this refund/));
+    });
+
+    describe("a refund Cashfree refuses", () => {
+      // The body Cashfree's sandbox gave on 2026-12-31 for a server not on its IP list.
+      const refuse = () => Response.json(
+        { code: "ip_not_whitelisted", message: "The IP address is not on the whitelist.", type: "authentication_error" },
+        { status: 403 },
+      );
+      const missing = () => Response.json(
+        { code: "refund_not_found", message: "Refund does not exist", type: "invalid_request_error" },
+        { status: 404 },
+      );
+      const isLookup = (call: RefundCall) => call.body.refund_id === undefined;
+
+      it("fails when Cashfree confirms it has none, and frees the amount for a new one", async () => {
+        console.error = () => undefined;
+        const seeded = await seedOrder();
+        const input = refundInput(seeded.orderId, seeded.total);
+        const { refundId } = await refundModule.prepareRefund(input, ownerId);
+        respond = (call) => isLookup(call) ? missing() : refuse();
+        assert.equal(await refundModule.sendRefund(refundId), "failed");
+        assert.equal(calls.length, 2);
+        assert.equal(calls[1]?.url, `${calls[0]?.url}/${String(calls[0]?.body.refund_id)}`);
+        const [refused] = await refundsOf(seeded.orderId);
+        assert.equal(refused?.status, "failed");
+        assert.equal(refused?.providerStatus, "REFUSED");
+        await assert.rejects(refundModule.prepareRefundResend(refundId, ownerId));
+
+        respond = accept;
+        const next = await refundModule.prepareRefund(refundInput(seeded.orderId, seeded.total), ownerId);
+        assert.equal(await refundModule.sendRefund(next.refundId), "accepted");
+      });
+
+      it("stays reserved when Cashfree has it, cannot say, or is only busy", async () => {
+        console.error = () => undefined;
+        const answers: Array<[() => Response, () => Response]> = [
+          [refuse, () => Response.json({ refund_status: "SUCCESS" })],
+          [refuse, () => new Response("upstream error", { status: 502 })],
+          [refuse, refuse],
+          [() => Response.json({ code: "request_already_in_progress" }, { status: 409 }), missing],
+          [() => Response.json({ code: "rate_limited" }, { status: 429 }), missing],
+          [() => new Response("not json", { status: 400 }), missing],
+        ];
+        for (const [send, lookup] of answers) {
+          const seeded = await seedOrder();
+          const { refundId } = await refundModule.prepareRefund(refundInput(seeded.orderId, 100), ownerId);
+          respond = (call) => isLookup(call) ? lookup() : send();
+          assert.equal(await refundModule.sendRefund(refundId), "unknown");
+          const [refund] = await refundsOf(seeded.orderId);
+          assert.equal(refund?.providerStatus, "REQUEST_UNKNOWN");
+        }
+      });
     });
 
     it("never reopens a refund that settled while its answer was in flight", async () => {
