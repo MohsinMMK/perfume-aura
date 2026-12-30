@@ -72,7 +72,7 @@ outside it is still open ([how](SERVER_REBUILD.md#keep-these-off-the-server)).
 - Private and public acceptance pass: eight discovery URLs, exact source, real
   static asset, locked commerce and www redirect. Browser checks confirm all
   114 discovery scents and disabled purchasing. Ops acceptance also passes.
-- The storefront runs `bdcf82e` and Ops `e57ec35`. The storefront container check
+- The storefront and Ops both run `f769bab`. The storefront container check
   also asks the database. Its iPhone Safari speed was measured on a simulator,
   not yet on a real iPhone. Ops: screens rebuilt around oil,
   bottles, packaging and base, what to buy, online orders and money; sales by

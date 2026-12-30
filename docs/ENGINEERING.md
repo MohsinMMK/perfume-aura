@@ -265,7 +265,9 @@ Never use Vercel deploy skills.
   Cashfree may be returning it. A second payment on an order already paid is only
   noted as a `second_payment_received` order event: Cashfree documents that it
   refunds those itself, so nothing here refunds it, counts it or changes the order.
-  Signed events without an order are acknowledged and ignored. Refund statuses
+  Signed events without an order are acknowledged and ignored; one signed more
+  than 5 minutes earlier is refused, and the maintenance job settles that payment.
+  Refund statuses
   and references live in `packages/db/src/refund-reference.ts`; an open one
   (`PENDING`, `PENDING_APPROVAL`, `ONHOLD`) keeps its amount reserved.
 - The delivery fee and free-delivery limit live only in
