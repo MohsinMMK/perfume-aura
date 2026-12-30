@@ -187,10 +187,14 @@ Prove or fix as each part opens:
   page also offered coupons: check that none changes the amount paid, because a
   different amount is not accepted as payment.
 - **Payment after cancellation:** built and live, with migration `0026`
-  applied. Not proven with a real late payment. To learn in the sandbox run:
-  whether Cashfree marks an expired order `PAID` when a payment lands late, or
-  returns the money itself. Ops records and refunds only the first kind, and
-  flags the second for a manual check.
+  applied. In the sandbox (2026-12-31) Cashfree marked an expired order `PAID`
+  when the money landed late, which is the kind Ops records and refunds. Landing
+  while we still held the order, it was confirmed as normal. Landing after we
+  cancelled the order is proven only by automated tests.
+- **Refunds need money in the Cashfree balance:** with too little there, Cashfree
+  puts the refund `ONHOLD` ("insufficient account balance", sandbox, 2026-12-31).
+  Ops keeps it as on its way until Cashfree pays it. Before opening, find out in
+  the live account how to add balance, for a refund asked after the payout.
 - **Second payment on a paid order:** built: Ops shows it on the order page, and
   Cashfree documents that it refunds such a payment itself. The sandbox refuses to
   imitate a second payment (2026-12-31), so the automatic refund stays unproven:

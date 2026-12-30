@@ -7,10 +7,10 @@ Never infer a live release from Git HEAD. Never record secrets or customer data.
 
 | Surface | Owner | Live source |
 |---|---|---|
-| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `bdcf82edf49d1a664468950f19156dd814cdf8e1` |
+| `perfumeaura.com` | VPS Caddy → loopback 3031 → storefront | `f769bab396192711295890d74f4ea33827fda5f5` |
 | `www.perfumeaura.com` | Caddy HTTPS 308 to apex, preserving path/query | Same storefront |
 | `checkout.perfumeaura.com` | Caddy HTTPS 308 to `https://perfumeaura.com/checkout`, dropping path/query | Same storefront |
-| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `e57ec3507c3571d87e318efabbb0b8964724169f` |
+| `app.perfumeaura.com` | VPS Caddy → loopback 3020 → Ops | `f769bab396192711295890d74f4ea33827fda5f5` |
 
 VPS: Hostinger KVM2, public `194.164.149.3`, Tailscale `100.119.191.103`.
 Admin: `ssh khanect-vps`. The server's Tailscale key does not expire; the owner's
