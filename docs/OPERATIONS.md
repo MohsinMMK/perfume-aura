@@ -613,8 +613,8 @@ refunds. Shiprocket keys go only in the Ops env
    `SHIPROCKET_API_PASSWORD`.
 
 **Cashfree** (Individual/unregistered: one person owns the business, owner's
-answer 2026-12-28; Cashfree reviews the live site, so keep the policy pages
-public):
+answer 2026-12-28; steps 1–3 and the website whitelisting are done since
+2026-12-30; Cashfree reviews the live site, so keep the policy pages public):
 
 1. Business details and solution (website `https://perfumeaura.com`).
 2. KYC: PAN, signatory (Aadhaar via DigiLocker), beneficial owner, principal
@@ -628,9 +628,8 @@ public):
    privacy, about, contact (email and phone), refund, shipping and pricing.
    Choose the real perfume category; ask in writing whether "Inspired by"
    listings are acceptable.
-5. After approval: whitelist `perfumeaura.com`, enable UPI only, configure the
-   webhook, store keys and secret in the storefront env, verify every payment
-   server-side and run one small live payment.
+5. Left: configure the webhook, store keys and secret in the storefront env,
+   verify every payment server-side and run one small live payment.
 
 **Connecting Shiprocket (after the written perfume answer).** The code is in
 Ops and off: with any of these four names missing, Ops shows no Shiprocket

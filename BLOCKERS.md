@@ -7,16 +7,16 @@ outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
-**Where things stand (2026-12-29):** the project is in production and opening
+**Where things stand (2026-12-31):** the project is in production and opening
 for real buying and selling. Both sites are
 live, the policy pages are public, email sends, and customers can create an
 account with Google or email. Checkout, Cashfree UPI with payment recovery, order tracking,
 Ops order handling from payment through delivery, cancellation, returns, sending
 again and refund, Shiprocket booking and photo upload are all built and
 deployed. Customers cannot buy yet: each part is switched on in the
-[opening order](#5-opening-order). The first sale waits on owner KYC with
-Cashfree, a delivery route (Shiprocket or the shop's own rider), the PIN list,
-the catalog and the licence answer (§1.6).
+[opening order](#5-opening-order). Cashfree approved the KYC on 2026-12-30. The
+first sale waits on connecting Cashfree (§1.5), a delivery route (Shiprocket or
+the shop's own rider), the PIN list, the catalog and the licence answer (§1.6).
 
 **What a new session can do:**
 
@@ -26,8 +26,8 @@ the catalog and the licence answer (§1.6).
 - **After one answer from the owner:** the contact form (§5 step 2), and the
   backup copy and server-only files (§4, Backups).
 - **Ask before starting anything else:** which provider step, decision or test
-  below the owner has finished since this file was last changed. Cashfree and
-  Shiprocket in §2 were read again on 2026-12-26.
+  below the owner has finished since this file was last changed. In §2, Cashfree
+  was read again on 2026-12-31 and Shiprocket on 2026-12-26.
 
 [AGENTS.md](AGENTS.md#ask-the-owner-first) lists what always needs their yes.
 
@@ -36,27 +36,24 @@ the catalog and the licence answer (§1.6).
 Agents never enter passwords, OTPs, Aadhaar, PAN or bank details, recharge
 wallets or submit KYC. These steps are yours.
 
-**Settled on 2026-12-28; the KYC uses both.** Still open from the same questions
+**Settled on 2026-12-28; the Shiprocket KYC uses both.** Still open from the same questions
 to the owners: which papers they hold, and the CA's answers on selling online
 without GST (step 7), and on the licence to make and pack perfume and the bottle
 label (step 6).
 
 - **One person's business (owner's answer, 2026-12-28).** So the KYC type is
   Individual, with that person's own PAN, Aadhaar and bank account, and the legal
-  name on the website must be the same person. The
-  owner checks this with the CA before submitting; keep details out of this
-  repository.
+  name on the website must be the same person. The CA checks this against the old
+  registration papers; keep details out of this repository.
 - **Shop address (owner's answer, 2026-12-28).** The Google Maps one is right:
   "Shop No. 1, 57/10-A, Ground Floor, Masjid Banda Road, Sri Ram Nagar, Kondapur,
-  Hyderabad, Telangana 500084". Use it for the pickup address and both KYCs; the
+  Hyderabad, Telangana 500084". Use it for the pickup address and the KYC; the
   website shows the same.
 
-No GST number is needed for either KYC (checked 2026-12-26): Cashfree says GSTIN
-is not mandatory, and Shiprocket offers "No, I don't have a GST Number". Cashfree
-reads the type from the PAN's fourth letter: `P` is one person, who signs up as
-Individual. That person needs a mobile number linked to their Aadhaar. Owners must
-not send PAN, Aadhaar, bank details or codes in WhatsApp: they type them themselves.
-Step 5 (Cashfree) is the only one that every sale needs: start it first.
+No GST number is needed for the Shiprocket KYC (checked 2026-12-26): it offers
+"No, I don't have a GST Number". Owners must not send PAN, Aadhaar, bank details
+or codes in WhatsApp: they type them themselves. Step 5 (Cashfree) is the only
+one that every sale needs: do it first.
 
 1. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
    pickup address (the one above), wallet of at least ₹500. The KYC
@@ -91,11 +88,11 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
    road. When rebuilding either: 17 PINs the tool sets
    aside as shared are Telangana, each with one mistyped office from another district; 531149, 535559 and 825132 are not; 500108 (Hyderabad
    airport) is wrongly marked Andhra Pradesh; "Parkal" is not a district.
-4. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510). The policy
-   pages they review are live, so KYC can start (step 5).
-   - `Inspired by <brand>` is "not a concern by itself", but this is not
-     approval: they review the listings and the business after KYC and may still
-     refuse.
+4. **Cashfree, in writing:** answered on 2026-12-22 (ticket 9476510).
+   - `Inspired by <brand>` is "not a concern by itself", but the listings and the
+     business are reviewed after KYC and may still be refused. The account and the
+     website were approved on 2026-12-30, but no message says that the 79 inspired
+     listings are: get that in writing before checkout opens.
    - Settlements may go to a savings account in the owner's name, once the bank
      check passes. No current account is needed.
    - Not answered: whether a "not affiliated" line is enough. Decide on a
@@ -106,16 +103,16 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
      days after payment. Weekly or monthly is possible once the account is
      active: ask the account manager, who approves it and states any charge.
      Confirm in the first live settlement.
-   - Asked on 2026-12-26 in the same thread, not answered yet: whether KYC can be
-     done on a phone, any fee without GST, and how long the review takes.
-5. **Cashfree KYC (the owner submits it on the dashboard; Cashfree reviews
-   after that and does not call first):** Cashfree does not document KYC in its
-   phone app, so use `merchant.cashfree.com` in a browser → Complete Now. PAN, signatory, beneficial owner, place of business, two
-   business proofs, then the bank account and submit. The proofs can be Udyam (free on
-   `udyamregistration.gov.in`, needs only Aadhaar and PAN below the GST limit)
-   and the shop's Shops and Establishments certificate or municipal trade
-   licence. Without them Cashfree files the account as Unregistered, which still
-   works; moving to Proprietorship later needs a new account.
+5. **Cashfree: KYC approved on 2026-12-30; connect it next.** Left for the owner,
+   on `merchant.cashfree.com`:
+   - Read and accept the Terms and Conditions the dashboard shows after sign-in.
+     Its text did not load there on 2026-12-31; use "Open link in a new tab".
+   - Ask care@cashfree.com whether any document is still being reviewed: one email
+     says KYC is approved, and another a minute later says documents will be
+     reviewed within 2 to 3 working days. The dashboard asks for nothing.
+   - Make the test keys ("Switch to Test" → Developers → API Keys) and put them in
+     the ignored local env, never in chat. An agent then runs the sandbox tests in
+     §3. Live keys and the webhook come after those pass.
 6. **Permission to make and pack perfume (new, not answered):** the website says
    the shop composes and fills its own perfume. Ask the CA or counsel, or the
    Telangana Drugs Control Administration, whether that needs a cosmetics
@@ -134,12 +131,12 @@ Step 5 (Cashfree) is the only one that every sale needs: start it first.
    also means GST on every sale and GST bills: check what the website and Ops
    need for that first.
 
-## 2. Provider status (Cashfree and Shiprocket read 2026-12-26)
+## 2. Provider status (Cashfree read 2026-12-31, Shiprocket 2026-12-26)
 
 | Provider | State | What is left |
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, brand name and logo empty; API user not made when last read (2026-12-21); ticket 10236495 unanswered |
-| Cashfree | Business details and website done; "Product Activation Pending" | KYC not started: PAN, name and date of birth are empty, and the later sections and the bank account stay locked until PAN is verified |
+| Cashfree | Read 2026-12-31: KYC approved and Payment Gateway active since 2026-12-30; settlement bank account active, in the same name as the website's operator; `perfumeaura.com` approved; UPI active; no payments yet | Terms prompt, a possible document review and the inspired listings (§1.4, §1.5); then keys, webhook and the sandbox run (§3). The filed business type was not visible. Cards and other methods are active too, but the website asks for UPI only |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Google Merchant Center (set 2026-12-28) | Account 5754077880 under the business Google account, 5 of 6 setup tasks done: website `perfumeaura.com` verified and claimed, India added, delivery ₹99 and free from ₹2,000 in 1 to 15 working days, 7-day unopened returns (Google may review these for up to 10 days) | Only products are left. They need the published catalog and open checkout (§5), a product feed (not built), and a legal answer on the 79 Inspired names under Google's counterfeit and trademark rules. Its delivery covers all of India, as the website now says. Do not use account 5945040729, which sits under another Google login |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
@@ -151,9 +148,9 @@ Built, waiting on a provider or an account:
 
 - **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
   the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
-  `CASHFREE_CLIENT_SECRET`. Set them with the storefront's once Cashfree
-  approves the account (§1.5), then prove one sandbox refund and one
-  cancellation; tests use a stand-in for the Cashfree API.
+  `CASHFREE_CLIENT_SECRET`. The account is approved: set
+  them with the storefront's (§1.5), and prove one sandbox refund and one
+  cancellation first; tests use a stand-in for the Cashfree API.
 - **Rejected refunds:** when Cashfree refuses a refund request outright, Ops
   treats it like an unanswered one: the amount stays reserved and only "Send
   again" is offered. Learn the real error responses in the sandbox, then mark
@@ -289,8 +286,9 @@ Each step is switched on separately, on the owner's explicit yes, once the
 3. **Sellable catalog.** Real stock, bottles and boxes in Ops, then publish.
    Opening the public catalog replaces the 114 listed scents with only the
    products published in Ops, so publish those first.
-4. **Payments and delivery.** After KYC: connect Cashfree and Shiprocket (§3),
-   approve and load the PIN list, save the delivery fee and the CA's answer.
+4. **Payments and delivery.** Connect Cashfree (§1.5), and Shiprocket after its
+   KYC (§3), approve and load the PIN list, save the delivery fee and the CA's
+   answer.
 5. **Checkout.** The [launch check](docs/OPERATIONS.md#launch-check) must say
    `isReadyToOpen` is `true`. On 2026-12-29 it said `false`: Cashfree settings,
    Commerce settings, published products and PINs are missing; email, sign-in,
