@@ -27,7 +27,7 @@ own rider), the PIN list, the catalog and the licence answer (§1.6).
   backup copy and server-only files (§4, Backups).
 - **Ask before starting anything else:** which provider step, decision or test
   below the owner has finished since this file was last changed. In §2, Cashfree
-  was read again on 2027-01-02 and Shiprocket on 2026-12-26.
+  and Shiprocket were both read again on 2027-01-02.
 
 [AGENTS.md](AGENTS.md#ask-the-owner-first) lists what always needs their yes.
 
@@ -58,15 +58,16 @@ one that every sale needs: do it first.
 1. **Shiprocket:** Domestic KYC (no-GST path), company details and bank,
    pickup address (the one above), wallet of at least ₹500. The KYC
    also works in the phone app: More → KYC. Leave the wallet empty until step 2 is
-   answered.
+   answered. Not submitted when read on 2027-01-02: the KYC page still shows its
+   first question. The owners have the steps and will use the phone app.
 2. **Shiprocket, in writing:** asked on 2026-12-22 from the business Gmail
    (ticket 10236495) whether alcohol-based perfume may go by road within
    Telangana, with which partners, packaging, limits and cover. On 2026-12-23
    we sent the contact name, mobile and order estimate they asked for, and
    repeated the questions. Their team may phone the owners' contact within 24
-   to 48 hours; a phone answer is not enough. No reply on 2026-12-26: the ticket
-   says "Work in progress" and its due date, 25 December, has passed. We sent a
-   reminder in the same email thread that day. We asked only about Telangana:
+   to 48 hours; a phone answer is not enough. No reply by 2027-01-02: the ticket
+   still says "Work in progress", its due date has passed, and the last entry is
+   our own reminder of 2026-12-26. We asked only about Telangana:
    ask the same about all of India, and which PINs road couriers cannot reach
    (islands and remote places).
    Shiprocket's public list bans flammable liquids "classified as Dangerous
@@ -107,7 +108,8 @@ one that every sale needs: do it first.
 5. **Cashfree: look once more before opening.** The live account is connected
    since 2027-01-02 ([Operations](docs/OPERATIONS.md#delivery-and-payment-providers)).
    One email of 2026-12-30 says documents will be reviewed within 2 to 3 working
-   days, although KYC is approved. The dashboard asked for nothing on 2026-12-31.
+   days, although KYC is approved. The dashboard and the business Gmail asked for nothing
+   on 2027-01-02.
 6. **Permission to make and pack perfume (new, not answered):** the website says
    the shop composes and fills its own perfume. Ask the CA or counsel, or the
    Telangana Drugs Control Administration, whether that needs a cosmetics
@@ -126,12 +128,12 @@ one that every sale needs: do it first.
    also means GST on every sale and GST bills: check what the website and Ops
    need for that first.
 
-## 2. Provider status (Cashfree read 2027-01-02, Shiprocket 2026-12-26)
+## 2. Provider status (Cashfree and Shiprocket read 2027-01-02)
 
 | Provider | State | What is left |
 |---|---|---|
-| Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, brand name and logo empty; API user not made when last read (2026-12-21); ticket 10236495 unanswered |
-| Cashfree | Read 2026-12-31: KYC approved and Payment Gateway active since 2026-12-30; settlement bank account active, in the same name as the website's operator; `perfumeaura.com` approved; UPI active; no payments yet. Since 2027-01-02 the live keys, webhook and server address are set | One small live payment and refund once checkout opens (§3); a possible document review (§1.5). The filed business type was not visible. Cards and other methods are active too, but the website asks for UPI only |
+| Shiprocket | Account on Lite plan; company name and website set | KYC not submitted, no bank account, no pickup address, wallet ₹0, brand name and logo empty, no API user; ticket 10236495 unanswered |
+| Cashfree | KYC approved and Payment Gateway active since 2026-12-30; settlement bank account active, in the same name as the website's operator; `perfumeaura.com` approved (read 2026-12-31); UPI active; no payments, refunds or disputes yet. Since 2027-01-02 the live keys, webhook and server address are set | One small live payment and refund once checkout opens (§3); a possible document review (§1.5). The filed business type was not visible. Cards and other methods are active too, but the website asks for UPI only |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Google Merchant Center (set 2026-12-28) | Account 5754077880 under the business Google account, 5 of 6 setup tasks done: website `perfumeaura.com` verified and claimed, India added, delivery ₹99 and free from ₹2,000 in 1 to 15 working days, 7-day unopened returns (Google may review these for up to 10 days) | Only products are left. They need the published catalog and open checkout (§5), a product feed (not built), and a legal answer on the 79 Inspired names under Google's counterfeit and trademark rules. Its delivery covers all of India, as the website now says. Do not use account 5945040729, which sits under another Google login |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |

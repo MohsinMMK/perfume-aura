@@ -599,7 +599,8 @@ refunds. Shiprocket keys go only in the Ops env
 
 1. KYC (phone app: More → KYC): Settings → Domestic KYC → "No, I don't have a GST Number", selfie,
    then Aadhaar OTP (Express) or two ID documents (Manual, 2–3 business days).
-2. Company details: name `Perfume Aura`, billing address, bank account.
+2. Company details: name `Perfume Aura`, billing address, bank account (checked
+   with a ₹1 transfer; the holder's name must match the KYC document).
 3. Pickup address: the Kondapur store (PIN `500084`), contact person and phone
    (OTP).
 4. Wallet: at least ₹500, in multiples of ₹100. Never enable COD.
