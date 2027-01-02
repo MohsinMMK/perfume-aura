@@ -106,6 +106,10 @@ function buildCustomerAuth() {
       window: 60,
       max: 100,
       customRules: {
+        // Every page asks whether the visitor is signed in. It is a read that
+        // tells a stranger nothing, and counting it wrote a row per page view
+        // and locked out people who share an address.
+        "/get-session": false,
         "/sign-in/email": { window: 60, max: 5 },
         // Each code is an email, and the mail plan has a daily limit.
         "/email-otp/send-verification-otp": { window: 60 * 10, max: 6 },

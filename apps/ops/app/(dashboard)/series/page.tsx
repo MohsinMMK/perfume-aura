@@ -67,6 +67,7 @@ export default async function SeriesPage() {
       ) : loaded.data[0].length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title="No series yet"
             description={
               canManage

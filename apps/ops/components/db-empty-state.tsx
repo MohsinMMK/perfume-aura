@@ -32,6 +32,7 @@ export function DbUnavailableState({
   return (
     <Card variant="muted">
       <EmptyState
+        headingLevel={2}
         icon={emptyIcon(DatabaseIcon)}
         title="This page did not load"
         description={message}
@@ -51,6 +52,7 @@ export function CatalogEmptyState({ canCreate }: CatalogEmptyProps) {
   return (
     <Card variant="muted">
       <EmptyState
+        headingLevel={2}
         icon={emptyIcon(Package01Icon)}
         title="No perfumes yet"
         description={
@@ -73,6 +75,7 @@ export function LowStockClearState() {
   return (
     <Card variant="muted">
       <EmptyState
+        headingLevel={2}
         icon={emptyIcon(Alert02Icon)}
         title="Nothing to buy"
         description="Oil, base, packaging and ready bottles are all above their reorder levels."

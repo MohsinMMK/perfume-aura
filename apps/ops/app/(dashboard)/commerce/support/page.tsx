@@ -135,6 +135,7 @@ async function MessagesTab({ status: rawStatus, page }: Readonly<Filters>) {
       {result.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title={status ? "No messages here" : "No messages yet"}
             description={status ? "Look at all messages instead." : "Messages sent from the website's contact page appear here."}
             actions={status ? <Button label="Show all messages" href={SUPPORT_PATH} variant="secondary" /> : undefined}
@@ -171,6 +172,7 @@ async function ReturnsTab({ status: rawFilter, page }: Readonly<Filters>) {
       {result.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title={filter ? "No returns here" : "No returns yet"}
             description={filter ? "Look at all returns instead." : "When a customer asks to send bottles back, it appears here."}
             actions={filter ? <Button label="Show all returns" href={allReturns} variant="secondary" /> : undefined}

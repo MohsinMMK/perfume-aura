@@ -595,6 +595,10 @@ be bought (sold out, fewer left, not sold any more) stays listed with its reason
 and a Remove button, and checkout waits until it is gone. A page that fails keeps the header
 and cart, and tells a customer who was paying to check their orders first.
 
+The floating WhatsApp button hides while an element marked
+`data-floating-action-avoid` is in its corner; mark each page's main button that
+can sit there.
+
 WhatsApp is the live order/contact path while checkout is closed. Product pages
 can still build a prefilled WhatsApp message with selected size and quantity.
 
@@ -762,7 +766,9 @@ publish, Needs work and All. `lib/commerce-website-state.ts` decides the state
 and names what is missing, by the same rules as the storefront's
 `loadPublishedProducts`; change both together. Publishing refuses a perfume with
 no 30, 50, 100 or 105 ml size, because the site would not show it. While catalog publication is off
-the public site shows its fixed list of 114 perfumes, and the page says so.
+the public site shows its fixed list of 114 perfumes, and the page says so. Until staff save
+their own, the form offers the perfume's Ops name and web address, which are the
+ones the fixed list uses; keep the address, or links people saved stop working.
 
 Publishing a product (`catalog.manage-commercials`): staff choose a
 photo from their device (or give the path of a WebP the storefront already

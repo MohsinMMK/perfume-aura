@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserCircleIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@perfume-aura/ui/components/button";
+import { isCustomerSignedIn } from "@/lib/customer-session-client";
 import { customerSignInHrefFromPath } from "@/lib/google-one-tap-policy";
 import { loadPage } from "@/lib/load-page";
 import { NavWaveLabel } from "./nav-wave-label";
@@ -33,17 +34,13 @@ export function CustomerHeaderNavigation({
   const [signedIn, setSignedIn] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   useEffect(() => {
-    const controller = new AbortController();
-    void fetch("/api/customer-auth/get-session", {
-      credentials: "same-origin",
-      headers: { accept: "application/json" },
-      signal: controller.signal,
-    }).then(async (response) => {
-      if (!response.ok) return;
-      const result = await response.json() as { user?: unknown } | null;
-      setSignedIn(Boolean(result?.user));
-    }).catch(() => undefined);
-    return () => controller.abort();
+    let active = true;
+    void isCustomerSignedIn().then((result) => {
+      if (active && result !== null) setSignedIn(result);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const closeAccountMenu = () => {

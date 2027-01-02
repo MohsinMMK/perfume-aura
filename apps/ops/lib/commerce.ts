@@ -209,6 +209,7 @@ export async function getCommerceCatalogProduct(productId: string) {
     .select({
       productId: products.id,
       internalName: products.name,
+      internalSlug: products.slug,
       productStatus: products.status,
       publicName: productPublications.publicName,
       publicSlug: productPublications.publicSlug,

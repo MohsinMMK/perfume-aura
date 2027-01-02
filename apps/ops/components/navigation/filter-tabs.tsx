@@ -24,7 +24,7 @@ export function FilterTabs({
       // Tabs carry an href, so the router handles the change.
       onChange={() => {}}
       hasDivider
-      className="min-w-0 pointer-coarse:[&_a]:min-h-11"
+      className="min-w-0 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_a]:min-w-11"
     >
       {tabs.map((tab) => (
         <Tab key={tab.value} value={tab.value} label={tab.label} href={tab.href} />

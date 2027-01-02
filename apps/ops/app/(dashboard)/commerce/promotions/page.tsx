@@ -25,7 +25,7 @@ export default async function CommercePromotionsPage() {
         <DbUnavailableState message={result.error ?? undefined} />
       ) : result.data.length === 0 ? (
         <Card variant="muted">
-          <EmptyState title="No discount codes" description="To charge less, change the price of a perfume instead." />
+          <EmptyState headingLevel={2} title="No discount codes" description="To charge less, change the price of a perfume instead." />
         </Card>
       ) : (
         <Card padding={0} className="overflow-hidden">

@@ -66,7 +66,7 @@ export default async function CollectionPage({ params }: Readonly<{ params: Prom
       <section className="bg-[var(--aura-ink)] px-[var(--aura-gutter)] pb-14 pt-28 text-[var(--aura-ivory)] lg:px-[var(--aura-gutter-lg)] lg:pb-20 lg:pt-32">
         <div className="mx-auto max-w-[94rem]">
           <nav aria-label="Breadcrumb" className="text-sm text-[var(--aura-text-muted-on-ink)]">
-            <Link href="/shop" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Shop</Link>
+            <Link href="/shop" className="-ml-2 inline-flex min-h-11 min-w-11 items-center px-2 underline-offset-4 hover:underline">Shop</Link>
             <span aria-hidden="true"> / </span>
             <span aria-current="page">{collection.title}</span>
           </nav>
@@ -97,7 +97,7 @@ export default async function CollectionPage({ params }: Readonly<{ params: Prom
 
       <section aria-label={`${collection.title} fragrances`} className="bg-[var(--aura-ink)] px-[var(--aura-gutter)] py-14 text-[var(--aura-ivory)] lg:px-[var(--aura-gutter-lg)] lg:py-20">
         <div className="aura-product-grid mx-auto grid max-w-[94rem] gap-[var(--aura-gap)] lg:gap-[var(--aura-gap-lg)]">
-          {collection.products.map((product, index) => <ProductCard key={product.id} product={product} eagerImageLoading={index < 2} />)}
+          {collection.products.map((product, index) => <ProductCard key={product.id} product={product} eagerImageLoading={index < 3} />)}
         </div>
       </section>
 

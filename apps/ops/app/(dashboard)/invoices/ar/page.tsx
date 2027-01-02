@@ -46,6 +46,7 @@ export default async function UnpaidInvoicesPage({
       ) : list.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title="Nobody owes you money"
             description="An invoice shows here from the day it is issued until it is paid in full."
           />

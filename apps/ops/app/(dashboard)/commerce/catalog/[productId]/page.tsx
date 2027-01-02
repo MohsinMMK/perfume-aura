@@ -212,8 +212,10 @@ function publicationInitial(product: CatalogProduct["product"]): CatalogPublicat
   return {
     productId: product.productId,
     expectedUpdatedAt: product.updatedAt?.toISOString() ?? "missing",
-    publicName: product.publicName ?? "",
-    publicSlug: product.publicSlug ?? "",
+    // Offered until staff save their own. The site already uses this address,
+    // so keeping it means saved and shared links still open after publishing.
+    publicName: product.publicName ?? product.internalName,
+    publicSlug: product.publicSlug ?? product.internalSlug,
     scentFamily: product.scentFamily ?? "",
     audience: product.audience ?? "",
     season: product.season ?? "",

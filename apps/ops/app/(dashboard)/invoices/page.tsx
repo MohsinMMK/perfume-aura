@@ -106,6 +106,7 @@ export default async function InvoicesPage({
       ) : result.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title={search ? `Nothing found for “${search}”` : "No invoices here"}
             description={
               search ? "Check the spelling, or search in All." : emptyWords[filter]

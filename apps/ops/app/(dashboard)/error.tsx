@@ -29,6 +29,7 @@ export default function DashboardError({
       <PageHeader title="Something went wrong" />
       <Card variant="muted">
         <EmptyState
+          headingLevel={2}
           title="This page did not load"
           description="If you were saving something, check it before you save again."
           actions={
