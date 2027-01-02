@@ -66,10 +66,10 @@ one that every sale needs: do it first.
    we sent the contact name, mobile and order estimate they asked for, and
    repeated the questions. Their team may phone the owners' contact within 24
    to 48 hours; a phone answer is not enough. No reply by 2027-01-02: the ticket
-   still says "Work in progress", its due date has passed, and the last entry is
-   our own reminder of 2026-12-26. We asked only about Telangana:
-   ask the same about all of India, and which PINs road couriers cannot reach
-   (islands and remote places).
+   still says "Work in progress" and its due date has passed. We sent reminders in
+   the same email thread on 2026-12-26 and 2027-01-02; the second also asks about
+   the rest of India and which PINs road couriers cannot reach (islands and remote
+   places).
    Shiprocket's public list bans flammable liquids "classified as Dangerous
    Goods for transport by Air", while its blog says perfume goes by surface, so
    do not ship perfume with them before the written answer. Keep the contact details out of
