@@ -113,6 +113,7 @@ export default async function CustomersPage({
       ) : result.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title={
               search
                 ? `Nothing found for “${search}”`

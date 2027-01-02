@@ -369,6 +369,7 @@ export function HomeHero() {
           <div ref={ctaRef} className="relative z-30 flex justify-center px-1 py-3 before:absolute before:inset-x-0 before:top-1/2 before:border-t before:border-dashed before:border-white/20 lg:py-5">
             <Button
               render={<Link href={activeHref} />}
+              data-floating-action-avoid
               nativeButton={false}
               size="lg"
               aria-label={

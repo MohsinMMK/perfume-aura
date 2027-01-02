@@ -119,6 +119,7 @@ export default async function PerfumesPage({
           ) : hasFilters ? (
             <Card variant="muted">
               <EmptyState
+                headingLevel={2}
                 title="No perfumes match"
                 description="Check the spelling, or clear the filters."
                 actions={

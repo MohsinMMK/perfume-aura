@@ -46,7 +46,7 @@ export function SortHeader({
           sort: nextSort(links.sort, sortKey, first),
         })}
         scroll={false}
-        className="inline-flex items-center gap-1 underline-offset-4 hover:underline pointer-coarse:min-h-11"
+        className="inline-flex items-center gap-1 underline-offset-4 hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         {children}
         <span aria-hidden="true" className={cn(!direction && "opacity-50")}>

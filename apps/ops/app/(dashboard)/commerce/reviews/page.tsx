@@ -82,6 +82,7 @@ export default async function CommerceReviewsPage({
       ) : result.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title={status ? "No reviews here" : "No reviews yet"}
             description={status ? "Look at all reviews instead." : "New reviews wait here until you show or hide them."}
             actions={status ? <Button label="Show all reviews" href={REVIEWS_PATH} variant="secondary" /> : undefined}

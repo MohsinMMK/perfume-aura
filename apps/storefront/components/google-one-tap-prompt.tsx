@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { isCustomerSignedIn } from "@/lib/customer-session-client";
 import {
   googleOneTapCallbackURL,
   shouldOfferGoogleOneTap,
@@ -52,14 +53,8 @@ export function GoogleOneTapPrompt({ clientId }: Readonly<{ clientId: string }>)
       if (!controller.signal.aborted) setFallback({ error });
     };
     void (async () => {
-      const response = await fetch("/api/customer-auth/get-session", {
-        credentials: "same-origin",
-        signal: controller.signal,
-        headers: { accept: "application/json" },
-      });
-      if (!response.ok) return;
-      const session = await response.json() as { user?: unknown } | null;
-      if (session?.user || controller.signal.aborted) return;
+      // No card unless the visitor is known to be signed out.
+      if (await isCustomerSignedIn() !== false || controller.signal.aborted) return;
       const { closeGoogleIdentity, openGoogleIdentity, showGoogleCard } = await import("@/lib/google-identity");
       if (controller.signal.aborted) return;
       const handlers = {

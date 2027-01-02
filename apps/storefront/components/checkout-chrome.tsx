@@ -13,7 +13,7 @@ export function CheckoutHeader() {
       <div className={`${cellClass} lg:flex lg:justify-end`}>
         <div className="flex min-h-24 w-full max-w-[35rem] items-center justify-center max-lg:mx-auto lg:min-h-36">
           <Link href="/" prefetch={false} aria-label="Perfume Aura home" className="inline-flex min-h-11 items-center">
-            <Image src="/brand/perfume-aura-wordmark.svg" alt="" aria-hidden="true" width={422} height={34} className="h-auto w-52 select-none lg:w-72" />
+            <Image src="/brand/perfume-aura-wordmark.svg" alt="" aria-hidden="true" width={422} height={34} loading="eager" className="h-auto w-52 select-none lg:w-72" />
           </Link>
         </div>
       </div>

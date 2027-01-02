@@ -104,6 +104,7 @@ export default async function PaymentsPage({
       ) : result.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title="No payments here"
             description="Open an unpaid invoice and choose Record payment."
           />

@@ -136,12 +136,14 @@ export default async function CommerceOrdersPage({
         <Card variant="muted">
           {search || stage || payment ? (
             <EmptyState
+              headingLevel={2}
               title="No orders found"
               description="Try another word, or look at all orders."
               actions={<Button label="Show all orders" href={ORDERS_PATH} variant="secondary" />}
             />
           ) : (
             <EmptyState
+              headingLevel={2}
               title="No online orders yet"
               description="Orders appear here when customers check out on the website. Record shop sales under New sale."
             />

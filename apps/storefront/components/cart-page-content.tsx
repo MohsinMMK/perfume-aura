@@ -82,6 +82,7 @@ export function CartPageContent() {
               nativeButton={!cart.checkoutEnabled}
               className={`w-full ${mainActionClass}`}
               disabled={!cart.checkoutEnabled}
+              data-floating-action-avoid
             >
               {cart.checkoutEnabled ? "Continue to checkout" : "Checkout not yet available"}
             </Button>

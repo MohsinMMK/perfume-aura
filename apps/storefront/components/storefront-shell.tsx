@@ -51,7 +51,9 @@ export function StorefrontShell({ children }: Readonly<{ children: ReactNode }>)
       <main id="main-content">{children}</main>
       <StorefrontRouteChrome checkout={checkoutOpen ? <CheckoutFooter /> : null}>
         <SiteFooter />
-        <WhatsAppContactAction />
+        <aside aria-label="Quick contact">
+          <WhatsAppContactAction />
+        </aside>
       </StorefrontRouteChrome>
       <LazyCartDrawer />
     </CartProvider>

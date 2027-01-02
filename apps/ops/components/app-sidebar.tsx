@@ -168,8 +168,7 @@ export function AppSidebar({
 
   return (
     <div className="flex h-full min-h-0">
-      <div
-        role="group"
+      <nav
         aria-label="Navigation sections"
         className="flex w-16 shrink-0 flex-col items-center gap-2 border-e border-border py-3"
       >
@@ -206,7 +205,7 @@ export function AppSidebar({
           );
         })}
         <span className="mt-auto">{searchButton}</span>
-      </div>
+      </nav>
       <SideNav
         className="min-w-0"
         collapsible={{

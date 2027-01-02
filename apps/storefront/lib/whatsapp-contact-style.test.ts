@@ -64,11 +64,16 @@ describe("storefront WhatsApp contact action", () => {
       readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     ]);
 
-    assert.match(shell, /<WhatsAppContactAction \/>/u);
+    assert.match(shell, /<aside aria-label="Quick contact">\s*<WhatsAppContactAction \/>/u);
+    for (const name of ["home-hero", "cart-page-content", "add-to-cart"]) {
+      const source = await readFile(new URL(`../components/${name}.tsx`, import.meta.url), "utf8");
+      assert.match(source, /data-floating-action-avoid/u, `${name} keeps the floating action off its main button`);
+    }
     assert.match(action, /WhatsappIcon/u);
     assert.match(action, /pathname\.startsWith\("\/products\/"\)/u);
     assert.match(action, /isProductPage \? " aura-whatsapp-action--product"/u);
     assert.match(action, /querySelectorAll<HTMLElement>\("\[data-floating-action-avoid\]"\)/u);
+    assert.match(action, /changes\.observe\(main, \{ childList: true, subtree: true \}\)/u);
     assert.match(action, /tabIndex=\{covering \? -1 : undefined\}/u);
     assert.match(globals, /\.aura-whatsapp-action\[data-covering="true"\] \{[\s\S]*visibility: hidden;[\s\S]*pointer-events: none;/u);
     assert.match(action, /captureStorefrontAction\("product_purchase", "open_whatsapp"\)/u);

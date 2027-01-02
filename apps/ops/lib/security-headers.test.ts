@@ -14,6 +14,7 @@ describe("security headers", () => {
     assert.equal(headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains");
     assert.equal(headers.get("X-Frame-Options"), "DENY");
     assert.equal(headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(headers.get("Permissions-Policy"), "camera=(), microphone=(), geolocation=()");
     assert.equal(securityHeaders(true).some(({ key }) => key === "Strict-Transport-Security"), false);
   });
 

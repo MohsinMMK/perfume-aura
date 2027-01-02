@@ -37,6 +37,7 @@ export default async function NewInvoicePage({
       {result.data.length === 0 ? (
           <Card variant="muted">
             <EmptyState
+              headingLevel={2}
               title="No customers yet"
               description="Add the customer first, then start their invoice."
               actions={

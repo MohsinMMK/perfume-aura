@@ -130,6 +130,7 @@ export default async function WebsitePerfumesPage({
       ) : result.data.items.length === 0 ? (
         <Card variant="muted">
           <EmptyState
+            headingLevel={2}
             title={isFiltered ? "No perfumes here" : "No perfumes yet"}
             description={isFiltered ? "Try another name, or look at all perfumes." : "Add a perfume first. Then you can prepare it for the website."}
             actions={isFiltered

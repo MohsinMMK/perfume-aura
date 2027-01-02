@@ -12,8 +12,8 @@ import {
 import { captureStorefrontAction } from "@/lib/posthog-client";
 
 // The floating action steps aside while a primary purchase control sits in
-// the bottom band of the viewport it would otherwise cover.
-const floatingActionBandPx = 112;
+// the bottom right corner of the viewport it would otherwise cover.
+const floatingActionCornerPx = 112;
 
 export function WhatsAppContactAction() {
   const pathname = usePathname();
@@ -21,17 +21,16 @@ export function WhatsAppContactAction() {
   const [covering, setCovering] = useState(false);
 
   useEffect(() => {
-    const targets = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-floating-action-avoid]"),
-    );
-    if (targets.length === 0 || !("IntersectionObserver" in window)) return;
+    if (!("IntersectionObserver" in window)) return;
 
-    const visible = new Set<Element>();
+    let targets: readonly HTMLElement[] = [];
     let observer: IntersectionObserver | null = null;
 
     const connect = () => {
       observer?.disconnect();
-      visible.clear();
+      setCovering(false);
+      if (targets.length === 0) return;
+      const visible = new Set<Element>();
       observer = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
@@ -41,15 +40,30 @@ export function WhatsAppContactAction() {
           setCovering(visible.size > 0);
         },
         {
-          rootMargin: `${-Math.max(0, window.innerHeight - floatingActionBandPx)}px 0px 0px 0px`,
+          rootMargin: `${-Math.max(0, window.innerHeight - floatingActionCornerPx)}px 0px 0px ${-Math.max(0, window.innerWidth - floatingActionCornerPx)}px`,
         },
       );
       targets.forEach((target) => observer?.observe(target));
     };
 
-    connect();
+    // The cart draws its button only once the cart has loaded, so the controls
+    // to step aside for can change while the page stays the same.
+    const findTargets = () => {
+      const found = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-floating-action-avoid]"),
+      );
+      if (found.length === targets.length && found.every((target, index) => target === targets[index])) return;
+      targets = found;
+      connect();
+    };
+
+    findTargets();
+    const main = document.getElementById("main-content");
+    const changes = new MutationObserver(findTargets);
+    if (main) changes.observe(main, { childList: true, subtree: true });
     window.addEventListener("resize", connect);
     return () => {
+      changes.disconnect();
       window.removeEventListener("resize", connect);
       observer?.disconnect();
       setCovering(false);

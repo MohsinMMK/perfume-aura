@@ -174,6 +174,8 @@ Ops (Astryx):
   `sortOrder` (`lib/sort-order.ts`); headings are `navigation/sort-header.tsx`.
   An unknown key, or an amount the person may not see, falls back to the list's
   usual order.
+- An `EmptyState` straight under the page title takes `headingLevel={2}`; inside
+  a `SectionCard` it takes 3, so heading levels never skip.
 - Lists searched by a customer's name, phone or email (online orders, invoices,
   customers) go through `lib/private-search.ts`: the words stay in a 10-minute
   httpOnly cookie and the address carries only `search=1`.
@@ -399,7 +401,9 @@ lines. Return movements are not netted into invoice fulfillment, and a draft lin
   link carries, sets the new password (it sends no referrer and removes the
   token from the address bar). A reset signs out every device; a change in
   Settings signs out the others. Change password, name and account deletion have
-  their own rate limits.
+  their own rate limits. Reading the session is not rate limited: every page
+  asks for it, through `lib/customer-session-client.ts` only, which shares one
+  request between callers that ask together.
 - Account pages say only what to do: short labels, no introductions, and no
   sentence that repeats its heading or button.
 - Email layout: every email from both apps is built by `renderEmail` in
