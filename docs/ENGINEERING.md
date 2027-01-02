@@ -95,7 +95,8 @@ Versions are latest outside pnpm's 24h release-age quarantine; check with
 `esbuild@0.18.20 → 0.25.12`, `fast-uri@3.1.9`, `ip-address@10.7.8`,
 `source-map-js@1.2.2`, `undici@7.30.5`, `semver@6.3.2` for older 6.x and
 `semver@5.7.3` for older 5.x, and `domutils@4.1.2` under
-`htmlparser2@10.1.0` only (Astryx CLI; remove when `linkedom` moves on). `scripts/pack-ops-standalone.sh`
+`htmlparser2@10.1.0` only (Astryx CLI; remove when `linkedom` moves on), and
+`glob@15.0.21` under `@sentry/bundler-plugins` only (remove when Sentry asks for 15). `scripts/pack-ops-standalone.sh`
 also pins the PostCSS version: change both together, then run `pnpm ops:pack`. Change an override only with
 dependency-path evidence, then verify audit, lint, shadcn preset resolution,
 migrations, both builds, and both packages.
@@ -265,8 +266,12 @@ Never use Vercel deploy skills.
   Cashfree may be returning it. A second payment on an order already paid is only
   noted as a `second_payment_received` order event: Cashfree documents that it
   refunds those itself, so nothing here refunds it, counts it or changes the order.
-  Signed events without an order are acknowledged and ignored; one signed more
-  than 5 minutes earlier is refused, and the maintenance job settles that payment.
+  Signed events without an order are acknowledged and ignored, with or without a
+  version header; one signed more than 5 minutes earlier is refused, and the
+  maintenance job settles that payment. Cashfree's dashboard test sends its time in
+  seconds, payment events in milliseconds: both are read. Orders send no
+  `notify_url`, because Cashfree also sends those events as version 2023-08-01,
+  which the webhook refuses; the webhook set in the dashboard covers every order.
   Refund statuses
   and references live in `packages/db/src/refund-reference.ts`; an open one
   (`PENDING`, `PENDING_APPROVAL`, `ONHOLD`) keeps its amount reserved.

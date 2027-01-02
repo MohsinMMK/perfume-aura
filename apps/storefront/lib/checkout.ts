@@ -509,7 +509,6 @@ export async function placeCheckoutOrder(
         phone: address.phone,
       },
       returnUrl: new URL(`${orderPath(createdOrderNumber)}?payment=return`, storefrontUrl).toString(),
-      notifyUrl: new URL("/api/payments/cashfree/webhook", storefrontUrl).toString(),
     });
     if (!providerOrder.order_id || !providerOrder.payment_session_id) {
       throw new Error("Cashfree did not return a complete payment session");

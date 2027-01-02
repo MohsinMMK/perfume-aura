@@ -4,9 +4,10 @@ import { z } from "zod";
 
 const cashfreeApiVersion = "2026-01-01";
 /**
- * The webhook version Cashfree documents, and our API version, in case
- * `notify_url` events follow it. Neither is trusted for money: a payment is
- * finalized only after the API confirms it.
+ * The webhook version set in the Cashfree dashboard, and our API version. Orders
+ * send no `notify_url`: Cashfree fixes its events at 2023-08-01, refused here.
+ * No version is trusted for money: a payment is finalized only after the API
+ * confirms it.
  */
 const cashfreeWebhookVersions = ["2025-01-01", cashfreeApiVersion] as const;
 type CashfreeWebhookVersion = (typeof cashfreeWebhookVersions)[number];
@@ -148,7 +149,6 @@ export async function createCashfreeOrder(
     idempotencyKey: string;
     customer: Readonly<{ id: string; name: string; email: string; phone: string }>;
     returnUrl: string;
-    notifyUrl: string;
   }>,
   dependencies: Readonly<{
     configuration?: CashfreeConfiguration;
@@ -188,7 +188,6 @@ export async function createCashfreeOrder(
         },
         order_meta: {
           return_url: input.returnUrl,
-          notify_url: input.notifyUrl,
           payment_methods: "upi",
         },
         order_expiry_time: orderExpiryTime,
@@ -377,6 +376,18 @@ export async function verifyCashfreePaymentSucceeded(
   return { order, payment };
 }
 
+/**
+ * Cashfree also signs events with no order (its dashboard test, settlements).
+ * The dashboard test carries no version header either.
+ */
+const orderEventSchema = z.object({
+  data: z.object({ order: z.object({}).loose() }).loose(),
+}).loose();
+
+export function isCashfreeOrderEvent(payload: unknown): boolean {
+  return orderEventSchema.safeParse(payload).success;
+}
+
 export type CashfreeWebhookMetadata = Readonly<{
   idempotencyKey: string;
   version: CashfreeWebhookVersion;
@@ -487,7 +498,9 @@ export function verifyCashfreeWebhookSignature(input: Readonly<{
   now?: number;
   maximumSkewMilliseconds?: number;
 }>): boolean {
-  const timestamp = Number(input.timestamp);
+  const sentAt = Number(input.timestamp);
+  // Payment events carry milliseconds, the dashboard test carries seconds.
+  const timestamp = sentAt < 100_000_000_000 ? sentAt * 1_000 : sentAt;
   const maximumSkewMilliseconds = input.maximumSkewMilliseconds ?? 5 * 60 * 1_000;
   const now = input.now ?? Date.now();
   if (
