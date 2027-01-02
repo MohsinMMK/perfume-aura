@@ -7,16 +7,16 @@ outranks this file. [Current state](docs/CURRENT_STATE.md) owns live topology
 and releases; [Operations](docs/OPERATIONS.md#delivery-and-payment-providers)
 owns the provider checklists.
 
-**Where things stand (2026-12-31):** the project is in production and opening
+**Where things stand (2027-01-02):** the project is in production and opening
 for real buying and selling. Both sites are
 live, the policy pages are public, email sends, and customers can create an
 account with Google or email. Checkout, Cashfree UPI with payment recovery, order tracking,
 Ops order handling from payment through delivery, cancellation, returns, sending
 again and refund, Shiprocket booking and photo upload are all built and
 deployed. Customers cannot buy yet: each part is switched on in the
-[opening order](#5-opening-order). Cashfree approved the KYC on 2026-12-30. The
-first sale waits on connecting the live Cashfree account (§1.5), a delivery route (Shiprocket or
-the shop's own rider), the PIN list, the catalog and the licence answer (§1.6).
+[opening order](#5-opening-order). The live Cashfree account is connected since
+2027-01-02. The first sale waits on a delivery route (Shiprocket or the shop's
+own rider), the PIN list, the catalog and the licence answer (§1.6).
 
 **What a new session can do:**
 
@@ -27,7 +27,7 @@ the shop's own rider), the PIN list, the catalog and the licence answer (§1.6).
   backup copy and server-only files (§4, Backups).
 - **Ask before starting anything else:** which provider step, decision or test
   below the owner has finished since this file was last changed. In §2, Cashfree
-  was read again on 2026-12-31 and Shiprocket on 2026-12-26.
+  was read again on 2027-01-02 and Shiprocket on 2026-12-26.
 
 [AGENTS.md](AGENTS.md#ask-the-owner-first) lists what always needs their yes.
 
@@ -104,16 +104,10 @@ one that every sale needs: do it first.
      days after payment. Weekly or monthly is possible once the account is
      active: ask the account manager, who approves it and states any charge.
      Confirm in the first live settlement.
-5. **Cashfree: connect the live account.** KYC was approved on 2026-12-30, the
-   owner accepted the terms on 2026-12-31, and the sandbox run passed the same day
-   (§3). On the owner's yes, in live mode on `merchant.cashfree.com`:
-   - Make the live keys and put them in the storefront and Ops env on the server,
-     never in chat.
-   - Add the webhook, and the server's address under IP Whitelisting: refunds are
-     refused without it ([Operations](docs/OPERATIONS.md#delivery-and-payment-providers)).
-   - One email of 2026-12-30 says documents will be reviewed within 2 to 3 working
-     days, although KYC is approved. The dashboard asks for nothing; look again
-     before opening.
+5. **Cashfree: look once more before opening.** The live account is connected
+   since 2027-01-02 ([Operations](docs/OPERATIONS.md#delivery-and-payment-providers)).
+   One email of 2026-12-30 says documents will be reviewed within 2 to 3 working
+   days, although KYC is approved. The dashboard asked for nothing on 2026-12-31.
 6. **Permission to make and pack perfume (new, not answered):** the website says
    the shop composes and fills its own perfume. Ask the CA or counsel, or the
    Telangana Drugs Control Administration, whether that needs a cosmetics
@@ -132,12 +126,12 @@ one that every sale needs: do it first.
    also means GST on every sale and GST bills: check what the website and Ops
    need for that first.
 
-## 2. Provider status (Cashfree read 2026-12-31, Shiprocket 2026-12-26)
+## 2. Provider status (Cashfree read 2027-01-02, Shiprocket 2026-12-26)
 
 | Provider | State | What is left |
 |---|---|---|
 | Shiprocket | Account on Lite plan; company name and website set | KYC not started, no pickup address, wallet ₹0, brand name and logo empty; API user not made when last read (2026-12-21); ticket 10236495 unanswered |
-| Cashfree | Read 2026-12-31: KYC approved and Payment Gateway active since 2026-12-30; settlement bank account active, in the same name as the website's operator; `perfumeaura.com` approved; UPI active; no payments yet | Live keys, webhook and server address (§1.5); a possible document review. The filed business type was not visible. Cards and other methods are active too, but the website asks for UPI only |
+| Cashfree | Read 2026-12-31: KYC approved and Payment Gateway active since 2026-12-30; settlement bank account active, in the same name as the website's operator; `perfumeaura.com` approved; UPI active; no payments yet. Since 2027-01-02 the live keys, webhook and server address are set | One small live payment and refund once checkout opens (§3); a possible document review (§1.5). The filed business type was not visible. Cards and other methods are active too, but the website asks for UPI only |
 | Google OAuth | In production since 2026-12-24; origin, redirect, policy links and live credentials checked; no permissions review needed | Real sign-up proven 2026-12-24. Google shows `perfumeaura.com` instead of the name "Perfume Aura" until its branding check passes: the business Google account became an owner of the domain's Search Console property on 2026-12-24, so retry the check from 2026-12-25. It also asked for a home page that states the site's purpose clearly |
 | Google Merchant Center (set 2026-12-28) | Account 5754077880 under the business Google account, 5 of 6 setup tasks done: website `perfumeaura.com` verified and claimed, India added, delivery ₹99 and free from ₹2,000 in 1 to 15 working days, 7-day unopened returns (Google may review these for up to 10 days) | Only products are left. They need the published catalog and open checkout (§5), a product feed (not built), and a legal answer on the 79 Inspired names under Google's counterfeit and trademark rules. Its delivery covers all of India, as the website now says. Do not use account 5945040729, which sits under another Google login |
 | Mail receive | Cloudflare Email Routing on: only `support@` forwards to the business Gmail, catch-all drops | Nothing: a test from another account reached the business Gmail inbox on 2026-12-24 |
@@ -147,10 +141,9 @@ one that every sale needs: do it first.
 
 Built, waiting on a provider or an account:
 
-- **Ops refunds need Cashfree keys:** cancelling and refunding are refused until
-  the Ops environment has `CASHFREE_ENV`, `CASHFREE_CLIENT_ID` and
-  `CASHFREE_CLIENT_SECRET`, set with the storefront's (§1.5). A part refund, a full
-  refund, a cancellation and a refused refund passed in the sandbox on 2026-12-31.
+- **Ops refunds:** the live keys are in place since 2027-01-02, but no live refund
+  has been made. A part refund, a full refund, a cancellation and a refused refund
+  passed in the sandbox on 2026-12-31.
 - **Connect Shiprocket (after KYC, pickup, wallet and the written perfume
   answer):** booking, pickup, label, tracking and cancelling are built in Ops
   and off. Set four env names and the webhook per
@@ -181,9 +174,10 @@ Prove or fix as each part opens:
 
 - **First payment:** paying, failing, leaving and coming back, and signed payment
   messages (good, forged, 10 minutes old, wrong amount, repeated) passed on a local
-  copy with Cashfree's sandbox on 2026-12-31. The messages were our own copies:
-  one sent by Cashfree itself is still to be seen, so check in the first small live
-  payment that the webhook arrives, and which version it carries. Cashfree's test
+  copy with Cashfree's sandbox on 2026-12-31. The payment messages were our own
+  copies. On 2027-01-02 Cashfree's own dashboard test reached the live site, signed
+  with our live key; a real payment message is still to be seen, so check in the
+  first small live payment that it arrives and is accepted. Cashfree's test
   page also offered coupons: check that none changes the amount paid, because a
   different amount is not accepted as payment.
 - **Payment after cancellation:** built and live, with migration `0026`
@@ -284,12 +278,12 @@ Each step is switched on separately, on the owner's explicit yes, once the
 3. **Sellable catalog.** Real stock, bottles and boxes in Ops, then publish.
    Opening the public catalog replaces the 114 listed scents with only the
    products published in Ops, so publish those first.
-4. **Payments and delivery.** Connect Cashfree (§1.5), and Shiprocket after its
+4. **Payments and delivery.** Cashfree is connected (§1.5). Connect Shiprocket after its
    KYC (§3), approve and load the PIN list, save the delivery fee and the CA's
    answer.
 5. **Checkout.** The [launch check](docs/OPERATIONS.md#launch-check) must say
-   `isReadyToOpen` is `true`. On 2026-12-29 it said `false`: Cashfree settings,
-   Commerce settings, published products and PINs are missing; email, sign-in,
+   `isReadyToOpen` is `true`. On 2027-01-02 it said `false`: Commerce
+   settings, published products and PINs are missing; Cashfree, email, sign-in,
    request limits and policies are ready. In the same release set the GitHub variable
    `STOREFRONT_COMMERCE_MAINTENANCE_ENABLED` to `true` (it needs the same GitHub
    secret as step 2) and install the

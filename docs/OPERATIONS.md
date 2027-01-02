@@ -628,12 +628,19 @@ answer 2026-12-28; steps 1–3 and the website whitelisting are done since
    privacy, about, contact (email and phone), refund, shipping and pricing.
    Choose the real perfume category; ask in writing whether "Inspired by"
    listings are acceptable.
-5. Left, in live mode: configure the webhook, store the keys in the storefront
-   and Ops env, and add the VPS's outgoing IPv4 address under Developers → IP
-   Whitelisting. Without that address Cashfree refuses every refund with 403
+5. Live account connected on 2027-01-02: `CASHFREE_ENV=production` and the keys
+   are in both env files, the VPS's outgoing IPv4 address is under Developers → IP
+   Whitelisting, and Developers → Webhooks sends "success payment", version
+   2025-01-01, to `https://perfumeaura.com/api/payments/cashfree/webhook`. The
+   built-in `NOTIFY_URL` rows there cannot be removed and stay unused.
+   Without the address Cashfree refuses every refund with 403
    `ip_not_whitelisted` (seen in test mode, 2026-12-31), while payments still
-   work; a new address took about a minute to count. Then verify every payment
-   server-side and run one small live payment and refund.
+   work; a new address took about a minute to count: if the VPS address changes,
+   change it there too. Cashfree turns a webhook off after more than five failures
+   in a row, so press Test on it after changing the keys or the webhook code.
+   For new keys, the owner makes them and types them on the VPS; then recreate
+   both apps as in [Credential rotation](#credential-rotation). Left: one small
+   live payment and refund once checkout opens.
 
 **Connecting Shiprocket (after the written perfume answer).** The code is in
 Ops and off: with any of these four names missing, Ops shows no Shiprocket

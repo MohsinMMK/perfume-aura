@@ -12,16 +12,9 @@ import {
 import {
   type CashfreeWebhookMetadata,
   cashfreeMajorToAmountMinor,
+  isCashfreeOrderEvent,
 } from "./cashfree";
 import { finalizeCashfreePayment } from "./payment-finalization";
-
-/**
- * Events about a payment. Cashfree also signs events with no order (its
- * dashboard test, settlements); those are acknowledged, or it keeps retrying.
- */
-const orderEventSchema = z.object({
-  data: z.object({ order: z.object({}).loose() }).loose(),
-}).loose();
 
 const webhookSchema = z.object({
   type: z.string().min(1),
@@ -52,7 +45,7 @@ export async function processCashfreeWebhook(
   paid: boolean;
 }>> {
   const payload = JSON.parse(rawBody) as unknown;
-  if (!orderEventSchema.safeParse(payload).success) return { duplicate: false, paid: false };
+  if (!isCashfreeOrderEvent(payload)) return { duplicate: false, paid: false };
   const event = webhookSchema.parse(payload);
   const providerEventId = metadata.idempotencyKey;
   const payloadDigest = createHash("sha256").update(rawBody).digest("hex");

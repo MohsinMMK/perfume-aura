@@ -82,8 +82,9 @@ outside it is still open ([how](SERVER_REBUILD.md#keep-these-off-the-server)).
   and saved by the owner, which the website shows, the
   approved no-GST tax setting, the orders-to-pack count and alert, order filters, cancelling a paid order, refunds, returns with restocking, shipment
   steps, the PIN code import, customer order tracking, and materials held
-  by open checkouts shown in Packaging and base and kept out of sales. Cancelling and
-  refunding stay refused until Ops has Cashfree keys. Shiprocket booking,
+  by open checkouts shown in Packaging and base and kept out of sales. Ops has
+  the live Cashfree keys since 2027-01-02, for cancelling and refunding; no live
+  refund has been made yet. Shiprocket booking,
   label, tracking and cancelling are hidden until its settings exist. Staff can
   upload or set product photos, and a refused publish names what is missing. A
   returned order can be sent again while all of its money is still here. A payment that
@@ -118,7 +119,8 @@ outside it is still open ([how](SERVER_REBUILD.md#keep-these-off-the-server)).
 Source runs Next.js `16.5.3`, React `19.3.1`, Better Auth `1.7.32`, ESLint `10.17`,
 Sentry `11.29.0`, Sharp `0.35.6`, Nodemailer `11.4.1`, PostHog `1.467.13`, Astryx
 `0.7.36` and pnpm `12.31.0`. `semver` is overridden to 6.3.2/5.7.3
-(GHSA-rfgr-cjwv-66j6). The production and full audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
+(GHSA-rfgr-cjwv-66j6), and Sentry's build-time `glob` to 15.0.21
+(GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3). The production and full audits pass. CI integration runs the production `postgres:18.6-trixie` base digest;
 the protected context keeps its `postgresql-16-integration` name. Docker Hub has
 since republished that tag under a new digest: review the image lock deliberately.
 

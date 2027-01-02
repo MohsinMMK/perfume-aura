@@ -9,6 +9,7 @@ import {
   cashfreeCustomerName,
   cashfreeCustomerPhone,
   hasUnsettledCashfreePayment,
+  isCashfreeOrderEvent,
   parseCashfreeWebhookMetadata,
   verifyCashfreeOrderPaid,
   verifyCashfreePaymentSucceeded,
@@ -84,6 +85,33 @@ describe("verifyCashfreeWebhookSignature", () => {
   });
 });
 
+describe("Cashfree dashboard test message", () => {
+  const rawBody = '{"data":{"test_object":{"test_key":"test_value"}},"type":"WEBHOOK"}';
+  const verify = (timestamp: string, now: number) =>
+    verifyCashfreeWebhookSignature({
+      rawBody,
+      signature: createHmac("sha256", "secret").update(`${timestamp}${rawBody}`).digest("base64"),
+      timestamp,
+      secret: "secret",
+      now,
+    });
+
+  it("accepts a time in seconds under the same 5-minute rule", () => {
+    assert.equal(verify("1785621000", 1_785_621_001_500), true);
+    assert.equal(verify("1785621000", 1_785_621_300_001), false);
+    assert.equal(verify("1785621000", 1_785_620_699_999), false);
+    for (const timestamp of ["", "0", "-1", "abc"]) {
+      assert.equal(verify(timestamp, 1_785_621_000_000), false);
+    }
+  });
+
+  it("is not taken for an order event", () => {
+    assert.equal(isCashfreeOrderEvent(JSON.parse(rawBody)), false);
+    assert.equal(isCashfreeOrderEvent(null), false);
+    assert.equal(isCashfreeOrderEvent({ data: { order: { order_id: "PA-1" } } }), true);
+  });
+});
+
 describe("verifyCashfreeOrderPaid", () => {
   it("accepts only a server-fetched PAID INR order with the expected amount", async () => {
     const fetchImplementation = async () =>
@@ -144,7 +172,6 @@ describe("createCashfreeOrder", () => {
           phone: "+919999999999",
         },
         returnUrl: "https://perfumeaura.com/order/token",
-        notifyUrl: "https://perfumeaura.com/api/payments/cashfree/webhook",
       },
       {
         now: new Date("2026-08-20T10:00:00.000Z"),
@@ -176,7 +203,7 @@ describe("createCashfreeOrder", () => {
     const headers = capturedInit?.headers as Record<string, string>;
     const body = JSON.parse(String(capturedInit?.body)) as {
       order_expiry_time: string;
-      order_meta: { payment_methods: string };
+      order_meta: { payment_methods: string; notify_url?: string };
       customer_details: { customer_phone: string };
     };
     assert.equal(body.customer_details.customer_phone, "9999999999");
@@ -186,6 +213,8 @@ describe("createCashfreeOrder", () => {
       "9c3408af-2fe8-4ec6-8e19-ad672aba28ef",
     );
     assert.equal(body.order_meta.payment_methods, "upi");
+    // Cashfree sends notify_url events as 2023-08-01, which the webhook refuses.
+    assert.equal("notify_url" in body.order_meta, false);
     // Cashfree answers 400 to exactly 15 minutes.
     assert.equal(body.order_expiry_time, "2026-08-20T10:16:00.000Z");
   });
@@ -204,7 +233,6 @@ describe("createCashfreeOrder", () => {
             phone: "+919999999999",
           },
           returnUrl: "https://perfumeaura.com/account/orders/PA-EXPECTED",
-          notifyUrl: "https://perfumeaura.com/api/payments/cashfree/webhook",
         },
         {
           configuration: {

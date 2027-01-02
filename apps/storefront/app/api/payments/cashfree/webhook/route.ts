@@ -3,6 +3,7 @@ import { readBoundedText } from "@/lib/bounded-body";
 import { processCashfreeWebhook } from "@/lib/cashfree-webhook";
 import {
   type CashfreeWebhookMetadata,
+  isCashfreeOrderEvent,
   parseCashfreeWebhookMetadata,
   resolveCashfreeConfiguration,
   verifyCashfreeWebhookSignature,
@@ -31,6 +32,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
   let metadata: CashfreeWebhookMetadata;
   try {
+    // Acknowledged, or Cashfree keeps retrying and then turns the webhook off.
+    if (!isCashfreeOrderEvent(JSON.parse(rawBody))) {
+      return NextResponse.json({ received: true, duplicate: false });
+    }
     metadata = parseCashfreeWebhookMetadata({
       idempotencyKey: request.headers.get("x-idempotency-key"),
       rawBody,
