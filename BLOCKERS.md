@@ -175,7 +175,7 @@ Prove or fix as each part opens:
 - **First payment:** paying, failing, leaving and coming back, and signed payment
   messages (good, forged, 10 minutes old, wrong amount, repeated) passed on a local
   copy with Cashfree's sandbox on 2026-12-31. The payment messages were our own
-  copies. On 2027-01-02 Cashfree's own dashboard test reached the live site, signed
+  copies. On 2027-01-02 the live site accepted Cashfree's own dashboard test, signed
   with our live key; a real payment message is still to be seen, so check in the
   first small live payment that it arrives and is accepted. Cashfree's test
   page also offered coupons: check that none changes the amount paid, because a
